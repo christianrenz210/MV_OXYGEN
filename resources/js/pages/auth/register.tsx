@@ -76,10 +76,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
         
-        // If no reCAPTCHA token, don't submit
-        if (!recaptchaToken) {
-            return;
-        }
+        // reCAPTCHA temporarily bypassed
         
         // Check if terms are accepted
         if (!data.accept_terms) {
@@ -573,9 +570,8 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             border: 'none',
                                             borderRadius: '8px',
                                             padding: '12px',
-                                            cursor: recaptchaToken ? 'pointer' : 'not-allowed'
                                         }}
-                                        disabled={processing || !recaptchaToken || !data.accept_terms}
+                                        disabled={processing || !data.accept_terms}
                                     >
                                         {processing ? (
                                             <>
@@ -585,7 +581,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         ) : (
                                             <>
                                                 <UserPlus className="w-4 h-4 mr-2" />
-                                                {recaptchaToken ? 'Create Account' : 'Complete Security Verification'}
+                                                Create Account
                                             </>
                                         )}
                                     </Button>

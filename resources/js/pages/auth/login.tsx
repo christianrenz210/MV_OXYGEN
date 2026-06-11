@@ -153,10 +153,9 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
         
-        // Temporarily bypass reCAPTCHA validation for development
-        if (!recaptchaToken && !import.meta.env.DEV) {
-            showAlert('Error', 'Please complete the reCAPTCHA verification.', 'error');
-            return;
+        // Temporarily bypass reCAPTCHA validation
+        if (!recaptchaToken) {
+            // Skip reCAPTCHA check for now
         }
         
         post(route('login'), {
@@ -362,12 +361,12 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
                                         type="submit"
                                         className="w-full font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg"
                                         style={{
-                                            backgroundColor: (recaptchaToken || import.meta.env.DEV) ? '#42A5F5' : '#9CA3AF',
+                                            backgroundColor: '#42A5F5',
                                             border: 'none',
                                             borderRadius: '8px',
                                             padding: '12px'
                                         }}
-                                        disabled={processing || (!recaptchaToken && !import.meta.env.DEV)}
+                                        disabled={processing}
                                     >
                                         {processing && <LoaderCircle className="w-4 h-4 mr-2 animate-spin" />}
                                         Login
