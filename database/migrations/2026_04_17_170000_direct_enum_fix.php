@@ -12,16 +12,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Directly modify the enum in the database
-        DB::statement("ALTER TABLE rental_requests MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed', 'canceled') NOT NULL DEFAULT 'pending'");
+        DB::statement('ALTER TABLE rental_requests DROP CONSTRAINT IF EXISTS rental_requests_status_check');
+        DB::statement("ALTER TABLE rental_requests ADD CONSTRAINT rental_requests_status_check CHECK (status IN ('pending', 'approved', 'rejected', 'completed', 'canceled'))");
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        // Revert to original enum values
-        DB::statement("ALTER TABLE rental_requests MODIFY COLUMN status ENUM('pending', 'approved', 'rejected', 'completed') NOT NULL DEFAULT 'pending'");
+        DB::statement('ALTER TABLE rental_requests DROP CONSTRAINT IF EXISTS rental_requests_status_check');
+        DB::statement("ALTER TABLE rental_requests ADD CONSTRAINT rental_requests_status_check CHECK (status IN ('pending', 'approved', 'rejected', 'completed'))");
     }
 };

@@ -10,14 +10,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement("ALTER TABLE customers MODIFY COLUMN status ENUM('active', 'inactive', 'archived') NOT NULL DEFAULT 'active'");
+        DB::statement('ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_status_check');
+        DB::statement("ALTER TABLE customers ADD CONSTRAINT customers_status_check CHECK (status IN ('active', 'inactive', 'archived'))");
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        DB::statement("ALTER TABLE customers MODIFY COLUMN status ENUM('active', 'inactive') NOT NULL DEFAULT 'active'");
+        DB::statement('ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_status_check');
+        DB::statement("ALTER TABLE customers ADD CONSTRAINT customers_status_check CHECK (status IN ('active', 'inactive'))");
     }
 };

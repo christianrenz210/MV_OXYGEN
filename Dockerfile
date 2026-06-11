@@ -21,5 +21,7 @@ RUN npm ci && npm run build
 
 EXPOSE $PORT
 
-CMD php artisan storage:link && \
-    php artisan serve --host=0.0.0.0 --port=$PORT
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+ENTRYPOINT ["docker-entrypoint.sh"]
