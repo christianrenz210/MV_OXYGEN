@@ -7,6 +7,10 @@ services:
         value: MV_OXYGEN
       - key: APP_ENV
         value: production
+      - key: APP_URL
+        value: https://mv-oxygen-1.onrender.com
+      - key: ASSET_URL
+        value: https://mv-oxygen-1.onrender.com
       - key: APP_DEBUG
         value: true
       - key: APP_KEY
