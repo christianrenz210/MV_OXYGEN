@@ -118,7 +118,7 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
 
         try {
             const widgetId = window.grecaptcha.render('recaptcha-login', {
-                sitekey: '6LfhidMsAAAAAPtUEzZJNLgWwFo3dGD4EKGrviXZ',
+                sitekey: import.meta.env.VITE_RECAPTCHA_SITE_KEY,
                 callback: (token: string) => {
                     setRecaptchaToken(token);
                     setData('recaptcha_token', token);

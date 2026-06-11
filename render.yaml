@@ -12,7 +12,7 @@ services:
       - key: ASSET_URL
         value: https://mv-oxygen-1.onrender.com
       - key: APP_DEBUG
-        value: true
+        value: false
       - key: APP_KEY
         generateValue: true
       - key: DB_CONNECTION
@@ -23,3 +23,9 @@ services:
         value: database
       - key: QUEUE_CONNECTION
         value: database
+      - key: RECAPTCHA_SITE_KEY
+        value: 6LfhidMsAAAAAPtUEzZJNLgWwFo3dGD4EKGrviXZ
+      - key: RECAPTCHA_SECRET_KEY
+        value: 6LfhidMsAAAAAH5dJ0A5T5oxI_MruAAQDV89Lv_c
+      - key: VITE_RECAPTCHA_SITE_KEY
+        value: 6LfhidMsAAAAAPtUEzZJNLgWwFo3dGD4EKGrviXZ

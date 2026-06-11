@@ -42,7 +42,7 @@ class RegisteredUserController extends Controller
 
         // Verify reCAPTCHA token
         $recaptchaToken = $request->input('recaptcha_token');
-        $secretKey = '6LfhidMsAAAAAH5dJ0A5T5oxI_MruAAQDV89Lv_c';
+        $secretKey = config('services.recaptcha.secret_key');
 
         try {
             $response = \Illuminate\Support\Facades\Http::asForm()

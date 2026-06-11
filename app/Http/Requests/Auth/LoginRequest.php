@@ -53,7 +53,7 @@ class LoginRequest extends FormRequest
                             ]
                         ])
                         ->post('https://www.google.com/recaptcha/api/siteverify', [
-                            'secret' => '6LfhidMsAAAAAH5dJ0A5T5oxI_MruAAQDV89Lv_c',
+                            'secret' => config('services.recaptcha.secret_key'),
                             'response' => $value,
                             'remoteip' => request()->ip(),
                         ]);

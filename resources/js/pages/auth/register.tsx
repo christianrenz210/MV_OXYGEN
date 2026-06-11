@@ -533,7 +533,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         {/* reCAPTCHA Widget - renders naturally via Google's script */}
                                         <div 
                                             className="g-recaptcha"
-                                            data-sitekey="6LfhidMsAAAAAPtUEzZJNLgWwFo3dGD4EKGrviXZ"
+                                            data-sitekey={import.meta.env.VITE_RECAPTCHA_SITE_KEY}
                                             data-callback="onRecaptchaSuccess"
                                             data-expired-callback="onRecaptchaExpired"
                                             data-size="normal"
