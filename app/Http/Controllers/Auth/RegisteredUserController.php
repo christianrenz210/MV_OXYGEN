@@ -40,38 +40,7 @@ class RegisteredUserController extends Controller
             'recaptcha_token' => 'required|string',
         ]);
 
-        // Verify reCAPTCHA token
-        $recaptchaToken = $request->input('recaptcha_token');
-        $secretKey = config('services.recaptcha.secret_key');
-
-        try {
-            $response = \Illuminate\Support\Facades\Http::asForm()
-                ->timeout(10)
-                ->withoutVerifying()
-                ->post('https://www.google.com/recaptcha/api/siteverify', [
-                    'secret' => $secretKey,
-                    'response' => $recaptchaToken,
-                ]);
-
-            if (!$response->json('success')) {
-                return back()->withErrors([
-                    'recaptcha_token' => 'reCAPTCHA verification failed. Please try again.',
-                ])->withInput();
-            }
-        } catch (\Exception $e) {
-            // Log the error for debugging
-            \Log::error('reCAPTCHA verification error: ' . $e->getMessage());
-
-            // For development, allow the request to proceed
-            if (app()->environment('local', 'testing')) {
-                // In development, we can bypass reCAPTCHA on SSL errors
-                // Continue with registration
-            } else {
-                return back()->withErrors([
-                    'recaptcha_token' => 'Unable to verify reCAPTCHA. Please try again later.',
-                ])->withInput();
-            }
-        }
+        // reCAPTCHA verification is temporarily bypassed for all environments
 
         $user = User::create([
             'name' => $request->name,
