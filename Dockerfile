@@ -19,15 +19,7 @@ RUN composer install --no-dev --optimize-autoloader
 # Install and build frontend
 RUN npm ci && npm run build
 
-# Generate app key
-RUN php artisan key:generate
-
-# Cache
-RUN php artisan config:cache && php artisan route:cache && php artisan view:cache
-
-# Storage link
-RUN php artisan storage:link
-
 EXPOSE $PORT
 
-CMD php artisan serve --host=0.0.0.0 --port=$PORT
+CMD php artisan storage:link && \
+    php artisan serve --host=0.0.0.0 --port=$PORT
