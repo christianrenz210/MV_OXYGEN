@@ -52,8 +52,8 @@ Route::get('/track/{trackingNumber}', [TrackingController::class, 'show'])->name
 
 // OTP Routes (accessible without authentication)
 Route::post('send-otp', [OtpController::class, 'sendOtp'])->name('otp.send');
-Route::post('verify-otp', [OtpController::class, 'verifyOtp'])->name('otp.verify');
-Route::post('resend-otp', [OtpController::class, 'resendOtp'])->name('otp.resend');
+Route::post('verify-otp', [OtpController::class, 'verifyOtp'])->name('otp.verify-unauthenticated');
+Route::post('resend-otp', [OtpController::class, 'resendOtp'])->name('otp.resend-unauthenticated');
 
 Route::middleware(['auth'])->group(function () {
     // Search Route
