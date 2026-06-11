@@ -112,13 +112,14 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
     }, []);
 
     const renderRecaptcha = () => {
-        if (!window.grecaptcha || !document.getElementById('recaptcha-login')) {
+        const siteKey = document.querySelector('meta[name="recaptcha-site-key"]')?.getAttribute('content');
+        if (!window.grecaptcha || !document.getElementById('recaptcha-login') || !siteKey) {
             return;
         }
 
         try {
             const widgetId = window.grecaptcha.render('recaptcha-login', {
-                sitekey: import.meta.env.VITE_RECAPTCHA_SITE_KEY,
+                sitekey: siteKey,
                 callback: (token: string) => {
                     setRecaptchaToken(token);
                     setData('recaptcha_token', token);
