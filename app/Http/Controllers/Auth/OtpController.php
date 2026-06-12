@@ -45,6 +45,16 @@ class OtpController extends Controller
         try {
             Mail::to($user->email)->send(new OtpVerificationMail($otp, $user));
 
+            \Log::info('Registration OTP sent successfully', [
+                'email' => $user->email,
+                'user_id' => $user->id,
+                'mail_config' => [
+                    'mailer' => config('mail.default'),
+                    'host' => config('mail.mailers.smtp.host'),
+                    'port' => config('mail.mailers.smtp.port'),
+                ]
+            ]);
+
             return response()->json([
                 'message' => 'OTP sent successfully',
                 'otp_code' => app()->environment('local') ? $otp : null // Show OTP in local env for testing

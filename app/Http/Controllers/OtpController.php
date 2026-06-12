@@ -40,6 +40,18 @@ class OtpController extends Controller
 
             Mail::to($email)->send(new OtpVerificationMail($otp, $user));
 
+            \Log::info('OTP Email Sent Successfully', [
+                'email' => $email,
+                'type' => $type,
+                'mail_config' => [
+                    'mailer' => config('mail.default'),
+                    'host' => config('mail.mailers.smtp.host'),
+                    'port' => config('mail.mailers.smtp.port'),
+                    'encryption' => config('mail.mailers.smtp.encryption'),
+                    'username' => config('mail.mailers.smtp.username'),
+                ]
+            ]);
+
             return response()->json([
                 'success' => true,
                 'message' => 'OTP sent successfully to your email',

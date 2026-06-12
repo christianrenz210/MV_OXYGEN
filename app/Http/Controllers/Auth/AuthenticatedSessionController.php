@@ -71,6 +71,16 @@ class AuthenticatedSessionController extends Controller
         // Send OTP email
         try {
             \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\OtpVerificationMail($otp, $user));
+
+            \Illuminate\Support\Facades\Log::info('Login OTP sent successfully', [
+                'email' => $user->email,
+                'user_id' => $user->id,
+                'mail_config' => [
+                    'mailer' => config('mail.default'),
+                    'host' => config('mail.mailers.smtp.host'),
+                    'port' => config('mail.mailers.smtp.port'),
+                ]
+            ]);
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error('Login OTP email error: ' . $e->getMessage());
         }
@@ -152,6 +162,16 @@ class AuthenticatedSessionController extends Controller
 
         try {
             \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\OtpVerificationMail($otp, $user));
+
+            \Illuminate\Support\Facades\Log::info('Login OTP resent successfully', [
+                'email' => $user->email,
+                'user_id' => $user->id,
+                'mail_config' => [
+                    'mailer' => config('mail.default'),
+                    'host' => config('mail.mailers.smtp.host'),
+                    'port' => config('mail.mailers.smtp.port'),
+                ]
+            ]);
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error('Login OTP resend error: ' . $e->getMessage());
         }
