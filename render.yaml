@@ -35,6 +35,10 @@ services:
         value: sjel ikkl hefm bipo
       - key: MAIL_ENCRYPTION
         value: tls
+      - key: MAIL_EHLO_DOMAIN
+        value: mv-oxygen-1.onrender.com
+      - key: PHP_CLI_SERVER_WORKERS
+        value: "4"
       - key: MAIL_FROM_ADDRESS
         value: christianrenzledesma210@gmail.com
       - key: MAIL_FROM_NAME
