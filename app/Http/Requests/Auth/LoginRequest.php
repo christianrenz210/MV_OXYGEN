@@ -41,28 +41,22 @@ class LoginRequest extends FormRequest
 
                 try {
                     $response = \Http::timeout(10)
-                        ->withOptions([
-                            'verify' => false, // Disable SSL verification for localhost development
-                            'curl' => [
-                                CURLOPT_SSL_VERIFYPEER => false,
-                                CURLOPT_SSL_VERIFYHOST => false,
-                                CURLOPT_CONNECTTIMEOUT => 10,
-                                CURLOPT_TIMEOUT => 15,
-                            ]
-                        ])
+                        ->asForm()
                         ->post('https://www.google.com/recaptcha/api/siteverify', [
                             'secret' => config('services.recaptcha.secret_key'),
                             'response' => $value,
-                            'remoteip' => request()->ip(),
                         ]);
 
-                    if (!$response->json()['success']) {
+                    $body = $response->json();
+
+                    if (!$body['success']) {
+                        \Log::warning('reCAPTCHA verification failed', [
+                            'error-codes' => $body['error-codes'] ?? [],
+                        ]);
                         $fail('reCAPTCHA verification failed. Please try again.');
                     }
                 } catch (\Exception $e) {
-                    // Log the error for debugging
                     \Log::error('reCAPTCHA verification error: ' . $e->getMessage());
-                    
                     $fail('Unable to verify reCAPTCHA. Please try again later.');
                 }
             }],
