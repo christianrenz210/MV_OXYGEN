@@ -24,19 +24,9 @@ services:
       - key: QUEUE_CONNECTION
         value: database
       - key: MAIL_MAILER
-        value: smtp
-      - key: MAIL_HOST
-        value: smtp.gmail.com
-      - key: MAIL_PORT
-        value: "465"
-      - key: MAIL_USERNAME
-        value: christianrenzledesma210@gmail.com
-      - key: MAIL_PASSWORD
-        value: sjel ikkl hefm bipo
-      - key: MAIL_ENCRYPTION
-        value: ssl
-      - key: MAIL_EHLO_DOMAIN
-        value: mv-oxygen-1.onrender.com
+        value: resend
+      - key: RESEND_KEY
+        value: re_placeholder_replace_with_your_api_key
       - key: LOG_CHANNEL
         value: stderr
       - key: PHP_CLI_SERVER_WORKERS
