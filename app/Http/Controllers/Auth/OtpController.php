@@ -128,13 +128,22 @@ class OtpController extends Controller
             return back()->withErrors(['email' => 'No account found with this email address.']);
         }
 
-        $otp = $this->otpService->generateAndSendOtp($user);
+        try {
+            $otp = $this->otpService->generateAndSendOtp($user);
 
-        return Inertia::render('auth/forgot-password-otp', [
-            'email' => $request->email,
-            'success' => 'OTP has been sent to your email address. Please check your inbox.',
-            'expires_at' => $otp->expires_at->format('Y-m-d H:i:s')
-        ]);
+            return Inertia::render('auth/forgot-password-otp', [
+                'email' => $request->email,
+                'success' => 'OTP has been sent to your email address. Please check your inbox.',
+                'expires_at' => $otp->expires_at->format('Y-m-d H:i:s')
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Password Reset OTP Error: ' . $e->getMessage(), [
+                'email' => $request->email,
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return back()->withErrors(['email' => 'Failed to send OTP. Please try again later.']);
+        }
     }
 
     /**
