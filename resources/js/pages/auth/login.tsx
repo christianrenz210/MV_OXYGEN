@@ -9,21 +9,6 @@ import { Label } from '@/components/ui/label';
 import ForgotPasswordModal from '@/components/forgot-password-modal';
 import AlertModal from '@/components/alert-modal';
 
-// TypeScript declaration for Google reCAPTCHA
-declare global {
-    interface Window {
-        grecaptcha: {
-            render: (container: string, options: {
-                sitekey: string;
-                callback?: (token: string) => void;
-                'expired-callback'?: () => void;
-                'error-callback'?: () => void;
-            }) => void;
-            reset: () => void;
-        };
-    }
-}
-
 interface LoginForm {
     email: string;
     password: string;
@@ -47,8 +32,6 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
 
     const [showPassword, setShowPassword] = useState(false);
     const [recaptchaToken, setRecaptchaToken] = useState<string>('');
-    const [isRecaptchaLoaded, setIsRecaptchaLoaded] = useState(false);
-    const [recaptchaWidgetId, setRecaptchaWidgetId] = useState<number | null>(null);
     const [showForgotPassword, setShowForgotPassword] = useState(false);
 
     // Alert modal state
@@ -64,92 +47,22 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
         setShowAlertModal(true);
     };
 
-    // Load reCAPTCHA script
     useEffect(() => {
-        const loadRecaptcha = () => {
-            if (window.grecaptcha) {
-                setIsRecaptchaLoaded(true);
-                return;
-            }
-
-            const script = document.createElement('script');
-            script.src = 'https://www.google.com/recaptcha/api.js?render=explicit';
-            script.async = true;
-            script.defer = true;
-            
-            script.onload = () => {
-                setTimeout(() => {
-                    if (window.grecaptcha) {
-                        setIsRecaptchaLoaded(true);
-                    }
-                }, 100);
-            };
-
-            script.onerror = () => {
-                console.error('Failed to load reCAPTCHA script');
-            };
-
-            document.head.appendChild(script);
+        (window as any).onRecaptchaSuccess = (token: string) => {
+            setRecaptchaToken(token);
+            setData('recaptcha_token', token);
         };
 
-        loadRecaptcha();
+        (window as any).onRecaptchaExpired = () => {
+            setRecaptchaToken('');
+            setData('recaptcha_token', '');
+        };
 
         return () => {
-            // Cleanup reCAPTCHA widget
-            if (recaptchaWidgetId !== null && window.grecaptcha) {
-                try {
-                    window.grecaptcha.reset(recaptchaWidgetId);
-                } catch (error) {
-                    console.log('reCAPTCHA cleanup error:', error);
-                }
-            }
-            
-            const existingScript = document.querySelector('script[src*="recaptcha"]');
-            if (existingScript) {
-                document.head.removeChild(existingScript);
-            }
+            delete (window as any).onRecaptchaSuccess;
+            delete (window as any).onRecaptchaExpired;
         };
-    }, []);
-
-    const renderRecaptcha = () => {
-        const siteKey = document.querySelector('meta[name="recaptcha-site-key"]')?.getAttribute('content');
-        if (!window.grecaptcha || !document.getElementById('recaptcha-login') || !siteKey) {
-            return;
-        }
-
-        try {
-            const widgetId = window.grecaptcha.render('recaptcha-login', {
-                sitekey: siteKey,
-                callback: (token: string) => {
-                    setRecaptchaToken(token);
-                    setData('recaptcha_token', token);
-                },
-                'expired-callback': () => {
-                    setRecaptchaToken('');
-                    setData('recaptcha_token', '');
-                },
-                'error-callback': () => {
-                    setRecaptchaToken('');
-                    setData('recaptcha_token', '');
-                }
-            });
-            
-            setRecaptchaWidgetId(widgetId);
-        } catch (error) {
-            console.error('Error rendering reCAPTCHA:', error);
-        }
-    };
-
-    useEffect(() => {
-        if (isRecaptchaLoaded) {
-            // Add a small delay to ensure DOM is ready
-            setTimeout(() => {
-                if (document.getElementById('recaptcha-login')) {
-                    renderRecaptcha();
-                }
-            }, 100);
-        }
-    }, [isRecaptchaLoaded]);
+    }, [setData]);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -157,18 +70,10 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
         post(route('login'), {
             onFinish: () => {
                 reset('password');
-                // Reset reCAPTCHA after successful login attempt
-                if (recaptchaWidgetId !== null && window.grecaptcha) {
-                    window.grecaptcha.reset(recaptchaWidgetId);
-                }
                 setRecaptchaToken('');
                 setData('recaptcha_token', '');
             },
             onError: (errors) => {
-                // Reset reCAPTCHA on error
-                if (recaptchaWidgetId !== null && window.grecaptcha) {
-                    window.grecaptcha.reset(recaptchaWidgetId);
-                }
                 setRecaptchaToken('');
                 setData('recaptcha_token', '');
                 console.error('Login failed:', errors);
@@ -182,7 +87,9 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
 
     return (
         <div className="min-h-screen bg-gray-50 flex items-center justify-center py-4">
-            <Head title="Log in" />
+            <Head title="Log in">
+                <script src="https://www.google.com/recaptcha/api.js" async defer />
+            </Head>
             
             <div className="w-full max-w-6xl px-4">
                 <div className="bg-white rounded-2xl shadow-xl overflow-hidden animate-fadeInUp" style={{ minHeight: '600px' }}>
@@ -346,7 +253,12 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
 
                                     {/* reCAPTCHA */}
                                     <div className="mb-4">
-                                        <div id="recaptcha-login" className="flex justify-center"></div>
+                                        <div 
+                                            className="g-recaptcha flex justify-center"
+                                            data-sitekey={document.querySelector('meta[name="recaptcha-site-key"]')?.getAttribute('content') ?? ''}
+                                            data-callback="onRecaptchaSuccess"
+                                            data-expired-callback="onRecaptchaExpired"
+                                        ></div>
                                         {errors.recaptcha_token && (
                                             <InputError message={errors.recaptcha_token} />
                                         )}
