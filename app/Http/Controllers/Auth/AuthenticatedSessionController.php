@@ -37,17 +37,21 @@ class AuthenticatedSessionController extends Controller
 
         $user = Auth::user();
 
-        // Admin users bypass OTP — log in directly
-        if ($user->isAdmin()) {
+        // Admin, cashier, and supplier bypass OTP — log in directly
+        if ($user->isAdmin() || $user->role === 'cashier' || $user->role === 'supplier' || $user->role === 'vendor') {
             $request->session()->regenerate();
 
             Activity::create([
                 'user_id' => $user->id,
                 'action' => 'login',
-                'description' => "Admin {$user->name} logged in successfully",
+                'description' => "{$user->role} {$user->name} logged in successfully",
                 'ip_address' => $request->ip(),
                 'user_agent' => $request->userAgent(),
             ]);
+
+            if ($user->role === 'cashier') {
+                $request->session()->put('shift_start_time', now()->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'));
+            }
 
             return Inertia::render('auth/login-otp', [
                 'user_id' => (string) $user->id,
@@ -57,7 +61,7 @@ class AuthenticatedSessionController extends Controller
             ]);
         }
 
-        // Regular users — log out temporarily and send OTP for 2FA
+        // Regular customers — log out temporarily and send OTP for 2FA
         Auth::guard('web')->logout();
 
         // Generate and cache a 6-digit OTP (valid for 10 minutes)

@@ -135,7 +135,7 @@ class User extends Authenticatable
         }
         
         // Vendor/Supplier users go to supplier dashboard
-        if ($this->role === 'vendor') {
+        if ($this->role === 'vendor' || $this->role === 'supplier') {
             return 'supplier.dashboard';
         }
         
