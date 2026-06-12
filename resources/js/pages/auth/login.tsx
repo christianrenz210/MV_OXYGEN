@@ -154,11 +154,6 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
         
-        // Temporarily bypass reCAPTCHA validation
-        if (!recaptchaToken) {
-            // Skip reCAPTCHA check for now
-        }
-        
         post(route('login'), {
             onFinish: () => {
                 reset('password');

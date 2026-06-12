@@ -30,8 +30,7 @@ class LoginRequest extends FormRequest
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
             'recaptcha_token' => ['required', 'string', function ($attribute, $value, $fail) {
-                // Temporarily bypass reCAPTCHA verification for development
-                if (app()->environment('local', 'testing', 'production')) {
+                if (app()->environment('local', 'testing')) {
                     return;
                 }
 
