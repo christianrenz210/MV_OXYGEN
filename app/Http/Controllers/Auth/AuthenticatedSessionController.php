@@ -29,13 +29,35 @@ class AuthenticatedSessionController extends Controller
     /**
      * Handle an incoming authentication request.
      * Validates credentials, then sends OTP for 2FA before granting access.
+     * Admin users bypass OTP and log in directly.
      */
     public function store(LoginRequest $request): RedirectResponse|Response
     {
         $request->authenticate();
 
-        // Credentials are valid — now log the user out temporarily and send OTP
         $user = Auth::user();
+
+        // Admin users bypass OTP — log in directly
+        if ($user->isAdmin()) {
+            $request->session()->regenerate();
+
+            Activity::create([
+                'user_id' => $user->id,
+                'action' => 'login',
+                'description' => "Admin {$user->name} logged in successfully",
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+
+            return Inertia::render('auth/login-otp', [
+                'user_id' => (string) $user->id,
+                'email' => $user->email,
+                'verified' => true,
+                'redirect_url' => route($user->getDashboardRoute(), [], false),
+            ]);
+        }
+
+        // Regular users — log out temporarily and send OTP for 2FA
         Auth::guard('web')->logout();
 
         // Generate and cache a 6-digit OTP (valid for 10 minutes)
