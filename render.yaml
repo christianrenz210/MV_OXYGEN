@@ -28,13 +28,13 @@ services:
       - key: MAIL_HOST
         value: smtp.gmail.com
       - key: MAIL_PORT
-        value: "587"
+        value: "465"
       - key: MAIL_USERNAME
         value: christianrenzledesma210@gmail.com
       - key: MAIL_PASSWORD
         value: sjel ikkl hefm bipo
       - key: MAIL_ENCRYPTION
-        value: tls
+        value: ssl
       - key: MAIL_EHLO_DOMAIN
         value: mv-oxygen-1.onrender.com
       - key: PHP_CLI_SERVER_WORKERS

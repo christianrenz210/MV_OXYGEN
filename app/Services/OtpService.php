@@ -32,10 +32,28 @@ class OtpService
         ]);
 
         // Send OTP via email
-        Mail::raw("Your password reset OTP is: {$code}\n\nThis OTP will expire in 15 minutes.\n\nIf you did not request this, please ignore this email.", function ($message) use ($user) {
-            $message->to($user->email)
-                ->subject('Password Reset OTP');
-        });
+        try {
+            Mail::raw("Your password reset OTP is: {$code}\n\nThis OTP will expire in 15 minutes.\n\nIf you did not request this, please ignore this email.", function ($message) use ($user) {
+                $message->to($user->email)
+                    ->subject('Password Reset OTP');
+            });
+
+            \Log::info('Password reset OTP sent successfully', [
+                'email' => $user->email,
+                'user_id' => $user->id,
+                'mailer' => config('mail.default'),
+                'host' => config('mail.mailers.smtp.host'),
+                'port' => config('mail.mailers.smtp.port'),
+                'encryption' => config('mail.mailers.smtp.encryption'),
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Password reset OTP send failed: ' . $e->getMessage(), [
+                'email' => $user->email,
+                'user_id' => $user->id,
+                'trace' => $e->getTraceAsString(),
+            ]);
+            throw $e;
+        }
 
         return $otp;
     }
