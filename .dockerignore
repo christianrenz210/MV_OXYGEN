@@ -10,6 +10,3 @@ bootstrap/cache/*.php
 bootstrap/ssr
 public/build
 public/hot
-docker-entrypoint.sh
-Dockerfile
-render.yaml
