@@ -26,7 +26,7 @@ services:
       - key: MAIL_MAILER
         value: resend
       - key: RESEND_KEY
-        value: re_placeholder_replace_with_your_api_key
+        value: re_4yvCSjLG_E2nBuUfqsqCGpCsyUBPX2qzx
       - key: LOG_CHANNEL
         value: stderr
       - key: PHP_CLI_SERVER_WORKERS
