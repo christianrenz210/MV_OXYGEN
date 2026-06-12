@@ -18,7 +18,9 @@ class SupplierSeeder extends Seeder
             'name' => 'Test Supplier',
             'email' => 'supplier@test.com',
             'password' => bcrypt('password123'),
-            'role' => 'vendor',
+            'role' => 'supplier',
+            'status' => 'active',
+            'email_verified_at' => now(),
             'is_active' => true,
         ]);
 
