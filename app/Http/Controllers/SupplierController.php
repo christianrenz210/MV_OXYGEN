@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Auth;
 
 class SupplierController extends Controller
 {
@@ -86,25 +85,12 @@ class SupplierController extends Controller
                 'role' => 'supplier',
                 'supplier_id' => $supplier->id,
                 'status' => 'active',
+                'email_verified_at' => now(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
 
-            // Send OTP for email verification (similar to registration)
-            $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-            
-            // Store OTP in session or database (using session for now)
-            session(['user_otp_' . $user->id => $otp]);
-            session(['user_otp_expires_' . $user->id => now()->addMinutes(10)]);
-
-            // Send OTP email (you would implement email sending here)
-            // For now, we'll just store it in session for testing
-            session(['test_otp_' . $user->id => $otp]);
-
-            // Log in the user automatically
-            Auth::login($user);
-
-            return redirect()->route('suppliers.index')->with('success', 'Supplier successfully added! User account created and OTP sent.');
+            return redirect()->route('suppliers.index')->with('success', 'Supplier added successfully!');
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withInput()

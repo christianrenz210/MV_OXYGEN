@@ -222,6 +222,66 @@ export default function SupplierCreate() {
                             <InputError message={errors.email} />
                         </div>
 
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <div>
+                                <Label htmlFor="password">Password *</Label>
+                                <div className="relative">
+                                    <Input
+                                        id="password"
+                                        type={showPassword ? 'text' : 'password'}
+                                        value={data.password}
+                                        onChange={(e) => {
+                                            setData('password', e.target.value);
+                                            checkPasswordStrength(e.target.value);
+                                        }}
+                                        placeholder="Min. 8 characters"
+                                        className="pr-12"
+                                        required
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPassword(!showPassword)}
+                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700"
+                                    >
+                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    </button>
+                                </div>
+                                {data.password && (
+                                    <div className="mt-2">
+                                        <div className="flex gap-1 mb-1">
+                                            {[1,2,3,4,5].map((level) => (
+                                                <div key={level} className={`h-1.5 flex-1 rounded-full ${level <= passwordStrength / 20 ? 'bg-blue-500' : 'bg-gray-200'}`} />
+                                            ))}
+                                        </div>
+                                        <p className={`text-xs ${passwordStrengthColor}`}>{passwordStrengthText}</p>
+                                    </div>
+                                )}
+                                <InputError message={errors.password} />
+                            </div>
+                            <div>
+                                <Label htmlFor="password_confirmation">Confirm Password *</Label>
+                                <div className="relative">
+                                    <Input
+                                        id="password_confirmation"
+                                        type={showConfirmPassword ? 'text' : 'password'}
+                                        value={data.password_confirmation}
+                                        onChange={(e) => setData('password_confirmation', e.target.value)}
+                                        placeholder="Re-enter password"
+                                        className="pr-12"
+                                        required
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700"
+                                    >
+                                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                    </button>
+                                </div>
+                                <InputError message={errors.password_confirmation} />
+                            </div>
+                        </div>
+
                         <div>
                             <Label htmlFor="notes">Notes (Optional)</Label>
                             <textarea
