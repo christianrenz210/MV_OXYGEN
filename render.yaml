@@ -37,6 +37,8 @@ services:
         value: ssl
       - key: MAIL_EHLO_DOMAIN
         value: mv-oxygen-1.onrender.com
+      - key: LOG_CHANNEL
+        value: stderr
       - key: PHP_CLI_SERVER_WORKERS
         value: "4"
       - key: MAIL_FROM_ADDRESS

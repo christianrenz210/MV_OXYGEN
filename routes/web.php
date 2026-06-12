@@ -30,6 +30,7 @@ use App\Http\Controllers\PurchaseOrderController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\OtpController;
 use App\Http\Controllers\TrackingController;
+use Illuminate\Support\Facades\Mail;
 
 Route::get('/', function () {
     return Inertia::render('welcome');
@@ -54,6 +55,48 @@ Route::get('/track/{trackingNumber}', [TrackingController::class, 'show'])->name
 Route::post('send-otp', [OtpController::class, 'sendOtp'])->name('otp.send');
 Route::post('verify-otp', [OtpController::class, 'verifyOtp'])->name('otp.verify-unauthenticated');
 Route::post('resend-otp', [OtpController::class, 'resendOtp'])->name('otp.resend-unauthenticated');
+
+Route::get('/debug-mail', function () {
+    $mailConfig = [
+        'mailer' => config('mail.default'),
+        'host' => config('mail.mailers.smtp.host'),
+        'port' => config('mail.mailers.smtp.port'),
+        'encryption' => config('mail.mailers.smtp.encryption'),
+        'username' => config('mail.mailers.smtp.username') ? 'set' : 'not set',
+        'password' => config('mail.mailers.smtp.password') ? 'set' : 'not set',
+        'from_address' => config('mail.from.address'),
+        'ehlo_domain' => config('mail.mailers.smtp.local_domain'),
+        'timeout' => config('mail.mailers.smtp.timeout'),
+        'has_stream' => isset(config('mail.mailers.smtp')['stream']) ? 'yes' : 'no',
+    ];
+
+    $phpInfo = [
+        'openssl' => extension_loaded('openssl') ? 'yes' : 'no',
+        'sockets' => extension_loaded('sockets') ? 'yes' : 'no',
+    ];
+
+    // Test TCP connection to smtp.gmail.com:465
+    $connectionTest = null;
+    try {
+        $fp = @fsockopen('smtp.gmail.com', 465, $errno, $errstr, 10);
+        if ($fp) {
+            $connectionTest = 'SUCCESS - Connected to smtp.gmail.com:465';
+            fclose($fp);
+        } else {
+            $connectionTest = "FAILED - ({$errno}) {$errstr}";
+        }
+    } catch (\Exception $e) {
+        $connectionTest = 'EXCEPTION: ' . $e->getMessage();
+    }
+
+    $result = [
+        'config' => $mailConfig,
+        'php' => $phpInfo,
+        'connection_test' => $connectionTest,
+    ];
+
+    return response()->json($result);
+})->name('debug.mail');
 
 Route::middleware(['auth'])->group(function () {
     // Search Route
