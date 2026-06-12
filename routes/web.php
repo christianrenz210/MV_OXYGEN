@@ -68,34 +68,57 @@ Route::get('/debug-mail', function () {
         'ehlo_domain' => config('mail.mailers.smtp.local_domain'),
         'timeout' => config('mail.mailers.smtp.timeout'),
         'has_stream' => isset(config('mail.mailers.smtp')['stream']) ? 'yes' : 'no',
+        'app_url' => config('app.url'),
     ];
 
     $phpInfo = [
         'openssl' => extension_loaded('openssl') ? 'yes' : 'no',
         'sockets' => extension_loaded('sockets') ? 'yes' : 'no',
+        'env_app_url' => env('APP_URL'),
+        'env_mail_host' => env('MAIL_HOST'),
+        'env_mail_port' => env('MAIL_PORT'),
+        'env_mail_ehlo' => env('MAIL_EHLO_DOMAIN'),
     ];
 
-    // Test TCP connection to smtp.gmail.com:465
-    $connectionTest = null;
-    try {
-        $fp = @fsockopen('smtp.gmail.com', 465, $errno, $errstr, 10);
-        if ($fp) {
-            $connectionTest = 'SUCCESS - Connected to smtp.gmail.com:465';
-            fclose($fp);
-        } else {
-            $connectionTest = "FAILED - ({$errno}) {$errstr}";
+    $tests = [];
+
+    // DNS resolution
+    $dns = dns_get_record('smtp.gmail.com', DNS_A | DNS_AAAA);
+    $tests['dns'] = !empty($dns) ? $dns : 'FAILED - No DNS records';
+
+    // Test ports
+    foreach ([465, 587, 25] as $port) {
+        try {
+            $fp = @fsockopen('smtp.gmail.com', $port, $errno, $errstr, 5);
+            if ($fp) {
+                $tests["port_{$port}"] = "SUCCESS";
+                fclose($fp);
+            } else {
+                $tests["port_{$port}"] = "FAILED - ({$errno}) {$errstr}";
+            }
+        } catch (\Exception $e) {
+            $tests["port_{$port}"] = 'EXCEPTION: ' . $e->getMessage();
         }
-    } catch (\Exception $e) {
-        $connectionTest = 'EXCEPTION: ' . $e->getMessage();
     }
 
-    $result = [
+    // General internet connectivity test
+    try {
+        $fp = @fsockopen('google.com', 443, $errno, $errstr, 5);
+        if ($fp) {
+            $tests['google_443'] = 'SUCCESS';
+            fclose($fp);
+        } else {
+            $tests['google_443'] = "FAILED - ({$errno}) {$errstr}";
+        }
+    } catch (\Exception $e) {
+        $tests['google_443'] = 'EXCEPTION: ' . $e->getMessage();
+    }
+
+    return response()->json([
         'config' => $mailConfig,
         'php' => $phpInfo,
-        'connection_test' => $connectionTest,
-    ];
-
-    return response()->json($result);
+        'tests' => $tests,
+    ]);
 })->name('debug.mail');
 
 Route::middleware(['auth'])->group(function () {
