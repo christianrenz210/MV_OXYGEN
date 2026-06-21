@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\RentalRequest;
+use App\Models\Sale;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
 
@@ -12,26 +13,31 @@ class TrackingController extends Controller
     public function show(Request $request, string $trackingNumber)
     {
         $rentalRequest = RentalRequest::where('tracking_number', $trackingNumber)->first();
+        $sale = $rentalRequest ? null : Sale::where('tracking_number', $trackingNumber)->first();
 
         if ($request->query('json')) {
-            return $this->jsonResponse($rentalRequest, $trackingNumber);
+            return $this->jsonResponse($rentalRequest, $sale, $trackingNumber);
         }
 
-        if (!$rentalRequest) {
+        if (!$rentalRequest && !$sale) {
             return Inertia::render('track-result', [
                 'not_found' => true,
                 'tracking_number' => $trackingNumber,
             ]);
         }
 
-        $activities = Activity::where('rental_request_id', $rentalRequest->id)
-            ->orderBy('created_at', 'asc')
-            ->get(['action', 'description', 'created_at']);
+        if ($rentalRequest) {
+            $activities = Activity::where('rental_request_id', $rentalRequest->id)
+                ->orderBy('created_at', 'asc')
+                ->get(['action', 'description', 'created_at']);
 
-        $rentalData = $this->buildRentalData($rentalRequest, $activities);
+            $orderData = $this->buildRentalData($rentalRequest, $activities);
+        } else {
+            $orderData = $this->buildSaleData($sale);
+        }
 
         return Inertia::render('track-result', [
-            'rental' => $rentalData,
+            'order' => $orderData,
             'not_found' => false,
             'tracking_number' => $trackingNumber,
         ]);
@@ -45,24 +51,34 @@ class TrackingController extends Controller
         }
 
         $rentalRequest = RentalRequest::where('tracking_number', $trackingNumber)->first();
-        return $this->jsonResponse($rentalRequest, $trackingNumber);
+        $sale = $rentalRequest ? null : Sale::where('tracking_number', $trackingNumber)->first();
+
+        return $this->jsonResponse($rentalRequest, $sale, $trackingNumber);
     }
 
-    private function jsonResponse($rentalRequest, string $trackingNumber)
+    private function jsonResponse($rentalRequest, $sale, string $trackingNumber)
     {
-        if (!$rentalRequest) {
+        if (!$rentalRequest && !$sale) {
             return response()->json([
                 'not_found' => true,
                 'tracking_number' => $trackingNumber,
             ]);
         }
 
-        $activities = Activity::where('rental_request_id', $rentalRequest->id)
-            ->orderBy('created_at', 'asc')
-            ->get(['action', 'description', 'created_at']);
+        if ($rentalRequest) {
+            $activities = Activity::where('rental_request_id', $rentalRequest->id)
+                ->orderBy('created_at', 'asc')
+                ->get(['action', 'description', 'created_at']);
+
+            return response()->json([
+                'order' => $this->buildRentalData($rentalRequest, $activities),
+                'not_found' => false,
+                'tracking_number' => $trackingNumber,
+            ]);
+        }
 
         return response()->json([
-            'rental' => $this->buildRentalData($rentalRequest, $activities),
+            'order' => $this->buildSaleData($sale),
             'not_found' => false,
             'tracking_number' => $trackingNumber,
         ]);
@@ -71,6 +87,7 @@ class TrackingController extends Controller
     private function buildRentalData($rentalRequest, $activities): array
     {
         $rentalData = [
+            'order_type' => 'rental',
             'id' => $rentalRequest->id,
             'tracking_number' => $rentalRequest->tracking_number,
             'tank_type' => $rentalRequest->tank_type,
@@ -97,5 +114,21 @@ class TrackingController extends Controller
         }
 
         return $rentalData;
+    }
+
+    private function buildSaleData($sale): array
+    {
+        return [
+            'order_type' => 'sale',
+            'id' => $sale->id,
+            'tracking_number' => $sale->tracking_number,
+            'customer_name' => $sale->customer_name,
+            'total_amount' => (float) $sale->total_amount,
+            'payment_method' => $sale->payment_method,
+            'items' => $sale->items,
+            'status' => $sale->status,
+            'created_at' => $sale->created_at,
+            'user_id' => $sale->user_id,
+        ];
     }
 }

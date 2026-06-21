@@ -78,6 +78,8 @@ class CashierController extends Controller
             $userId = auth()->id();
             \Log::info("User ID: {$userId}");
             
+            $trackingNumber = 'MV-' . strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'), 0, 8));
+
             $saleData = [
                 'customer_name' => $request->customer_name,
                 'payment_method' => $request->payment_method,
@@ -85,6 +87,7 @@ class CashierController extends Controller
                 'items' => $request->items,
                 'status' => 'completed',
                 'user_id' => $userId,
+                'tracking_number' => $trackingNumber,
             ];
             
             // Add GCash verification details if payment method is GCash
@@ -103,7 +106,7 @@ class CashierController extends Controller
             
             \Log::info('Transaction committed');
             
-            return redirect()->back()->with('success', "Sale #{$sale->id} processed successfully!");
+            return redirect()->back()->with('success', "Sale #{$sale->id} processed successfully! Tracking: {$trackingNumber}");
             
         } catch (\Exception $e) {
             DB::rollback();

@@ -369,6 +369,130 @@ export default function FAQ() {
                             </p>
                         )}
                     </div>
+
+                    {/* FAQ Item 6 - Tracking */}
+                    <div
+                        ref={(el) => (faqRefs.current[5] = el)}
+                        data-faq-index="5"
+                        className={`bg-white dark:bg-gray-800 rounded-lg p-6 hover:shadow-lg transition-all duration-300 ${visibleFaqItems.has(5) ? 'animate-fadeInUp' : 'opacity-0'
+                            }`}
+                        style={{ animationDelay: visibleFaqItems.has(5) ? '0.6s' : '0s' }}
+                    >
+                        <button
+                            onClick={() => setOpenFaq(openFaq === 6 ? null : 6)}
+                            className="w-full text-left flex justify-between items-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 -m-2 transition-colors"
+                        >
+                            <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">
+                                How do I track my order?
+                            </h3>
+                            <svg
+                                className={`w-5 h-5 text-[#706f6c] dark:text-[#A1A09A] transition-transform duration-200 ${openFaq === 6 ? 'rotate-180' : ''}`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+                        {openFaq === 6 && (
+                            <p className="mt-4 text-[#706f6c] dark:text-[#A1A09A] animate-fadeIn">
+                                Each order comes with a unique tracking number (e.g., MV-O2X7K9L3). You can track your order in real-time by entering the tracking number on our homepage or visiting the track page. You can also view the status and activity timeline from your dashboard under "My Rentals".
+                            </p>
+                        )}
+                    </div>
+
+                    {/* FAQ Item 7 - OTP Verification */}
+                    <div
+                        ref={(el) => (faqRefs.current[6] = el)}
+                        data-faq-index="6"
+                        className={`bg-white dark:bg-gray-800 rounded-lg p-6 hover:shadow-lg transition-all duration-300 ${visibleFaqItems.has(6) ? 'animate-fadeInUp' : 'opacity-0'
+                            }`}
+                        style={{ animationDelay: visibleFaqItems.has(6) ? '0.7s' : '0s' }}
+                    >
+                        <button
+                            onClick={() => setOpenFaq(openFaq === 7 ? null : 7)}
+                            className="w-full text-left flex justify-between items-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 -m-2 transition-colors"
+                        >
+                            <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">
+                                Why do I need to verify my email with OTP?
+                            </h3>
+                            <svg
+                                className={`w-5 h-5 text-[#706f6c] dark:text-[#A1A09A] transition-transform duration-200 ${openFaq === 7 ? 'rotate-180' : ''}`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+                        {openFaq === 7 && (
+                            <p className="mt-4 text-[#706f6c] dark:text-[#A1A09A] animate-fadeIn">
+                                OTP (One-Time Password) email verification ensures the security of your account. After registering, an OTP code will be sent to your email. Enter the code on the verification page to activate your account before you can log in and place orders.
+                            </p>
+                        )}
+                    </div>
+
+                    {/* FAQ Item 8 - Payment */}
+                    <div
+                        ref={(el) => (faqRefs.current[7] = el)}
+                        data-faq-index="7"
+                        className={`bg-white dark:bg-gray-800 rounded-lg p-6 hover:shadow-lg transition-all duration-300 ${visibleFaqItems.has(7) ? 'animate-fadeInUp' : 'opacity-0'
+                            }`}
+                        style={{ animationDelay: visibleFaqItems.has(7) ? '0.8s' : '0s' }}
+                    >
+                        <button
+                            onClick={() => setOpenFaq(openFaq === 8 ? null : 8)}
+                            className="w-full text-left flex justify-between items-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 -m-2 transition-colors"
+                        >
+                            <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">
+                                What payment methods do you accept?
+                            </h3>
+                            <svg
+                                className={`w-5 h-5 text-[#706f6c] dark:text-[#A1A09A] transition-transform duration-200 ${openFaq === 8 ? 'rotate-180' : ''}`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+                        {openFaq === 8 && (
+                            <p className="mt-4 text-[#706f6c] dark:text-[#A1A09A] animate-fadeIn">
+                                We accept cash, GCash, and card payments. For GCash transactions, you'll need to provide the reference number and payment details for verification. A security deposit may be required for tank rentals.
+                            </p>
+                        )}
+                    </div>
+
+                    {/* FAQ Item 9 - Cancellation */}
+                    <div
+                        ref={(el) => (faqRefs.current[8] = el)}
+                        data-faq-index="8"
+                        className={`bg-white dark:bg-gray-800 rounded-lg p-6 hover:shadow-lg transition-all duration-300 ${visibleFaqItems.has(8) ? 'animate-fadeInUp' : 'opacity-0'
+                            }`}
+                        style={{ animationDelay: visibleFaqItems.has(8) ? '0.9s' : '0s' }}
+                    >
+                        <button
+                            onClick={() => setOpenFaq(openFaq === 9 ? null : 9)}
+                            className="w-full text-left flex justify-between items-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 -m-2 transition-colors"
+                        >
+                            <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">
+                                Can I cancel or modify my order?
+                            </h3>
+                            <svg
+                                className={`w-5 h-5 text-[#706f6c] dark:text-[#A1A09A] transition-transform duration-200 ${openFaq === 9 ? 'rotate-180' : ''}`}
+                                fill="none"
+                                stroke="currentColor"
+                                viewBox="0 0 24 24"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+                        {openFaq === 9 && (
+                            <p className="mt-4 text-[#706f6c] dark:text-[#A1A09A] animate-fadeIn">
+                                Yes, you can cancel pending orders from your dashboard. Once an order is approved or in transit, cancellation may not be possible. For modifications, please contact our support team or visit the store.
+                            </p>
+                        )}
+                    </div>
                 </div>
             </div>
 

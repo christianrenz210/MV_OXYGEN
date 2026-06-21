@@ -1,7 +1,7 @@
 import { type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
-import { Search, Package, MapPin, CheckCircle, Truck, ClipboardList, Clock, XCircle, Hash, X, Loader } from 'lucide-react';
+import { Search, Package, MapPin, CheckCircle, Truck, ClipboardList, Clock, XCircle, Hash, X, Loader, User, CreditCard, ShoppingCart } from 'lucide-react';
 
 export default function Welcome() {
     const { url, props: { auth } } = usePage<SharedData>();
@@ -309,6 +309,82 @@ export default function Welcome() {
                 </section>
             </div>
 
+            {/* How It Works Section */}
+            <section className="w-full bg-white py-16 px-6 lg:px-8">
+                <div className="max-w-5xl mx-auto text-center">
+                    <h2 className="text-3xl font-bold text-gray-900 mb-2">How It Works</h2>
+                    <p className="text-gray-500 mb-12 max-w-2xl mx-auto">Get your oxygen tank in four simple steps</p>
+
+                    <div className="flex flex-col md:flex-row items-center justify-center gap-0">
+                        {[
+                            {
+                                step: 1,
+                                title: 'Register & Verify Email',
+                                desc: 'Create your account and verify your email via OTP code sent to your inbox.',
+                                icon: 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
+                            },
+                            {
+                                step: 2,
+                                title: 'Submit Request',
+                                desc: 'Choose your tank type, fill in details, and submit a rental or refill request.',
+                                icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+                            },
+                            {
+                                step: 3,
+                                title: 'Admin Approves',
+                                desc: 'Wait for admin approval. You\'ll receive an email notification once your order is confirmed.',
+                                icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
+                            },
+                            {
+                                step: 4,
+                                title: 'Receive & Track',
+                                desc: 'Get your tank delivered or pick it up. Track your order in real-time using your tracking number.',
+                                icon: 'M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0',
+                            },
+                        ].map((item, idx) => (
+                            <div key={idx} className="flex flex-col md:flex-row items-center w-full md:w-auto">
+                                <div className="flex flex-col items-center">
+                                    <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center relative">
+                                        <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
+                                        </svg>
+                                        <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">
+                                            {item.step}
+                                        </span>
+                                    </div>
+                                    <h3 className="mt-4 text-lg font-semibold text-gray-900">{item.title}</h3>
+                                    <p className="mt-2 text-sm text-gray-500 max-w-[200px] text-center">{item.desc}</p>
+                                </div>
+                                {idx < 3 && (
+                                    <div className="hidden md:flex items-center justify-center w-28 lg:w-36">
+                                        <div className="w-full flex items-center gap-1">
+                                            <div className="flex-1 flex items-center">
+                                                <div className="w-full h-0.5 bg-gradient-to-r from-blue-300 via-blue-400 to-blue-300" />
+                                            </div>
+                                            <svg className="w-5 h-5 text-blue-500 shrink-0 -ml-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                                                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                                            </svg>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="mt-12">
+                        <Link
+                            href={route('register')}
+                            className="inline-flex items-center gap-2 px-8 py-4 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-all duration-300 hover:scale-105 shadow-lg shadow-blue-200"
+                        >
+                            Get Started Now
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                            </svg>
+                        </Link>
+                    </div>
+                </div>
+            </section>
+
             {/* Tracking Result Modal */}
             {showModal && trackResult && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setShowModal(false)}>
@@ -330,13 +406,13 @@ export default function Welcome() {
                                     <h3 className="text-xl font-semibold text-gray-800 mb-1">Order Not Found</h3>
                                     <p className="text-gray-500">No order found with tracking number <strong>{trackResult.tracking_number}</strong></p>
                                 </div>
-                            ) : trackResult.rental ? (
+                            ) : trackResult.order?.order_type === 'rental' ? (
                                 <>
                                     {/* Tracking Number */}
                                     <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-4 mb-6">
                                         <div className="flex items-center justify-between">
                                             <span className="text-white/80 text-sm">Tracking Number</span>
-                                            <span className="text-white font-bold tracking-wider">{trackResult.rental.tracking_number}</span>
+                                            <span className="text-white font-bold tracking-wider">{trackResult.order.tracking_number}</span>
                                         </div>
                                     </div>
 
@@ -349,7 +425,7 @@ export default function Welcome() {
                                                 { key: 'in_transit', label: 'In Transit', icon: Truck },
                                                 { key: 'delivered', label: 'Delivered', icon: MapPin },
                                             ].map((step, i) => {
-                                                const s = trackResult.rental.status;
+                                                const s = trackResult.order.status;
                                                 const isActive = step.key === 'ordered' ? ['pending','approved','in_transit','delivered'].includes(s)
                                                     : step.key === 'packed' ? ['approved','in_transit','delivered'].includes(s)
                                                     : step.key === 'in_transit' ? ['in_transit','delivered'].includes(s)
@@ -385,33 +461,33 @@ export default function Welcome() {
 
                                     {/* Details */}
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-                                        {trackResult.rental.delivery_location && (
+                                        {trackResult.order.delivery_location && (
                                             <div className="bg-gray-50 rounded-xl p-4">
                                                 <h4 className="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-1.5">
                                                     <MapPin className="w-4 h-4 text-green-500" /> Delivery Address
                                                 </h4>
-                                                <p className="text-sm text-gray-600">{trackResult.rental.delivery_location.address}</p>
+                                                <p className="text-sm text-gray-600">{trackResult.order.delivery_location.address}</p>
                                             </div>
                                         )}
                                         <div className="bg-gray-50 rounded-xl p-4">
                                             <h4 className="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-1.5">
                                                 <Package className="w-4 h-4 text-blue-500" /> Tank Details
                                             </h4>
-                                            <p className="text-sm text-gray-600">{trackResult.rental.tank_type}</p>
+                                            <p className="text-sm text-gray-600">{trackResult.order.tank_type}</p>
                                             <p className="text-xs text-gray-500 mt-0.5">
-                                                {trackResult.rental.pickup_type === 'delivery' ? 'Delivery' : 'Pickup'}
+                                                {trackResult.order.pickup_type === 'delivery' ? 'Delivery' : 'Pickup'}
                                             </p>
                                         </div>
                                     </div>
 
                                     {/* Activity Timeline */}
-                                    {trackResult.rental.activities?.length > 0 && (
+                                    {trackResult.order.activities?.length > 0 && (
                                         <div>
                                             <h4 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-1.5">
                                                 <Clock className="w-4 h-4 text-blue-500" /> Activity Timeline
                                             </h4>
                                             <div className="relative">
-                                                {trackResult.rental.activities.map((act: any, i: number) => {
+                                                {trackResult.order.activities.map((act: any, i: number) => {
                                                     const Icon = act.action === 'rental_request' || act.action === 'rental_approved' ? CheckCircle
                                                         : act.action === 'rental_dispatched' ? Truck
                                                         : act.action === 'rental_rejected' ? XCircle
@@ -423,7 +499,7 @@ export default function Welcome() {
                                                         : act.action === 'rental_completed' ? 'bg-green-500' : 'bg-gray-500';
                                                     return (
                                                         <div key={i} className="flex items-start mb-4 last:mb-0">
-                                                            {i < trackResult.rental.activities.length - 1 && (
+                                                            {i < trackResult.order.activities.length - 1 && (
                                                                 <div className="absolute left-[19px] w-0.5 h-10 bg-gray-300" style={{ marginTop: '40px' }} />
                                                             )}
                                                             <div className={`relative z-10 w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${color} text-white`}>
@@ -444,6 +520,70 @@ export default function Welcome() {
                                             </div>
                                         </div>
                                     )}
+                                </>
+                            ) : trackResult.order?.order_type === 'sale' ? (
+                                <>
+                                    <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl p-4 mb-6">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-white/80 text-sm">Tracking Number</span>
+                                            <span className="text-white font-bold tracking-wider">{trackResult.order.tracking_number}</span>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center justify-center mb-6">
+                                        <div className="flex flex-col items-center">
+                                            <div className="flex items-center justify-center w-12 h-12 rounded-full bg-green-500 text-white">
+                                                <CheckCircle className="w-6 h-6" />
+                                            </div>
+                                            <span className="mt-2 text-sm font-semibold text-gray-900">Completed</span>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                                        <div className="bg-gray-50 rounded-xl p-4">
+                                            <h4 className="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-1.5">
+                                                <User className="w-4 h-4 text-blue-500" /> Customer
+                                            </h4>
+                                            <p className="text-sm text-gray-600">{trackResult.order.customer_name}</p>
+                                        </div>
+                                        <div className="bg-gray-50 rounded-xl p-4">
+                                            <h4 className="text-sm font-semibold text-gray-700 mb-1 flex items-center gap-1.5">
+                                                <CreditCard className="w-4 h-4 text-green-500" /> Payment
+                                            </h4>
+                                            <p className="text-sm text-gray-600 capitalize">{trackResult.order.payment_method}</p>
+                                        </div>
+                                    </div>
+                                    <div className="bg-gray-50 rounded-xl p-4 mb-4">
+                                        <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">
+                                            <ShoppingCart className="w-4 h-4 text-blue-500" /> Items
+                                        </h4>
+                                        <table className="w-full text-sm">
+                                            <thead>
+                                                <tr className="border-b border-gray-200">
+                                                    <th className="text-left py-1.5 text-gray-600 font-medium">Item</th>
+                                                    <th className="text-center py-1.5 text-gray-600 font-medium">Qty</th>
+                                                    <th className="text-right py-1.5 text-gray-600 font-medium">Total</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {(trackResult.order.items || []).map((item: any, idx: number) => (
+                                                    <tr key={idx} className="border-b border-gray-100">
+                                                        <td className="py-1.5 text-gray-800">{item.tank_type || item.product_name || `Item ${idx + 1}`}</td>
+                                                        <td className="py-1.5 text-center text-gray-600">{item.quantity}</td>
+                                                        <td className="py-1.5 text-right text-gray-800 font-medium">
+                                                            {new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format((item.price || 0) * item.quantity)}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                            <tfoot>
+                                                <tr>
+                                                    <td colSpan={2} className="text-right py-2 text-gray-700 font-semibold">Total</td>
+                                                    <td className="text-right py-2 text-gray-900 font-bold">
+                                                        {new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(trackResult.order.total_amount || 0)}
+                                                    </td>
+                                                </tr>
+                                            </tfoot>
+                                        </table>
+                                    </div>
                                 </>
                             ) : null}
                         </div>

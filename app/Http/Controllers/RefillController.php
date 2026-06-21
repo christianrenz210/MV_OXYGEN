@@ -67,6 +67,8 @@ class RefillController extends Controller
 
         $customer = Customer::findOrFail($request->customer_id);
 
+        $trackingNumber = 'MV-' . strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'), 0, 8));
+
         $rentalRequest = RentalRequest::create([
             'customer_id' => $customer->id,
             'request_type' => 'refill',
@@ -80,7 +82,8 @@ class RefillController extends Controller
             'address' => $customer->address ?? 'N/A',
             'status' => 'pending',
             'admin_notes' => null,
-            'rejected_reason' => null
+            'rejected_reason' => null,
+            'tracking_number' => $trackingNumber,
         ]);
 
         // Log activity

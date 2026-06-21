@@ -17,6 +17,7 @@ class Sale extends Model
         'gcash_reference',
         'customer_phone',
         'payment_time',
+        'tracking_number',
     ];
 
     protected $casts = [

@@ -1,5 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import { Package, MapPin, CheckCircle, Truck, ClipboardList, Clock, XCircle, Hash, ArrowLeft, Search } from 'lucide-react';
+import { Package, MapPin, CheckCircle, Truck, ClipboardList, Clock, XCircle, Hash, ArrowLeft, Search, ShoppingCart, CreditCard, User } from 'lucide-react';
 import { useState } from 'react';
 
 interface Activity {
@@ -8,23 +8,33 @@ interface Activity {
   created_at: string;
 }
 
+interface OrderData {
+  order_type: 'rental' | 'sale';
+  id: number;
+  tracking_number: string;
+  status: string;
+  created_at: string;
+  // Rental fields
+  tank_type?: string;
+  pickup_type?: string;
+  activities?: Activity[];
+  delivery_location?: { lat: number; lng: number; address: string };
+  pickup_location?: { lat: number; lng: number; address: string };
+  // Sale fields
+  customer_name?: string;
+  total_amount?: number;
+  payment_method?: string;
+  items?: any[];
+  user_id?: number;
+}
+
 interface Props {
-  rental?: {
-    id: number;
-    tracking_number: string;
-    tank_type: string;
-    status: string;
-    pickup_type: string;
-    created_at: string;
-    activities?: Activity[];
-    delivery_location?: { lat: number; lng: number; address: string };
-    pickup_location?: { lat: number; lng: number; address: string };
-  };
+  order?: OrderData;
   not_found: boolean;
   tracking_number: string;
 }
 
-export default function TrackResult({ rental, not_found, tracking_number }: Props) {
+export default function TrackResult({ order, not_found, tracking_number }: Props) {
   const [searchInput, setSearchInput] = useState(tracking_number || '');
 
   const handleSearch = (e: React.FormEvent) => {
@@ -34,9 +44,18 @@ export default function TrackResult({ rental, not_found, tracking_number }: Prop
     }
   };
 
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(amount);
+  };
+
+  const getPaymentMethodLabel = (method: string) => {
+    const labels: Record<string, string> = { cash: 'Cash', gcash: 'GCash', card: 'Card' };
+    return labels[method] || method;
+  };
+
   return (
     <>
-      <Head title={not_found ? 'Track Order - Not Found' : `Track Order - ${rental?.tracking_number}`} />
+      <Head title={not_found ? 'Track Order - Not Found' : `Track Order - ${order?.tracking_number}`} />
 
       <div className="min-h-screen bg-gray-50">
         {/* Nav */}
@@ -85,13 +104,13 @@ export default function TrackResult({ rental, not_found, tracking_number }: Prop
                 Please double-check your tracking number and try again.
               </p>
             </div>
-          ) : rental && (
+          ) : order && order.order_type === 'rental' ? (
             <>
-              {/* Progress Steps */}
+              {/* Rental Progress Steps */}
               <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-xl font-semibold text-gray-800">Tracking Status</h2>
-                  <p className="text-sm text-gray-500">Request #{rental.id}</p>
+                  <p className="text-sm text-gray-500">Request #{order.id}</p>
                 </div>
 
                 <div className="flex items-center justify-center">
@@ -103,20 +122,20 @@ export default function TrackResult({ rental, not_found, tracking_number }: Prop
                   ].map((step, index) => {
                     const isActive =
                       step.key === 'ordered'
-                        ? ['pending', 'approved', 'in_transit', 'delivered'].includes(rental.status)
+                        ? ['pending', 'approved', 'in_transit', 'delivered'].includes(order.status)
                         : step.key === 'packed'
-                          ? ['approved', 'in_transit', 'delivered'].includes(rental.status)
+                          ? ['approved', 'in_transit', 'delivered'].includes(order.status)
                           : step.key === 'in_transit'
-                            ? ['in_transit', 'delivered'].includes(rental.status)
-                            : rental.status === 'delivered';
+                            ? ['in_transit', 'delivered'].includes(order.status)
+                            : order.status === 'delivered';
                     const isCompleted =
                       step.key === 'ordered'
-                        ? ['approved', 'in_transit', 'delivered'].includes(rental.status)
+                        ? ['approved', 'in_transit', 'delivered'].includes(order.status)
                         : step.key === 'packed'
-                          ? ['in_transit', 'delivered'].includes(rental.status)
+                          ? ['in_transit', 'delivered'].includes(order.status)
                           : step.key === 'in_transit'
-                            ? rental.status === 'delivered'
-                            : rental.status === 'delivered';
+                            ? order.status === 'delivered'
+                            : order.status === 'delivered';
 
                     return (
                       <div key={step.key} className="flex items-center">
@@ -133,23 +152,23 @@ export default function TrackResult({ rental, not_found, tracking_number }: Prop
                           }`}>
                             {step.label}
                           </span>
-                          {step.key === 'packed' && rental.status === 'approved' && (
+                          {step.key === 'packed' && order.status === 'approved' && (
                             <span className="mt-1 text-xs text-orange-600 font-medium text-center">Preparing your order</span>
                           )}
-                          {step.key === 'in_transit' && rental.status === 'in_transit' && (
+                          {step.key === 'in_transit' && order.status === 'in_transit' && (
                             <span className="mt-1 text-xs text-orange-600 font-medium">Your order is on the way!</span>
                           )}
-                          {step.key === 'delivered' && rental.status === 'delivered' && (
+                          {step.key === 'delivered' && order.status === 'delivered' && (
                             <span className="mt-1 text-xs text-green-600 font-medium text-center max-w-[120px]">Delivery complete!</span>
                           )}
                         </div>
                         {index < 3 && (
                           <div className={`w-16 h-1 mx-1.5 rounded ${
                             index === 0
-                              ? (['approved', 'in_transit', 'delivered'].includes(rental.status) ? 'bg-green-500' : 'bg-gray-300')
+                              ? (['approved', 'in_transit', 'delivered'].includes(order.status) ? 'bg-green-500' : 'bg-gray-300')
                               : index === 1
-                                ? (['in_transit', 'delivered'].includes(rental.status) ? 'bg-green-500' : 'bg-gray-300')
-                                : (rental.status === 'delivered' ? 'bg-green-500' : 'bg-gray-300')
+                                ? (['in_transit', 'delivered'].includes(order.status) ? 'bg-green-500' : 'bg-gray-300')
+                                : (order.status === 'delivered' ? 'bg-green-500' : 'bg-gray-300')
                           }`} />
                         )}
                       </div>
@@ -165,28 +184,28 @@ export default function TrackResult({ rental, not_found, tracking_number }: Prop
                     <Hash className="w-5 h-5 mr-2" />
                     <span className="text-sm font-medium opacity-90">Tracking Number</span>
                   </div>
-                  <span className="text-white font-bold text-lg tracking-wider">{rental.tracking_number}</span>
+                  <span className="text-white font-bold text-lg tracking-wider">{order.tracking_number}</span>
                 </div>
               </div>
 
-              {/* Details */}
+              {/* Rental Details */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                {rental.pickup_type === 'delivery' && rental.delivery_location && (
+                {order.pickup_type === 'delivery' && order.delivery_location && (
                   <div className="bg-white rounded-xl shadow-lg p-6">
                     <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
                       <MapPin className="w-5 h-5 mr-2 text-green-500" />
                       Delivery Address
                     </h3>
-                    <p className="text-gray-600">{rental.delivery_location.address}</p>
+                    <p className="text-gray-600">{order.delivery_location.address}</p>
                   </div>
                 )}
-                {rental.pickup_type === 'pickup' && rental.pickup_location && (
+                {order.pickup_type === 'pickup' && order.pickup_location && (
                   <div className="bg-white rounded-xl shadow-lg p-6">
                     <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
                       <Package className="w-5 h-5 mr-2 text-red-500" />
                       Pickup Location
                     </h3>
-                    <p className="text-gray-600">{rental.pickup_location.address}</p>
+                    <p className="text-gray-600">{order.pickup_location.address}</p>
                   </div>
                 )}
                 <div className="bg-white rounded-xl shadow-lg p-6">
@@ -194,22 +213,22 @@ export default function TrackResult({ rental, not_found, tracking_number }: Prop
                     <Package className="w-5 h-5 mr-2 text-blue-500" />
                     Tank Details
                   </h3>
-                  <p className="text-gray-600">{rental.tank_type}</p>
+                  <p className="text-gray-600">{order.tank_type}</p>
                   <p className="text-sm text-gray-500 mt-1">
-                    Type: {rental.pickup_type === 'delivery' ? 'Delivery' : 'Pickup'}
+                    Type: {order.pickup_type === 'delivery' ? 'Delivery' : 'Pickup'}
                   </p>
                 </div>
               </div>
 
               {/* Activity Log */}
-              {rental.activities && rental.activities.length > 0 && (
+              {order.activities && order.activities.length > 0 && (
                 <div className="bg-white rounded-xl shadow-lg p-6">
                   <h3 className="text-lg font-semibold text-gray-800 mb-6 flex items-center">
                     <Clock className="w-5 h-5 mr-2 text-blue-500" />
                     Activity Timeline
                   </h3>
                   <div className="relative">
-                    {rental.activities.map((activity, index) => {
+                    {order.activities.map((activity, index) => {
                       const getIcon = () => {
                         switch (activity.action) {
                           case 'rental_request': return CheckCircle;
@@ -234,7 +253,7 @@ export default function TrackResult({ rental, not_found, tracking_number }: Prop
 
                       return (
                         <div key={index} className="flex items-start mb-6 last:mb-0">
-                          {index < rental.activities.length - 1 && (
+                          {order.activities && index < order.activities.length - 1 && (
                             <div className="absolute left-[19px] ml-0.5 w-0.5 h-14 bg-gray-300" style={{ marginTop: '44px' }} />
                           )}
                           <div className={`relative z-10 flex items-center justify-center w-10 h-10 rounded-full shrink-0 ${getColor()} text-white`}>
@@ -256,7 +275,105 @@ export default function TrackResult({ rental, not_found, tracking_number }: Prop
                 </div>
               )}
             </>
-          )}
+          ) : order && order.order_type === 'sale' ? (
+            <>
+              {/* Sale Tracking Content */}
+              <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <div className="flex items-center justify-between mb-6">
+                  <h2 className="text-xl font-semibold text-gray-800">Sale Receipt</h2>
+                  <p className="text-sm text-gray-500">Sale #{order.id}</p>
+                </div>
+                <div className="flex items-center justify-center">
+                  <div className="flex items-center">
+                    <div className="flex flex-col items-center">
+                      <div className="flex items-center justify-center w-12 h-12 rounded-full bg-green-500 text-white">
+                        <CheckCircle className="w-6 h-6" />
+                      </div>
+                      <span className="mt-2 text-sm font-semibold text-gray-900">Completed</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Tracking Number Banner */}
+              <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl shadow-lg p-4 mb-6">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center text-white">
+                    <Hash className="w-5 h-5 mr-2" />
+                    <span className="text-sm font-medium opacity-90">Tracking Number</span>
+                  </div>
+                  <span className="text-white font-bold text-lg tracking-wider">{order.tracking_number}</span>
+                </div>
+              </div>
+
+              {/* Sale Details */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                <div className="bg-white rounded-xl shadow-lg p-6">
+                  <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
+                    <User className="w-5 h-5 mr-2 text-blue-500" />
+                    Customer
+                  </h3>
+                  <p className="text-gray-600">{order.customer_name}</p>
+                </div>
+                <div className="bg-white rounded-xl shadow-lg p-6">
+                  <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
+                    <CreditCard className="w-5 h-5 mr-2 text-green-500" />
+                    Payment Method
+                  </h3>
+                  <p className="text-gray-600">{getPaymentMethodLabel(order.payment_method || '')}</p>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h3 className="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                  <ShoppingCart className="w-5 h-5 mr-2 text-blue-500" />
+                  Items
+                </h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-gray-200">
+                        <th className="text-left py-2 px-3 text-gray-600 font-medium">Item</th>
+                        <th className="text-center py-2 px-3 text-gray-600 font-medium">Qty</th>
+                        <th className="text-right py-2 px-3 text-gray-600 font-medium">Price</th>
+                        <th className="text-right py-2 px-3 text-gray-600 font-medium">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(order.items || []).map((item: any, idx: number) => (
+                        <tr key={idx} className="border-b border-gray-100">
+                          <td className="py-2 px-3 text-gray-800">{item.tank_type || item.product_name || `Item ${idx + 1}`}</td>
+                          <td className="py-2 px-3 text-center text-gray-600">{item.quantity}</td>
+                          <td className="py-2 px-3 text-right text-gray-600">{formatCurrency(item.price || 0)}</td>
+                          <td className="py-2 px-3 text-right text-gray-800 font-medium">{formatCurrency((item.price || 0) * item.quantity)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colSpan={3} className="text-right py-3 px-3 text-gray-700 font-semibold">Total</td>
+                        <td className="text-right py-3 px-3 text-gray-900 font-bold text-base">{formatCurrency(order.total_amount || 0)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-lg p-6">
+                <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
+                  <Clock className="w-5 h-5 mr-2 text-blue-500" />
+                  Purchase Date
+                </h3>
+                <p className="text-gray-600">
+                  {new Date(order.created_at).toLocaleDateString('en-PH', {
+                    year: 'numeric', month: 'long', day: 'numeric',
+                    hour: '2-digit', minute: '2-digit'
+                  })}
+                </p>
+              </div>
+            </>
+          ) : null}
         </div>
 
         {/* Footer */}

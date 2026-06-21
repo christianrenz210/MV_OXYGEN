@@ -539,6 +539,12 @@ class UserRentalController extends Controller
             abort(403);
         }
 
+        // Ensure tracking number exists (backwards compatibility)
+        if (!$rentalRequest->tracking_number) {
+            $rentalRequest->tracking_number = 'MV-' . strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'), 0, 8));
+            $rentalRequest->save();
+        }
+
         $activities = Activity::where('rental_request_id', $rentalRequest->id)
             ->orderBy('created_at', 'asc')
             ->get(['action', 'description', 'created_at']);
