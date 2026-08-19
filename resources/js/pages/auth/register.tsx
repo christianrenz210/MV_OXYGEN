@@ -33,9 +33,10 @@ interface RegisterProps {
     otp_error?: string;
     user_id?: string;
     otp_code?: string;
+    recaptchaSiteKey?: string;
 }
 
-export default function Register({ status, otp_sent, otp_error, user_id, otp_code }: RegisterProps) {
+export default function Register({ status, otp_sent, otp_error, user_id, otp_code, recaptchaSiteKey }: RegisterProps) {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [passwordStrength, setPasswordStrength] = useState(0);
@@ -174,6 +175,11 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
     // Simple reCAPTCHA callback setup
     useEffect(() => {
+        if (!recaptchaSiteKey) {
+            setRecaptchaLoaded(true);
+            return;
+        }
+
         // Set up global callbacks
         (window as any).onRecaptchaSuccess = (token: string) => {
             console.log('reCAPTCHA verified:', token);
@@ -187,14 +193,42 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
             setData('recaptcha_token', '');
         };
 
-        // Mark as loaded when page mounts (reCAPTCHA will render naturally)
+        let widgetId: number | undefined;
+        const renderWidget = () => {
+            if (!recaptchaSiteKey || !(window as any).grecaptcha) return;
+            const container = document.getElementById('recaptcha-container');
+            if (container && container.children.length > 0) return;
+            (window as any).grecaptcha.ready(() => {
+                widgetId = (window as any).grecaptcha.render('recaptcha-container', {
+                    sitekey: recaptchaSiteKey,
+                    callback: 'onRecaptchaSuccess',
+                    'expired-callback': 'onRecaptchaExpired',
+                });
+            });
+        };
+
+        let script = document.querySelector<HTMLScriptElement>('script[src*="recaptcha/api.js"]');
+        if (!script) {
+            script = document.createElement('script');
+            script.src = 'https://www.google.com/recaptcha/api.js?render=explicit';
+            script.async = true;
+            script.defer = true;
+            script.onload = renderWidget;
+            document.head.appendChild(script);
+        } else {
+            renderWidget();
+        }
+
         setRecaptchaLoaded(true);
 
         return () => {
             delete (window as any).onRecaptchaSuccess;
             delete (window as any).onRecaptchaExpired;
+            if ((window as any).grecaptcha && widgetId !== undefined) {
+                (window as any).grecaptcha.reset(widgetId);
+            }
         };
-    }, [setData]);
+    }, [recaptchaSiteKey, setData]);
 
     useEffect(() => {
         checkPasswordMatch();
@@ -218,9 +252,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
     return (
         <div className="min-h-screen bg-gray-50 flex items-center justify-center py-4">
-            <Head title="Register">
-                <script src="https://www.google.com/recaptcha/api.js" async defer />
-            </Head>
+            <Head title="Register" />
             
             <div className="w-full max-w-6xl px-4">
                 <div className="bg-white rounded-2xl shadow-xl overflow-hidden animate-fadeInUp" style={{ minHeight: '500px' }}>
@@ -527,14 +559,10 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             )}
                                         </div>
                                         
-                                        {/* reCAPTCHA Widget - renders naturally via Google's script */}
-                                        <div 
-                                            className="g-recaptcha"
-                                            data-sitekey={document.querySelector('meta[name="recaptcha-site-key"]')?.getAttribute('content') ?? ''}
-                                            data-callback="onRecaptchaSuccess"
-                                            data-expired-callback="onRecaptchaExpired"
-                                            data-size="normal"
-                                        ></div>
+                                        {/* reCAPTCHA Widget - rendered explicitly via Google's script */}
+                                        {recaptchaSiteKey && (
+                                            <div id="recaptcha-container" className="flex justify-center"></div>
+                                        )}
                                         
                                         {errors.recaptcha_token && (
                                             <InputError message={errors.recaptcha_token} />

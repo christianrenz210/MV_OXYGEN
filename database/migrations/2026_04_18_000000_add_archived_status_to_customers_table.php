@@ -10,13 +10,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement('ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_status_check');
-        DB::statement("ALTER TABLE customers ADD CONSTRAINT customers_status_check CHECK (status IN ('active', 'inactive', 'archived'))");
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::statement('ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_status_check');
+            DB::statement("ALTER TABLE customers ADD CONSTRAINT customers_status_check CHECK (status IN ('active', 'inactive', 'archived'))");
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_status_check');
-        DB::statement("ALTER TABLE customers ADD CONSTRAINT customers_status_check CHECK (status IN ('active', 'inactive'))");
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::statement('ALTER TABLE customers DROP CONSTRAINT IF EXISTS customers_status_check');
+            DB::statement("ALTER TABLE customers ADD CONSTRAINT customers_status_check CHECK (status IN ('active', 'inactive'))");
+        }
     }
 };

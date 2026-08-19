@@ -11,13 +11,12 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Drop foreign key constraint from products table
         Schema::table('products', function (Blueprint $table) {
             $table->dropForeign(['category_id']);
+            $table->dropIndex('products_category_id_index');
             $table->dropColumn('category_id');
         });
 
-        // Drop the categories table
         Schema::dropIfExists('categories');
     }
 

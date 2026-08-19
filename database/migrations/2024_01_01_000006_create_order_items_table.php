@@ -31,8 +31,10 @@ return new class extends Migration
             $table->index('variant_id');
         });
         
-        // Add check constraint for quantity > 0 using raw SQL
-        DB::statement('ALTER TABLE order_items ADD CONSTRAINT order_items_quantity_positive CHECK (quantity > 0)');
+        // Add check constraint for quantity > 0 using raw SQL (not supported on SQLite)
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::statement('ALTER TABLE order_items ADD CONSTRAINT order_items_quantity_positive CHECK (quantity > 0)');
+        }
     }
 
     /**

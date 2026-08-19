@@ -12,13 +12,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        DB::statement('ALTER TABLE rental_requests DROP CONSTRAINT IF EXISTS rental_requests_status_check');
-        DB::statement("ALTER TABLE rental_requests ADD CONSTRAINT rental_requests_status_check CHECK (status IN ('pending', 'approved', 'in_transit', 'delivered', 'rejected', 'completed', 'canceled'))");
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::statement('ALTER TABLE rental_requests DROP CONSTRAINT IF EXISTS rental_requests_status_check');
+            DB::statement("ALTER TABLE rental_requests ADD CONSTRAINT rental_requests_status_check CHECK (status IN ('pending', 'approved', 'in_transit', 'delivered', 'rejected', 'completed', 'canceled'))");
+        }
     }
 
     public function down(): void
     {
-        DB::statement('ALTER TABLE rental_requests DROP CONSTRAINT IF EXISTS rental_requests_status_check');
-        DB::statement("ALTER TABLE rental_requests ADD CONSTRAINT rental_requests_status_check CHECK (status IN ('pending', 'approved', 'rejected', 'completed', 'canceled'))");
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::statement('ALTER TABLE rental_requests DROP CONSTRAINT IF EXISTS rental_requests_status_check');
+            DB::statement("ALTER TABLE rental_requests ADD CONSTRAINT rental_requests_status_check CHECK (status IN ('pending', 'approved', 'rejected', 'completed', 'canceled'))");
+        }
     }
 };

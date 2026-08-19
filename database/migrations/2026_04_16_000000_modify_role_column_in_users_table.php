@@ -12,6 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
+            $table->dropIndex('users_role_index');
             $table->dropColumn('role');
         });
 

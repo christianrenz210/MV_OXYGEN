@@ -29,7 +29,7 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email'],
             'password' => ['required', 'string'],
-            'recaptcha_token' => ['required', 'string', function ($attribute, $value, $fail) {
+            'recaptcha_token' => [app()->environment('local', 'testing') ? 'nullable' : 'required', 'string', function ($attribute, $value, $fail) {
                 if (app()->environment('local', 'testing')) {
                     return;
                 }

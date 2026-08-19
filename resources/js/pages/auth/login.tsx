@@ -21,9 +21,10 @@ interface LoginProps {
     status?: string;
     canResetPassword: boolean;
     error?: string;
+    recaptchaSiteKey?: string;
 }
 
-export default function Login({ status, canResetPassword, error }: LoginProps) {
+export default function Login({ status, canResetPassword, error, recaptchaSiteKey }: LoginProps) {
     const { data, setData, post, processing, errors, reset } = useForm<LoginForm>({
         email: '',
         password: '',
@@ -48,6 +49,8 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
     };
 
     useEffect(() => {
+        if (!recaptchaSiteKey) return;
+
         (window as any).onRecaptchaSuccess = (token: string) => {
             setRecaptchaToken(token);
             setData('recaptcha_token', token);
@@ -58,11 +61,40 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
             setData('recaptcha_token', '');
         };
 
+        let widgetId: number | undefined;
+        const renderWidget = () => {
+            if (!recaptchaSiteKey || !(window as any).grecaptcha) return;
+            const container = document.getElementById('recaptcha-container');
+            if (container && container.children.length > 0) return;
+            (window as any).grecaptcha.ready(() => {
+                widgetId = (window as any).grecaptcha.render('recaptcha-container', {
+                    sitekey: recaptchaSiteKey,
+                    callback: 'onRecaptchaSuccess',
+                    'expired-callback': 'onRecaptchaExpired',
+                });
+            });
+        };
+
+        let script = document.querySelector<HTMLScriptElement>('script[src*="recaptcha/api.js"]');
+        if (!script) {
+            script = document.createElement('script');
+            script.src = 'https://www.google.com/recaptcha/api.js?render=explicit';
+            script.async = true;
+            script.defer = true;
+            script.onload = renderWidget;
+            document.head.appendChild(script);
+        } else {
+            renderWidget();
+        }
+
         return () => {
             delete (window as any).onRecaptchaSuccess;
             delete (window as any).onRecaptchaExpired;
+            if ((window as any).grecaptcha && widgetId !== undefined) {
+                (window as any).grecaptcha.reset(widgetId);
+            }
         };
-    }, [setData]);
+    }, [recaptchaSiteKey, setData]);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -87,9 +119,7 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
 
     return (
         <div className="min-h-screen bg-gray-50 flex items-center justify-center py-4">
-            <Head title="Log in">
-                <script src="https://www.google.com/recaptcha/api.js" async defer />
-            </Head>
+            <Head title="Log in" />
             
             <div className="w-full max-w-6xl px-4">
                 <div className="bg-white rounded-2xl shadow-xl overflow-hidden animate-fadeInUp" style={{ minHeight: '600px' }}>
@@ -252,17 +282,14 @@ export default function Login({ status, canResetPassword, error }: LoginProps) {
                                     </div>
 
                                     {/* reCAPTCHA */}
-                                    <div className="mb-4">
-                                        <div 
-                                            className="g-recaptcha flex justify-center"
-                                            data-sitekey={document.querySelector('meta[name="recaptcha-site-key"]')?.getAttribute('content') ?? ''}
-                                            data-callback="onRecaptchaSuccess"
-                                            data-expired-callback="onRecaptchaExpired"
-                                        ></div>
-                                        {errors.recaptcha_token && (
-                                            <InputError message={errors.recaptcha_token} />
-                                        )}
-                                    </div>
+                                    {recaptchaSiteKey && (
+                                        <div className="mb-4">
+                                            <div id="recaptcha-container" className="flex justify-center"></div>
+                                            {errors.recaptcha_token && (
+                                                <InputError message={errors.recaptcha_token} />
+                                            )}
+                                        </div>
+                                    )}
 
                                     {/* Login Button */}
                                     <Button
