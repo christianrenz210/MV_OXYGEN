@@ -8,9 +8,9 @@ services:
       - key: APP_ENV
         value: production
       - key: APP_URL
-        value: https://mv-oxygen-1.onrender.com
+        value: https://mv-oxygen-cyao.onrender.com
       - key: ASSET_URL
-        value: https://mv-oxygen-1.onrender.com
+        value: https://mv-oxygen-cyao.onrender.com
       - key: APP_DEBUG
         value: false
       - key: APP_KEY
