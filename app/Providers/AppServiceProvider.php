@@ -19,14 +19,15 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Force SendGrid mailer whenever SENDGRID_API_KEY is present (set in render.yaml,
-        // not in the local .env). This bypasses any config cached or baked from a local
-        // .env during the Docker build, and works even if APP_ENV was overridden to local.
-        if (env('SENDGRID_API_KEY')) {
+        // not in the local .env). Use native getenv() because Laravel's env() helper is
+        // replaced when config is cached, which would otherwise return a stale/null value.
+        $sendgridKey = getenv('SENDGRID_API_KEY');
+        if ($sendgridKey) {
             config([
                 'mail.default' => 'sendgrid',
-                'services.sendgrid.api_key' => env('SENDGRID_API_KEY'),
-                'mail.from.address' => env('MAIL_FROM_ADDRESS', 'christianrenzledesma210@gmail.com'),
-                'mail.from.name' => env('MAIL_FROM_NAME', 'MV_OXYGEN_TRADING'),
+                'services.sendgrid.api_key' => $sendgridKey,
+                'mail.from.address' => getenv('MAIL_FROM_ADDRESS') ?: 'christianrenzledesma210@gmail.com',
+                'mail.from.name' => getenv('MAIL_FROM_NAME') ?: 'MV_OXYGEN_TRADING',
             ]);
         }
     }
