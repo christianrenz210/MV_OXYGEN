@@ -127,8 +127,14 @@ Route::get('/debug-mail', function () {
     }
 
     return response()->json([
-        'app_version' => '2026-08-22-sendgrid-fix-v4',
+        'app_version' => '2026-08-22-sendgrid-fix-v5',
         'commit' => trim(@shell_exec('git rev-parse HEAD 2>/dev/null') ?: 'unknown'),
+        'env_seen' => [
+            'RENDER' => getenv('RENDER') ?: 'NOT SET',
+            'SENDGRID_API_KEY' => getenv('SENDGRID_API_KEY') ? 'SET (' . substr(getenv('SENDGRID_API_KEY'), 0, 6) . '...)' : 'NOT SET',
+            'MAIL_MAILER' => getenv('MAIL_MAILER') ?: 'NOT SET',
+            'APP_ENV' => getenv('APP_ENV') ?: 'NOT SET',
+        ],
         'config' => $mailConfig,
         'php' => $phpInfo,
         'tests' => $tests,

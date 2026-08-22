@@ -14,18 +14,17 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        if (app()->environment('production')) {
-            URL::forceScheme('https');
-        }
+        // Detect Render via its built-in RENDER env var (reliable), or the
+        // SENDGRID_API_KEY we set in render.yaml. Use native getenv() because
+        // Laravel's env() helper is replaced when config is cached.
+        $onRender = getenv('RENDER') || getenv('SENDGRID_API_KEY');
 
-        // Force SendGrid mailer whenever SENDGRID_API_KEY is present (set in render.yaml,
-        // not in the local .env). Use native getenv() because Laravel's env() helper is
-        // replaced when config is cached, which would otherwise return a stale/null value.
-        $sendgridKey = getenv('SENDGRID_API_KEY');
-        if ($sendgridKey) {
+        if ($onRender) {
+            URL::forceScheme('https');
+
             config([
                 'mail.default' => 'sendgrid',
-                'services.sendgrid.api_key' => $sendgridKey,
+                'services.sendgrid.api_key' => getenv('SENDGRID_API_KEY'),
                 'mail.from.address' => getenv('MAIL_FROM_ADDRESS') ?: 'christianrenzledesma210@gmail.com',
                 'mail.from.name' => getenv('MAIL_FROM_NAME') ?: 'MV_OXYGEN_TRADING',
             ]);
