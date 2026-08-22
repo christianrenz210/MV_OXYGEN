@@ -115,6 +115,7 @@ Route::get('/debug-mail', function () {
     }
 
     return response()->json([
+        'commit' => trim(@shell_exec('git rev-parse HEAD 2>/dev/null') ?: 'unknown'),
         'config' => $mailConfig,
         'php' => $phpInfo,
         'tests' => $tests,
