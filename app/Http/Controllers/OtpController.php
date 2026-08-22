@@ -83,7 +83,7 @@ class OtpController extends Controller
                 'message' => 'Failed to send OTP email. Please check your email configuration.',
                 'error' => $e->getMessage(),
                 'error_type' => get_class($e),
-                'test_otp' => $otp, // Include for testing if email fails
+                'test_otp' => app()->environment('local') ? $otp : null, // Only expose OTP locally
                 'debug_info' => [
                     'mail_config_loaded' => !empty(config('mail.host')),
                     'mail_host' => config('mail.host'),

@@ -65,7 +65,7 @@ class OtpController extends Controller
             
             return response()->json([
                 'message' => 'OTP generated (email delivery failed)',
-                'otp_code' => $otp, // Show OTP in development if email fails
+                'otp_code' => app()->environment('local') ? $otp : null, // Only expose OTP locally
                 'error' => app()->environment('local') ? $e->getMessage() : null
             ], 200); // Return 200 instead of 500 to allow OTP verification to proceed
         }

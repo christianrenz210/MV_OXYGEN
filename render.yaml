@@ -24,9 +24,9 @@ services:
       - key: QUEUE_CONNECTION
         value: database
       - key: MAIL_MAILER
-        value: resend
-      - key: RESEND_KEY
-        value: re_4yvCSjLG_E2nBuUfqsqCGpCsyUBPX2qzx
+        value: sendgrid
+      - key: SENDGRID_API_KEY
+        value: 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
       - key: LOG_CHANNEL
         value: stderr
       - key: PHP_CLI_SERVER_WORKERS
