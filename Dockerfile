@@ -18,7 +18,8 @@ COPY . .
 RUN rm -f /app/.env /app/.env.* || true
 
 # Install PHP dependencies
-RUN composer install --no-dev --optimize-autoloader
+# --prefer-source avoids the api.github.com dist zipball (which can 504 under rate limits)
+RUN composer install --no-dev --optimize-autoloader --prefer-source
 
 # Install and build frontend
 RUN npm ci && npm run build
