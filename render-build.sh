@@ -11,8 +11,7 @@ npm run build
 # Set up storage link
 php artisan storage:link
 
-# Cache config, routes, views
-php artisan config:cache
+# Cache routes and views (do NOT cache config: it bakes build-time env and ignores Render runtime vars)
 php artisan route:cache
 php artisan view:cache
 
