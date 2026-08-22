@@ -115,6 +115,7 @@ Route::get('/debug-mail', function () {
     }
 
     return response()->json([
+        'app_version' => '2026-08-22-sendgrid-fix-v2',
         'commit' => trim(@shell_exec('git rev-parse HEAD 2>/dev/null') ?: 'unknown'),
         'config' => $mailConfig,
         'php' => $phpInfo,

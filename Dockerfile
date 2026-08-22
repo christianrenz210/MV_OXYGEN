@@ -14,6 +14,9 @@ WORKDIR /app
 
 COPY . .
 
+# Ensure no local .env is baked into the image (Render env vars are used at runtime)
+RUN rm -f /app/.env /app/.env.* || true
+
 # Install PHP dependencies
 RUN composer install --no-dev --optimize-autoloader
 
