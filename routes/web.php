@@ -127,7 +127,8 @@ Route::get('/debug-mail', function () {
     }
 
     return response()->json([
-        'app_version' => '2026-08-22-sendgrid-fix-v5',
+        'app_version' => '2026-08-22-smtp-failover-sendgrid-v6',
+        'failover_mailers' => config('mail.mailers.failover.mailers'),
         'commit' => trim(@shell_exec('git rev-parse HEAD 2>/dev/null') ?: 'unknown'),
         'env_seen' => [
             'RENDER' => getenv('RENDER') ?: 'NOT SET',

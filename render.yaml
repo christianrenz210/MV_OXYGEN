@@ -24,7 +24,7 @@ services:
       - key: QUEUE_CONNECTION
         value: database
       - key: MAIL_MAILER
-        value: sendgrid
+        value: failover
       - key: SENDGRID_API_KEY
         value: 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
       - key: LOG_CHANNEL
