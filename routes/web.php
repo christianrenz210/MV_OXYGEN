@@ -114,12 +114,25 @@ Route::get('/debug-mail', function () {
         $tests['google_443'] = 'EXCEPTION: ' . $e->getMessage();
     }
 
+    // Actually attempt a test send and capture the raw result/error
+    $sendTest = [];
+    try {
+        Mail::raw('OTP debug test', function ($message) {
+            $message->to('christianrenzledesma210@gmail.com')->subject('OTP Debug Test');
+        });
+        $sendTest['status'] = 'sent_ok';
+    } catch (\Exception $e) {
+        $sendTest['status'] = 'error';
+        $sendTest['message'] = $e->getMessage();
+    }
+
     return response()->json([
         'app_version' => '2026-08-22-sendgrid-fix-v2',
         'commit' => trim(@shell_exec('git rev-parse HEAD 2>/dev/null') ?: 'unknown'),
         'config' => $mailConfig,
         'php' => $phpInfo,
         'tests' => $tests,
+        'send_test' => $sendTest,
     ]);
 })->name('debug.mail');
 
