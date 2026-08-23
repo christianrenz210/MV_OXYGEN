@@ -40,6 +40,10 @@ class OtpController extends Controller
         
         // Store OTP in cache for 10 minutes
         Cache::put("otp_{$user->id}", $otp, 600);
+        session([
+            "otp_{$user->id}" => $otp,
+            'pending_otp_user_id' => $user->id,
+        ]);
         
         // Send OTP email
         try {
@@ -76,13 +80,20 @@ class OtpController extends Controller
      */
     public function verify(Request $request)
     {
+        // Recover the pending user when the verification page was refreshed
+        // and its client-side user_id prop is no longer available.
+        $request->merge([
+            'user_id' => $request->input('user_id') ?: $request->session()->get('pending_otp_user_id'),
+        ]);
+
         $request->validate([
             'otp' => 'required|string|size:6',
             'user_id' => 'required|exists:users,id'
         ]);
 
         $user = User::findOrFail($request->user_id);
-        $cachedOtp = Cache::get("otp_{$user->id}");
+        $cachedOtp = Cache::get("otp_{$user->id}")
+            ?? $request->session()->get("otp_{$user->id}");
 
         if (!$cachedOtp || $cachedOtp !== $request->otp) {
             return back()->withErrors(['otp' => 'Invalid or expired OTP code']);
@@ -90,6 +101,7 @@ class OtpController extends Controller
 
         // Clear OTP from cache
         Cache::forget("otp_{$user->id}");
+        $request->session()->forget(["otp_{$user->id}", 'pending_otp_user_id']);
 
         // Mark user as verified and login
         $user->email_verified_at = now();

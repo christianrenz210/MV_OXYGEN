@@ -45,7 +45,11 @@ Route::middleware('guest')->group(function () {
 
     // OTP Routes
     Route::get('email-verification-otp', function() {
-        return Inertia::render('auth/email-verification-otp');
+        return Inertia::render('auth/email-verification-otp', [
+            'user_id' => session('pending_otp_user_id'),
+            'status' => session('status'),
+            'otp_error' => session('otp_error'),
+        ]);
     })->name('email.verification.otp');
     
     Route::post('otp/verify', [OtpController::class, 'verify'])->name('otp.verify');

@@ -23,7 +23,9 @@ class AuthenticatedSessionController extends Controller
             'canResetPassword' => Route::has('password.request'),
             'status' => $request->session()->get('status'),
             'error' => $request->session()->get('error'),
-            'recaptchaSiteKey' => config('services.recaptcha.site_key'),
+            'recaptchaSiteKey' => app()->environment('production')
+                ? config('services.recaptcha.site_key')
+                : null,
         ]);
     }
 
