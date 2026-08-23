@@ -82,10 +82,9 @@ class AdminController extends Controller
             $file = $request->file('profile_image');
             $filename = time() . '_' . $file->getClientOriginalName();
             $path = $file->storeAs('profile-images', $filename, 'public');
-            $fullPath = '/storage/' . $path;
-            $user->update(['profile_image' => $fullPath]);
+            $user->update(['profile_image' => $path]);
 
-            \Log::info('Profile image uploaded successfully: ' . $fullPath);
+            \Log::info('Profile image uploaded successfully: ' . $path);
         }
 
         return redirect()->back()->with('success', 'Profile image updated successfully!');
