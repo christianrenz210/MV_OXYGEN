@@ -27,9 +27,12 @@ class AppServiceProvider extends ServiceProvider
                 'mail.default' => 'sendgrid',
                 'mail.mailers.sendgrid' => [
                     'transport' => 'sendgrid',
-                    'api_key' => $sendgridApiKey,
+                    // Keep the driver construction safe when the Render
+                    // secret is missing; the API will return a clear auth
+                    // error instead of PHP throwing a TypeError.
+                    'api_key' => $sendgridApiKey ?: '',
                 ],
-                'services.sendgrid.api_key' => $sendgridApiKey,
+                'services.sendgrid.api_key' => $sendgridApiKey ?: '',
                 'mail.from.address' => getenv('MAIL_FROM_ADDRESS') ?: 'christianrenzledesma210@gmail.com',
                 'mail.from.name' => getenv('MAIL_FROM_NAME') ?: 'MV_OXYGEN_TRADING',
             ]);
