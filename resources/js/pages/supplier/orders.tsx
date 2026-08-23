@@ -232,7 +232,7 @@ export default function SupplierOrders({ orders, supplier }: Props) {
                 </div>
 
                 {/* Header */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">Orders Management</h1>
                         <p className="mt-2 text-gray-600">Manage and track all your orders</p>
@@ -240,7 +240,7 @@ export default function SupplierOrders({ orders, supplier }: Props) {
                 </div>
 
                 {/* Stats Cards */}
-                <div className="grid gap-4 md:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="bg-white rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
@@ -301,7 +301,7 @@ export default function SupplierOrders({ orders, supplier }: Props) {
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
-                            <table className="w-full">
+                            <table className="min-w-max w-full">
                                 <thead>
                                     <tr className="border-b bg-gray-50">
                                         <th className="text-left py-3 px-4 font-semibold text-gray-700">Order ID</th>

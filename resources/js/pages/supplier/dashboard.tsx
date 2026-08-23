@@ -114,7 +114,7 @@ export default function SupplierDashboard({ orders, supplier }: Props) {
                 </div>
 
                 {/* Header */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">Supplier Dashboard</h1>
                         <p className="mt-2 text-gray-600">Welcome, {supplier.name}</p>
@@ -122,7 +122,7 @@ export default function SupplierDashboard({ orders, supplier }: Props) {
                 </div>
 
                 {/* Stats Cards */}
-                <div className="grid gap-4 md:grid-cols-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="bg-white rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>

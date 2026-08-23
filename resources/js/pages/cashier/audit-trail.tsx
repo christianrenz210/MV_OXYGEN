@@ -83,16 +83,16 @@ export default function AuditTrail({ sales, auth }: AuditTrailProps) {
         <CashierLayout>
             <Head title="Audit Trail" />
             
-            <div className="flex-1 space-y-6 p-8">
+            <div className="flex-1 space-y-6 p-4 sm:p-8">
                 {/* Header */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <h2 className="text-3xl font-bold tracking-tight">Audit Trail</h2>
                         <p className="text-muted-foreground">
                             Complete payment verification records and security audit trail
                         </p>
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Button 
                             variant="outline" 
                             onClick={() => window.location.href = '/cashier/dashboard'}
@@ -107,7 +107,7 @@ export default function AuditTrail({ sales, auth }: AuditTrailProps) {
                 {/* Security Info */}
                 <Card className="border-blue-200 bg-blue-50">
                     <CardContent className="p-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-start gap-3">
                             <Shield className="h-8 w-8 text-blue-600" />
                             <div>
                                 <h3 className="font-semibold text-blue-800">🔒 Security Verification System</h3>
@@ -128,7 +128,7 @@ export default function AuditTrail({ sales, auth }: AuditTrailProps) {
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div className="flex gap-4">
+                        <div className="flex flex-col sm:flex-row gap-4">
                             <div className="flex-1">
                                 <label className="text-sm font-medium">Search</label>
                                 <div className="relative">
@@ -141,12 +141,12 @@ export default function AuditTrail({ sales, auth }: AuditTrailProps) {
                                     />
                                 </div>
                             </div>
-                            <div>
+                            <div className="w-full sm:w-auto">
                                 <label className="text-sm font-medium">Payment Method</label>
                                 <select
                                     value={filterMethod}
                                     onChange={(e) => setFilterMethod(e.target.value)}
-                                    className="mt-1 rounded-md border border-gray-300 px-3 py-2 text-sm"
+                                     className="mt-1 w-full sm:w-auto rounded-md border border-gray-300 px-3 py-2 text-sm"
                                 >
                                     <option value="all">All Methods</option>
                                     <option value="gcash">GCash Only</option>
@@ -159,7 +159,7 @@ export default function AuditTrail({ sales, auth }: AuditTrailProps) {
                 </Card>
 
                 {/* Statistics */}
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">Total GCash Payments</CardTitle>
@@ -225,7 +225,7 @@ export default function AuditTrail({ sales, auth }: AuditTrailProps) {
                             ) : (
                                 gcashSales.map((sale) => (
                                     <div key={sale.id} className="border rounded-lg p-4 space-y-3">
-                                        <div className="flex items-center justify-between">
+                                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                                             <div>
                                                 <p className="font-semibold text-lg">{sale.customer_name}</p>
                                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -241,7 +241,7 @@ export default function AuditTrail({ sales, auth }: AuditTrailProps) {
                                             </div>
                                         </div>
                                         
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <div className="bg-gray-50 rounded p-3 space-y-2">
                                                 <h4 className="font-medium text-sm flex items-center gap-2">
                                                     <span className="font-bold text-muted-foreground">₱</span>

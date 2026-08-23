@@ -1,5 +1,5 @@
 import { UserSidebar } from '@/components/user-sidebar';
-import { SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { Notifications } from '@/components/notifications';
 import { Search } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -21,17 +21,18 @@ export default function UserLayout({ children }: UserLayoutProps) {
 
     return (
         <SidebarProvider>
-            <div className="flex h-screen overflow-hidden">
+            <div className="flex h-screen min-w-0 overflow-hidden">
                 <UserSidebar />
-                <div className="flex-1 flex flex-col">
+                <div className="flex min-w-0 flex-1 flex-col">
                     {/* User Header */}
-                    <header className="border-sidebar-border/50 flex h-16 shrink-0 items-center gap-2 border-b px-6 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4">
-                        <div className="flex items-center gap-2">
+                    <header className="border-sidebar-border/50 flex h-14 shrink-0 items-center gap-2 border-b px-3 transition-[width,height] ease-linear sm:h-16 sm:px-6 md:px-4">
+                        <div className="flex min-w-0 items-center gap-2">
+                            <SidebarTrigger className="-ml-1" />
                             <AppLogo />
                         </div>
                         
                         {/* Search Bar - Center */}
-                        <div className="flex-1 flex justify-center">
+                        <div className="hidden min-w-0 flex-1 justify-center sm:flex">
                             <div className="relative max-w-md w-full">
                                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
                                 <input
@@ -43,7 +44,7 @@ export default function UserLayout({ children }: UserLayoutProps) {
                         </div>
                         
                         {/* Notifications & User Menu - Right */}
-                        <div className="flex items-center gap-2">
+                        <div className="ml-auto flex items-center gap-2">
                             <Notifications />
                             <DropdownMenu>
                                 <DropdownMenuTrigger asChild>

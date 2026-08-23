@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import { SupplierSidebar } from '@/components/supplier-sidebar';
 
 interface SupplierLayoutProps {
@@ -11,7 +11,11 @@ export default function SupplierLayout({ children }: SupplierLayoutProps) {
         <SidebarProvider>
             <SupplierSidebar />
             <SidebarInset>
-                <main className="flex-1 p-6">
+                <header className="flex h-14 min-w-0 shrink-0 items-center gap-3 border-b px-3 sm:h-16 sm:px-6">
+                    <SidebarTrigger className="-ml-1" />
+                    <span className="truncate text-sm font-semibold sm:text-base">Supplier Portal</span>
+                </header>
+                <main className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-6">
                     {children}
                 </main>
             </SidebarInset>

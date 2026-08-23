@@ -270,22 +270,22 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
     return (
         <AppLayout>
             <Head title="Inventory - Admin" />
-            <div className="min-h-screen bg-gray-50 p-6" style={{ marginLeft: '2rem' }}>
+            <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
 
                 {/* Header */}
-                <div className="mb-8 flex justify-between items-center animate-fadeInUp">
+                <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fadeInUp">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-800 mb-2">Inventory</h1>
                         <p className="text-gray-600">Manage oxygen tank inventory and stock levels</p>
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
                         <button
                             onClick={() => setShowAddModal(true)}
-                            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
+                            className="w-full sm:w-auto justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
                         >
                             <Plus className="w-4 h-4 mr-2" />
                             Add Products
@@ -294,7 +294,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 </div>
 
                 {/* Stats Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                     <div
                         onClick={() => setActiveInventoryFilter('all')}
                         role="button"
@@ -413,7 +413,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                     <h2 className="text-xl font-bold text-gray-800 mb-4">All Tanks</h2>
 
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
+                        <table className="min-w-max w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200">
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Image</th>
@@ -536,11 +536,11 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
 
                 {/* Maintenance Section */}
                 <div className="bg-white rounded-xl shadow-lg p-6 mt-8 animate-fadeInUp" style={{ animationDelay: '0.6s' }}>
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
                         <h2 className="text-xl font-bold text-gray-800">Maintenance</h2>
                         <button
                             onClick={() => setShowMaintenanceModal(true)}
-                            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
+                            className="w-full sm:w-auto justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
                         >
                             <Plus className="w-4 h-4 mr-2" />
                             Add Maintenance
@@ -548,7 +548,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                     </div>
 
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
+                        <table className="min-w-max w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200">
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Image</th>
@@ -595,35 +595,37 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                                 )}
                                             </td>
                                             <td className="py-3 px-4">
-                                                {record.status === 'pending' && (
+                                                <div className="flex flex-wrap gap-3">
+                                                    {record.status === 'pending' && (
+                                                        <button
+                                                            onClick={() => {
+                                                                router.post(`/inventory/maintenance/${record.id}/start`);
+                                                            }}
+                                                            className="text-blue-600 hover:text-blue-800 font-medium"
+                                                        >
+                                                            In Maintenance
+                                                        </button>
+                                                    )}
+                                                    {record.status !== 'done' && (
+                                                        <button
+                                                            onClick={() => {
+                                                                router.post(`/inventory/maintenance/${record.id}/complete`);
+                                                            }}
+                                                            className="text-green-600 hover:text-green-800 font-medium"
+                                                        >
+                                                            Done
+                                                        </button>
+                                                    )}
                                                     <button
                                                         onClick={() => {
-                                                            router.post(`/inventory/maintenance/${record.id}/start`);
+                                                            setSelectedMaintenance(record);
+                                                            setShowViewModal(true);
                                                         }}
-                                                        className="text-blue-600 hover:text-blue-800 font-medium mr-3"
+                                                        className="text-blue-600 hover:text-blue-800 font-medium"
                                                     >
-                                                        In Maintenance
+                                                        View
                                                     </button>
-                                                )}
-                                                {record.status !== 'done' && (
-                                                    <button
-                                                        onClick={() => {
-                                                            router.post(`/inventory/maintenance/${record.id}/complete`);
-                                                        }}
-                                                        className="text-green-600 hover:text-green-800 font-medium mr-3"
-                                                    >
-                                                        Done
-                                                    </button>
-                                                )}
-                                                <button
-                                                    onClick={() => {
-                                                        setSelectedMaintenance(record);
-                                                        setShowViewModal(true);
-                                                    }}
-                                                    className="text-blue-600 hover:text-blue-800 font-medium"
-                                                >
-                                                    View
-                                                </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     );
@@ -644,7 +646,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {showMaintenanceModal && (
                     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                         <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-                            <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-start justify-between gap-3 mb-4">
                                 <h3 className="text-xl font-bold text-gray-800">Add Maintenance</h3>
                                 <button
                                     onClick={() => setShowMaintenanceModal(false)}
@@ -708,7 +710,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                     </select>
                                 </div>
 
-                                <div className="flex gap-3 mt-6">
+                                <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                     <button
                                         onClick={() => setShowMaintenanceModal(false)}
                                         className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
@@ -749,7 +751,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {showViewModal && selectedMaintenance && (
                     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                         <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-                            <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-start justify-between gap-3 mb-4">
                                 <h3 className="text-xl font-bold text-gray-800">Maintenance Details</h3>
                                 <button
                                     onClick={() => {
@@ -778,7 +780,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                     <p className="text-lg font-semibold text-gray-800">{selectedMaintenance.condition}</p>
                                 </div>
 
-                                <div className="flex gap-3 mt-6">
+                                <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                     <button
                                         onClick={() => {
                                             setShowViewModal(false);
@@ -798,7 +800,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {showAddModal && (
                     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                         <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-                            <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-start justify-between gap-3 mb-4">
                                 <h3 className="text-xl font-bold text-gray-800">Add Products</h3>
                                 <button
                                     onClick={() => setShowAddModal(false)}
@@ -819,7 +821,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
 
                                         return (
                                         <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                                            <div className="flex items-center justify-between mb-3">
+                                            <div className="flex items-start justify-between gap-3 mb-3">
                                                 <span className="text-sm font-medium text-gray-700">Tank #{index + 1}</span>
                                                 {formData.tanks.length > 1 && (
                                                     <button
@@ -934,7 +936,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                     Add Another Tank
                                 </button>
 
-                                <div className="flex gap-3 mt-6">
+                                <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                     <button
                                         onClick={() => setShowAddModal(false)}
                                         className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
@@ -1015,7 +1017,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {showEditModal && selectedProduct && (
                     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                         <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-                            <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-start justify-between gap-3 mb-4">
                                 <h3 className="text-xl font-bold text-gray-800">Edit Tank</h3>
                                 <button
                                     onClick={() => {
@@ -1045,7 +1047,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                 </div>
 
                                 <div>
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
                                             {`Quantity${isQuantityEditEnabled ? ' *' : ''}`}
                                         </label>
@@ -1155,7 +1157,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                     )}
                                 </div>
 
-                                <div className="flex gap-3 mt-6">
+                                <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                     <button
                                         onClick={() => {
                                             closeEditModal();
@@ -1228,7 +1230,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {showLowStockModal && hasLowStock && (
                     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                         <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
-                            <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-start justify-between gap-3 mb-4">
                                 <div className="flex items-center gap-3">
                                     <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
                                         <AlertTriangle className="w-6 h-6 text-red-600" />
@@ -1249,7 +1251,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
 
                             <div className="space-y-2 max-h-48 overflow-y-auto mb-4">
                                 {lowStockItems.map((item) => (
-                                    <div key={item.id} className="flex items-center justify-between bg-red-50 rounded-lg p-3">
+                                    <div key={item.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-red-50 rounded-lg p-3">
                                         <div>
                                             <p className="font-semibold text-gray-800">{item.tank_type}</p>
                                             <p className="text-sm text-red-600">Only {item.quantity} remaining</p>
@@ -1271,7 +1273,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                 </p>
                             </div>
 
-                            <div className="flex gap-3">
+                            <div className="flex flex-col-reverse sm:flex-row gap-3">
                                 <button
                                     onClick={() => setShowLowStockModal(false)}
                                     className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"

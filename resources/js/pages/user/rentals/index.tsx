@@ -71,7 +71,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
     return (
         <AppLayout>
             <Head title="My Rentals" />
-            <div className="min-h-screen bg-gray-50 p-6 w-full">
+            <div className="min-h-screen bg-gray-50 p-4 sm:p-6 w-full">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbsWithIndex} />
@@ -79,7 +79,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
 
                 {/* Header */}
                 <div className="mb-8">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div>
                             <h1 className="text-3xl font-bold text-gray-800 mb-2">My Rentals</h1>
                             <p className="text-gray-600">View and manage your rental requests</p>
@@ -95,7 +95,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                 </div>
 
                 {/* Stats Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
                     <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-yellow-500">
                         <div className="flex items-center justify-between">
                             <div>
@@ -172,7 +172,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                     <h2 className="text-xl font-bold text-gray-800 mb-4">All Rental Requests</h2>
                     
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
+                        <table className="min-w-max w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200">
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Tank Type</th>
@@ -216,7 +216,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                                 {new Date(request.created_at).toLocaleDateString()}
                                             </td>
                                             <td className="py-3 px-4">
-                                                <div className="flex space-x-2">
+                                                <div className="flex flex-wrap gap-3">
                                                     <a
                                                         href={`/user/rentals/${request.id}`}
                                                         className="text-blue-600 hover:text-blue-800 flex items-center"

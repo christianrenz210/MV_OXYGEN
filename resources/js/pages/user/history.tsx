@@ -130,19 +130,20 @@ export default function UserHistory() {
         <AppLayout>
             <Head title="Rental History" />
 
-            <div className="w-full p-6 space-y-6">
+            <div className="w-full space-y-6 p-4 sm:p-6">
                 {/* Breadcrumbs at the bottom */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
                 {/* Header */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-800">Rental History</h1>
                         <p className="text-gray-600">View your complete rental request history</p>
                     </div>
                     {rentalRequests.length > 0 && (
                         <Button
+                            className="w-full sm:w-auto"
                             variant="destructive"
                             onClick={() => setShowClearConfirm(true)}
                         >

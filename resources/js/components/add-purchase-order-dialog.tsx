@@ -206,7 +206,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
     return (
         <>
             <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[600px]">
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
                 <DialogHeader>
                     <DialogTitle>Create New Purchase Order</DialogTitle>
                     <DialogDescription>
@@ -214,7 +214,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="supplier">Supplier</Label>
                             <Select value={formData.supplier_id} onValueChange={(value) => {
@@ -245,7 +245,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                         </div>
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="order_date">Order Date</Label>
                             <div className="relative">
@@ -295,8 +295,8 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                         <Label className="font-semibold">Order Items</Label>
                         
                         {/* Product Selection */}
-                        <div className="grid grid-cols-12 gap-2 items-end">
-                            <div className="col-span-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                            <div className="sm:col-span-6">
                                 <Label htmlFor="product" className="text-sm">Product</Label>
                                 <Select
                                     value={selectedProduct}
@@ -333,7 +333,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="col-span-3">
+                            <div className="sm:col-span-3">
                                 <Label htmlFor="item_quantity" className="text-sm">Quantity</Label>
                                 <Input
                                     id="item_quantity"
@@ -343,7 +343,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                                     onChange={(e) => setQuantity(e.target.value)}
                                 />
                             </div>
-                            <div className="col-span-3">
+                            <div className="sm:col-span-3">
                                 <Button 
                                     type="button" 
                                     onClick={handleAddItem}
@@ -360,14 +360,14 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                         {orderItems.length > 0 && (
                             <div className="space-y-2 mt-3">
                                 {orderItems.map((item, index) => (
-                                    <div key={index} className="flex items-center justify-between bg-gray-50 p-2 rounded">
+                                    <div key={index} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gray-50 p-2 rounded">
                                         <div className="flex-1">
                                             <span className="font-medium">{item.product_name}</span>
                                             <span className="text-sm text-gray-600 ml-2">
                                                 {item.quantity} {item.unit} × ₱{Number(item.price).toFixed(2)}
                                             </span>
                                         </div>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                                             <span className="font-medium">₱{(Number(item.price) * item.quantity).toFixed(2)}</span>
                                             <Button
                                                 type="button"
@@ -381,7 +381,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                                         </div>
                                     </div>
                                 ))}
-                                <div className="flex justify-between items-center pt-2 border-t">
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t">
                                     <span className="font-semibold">Total Amount:</span>
                                     <span className="font-bold text-lg">₱{calculateTotal().toFixed(2)}</span>
                                 </div>
@@ -400,7 +400,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                         />
                     </div>
                     
-                    <DialogFooter>
+                    <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                             Cancel
                         </Button>

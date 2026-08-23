@@ -122,10 +122,10 @@ export default function SalesHistory({ sales, auth }: SalesHistoryProps) {
         <CashierLayout>
             <Head title="Sales History" />
             
-            <div className="flex-1 space-y-4 p-8">
+            <div className="flex-1 space-y-4 p-4 sm:p-8">
                 {/* Header */}
-                <div className="flex items-center justify-between space-y-2">
-                    <div className="flex items-center gap-4">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                         <Button 
                             variant="outline" 
                             onClick={() => window.location.href = '/cashier/dashboard'}
@@ -143,7 +143,7 @@ export default function SalesHistory({ sales, auth }: SalesHistoryProps) {
                     </div>
                     <Button 
                         onClick={() => window.location.href = '/cashier'}
-                        className="flex items-center gap-2"
+                        className="w-full sm:w-auto flex items-center justify-center gap-2"
                     >
                         <Receipt className="h-4 w-4" />
                         New Sale
@@ -210,7 +210,7 @@ export default function SalesHistory({ sales, auth }: SalesHistoryProps) {
                                     <div key={sale.id} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
                                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                                             <div className="flex-1">
-                                                <div className="flex items-center gap-3 mb-2">
+                                <div className="flex flex-wrap items-center gap-3 mb-2">
                                                     <h3 className="font-semibold">{sale.customer_name}</h3>
                                                     <Badge variant="outline">#{sale.id}</Badge>
                                                     {getPaymentMethodBadge(sale.payment_method)}
@@ -249,11 +249,11 @@ export default function SalesHistory({ sales, auth }: SalesHistoryProps) {
                 {sales.last_page > 1 && (
                     <Card>
                         <CardContent className="pt-6">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                                 <div className="text-sm text-muted-foreground">
                                     Showing {((sales.current_page - 1) * sales.per_page) + 1} to {Math.min(sales.current_page * sales.per_page, sales.total)} of {sales.total} results
                                 </div>
-                                <div className="flex items-center gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                     <Button
                                         variant="outline"
                                         size="sm"

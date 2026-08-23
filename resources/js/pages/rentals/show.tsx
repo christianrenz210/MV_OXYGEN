@@ -354,7 +354,7 @@ export default function RentalShow({ rentalRequest }: Props) {
     return (
         <AppLayout>
             <Head title="Rental Request Details - Admin" />
-            <div className="min-h-screen bg-gray-50 p-6" style={{ marginLeft: '2rem' }}>
+            <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -362,7 +362,7 @@ export default function RentalShow({ rentalRequest }: Props) {
 
                 {/* Header */}
                 <div className="mb-8">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div>
                             <h1 className="text-3xl font-bold text-gray-800 mb-2">Rental Request Details</h1>
                             <p className="text-gray-600">View and manage rental request information</p>
@@ -386,7 +386,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 <Users className="w-5 h-5 mr-2 text-blue-600" />
                                 Customer Information
                             </h2>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label className="text-sm font-medium text-gray-500">Name</label>
                                     <p className="text-gray-800">{rentalRequest.customer.name}</p>
@@ -418,7 +418,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 <Package className="w-5 h-5 mr-2 text-blue-600" />
                                 Rental Details
                             </h2>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label className="text-sm font-medium text-gray-500">Tank Type</label>
                                     <p className="text-gray-800">{rentalRequest.tank_type}</p>
@@ -463,7 +463,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                     <CheckCircle className="w-5 h-5 mr-2 text-green-600" />
                                     Active Rental Information
                                 </h2>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="text-sm font-medium text-gray-500">Rental Status</label>
                                         <p className="text-gray-800">{rentalRequest.rental.status}</p>
@@ -502,16 +502,16 @@ export default function RentalShow({ rentalRequest }: Props) {
                         {/* Deposit Information */}
                         {rentalRequest.rental && (
                             <div className="bg-white rounded-xl shadow-lg p-6">
-                                <div className="flex items-center justify-between mb-4">
+                                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
                                     <h2 className="text-xl font-bold text-gray-800 flex items-center">
                                         <span className="w-5 h-5 mr-2 text-blue-600">₱</span>
                                         Deposit Information
                                     </h2>
-                                    <div className="flex gap-2">
+                                    <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                                         {rentalRequest.status === 'approved' && (
                                             <button
                                                 onClick={handleOpenDepositModal}
-                                                className="px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                                className="w-full sm:w-auto px-3 py-1 text-sm bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                                             >
                                                 Update Deposit
                                             </button>
@@ -519,14 +519,15 @@ export default function RentalShow({ rentalRequest }: Props) {
                                         {remainingBalance !== null && remainingBalance > 0 && (
                                             <button
                                                 onClick={handleOpenPaymentModal}
-                                                className="px-3 py-1 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                                                className="w-full sm:w-auto px-3 py-1 text-sm bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
                                             >
                                                 Pay Remaining Balance
                                             </button>
                                         )}
                                     </div>
                                 </div>
-                                <table className="w-full text-sm">
+                                <div className="overflow-x-auto">
+                                    <table className="min-w-max w-full text-sm">
                                     <tbody>
                                         <tr className="border-b border-gray-100">
                                             <td className="py-3 px-4 font-medium text-gray-500 w-1/3">Deposit Status</td>
@@ -592,7 +593,8 @@ export default function RentalShow({ rentalRequest }: Props) {
                                             </td>
                                         </tr>
                                     </tbody>
-                                </table>
+                                    </table>
+                                </div>
 
                                 {totalRentalCost !== null && (
                                     <div
@@ -719,7 +721,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                     }
                 }}>
                     <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-between mb-4">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
                             <h3 className="text-xl font-bold text-gray-800 flex items-center">
                                 <span className="w-5 h-5 mr-2 text-blue-600">₱</span>
                                 Deposit Information
@@ -852,7 +854,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 />
                             </div>
 
-                            <div className="flex gap-3 mt-6">
+                            <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                 <button
                                     onClick={handleCloseDepositModal}
                                     className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
@@ -876,7 +878,7 @@ export default function RentalShow({ rentalRequest }: Props) {
             {showPaymentModal && (
                 <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-center justify-between mb-4">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
                             <h3 className="text-xl font-bold text-gray-800 flex items-center">
                                 <span className="w-5 h-5 mr-2 text-green-600">₱</span>
                                 Pay Remaining Balance
@@ -978,7 +980,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 />
                             </div>
 
-                            <div className="flex gap-3 mt-6">
+                            <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                 <button
                                     onClick={handleClosePaymentModal}
                                     className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"

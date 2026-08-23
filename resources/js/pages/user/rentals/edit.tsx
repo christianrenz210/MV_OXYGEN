@@ -240,7 +240,7 @@ export default function RentalRequestEdit() {
     return (
         <AppLayout>
             <Head title={`Edit Rental Request #${rentalRequest.id}`} />
-            <div className="min-h-screen bg-gray-50 p-6 w-full">
+            <div className="min-h-screen bg-gray-50 p-4 sm:p-6 w-full">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -248,7 +248,7 @@ export default function RentalRequestEdit() {
 
                 {/* Header */}
                 <div className="mb-8">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div>
                             <h1 className="text-3xl font-bold text-gray-800 mb-2">Edit Rental Request</h1>
                             <p className="text-gray-600">Update your rental request details</p>
@@ -312,7 +312,7 @@ export default function RentalRequestEdit() {
 
                         {/* Tank Type */}
                         <div>
-                            <div className="flex items-center justify-between mb-3">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
                                 <label className="block text-sm font-medium text-gray-700">
                                     Tank Type *
                                 </label>
@@ -332,7 +332,7 @@ export default function RentalRequestEdit() {
                             <div className="space-y-6">
                                 {formData.tank_types.map((selectedTank, index) => (
                                     <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
-                                        <div className="flex items-center justify-between mb-3">
+                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
                                             <span className="text-sm font-medium text-gray-700">Tank #{index + 1}</span>
                                             {formData.tank_types.length > 1 && (
                                                 <button
@@ -405,17 +405,17 @@ export default function RentalRequestEdit() {
                         {totalPrice > 0 && (
                             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                                 <div className="space-y-2">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                                         <span className="text-lg font-medium text-gray-700">Subtotal:</span>
                                         <span className="text-xl font-semibold text-gray-800">₱{totalPrice.toFixed(2)}</span>
                                     </div>
                                     {formData.pickup_type === 'delivery' && (
-                                        <div className="flex items-center justify-between">
+                                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                                             <span className="text-lg font-medium text-gray-700">Delivery Fee (10%):</span>
                                             <span className="text-xl font-semibold text-gray-800">₱{deliveryFee.toFixed(2)}</span>
                                         </div>
                                     )}
-                                    <div className="flex items-center justify-between pt-2 border-t border-blue-300">
+                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t border-blue-300">
                                         <span className="text-xl font-bold text-gray-800">Total:</span>
                                         <span className="text-2xl font-bold text-blue-600">₱{totalWithDelivery.toFixed(2)}</span>
                                     </div>
@@ -661,16 +661,16 @@ export default function RentalRequestEdit() {
                         )}
 
                         {/* Submit Button */}
-                        <div className="flex justify-end space-x-4">
+                        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                             <a
                                 href={`/user/rentals/${rentalRequest.id}`}
-                                className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                                className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                             >
                                 Cancel
                             </a>
                             <button
                                 type="submit"
-                                className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
+                                className="w-full sm:w-auto justify-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
                             >
                                 <Package className="w-4 h-4 mr-2" />
                                 Update Request

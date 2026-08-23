@@ -211,10 +211,10 @@ export default function RentalShow() {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={`Rental Request #${rentalRequest.id}`} />
 
-            <div className="w-full p-6 space-y-6">
+            <div className="w-full p-4 sm:p-6 space-y-6">
                 {/* Header */}
-                <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                         <Button
                             variant="outline"
                             size="sm"
@@ -252,7 +252,7 @@ export default function RentalShow() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="text-sm font-medium text-gray-500">Request Type</label>
                                         <p className="text-lg font-semibold capitalize">{rentalRequest.request_type}</p>
@@ -262,7 +262,7 @@ export default function RentalShow() {
                                         <p className="text-lg font-semibold">{rentalRequest.tank_type}</p>
                                     </div>
                                 </div>
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="text-sm font-medium text-gray-500">Quantity</label>
                                         <p className="text-lg font-semibold">{rentalRequest.quantity}</p>
@@ -294,7 +294,7 @@ export default function RentalShow() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="text-sm font-medium text-gray-500">Start Date</label>
                                         <p className="text-lg font-semibold">{formatDate(rentalRequest.start_date)}</p>
@@ -364,7 +364,7 @@ export default function RentalShow() {
                         {billingInfo && (
                             <Card>
                                 <CardHeader>
-                                    <CardTitle className="flex items-center justify-between gap-2">
+                                    <CardTitle className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                                         <div className="flex items-center gap-2">
                                             <span className="text-green-600 font-bold">₱</span>
                                             Payment Billing
@@ -372,7 +372,7 @@ export default function RentalShow() {
                                         {parseFloat(billingInfo.remaining_balance) > 0 && (
                                             <Button
                                                 onClick={handleOpenPaymentModal}
-                                                className="bg-green-600 hover:bg-green-700"
+                                                className="w-full sm:w-auto bg-green-600 hover:bg-green-700"
                                             >
                                                 Pay Remaining Balance
                                             </Button>
@@ -385,7 +385,7 @@ export default function RentalShow() {
                                             ? 'bg-amber-50 border border-amber-200'
                                             : 'bg-emerald-50 border border-emerald-200'
                                     }`}>
-                                        <div className="flex items-center justify-between">
+                                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                                             <span className={`font-medium ${
                                                 parseFloat(billingInfo.remaining_balance) > 0
                                                     ? 'text-amber-800'
@@ -405,7 +405,7 @@ export default function RentalShow() {
                                             </span>
                                         </div>
                                     </div>
-                                    <div className="grid grid-cols-3 gap-4 text-sm mb-4">
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm mb-4">
                                         <div>
                                             <p className="text-gray-500">Total Cost</p>
                                             <p className="font-semibold">{formatCurrency(billingInfo.total_amount)}</p>
@@ -433,7 +433,7 @@ export default function RentalShow() {
                                             <div className="space-y-2">
                                                 {billingInfo.payment_history.map((payment: any, index: number) => (
                                                     <div key={index} className="bg-gray-50 rounded-lg p-3 text-sm">
-                                                        <div className="flex justify-between items-start mb-2">
+                                                        <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-2 mb-2">
                                                             <div>
                                                                 <p className="font-medium text-gray-800">₱{parseFloat(payment.amount).toFixed(2)}</p>
                                                                 <p className="text-gray-500 text-xs capitalize">{payment.payment_method}</p>
@@ -566,7 +566,7 @@ export default function RentalShow() {
             {showPaymentModal && (
                 <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={handleClosePaymentModal}>
                     <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-between mb-4">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
                             <h3 className="text-xl font-bold text-gray-800 flex items-center">
                                 <span className="text-green-600 font-bold mr-2">₱</span>
                                 Pay Remaining Balance
@@ -586,7 +586,7 @@ export default function RentalShow() {
                                 <div className="space-y-2">
                                     {billingInfo.payment_history.map((payment: any, index: number) => (
                                         <div key={index} className="bg-white p-3 rounded border text-sm">
-                                            <div className="flex justify-between items-start mb-2">
+                                                <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-2 mb-2">
                                                 <div>
                                                     <p className="font-medium text-gray-800">₱{parseFloat(payment.amount).toFixed(2)}</p>
                                                     <p className="text-gray-500 text-xs capitalize">{payment.payment_method}</p>
@@ -609,7 +609,7 @@ export default function RentalShow() {
 
                         {billingInfo && (
                             <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                                <div className="flex justify-between items-center">
+                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                                     <span className="text-sm text-amber-800">Remaining Balance:</span>
                                     <span className="font-bold text-amber-900">{formatCurrency(billingInfo.remaining_balance)}</span>
                                 </div>
@@ -678,7 +678,7 @@ export default function RentalShow() {
                                 </div>
                             )}
 
-                            <div className="flex gap-3">
+                            <div className="flex flex-col-reverse sm:flex-row gap-3">
                                 <Button
                                     onClick={handleClosePaymentModal}
                                     variant="outline"
@@ -713,7 +713,7 @@ export default function RentalShow() {
                         {/* Transaction Status */}
                         <div className="bg-gray-50 rounded-lg p-4 mb-4">
                             <h4 className="font-semibold text-gray-800 mb-3">Transaction Status</h4>
-                            <div className="space-y-2 text-sm">
+                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
                                     <span className="text-gray-600">Transaction ID:</span>
                                     <span className="font-mono font-semibold text-gray-800">{receiptData.transactionId}</span>
@@ -757,7 +757,7 @@ export default function RentalShow() {
                         {/* Payment Details */}
                         <div className="bg-gray-50 rounded-lg p-4 mb-6">
                             <h4 className="font-semibold text-gray-800 mb-3">Payment Details</h4>
-                            <div className="space-y-2 text-sm">
+                             <div className="space-y-2 text-sm">
                                 <div className="flex justify-between">
                                     <span className="text-gray-600">Total:</span>
                                     <span className="font-bold text-gray-800">{formatCurrency(receiptData.amount)}</span>
@@ -775,7 +775,7 @@ export default function RentalShow() {
                             </div>
                         </div>
 
-                        <div className="flex gap-3">
+                        <div className="flex flex-col-reverse sm:flex-row gap-3">
                             <Button
                                 onClick={() => {
                                     setShowReceiptModal(false);

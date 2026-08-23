@@ -78,23 +78,23 @@ export default function SuppliersIndex({ suppliers }: Props) {
         <AppLayout>
             <Head title="Suppliers - MV Oxygen Trading" />
 
-            <div className="p-6 space-y-6">
+            <div className="p-4 sm:p-6 space-y-6">
                 {/* Breadcrumbs at the bottom */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
-                <div className="flex items-center justify-between animate-fadeInUp">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fadeInUp">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">Suppliers</h1>
                         <p className="mt-2 text-gray-600">Manage your oxygen tank suppliers and plants</p>
                     </div>
-                    <div className="flex gap-3">
-                        <Link href="/purchase-order" className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center">
+                    <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                        <Link href="/purchase-order" className="w-full sm:w-auto justify-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center">
                             <Package className="w-4 h-4 mr-2" />
                             Order from Supplier
                         </Link>
-                        <Link href={route('suppliers.create')}>
-                            <Button className="flex items-center gap-2">
+                        <Link href={route('suppliers.create')} className="w-full sm:w-auto">
+                            <Button className="w-full sm:w-auto flex items-center justify-center gap-2">
                                 <Plus className="w-4 h-4" />
                                 Add Supplier
                             </Button>
@@ -115,7 +115,7 @@ export default function SuppliersIndex({ suppliers }: Props) {
                         </Link>
                     </div>
                 ) : (
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         {suppliers.map((supplier, index) => (
                             <div key={supplier.id} className="bg-white rounded-lg shadow hover:shadow-md transition-shadow animate-fadeInUp" style={{ animationDelay: `${0.1 + (index * 0.1)}s` }}>
                                 <div className="p-6">
@@ -143,7 +143,7 @@ export default function SuppliersIndex({ suppliers }: Props) {
                                     <div className="space-y-2 text-sm">
                                         <div className="flex items-start gap-2 text-gray-600">
                                             <MapPin className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                                            <span className="line-clamp-2">{supplier.address}</span>
+                                            <span className="line-clamp-2 break-words">{supplier.address}</span>
                                         </div>
                                         <div className="flex items-center gap-2 text-gray-600">
                                             <Phone className="w-4 h-4 flex-shrink-0" />
@@ -158,7 +158,7 @@ export default function SuppliersIndex({ suppliers }: Props) {
                                         {supplier.contact_person && (
                                             <div className="flex items-center gap-2 text-gray-600">
                                                 <AlertCircle className="w-4 h-4 flex-shrink-0" />
-                                                <span>Contact: {supplier.contact_person}</span>
+                                                <span className="break-words">Contact: {supplier.contact_person}</span>
                                             </div>
                                         )}
                                     </div>

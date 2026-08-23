@@ -95,7 +95,7 @@ export default function UserIndex() {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="User Management" />
 
-            <div className="w-full p-6 space-y-6">
+            <div className="w-full space-y-6 p-4 sm:p-6">
                 {/* Header */}
                 <div>
                     <h1 className="text-3xl font-bold text-gray-800">User Management</h1>
@@ -112,7 +112,7 @@ export default function UserIndex() {
                     </CardHeader>
                     <CardContent>
                         <div className="overflow-x-auto">
-                            <table className="w-full">
+                            <table className="min-w-max w-full">
                                 <thead>
                                     <tr className="border-b">
                                         <th className="text-left p-3 font-medium">Name</th>

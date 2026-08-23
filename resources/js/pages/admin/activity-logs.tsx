@@ -147,16 +147,16 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
         <AppLayout>
             <Head title="Activity Logs" />
             
-            <div className="space-y-8 px-6 py-6">
+            <div className="space-y-8 px-4 py-4 sm:px-6 sm:py-6">
                 {/* Header */}
-                <div className="flex justify-between items-center animate-fadeInUp">
+                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center animate-fadeInUp">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">Activity Logs</h1>
                         <p className="text-gray-600">Monitor all system activities and user actions</p>
                     </div>
                     
                     <div className="flex gap-2">
-                        <Button onClick={exportLogs} className="flex items-center gap-2">
+                        <Button onClick={exportLogs} className="w-full sm:w-auto flex items-center justify-center gap-2">
                             <Activity className="h-4 w-4" />
                             Export CSV
                         </Button>

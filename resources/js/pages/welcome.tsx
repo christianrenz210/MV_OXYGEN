@@ -555,15 +555,16 @@ export default function Welcome() {
                                         <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-1.5">
                                             <ShoppingCart className="w-4 h-4 text-blue-500" /> Items
                                         </h4>
-                                        <table className="w-full text-sm">
-                                            <thead>
+                                        <div className="overflow-x-auto">
+                                            <table className="min-w-max w-full text-sm">
+                                                <thead>
                                                 <tr className="border-b border-gray-200">
                                                     <th className="text-left py-1.5 text-gray-600 font-medium">Item</th>
                                                     <th className="text-center py-1.5 text-gray-600 font-medium">Qty</th>
                                                     <th className="text-right py-1.5 text-gray-600 font-medium">Total</th>
                                                 </tr>
-                                            </thead>
-                                            <tbody>
+                                                </thead>
+                                                <tbody>
                                                 {(trackResult.order.items || []).map((item: any, idx: number) => (
                                                     <tr key={idx} className="border-b border-gray-100">
                                                         <td className="py-1.5 text-gray-800">{item.tank_type || item.product_name || `Item ${idx + 1}`}</td>
@@ -573,16 +574,17 @@ export default function Welcome() {
                                                         </td>
                                                     </tr>
                                                 ))}
-                                            </tbody>
-                                            <tfoot>
+                                                </tbody>
+                                                <tfoot>
                                                 <tr>
                                                     <td colSpan={2} className="text-right py-2 text-gray-700 font-semibold">Total</td>
                                                     <td className="text-right py-2 text-gray-900 font-bold">
                                                         {new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(trackResult.order.total_amount || 0)}
                                                     </td>
                                                 </tr>
-                                            </tfoot>
-                                        </table>
+                                                </tfoot>
+                                            </table>
+                                        </div>
                                     </div>
                                 </>
                             ) : null}

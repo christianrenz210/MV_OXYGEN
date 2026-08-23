@@ -31,16 +31,16 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
 
     return (
         <>
-            <header className="border-sidebar-border/50 flex h-16 shrink-0 items-center gap-2 border-b px-6 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4">
-                <div className="flex items-center gap-2">
+            <header className="border-sidebar-border/50 flex h-16 min-w-0 shrink-0 items-center gap-2 border-b px-3 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 sm:px-6 md:px-4">
+                <div className="flex min-w-0 items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                         <img
                             src="/images/mv-oxygen-logo.png"
                             alt="MV Oxygen Trading Logo"
                             className="w-8 h-8"
                         />
-                        <div className="hidden sm:block">
+                        <div className="hidden min-w-0 sm:block">
                             <Breadcrumbs breadcrumbs={breadcrumbs} />
                         </div>
                     </div>

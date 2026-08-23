@@ -53,13 +53,13 @@ export default function SupplierEdit({ supplier }: Props) {
         <AppLayout>
             <Head title="Edit Supplier - MV Oxygen Trading" />
             
-            <div className="p-6 space-y-6">
+            <div className="p-4 sm:p-6 space-y-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
                 
-                <div className="flex items-center gap-4">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                     <Link href={route('suppliers.index')}>
                         <Button variant="outline" size="icon">
                             <ArrowLeft className="w-4 h-4" />
@@ -73,7 +73,7 @@ export default function SupplierEdit({ supplier }: Props) {
 
                 <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                     <form onSubmit={handleSubmit} className="space-y-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                             {/* Basic Information */}
                             <div className="space-y-4">
                                 <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
@@ -211,13 +211,13 @@ export default function SupplierEdit({ supplier }: Props) {
                         </div>
 
                         {/* Form Actions */}
-                        <div className="flex justify-end gap-3 pt-6 border-t border-gray-200">
-                            <Link href={route('suppliers.index')}>
-                                <Button type="button" variant="outline">
+                        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-6 border-t border-gray-200">
+                            <Link href={route('suppliers.index')} className="w-full sm:w-auto">
+                                <Button type="button" variant="outline" className="w-full sm:w-auto">
                                     Cancel
                                 </Button>
                             </Link>
-                            <Button type="submit" disabled={processing}>
+                            <Button type="submit" disabled={processing} className="w-full sm:w-auto">
                                 {processing ? 'Updating...' : 'Update Supplier'}
                             </Button>
                         </div>

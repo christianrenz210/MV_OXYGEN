@@ -46,7 +46,7 @@ export default function RentalTracking({
     return (
       <AppLayout>
         <Head title="Rental Not Found" />
-        <div className="min-h-screen bg-gray-50 p-6 w-full">
+       <div className="min-h-screen bg-gray-50 p-4 sm:p-6 w-full">
           <div className="text-center">
             <h1 className="text-2xl font-bold text-gray-800 mb-4">Rental Not Found</h1>
             <a href="/user/dashboard" className="text-blue-600 hover:text-blue-800">
@@ -69,7 +69,7 @@ export default function RentalTracking({
 
         {/* Header */}
         <div className="mb-8">
-          <div className="flex items-center justify-between">
+           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
               <h1 className="text-3xl font-bold text-gray-800 mb-2">Track Delivery</h1>
               <p className="text-gray-600">
@@ -88,13 +88,14 @@ export default function RentalTracking({
 
         {/* Tracking Timeline */}
         <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
-          <div className="flex items-center justify-between mb-6">
+           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">
             <h2 className="text-xl font-semibold text-gray-800">Tracking Status</h2>
             <p className="text-sm text-gray-500">Request #{rental.id} &middot; {new Date(rental.created_at).toLocaleDateString()}</p>
           </div>
 
           {/* Horizontal Steps */}
-          <div className="flex items-center justify-center">
+           <div className="overflow-x-auto">
+           <div className="flex items-center justify-center min-w-max px-2">
             {[
               { key: 'ordered', label: 'Ordered', icon: CheckCircle },
               { key: 'packed', label: 'Packed', icon: ClipboardList },
@@ -127,8 +128,8 @@ export default function RentalTracking({
                       isActive ? 'bg-orange-500 text-white' :
                       'bg-gray-200 text-gray-400'
                     }`}>
-                      <step.icon className="w-6 h-6" />
-                    </div>
+                       <step.icon className="w-6 h-6" />
+                     </div>
                     <span className={`mt-2 text-sm font-semibold text-center ${
                       isCompleted || isActive ? 'text-gray-900' : 'text-gray-400'
                     }`}>
@@ -159,22 +160,23 @@ export default function RentalTracking({
             })}
           </div>
         </div>
+        </div>
 
         {/* Tracking Number */}
         {rental.tracking_number && (
           <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl shadow-lg p-4 mb-6">
-            <div className="flex items-center justify-between">
+             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
               <div className="flex items-center text-white">
                 <Hash className="w-5 h-5 mr-2" />
                 <span className="text-sm font-medium opacity-90">Tracking Number</span>
               </div>
-              <span className="text-white font-bold text-lg tracking-wider">{rental.tracking_number}</span>
+               <span className="text-white font-bold text-lg tracking-wider break-all">{rental.tracking_number}</span>
             </div>
           </div>
         )}
 
         {/* Delivery Status Details */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
           {rental.pickup_type === 'delivery' && rental.delivery_location && (
             <div className="bg-white rounded-xl shadow-lg p-6">
               <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
@@ -239,16 +241,16 @@ export default function RentalTracking({
                 const Icon = getIcon();
 
                 return (
-                  <div key={index} className="flex items-start mb-6 last:mb-0">
+                   <div key={index} className="flex items-start mb-6 last:mb-0 min-w-0">
                     {index < rental.activities.length - 1 && (
                       <div className="absolute left-[19px] ml-0.5 w-0.5 h-14 bg-gray-300" style={{ marginTop: '44px' }} />
                     )}
                     <div className={`relative z-10 flex items-center justify-center w-10 h-10 rounded-full shrink-0 ${getColor()} text-white`}>
                       <Icon className="w-5 h-5" />
                     </div>
-                    <div className="ml-4 flex-1">
-                      <p className="text-sm text-gray-900 font-medium">{activity.description}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">
+                     <div className="ml-4 min-w-0 flex-1">
+                       <p className="text-sm text-gray-900 font-medium break-words">{activity.description}</p>
+                       <p className="text-xs text-gray-500 mt-0.5 break-words">
                         {new Date(activity.created_at).toLocaleDateString('en-PH', {
                           year: 'numeric', month: 'long', day: 'numeric',
                           hour: '2-digit', minute: '2-digit'

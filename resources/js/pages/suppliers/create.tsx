@@ -106,12 +106,12 @@ export default function SupplierCreate() {
         <AppLayout>
             <Head title="Add Supplier - MV Oxygen Trading" />
             
-            <div className="p-6 space-y-6">
+            <div className="p-4 sm:p-6 space-y-6">
                 {/* Breadcrumbs at the bottom */}
             <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                 <Breadcrumbs breadcrumbs={breadcrumbs} />
             </div>
-                <div className="flex items-center gap-4">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                     <Link href={route('suppliers.index')}>
                         <Button variant="outline" size="icon">
                             <ArrowLeft className="w-4 h-4" />
@@ -125,7 +125,7 @@ export default function SupplierCreate() {
 
                 <div className="bg-white rounded-lg shadow p-6">
                     <form onSubmit={handleSubmit} className="space-y-6">
-                        <div className="grid gap-4 md:grid-cols-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <Label htmlFor="name">Supplier Name *</Label>
                                 <Input
@@ -169,7 +169,7 @@ export default function SupplierCreate() {
                             <InputError message={errors.address} />
                         </div>
 
-                        <div className="grid gap-4 md:grid-cols-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <Label htmlFor="contact_person">Contact Person *</Label>
                                 <div className="relative">
@@ -222,7 +222,7 @@ export default function SupplierCreate() {
                             <InputError message={errors.email} />
                         </div>
 
-                        <div className="grid gap-4 md:grid-cols-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <Label htmlFor="password">Password *</Label>
                                 <div className="relative">
@@ -308,13 +308,13 @@ export default function SupplierCreate() {
                             </Label>
                         </div>
 
-                        <div className="flex gap-3">
-                            <Link href={route('suppliers.index')}>
-                                <Button variant="outline" type="button">
+                        <div className="flex flex-col-reverse sm:flex-row gap-3">
+                            <Link href={route('suppliers.index')} className="w-full sm:w-auto">
+                                <Button variant="outline" type="button" className="w-full sm:w-auto">
                                     Cancel
                                 </Button>
                             </Link>
-                            <Button type="submit" disabled={processing}>
+                            <Button type="submit" disabled={processing} className="w-full sm:w-auto">
                                 {processing ? 'Creating...' : 'Create Supplier'}
                             </Button>
                         </div>

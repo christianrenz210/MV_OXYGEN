@@ -168,7 +168,7 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
                 </div>
 
                 {/* Stats Card */}
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">Total Products</CardTitle>
@@ -297,7 +297,7 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
                                 placeholder="Product description"
                             />
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="space-y-2">
                                 <Label htmlFor="price">Price (₱)</Label>
                                 <Input
@@ -374,7 +374,7 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
                                 onChange={(e) => handleInputChange('description', e.target.value)}
                             />
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="space-y-2">
                                 <Label htmlFor="edit_price">Price (₱)</Label>
                                 <Input

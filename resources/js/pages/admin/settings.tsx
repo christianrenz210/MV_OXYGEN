@@ -152,7 +152,7 @@ export default function AdminSettings() {
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title="Admin Settings" />
 
-            <div className="w-full p-6 space-y-6">
+            <div className="w-full space-y-6 p-4 sm:p-6">
                 {/* Success Message */}
                 {successMessage && (
                     <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg">

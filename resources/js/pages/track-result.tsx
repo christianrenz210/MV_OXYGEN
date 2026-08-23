@@ -60,7 +60,7 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
       <div className="min-h-screen bg-gray-50">
         {/* Nav */}
         <nav className="bg-white shadow-sm border-b">
-          <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+           <div className="max-w-5xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center sm:justify-between gap-3">
             <Link href="/" className="text-xl font-bold text-blue-600">MV Oxygen Trading</Link>
             <Link href="/" className="text-sm text-gray-600 hover:text-blue-600 flex items-center">
               <ArrowLeft className="w-4 h-4 mr-1" /> Back to Home
@@ -71,7 +71,7 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
         <div className="max-w-3xl mx-auto px-4 py-8">
           {/* Search */}
           <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
-            <form onSubmit={handleSearch} className="flex gap-3">
+             <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                 <input
@@ -84,7 +84,7 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
               </div>
               <button
                 type="submit"
-                className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors"
+                 className="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition-colors"
               >
                 Track
               </button>
@@ -108,12 +108,13 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
             <>
               {/* Rental Progress Steps */}
               <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
-                <div className="flex items-center justify-between mb-6">
+                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">
                   <h2 className="text-xl font-semibold text-gray-800">Tracking Status</h2>
                   <p className="text-sm text-gray-500">Request #{order.id}</p>
                 </div>
 
-                <div className="flex items-center justify-center">
+                 <div className="overflow-x-auto">
+                 <div className="flex items-center justify-center min-w-max px-2">
                   {[
                     { key: 'ordered', label: 'Ordered', icon: CheckCircle },
                     { key: 'packed', label: 'Packed', icon: ClipboardList },
@@ -145,8 +146,8 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
                             isActive ? 'bg-orange-500 text-white' :
                             'bg-gray-200 text-gray-400'
                           }`}>
-                            <step.icon className="w-6 h-6" />
-                          </div>
+                             <step.icon className="w-6 h-6" />
+                           </div>
                           <span className={`mt-2 text-sm font-semibold text-center ${
                             isCompleted || isActive ? 'text-gray-900' : 'text-gray-400'
                           }`}>
@@ -173,23 +174,24 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
                         )}
                       </div>
                     );
-                  })}
+                 })}
                 </div>
+              </div>
               </div>
 
               {/* Tracking Number Banner */}
               <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl shadow-lg p-4 mb-6">
-                <div className="flex items-center justify-between">
+                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                   <div className="flex items-center text-white">
                     <Hash className="w-5 h-5 mr-2" />
                     <span className="text-sm font-medium opacity-90">Tracking Number</span>
                   </div>
-                  <span className="text-white font-bold text-lg tracking-wider">{order.tracking_number}</span>
+                   <span className="text-white font-bold text-lg tracking-wider break-all">{order.tracking_number}</span>
                 </div>
               </div>
 
               {/* Rental Details */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
                 {order.pickup_type === 'delivery' && order.delivery_location && (
                   <div className="bg-white rounded-xl shadow-lg p-6">
                     <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
@@ -252,16 +254,16 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
                       const Icon = getIcon();
 
                       return (
-                        <div key={index} className="flex items-start mb-6 last:mb-0">
+                         <div key={index} className="flex items-start mb-6 last:mb-0 min-w-0">
                           {order.activities && index < order.activities.length - 1 && (
                             <div className="absolute left-[19px] ml-0.5 w-0.5 h-14 bg-gray-300" style={{ marginTop: '44px' }} />
                           )}
                           <div className={`relative z-10 flex items-center justify-center w-10 h-10 rounded-full shrink-0 ${getColor()} text-white`}>
                             <Icon className="w-5 h-5" />
                           </div>
-                          <div className="ml-4 flex-1">
-                            <p className="text-sm text-gray-900 font-medium">{activity.description}</p>
-                            <p className="text-xs text-gray-500 mt-0.5">
+                           <div className="ml-4 min-w-0 flex-1">
+                             <p className="text-sm text-gray-900 font-medium break-words">{activity.description}</p>
+                             <p className="text-xs text-gray-500 mt-0.5 break-words">
                               {new Date(activity.created_at).toLocaleDateString('en-PH', {
                                 year: 'numeric', month: 'long', day: 'numeric',
                                 hour: '2-digit', minute: '2-digit'
@@ -279,11 +281,11 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
             <>
               {/* Sale Tracking Content */}
               <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
-                <div className="flex items-center justify-between mb-6">
+                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">
                   <h2 className="text-xl font-semibold text-gray-800">Sale Receipt</h2>
                   <p className="text-sm text-gray-500">Sale #{order.id}</p>
                 </div>
-                <div className="flex items-center justify-center">
+                 <div className="flex items-center justify-center overflow-x-auto">
                   <div className="flex items-center">
                     <div className="flex flex-col items-center">
                       <div className="flex items-center justify-center w-12 h-12 rounded-full bg-green-500 text-white">
@@ -297,17 +299,17 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
 
               {/* Tracking Number Banner */}
               <div className="bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl shadow-lg p-4 mb-6">
-                <div className="flex items-center justify-between">
+                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                   <div className="flex items-center text-white">
                     <Hash className="w-5 h-5 mr-2" />
                     <span className="text-sm font-medium opacity-90">Tracking Number</span>
                   </div>
-                  <span className="text-white font-bold text-lg tracking-wider">{order.tracking_number}</span>
+                   <span className="text-white font-bold text-lg tracking-wider break-all">{order.tracking_number}</span>
                 </div>
               </div>
 
               {/* Sale Details */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
                 <div className="bg-white rounded-xl shadow-lg p-6">
                   <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
                     <User className="w-5 h-5 mr-2 text-blue-500" />
@@ -331,7 +333,7 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
                   Items
                 </h3>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                   <table className="min-w-max w-full text-sm">
                     <thead>
                       <tr className="border-b border-gray-200">
                         <th className="text-left py-2 px-3 text-gray-600 font-medium">Item</th>

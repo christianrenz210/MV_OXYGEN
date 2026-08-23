@@ -426,7 +426,7 @@ export default function Dashboard({
     return (
         <AppLayout>
             <Head title="Admin Dashboard" />
-            <div className="min-h-screen bg-gray-50 p-6 w-full max-w-none">
+            <div className="min-h-screen w-full max-w-none bg-gray-50 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -905,7 +905,7 @@ export default function Dashboard({
                     </div>
 
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
+                        <table className="min-w-max w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200">
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Tank ID</th>

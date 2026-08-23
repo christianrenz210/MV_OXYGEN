@@ -69,16 +69,16 @@ export default function CashierDashboard({
         <CashierLayout>
             <Head title="Cashier Dashboard" />
             
-            <div className="flex-1 space-y-4 p-8">
+            <div className="flex-1 space-y-4 p-4 sm:p-8">
                 {/* Header */}
-                <div className="flex items-center justify-between space-y-2">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <h2 className="text-3xl font-bold tracking-tight">Cashier Dashboard</h2>
                         <p className="text-muted-foreground">
                             Welcome back, {auth.user.name}! Here's your sales overview.
                         </p>
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Button 
                             onClick={() => window.location.href = '/cashier'}
                             className="flex items-center gap-2"
@@ -106,7 +106,7 @@ export default function CashierDashboard({
                 </div>
 
                 {/* Stats Cards */}
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">Today's Sales</CardTitle>
@@ -160,9 +160,9 @@ export default function CashierDashboard({
                     </Card>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-4">
                     {/* Sales Chart */}
-                    <Card className="col-span-4">
+                    <Card className="col-span-1 sm:col-span-2 lg:col-span-4">
                         <CardHeader>
                             <CardTitle>Sales Overview (Last 7 Days)</CardTitle>
                         </CardHeader>

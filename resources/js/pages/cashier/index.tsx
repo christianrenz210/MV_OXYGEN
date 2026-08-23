@@ -690,15 +690,15 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
         <CashierLayout>
             <Head title="Cashier" />
             
-            <div className="flex-1 space-y-4 p-8">
-                <div className="flex items-center justify-between">
+            <div className="flex-1 space-y-4 p-4 sm:p-8">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-bold text-gray-900">Cashier POS</h1>
                         <p className="text-sm text-gray-600">
                             {(page.props as any).shiftActive ? 'Process sales and manage transactions' : 'Start your shift to begin processing sales'}
                         </p>
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {!(page.props as any).shiftActive ? (
                             <Button
                                 onClick={handleStartShift}
@@ -730,9 +730,9 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                     </div>
                 </div>
 
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
                     {/* Available Tanks */}
-                    <div className="md:col-span-2">
+                    <div className="sm:col-span-2">
                         <Card className={(page.props as any).shiftActive ? '' : 'opacity-50 pointer-events-none'}>
                             <CardHeader>
                                 <div className="flex flex-col gap-3">
@@ -780,7 +780,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                     </div>
                                 )}
 
-                                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                     {(() => {
                                         const filteredTanks = tanks.filter(tank =>
                                             tank.tank_type.toLowerCase().includes(searchQuery.toLowerCase())
@@ -895,7 +895,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                 {/* GCash QR Code Display */}
                                 {paymentMethod === 'gcash' && (
                                     <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                                        <div className="flex items-center justify-between">
+                                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                                             <div>
                                                 <h4 className="font-medium text-blue-800">GCash Payment</h4>
                                                 <p className="text-sm text-blue-600">
@@ -981,7 +981,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                         {/* Cart */}
                         <Card>
                             <CardHeader>
-                                <CardTitle className="flex items-center justify-between">
+                                <CardTitle className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                                     <span className="flex items-center gap-2">
                                         <span className="font-bold">₱</span>
                                         Cart
@@ -997,7 +997,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                 ) : (
                                     <div className="space-y-4">
                                         {cart.map(item => (
-                                            <div key={item.tank.id} className="flex items-center justify-between">
+                                            <div key={item.tank.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                                                 <div className="flex items-center gap-3 flex-1">
                                                     {/* Tank Image in Cart */}
                                                     <div className="w-12 h-12 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
@@ -1101,7 +1101,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
         {showQRCode && (
             <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                 <div className="bg-white rounded-lg p-4 max-w-md w-full shadow-xl animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
-                    <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-start justify-between gap-3 mb-4">
                         <h3 className="text-lg font-semibold text-gray-900">GCash QR Code</h3>
                         <Button
                             variant="ghost"
@@ -1223,7 +1223,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                             </div>
                         </div>
                         
-                        <div className="flex gap-3 justify-end">
+                        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-end">
                             <Button
                                 variant="outline"
                                 onClick={() => {
@@ -1266,9 +1266,9 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
             <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
                 <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
                     <div className="p-6 border-b border-gray-200">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
                             <h3 className="text-xl font-semibold text-gray-900">Daily Transaction Report</h3>
-                            <div className="flex items-center space-x-2">
+                            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
                                 <Button
                                     onClick={printEndShiftReport}
                                     size="sm"

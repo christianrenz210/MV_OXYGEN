@@ -236,14 +236,14 @@ export default function RefillsIndex({ rentalRequests }: Props) {
     return (
         <AppLayout>
             <Head title="Refill Requests - Admin" />
-            <div className="min-h-screen bg-gray-50 p-6" style={{ marginLeft: '2rem' }}>
+            <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
 
                 {/* Header */}
-                <div className="mb-8 flex justify-between items-center animate-fadeInUp">
+                <div className="mb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-fadeInUp">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-800 mb-2">Refill Requests</h1>
                         <p className="text-gray-600">Manage oxygen tank refill requests and approvals</p>
@@ -255,7 +255,7 @@ export default function RefillsIndex({ rentalRequests }: Props) {
                 </div>
 
                 {/* Stats Cards - Clickable */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
                     <div 
                         onClick={() => handleTabChange('pending')}
                         className={`bg-white rounded-xl shadow-lg p-6 border-l-4 border-yellow-500 cursor-pointer transition-all hover:shadow-xl hover:scale-105 animate-fadeInUp ${activeTab === 'pending' ? 'ring-2 ring-yellow-400' : ''}`}
@@ -323,7 +323,7 @@ export default function RefillsIndex({ rentalRequests }: Props) {
 
                 {/* Refill Requests Table */}
                 <div className="bg-white rounded-xl shadow-lg p-6 animate-fadeInUp" style={{ animationDelay: '0.5s' }}>
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
                         <h2 className="text-xl font-bold text-gray-800">
                             {activeTab === 'all' ? 'All Refill Requests' : 
                              activeTab === 'pending' ? 'Pending Requests' :
@@ -335,7 +335,7 @@ export default function RefillsIndex({ rentalRequests }: Props) {
                     </div>
                     
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
+                        <table className="min-w-max w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200">
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Customer</th>
@@ -371,7 +371,7 @@ export default function RefillsIndex({ rentalRequests }: Props) {
                                             </span>
                                         </td>
                                         <td className="py-3 px-4">
-                                            <div className="flex space-x-2">
+                                            <div className="flex flex-wrap gap-3">
                                                 <a
                                                     href={`/refills/${request.id}`}
                                                     className="text-blue-600 hover:text-blue-800"
@@ -422,7 +422,7 @@ export default function RefillsIndex({ rentalRequests }: Props) {
 
                         {/* Pagination */}
                         {totalPages > 1 && (
-                            <div className="flex justify-between items-center mt-4 px-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 px-4">
                                 <button
                                     onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
                                     disabled={currentPage === 1}
@@ -453,7 +453,7 @@ export default function RefillsIndex({ rentalRequests }: Props) {
                         className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl animate-in fade-in zoom-in duration-200"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex justify-between items-center mb-4">
+                        <div className="flex items-start justify-between gap-3 mb-4">
                             <h3 className="text-lg font-semibold text-gray-900">New Refill Request</h3>
                             <button onClick={handleCloseModal} className="text-gray-400 hover:text-gray-600">
                                 <X className="w-5 h-5" />
@@ -565,7 +565,7 @@ export default function RefillsIndex({ rentalRequests }: Props) {
                                 </div>
                             </div>
 
-                            <div className="flex gap-3 justify-end mt-6">
+                            <div className="flex flex-col-reverse sm:flex-row gap-3 justify-end mt-6">
                                 <button
                                     type="button"
                                     onClick={handleCloseModal}

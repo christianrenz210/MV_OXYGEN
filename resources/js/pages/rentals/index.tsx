@@ -289,7 +289,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
     return (
         <AppLayout>
             <Head title={isRefillsPage ? 'Refill Requests - Admin' : 'Rental Requests - Admin'} />
-            <div className="min-h-screen bg-gray-50 p-6" style={{ marginLeft: '2rem' }}>
+            <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -302,7 +302,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
                 </div>
 
                 {/* Stats Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-6 gap-4 mb-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
                     {/* All Requests Card */}
                     <div 
                         onClick={() => handleFilterChange('all')}
@@ -430,7 +430,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
 
                 {/* Rental Requests Table */}
                 <div className="bg-white rounded-xl shadow-lg p-6 animate-fadeInUp" style={{ animationDelay: '0.7s' }}>
-                    <div className="flex items-center justify-between mb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                         <h2 className="text-xl font-bold text-gray-800">
                             {activeFilter === 'all' ? 'All Rental Requests' : 
                              activeFilter === 'pending' ? 'Pending Requests' :
@@ -443,9 +443,9 @@ export default function RentalIndex({ rentalRequests }: Props) {
 
                     {/* Filter Controls */}
                     <div className="bg-gray-50 rounded-lg p-4 mb-4">
-                        <div className="flex flex-wrap gap-4">
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
                             {/* Customer Name Sort */}
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                                 <label className="text-sm font-medium text-gray-700">Customer Name:</label>
                                 <select
                                     value={customerNameSort || ''}
@@ -462,7 +462,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
                             </div>
 
                             {/* Tank Type Filter */}
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                                 <label className="text-sm font-medium text-gray-700">Tank Type:</label>
                                 <select
                                     value={selectedTankType}
@@ -480,7 +480,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
                             </div>
 
                             {/* Status Filter */}
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                                 <label className="text-sm font-medium text-gray-700">Status:</label>
                                 <select
                                     value={activeFilter}
@@ -501,7 +501,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
                     </div>
                     
                     <div className="overflow-x-auto">
-                        <table className="w-full text-sm">
+                        <table className="min-w-max w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200">
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Customer</th>
@@ -626,11 +626,11 @@ export default function RentalIndex({ rentalRequests }: Props) {
 
                         {/* Pagination Controls */}
                         {filteredRequests.length > itemsPerPage && (
-                            <div className="flex justify-between items-center mt-6 pt-4 border-t border-gray-200">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-6 pt-4 border-t border-gray-200">
                                 <div className="text-sm text-gray-600">
                                     Showing {startIndex + 1} to {Math.min(startIndex + itemsPerPage, filteredRequests.length)} of {filteredRequests.length} results
                                 </div>
-                                <div className="flex space-x-2">
+                                <div className="flex flex-wrap items-center gap-2">
                                     <button
                                         onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                                         disabled={currentPage === 1}
@@ -638,7 +638,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
                                     >
                                         Previous
                                     </button>
-                                    <div className="flex items-center space-x-1">
+                                    <div className="flex flex-wrap items-center gap-1">
                                         {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
                                             <button
                                                 key={page}
@@ -672,7 +672,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
                 {/* Deposit Information Table */}
                 {rentalRequests.some(r => r.rental) && (
                     <div className="bg-white rounded-xl shadow-lg p-6 mt-6 animate-fadeInUp" style={{ animationDelay: '0.8s' }}>
-                        <div className="flex items-center justify-between mb-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                             <h2 className="text-xl font-bold text-gray-800">Deposit Information</h2>
                             <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2">
                                 <p className="text-xs text-yellow-800 font-medium">
@@ -682,7 +682,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
                         </div>
 
                         <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
+                            <table className="min-w-max w-full text-sm">
                                 <thead>
                                     <tr className="border-b border-gray-200">
                                         <th className="text-left py-3 px-4 font-semibold text-gray-700">Type</th>
@@ -753,7 +753,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
 
                 {/* Deposit Modal */}
                 {showDepositModal && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={(e) => {
+                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={(e) => {
                         // Prevent closing when clicking outside if deposit is invalid
                         const numAmount = parseFloat(depositAmount);
                         if (depositAmount !== '' && (isNaN(numAmount) || numAmount < 1000)) {
@@ -761,8 +761,8 @@ export default function RentalIndex({ rentalRequests }: Props) {
                             setDepositError('Please enter a valid deposit amount (minimum ₱1,000) before closing.');
                         }
                     }}>
-                        <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex justify-between items-center mb-4">
+                        <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                            <div className="flex items-start justify-between gap-3 mb-4">
                                 <h3 className="text-xl font-bold text-gray-800">Deposit Information</h3>
                                 <button
                                     onClick={handleCloseModal}
@@ -827,7 +827,7 @@ export default function RentalIndex({ rentalRequests }: Props) {
                                 )}
                             </div>
 
-                            <div className="flex gap-3">
+                            <div className="flex flex-col-reverse sm:flex-row gap-3">
                                 <button
                                     onClick={handleCloseModal}
                                     className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors"

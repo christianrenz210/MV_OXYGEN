@@ -59,7 +59,7 @@ export default function EditPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[600px]">
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[600px]">
                 <DialogHeader>
                     <DialogTitle>Edit Purchase Order</DialogTitle>
                     <DialogDescription>
@@ -67,7 +67,7 @@ export default function EditPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="supplier">Supplier</Label>
                             <Select value={formData.supplier_id} onValueChange={(value) => handleInputChange('supplier_id', value)}>
@@ -99,7 +99,7 @@ export default function EditPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                         </div>
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="po_number">PO Number</Label>
                             <Input
@@ -122,7 +122,7 @@ export default function EditPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                         </div>
                     </div>
                     
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="expected_delivery_date">Expected Delivery Date</Label>
                             <Input
@@ -158,7 +158,7 @@ export default function EditPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                         />
                     </div>
                     
-                    <DialogFooter>
+                    <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                             Cancel
                         </Button>

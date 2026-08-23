@@ -173,14 +173,14 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
         <AppLayout>
             <Head title="Supplier Orders - Admin" />
 
-            <div className="p-6 space-y-6">
+            <div className="p-4 sm:p-6 space-y-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
 
                 {/* Header */}
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900">Supplier Orders</h1>
                         <p className="mt-2 text-gray-600">Manage orders from suppliers</p>
@@ -192,7 +192,7 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                 </div>
 
                 {/* Stats Cards */}
-                <div className="grid gap-4 md:grid-cols-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
                     <div className="bg-white rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
@@ -253,7 +253,7 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
-                            <table className="w-full">
+                            <table className="min-w-max w-full">
                                 <thead>
                                     <tr className="border-b bg-gray-50">
                                         <th className="text-left py-3 px-4 font-semibold text-gray-700">Order ID</th>
@@ -421,7 +421,7 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                             />
                         </div>
 
-                        <DialogFooter>
+                <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
                             <Button type="button" variant="outline" onClick={() => setShowAddDialog(false)}>
                                 Cancel
                             </Button>

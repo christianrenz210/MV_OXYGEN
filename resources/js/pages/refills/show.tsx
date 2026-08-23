@@ -221,7 +221,7 @@ export default function RefillShow({ rentalRequest }: Props) {
     return (
         <AppLayout>
             <Head title="Refill Request Details - Admin" />
-            <div className="min-h-screen bg-gray-50 p-6" style={{ marginLeft: '2rem' }}>
+            <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -229,7 +229,7 @@ export default function RefillShow({ rentalRequest }: Props) {
 
                 {/* Header */}
                 <div className="mb-8">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div>
                             <h1 className="text-3xl font-bold text-gray-800 mb-2">Refill Request Details</h1>
                             <p className="text-gray-600">View and manage refill request information</p>
@@ -254,7 +254,7 @@ export default function RefillShow({ rentalRequest }: Props) {
                                 <h2 className="text-xl font-bold text-gray-800">Request Information</h2>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label className="text-sm text-gray-500">Request ID</label>
                                     <p className="font-medium text-gray-800">#{rentalRequest.id}</p>
@@ -301,7 +301,7 @@ export default function RefillShow({ rentalRequest }: Props) {
                                 <h2 className="text-xl font-bold text-gray-800">Customer Information</h2>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <label className="text-sm text-gray-500">Name</label>
                                     <p className="font-medium text-gray-800">{rentalRequest.customer.name}</p>
@@ -418,7 +418,7 @@ export default function RefillShow({ rentalRequest }: Props) {
                         {/* Deposit Information */}
                         {rentalRequest.rental && (
                             <div className="bg-white rounded-xl shadow-lg p-6">
-                                <div className="flex items-center justify-between mb-4">
+                                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
                                     <div className="flex items-center">
                                         <Package className="w-5 h-5 mr-2 text-blue-600" />
                                         <h2 className="text-xl font-bold text-gray-800">Deposit Information</h2>
@@ -433,7 +433,7 @@ export default function RefillShow({ rentalRequest }: Props) {
                                     )}
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="text-sm text-gray-500">Type</label>
                                         <p className="font-medium text-gray-800">
@@ -473,9 +473,9 @@ export default function RefillShow({ rentalRequest }: Props) {
 
             {/* Deposit Modal */}
             {showDepositModal && (
-                <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
-                    <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md mx-4">
-                        <div className="flex items-center justify-between mb-4">
+                <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+                        <div className="flex items-start justify-between gap-3 mb-4">
                             <h3 className="text-xl font-bold text-gray-800 flex items-center">
                                 <span className="text-blue-600 font-bold mr-2">₱</span>
                                 Deposit Information
@@ -547,7 +547,7 @@ export default function RefillShow({ rentalRequest }: Props) {
                                 />
                             </div>
 
-                            <div className="flex gap-3 mt-6">
+                            <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                 <button
                                     onClick={() => setShowDepositModal(false)}
                                     className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"

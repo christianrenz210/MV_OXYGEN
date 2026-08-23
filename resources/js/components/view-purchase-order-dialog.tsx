@@ -62,7 +62,7 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[800px]">
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[800px]">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Package className="h-5 w-5" />
@@ -75,19 +75,19 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                 
                 <div className="space-y-6">
                     {/* PO Information */}
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <h4 className="text-sm font-medium text-muted-foreground">PO Information</h4>
                             <div className="space-y-1">
-                                <div className="flex justify-between">
+                                 <div className="flex flex-col sm:flex-row sm:items-center gap-1">
                                     <span className="text-sm text-muted-foreground">PO Number:</span>
                                     <span className="text-sm font-medium">{purchaseOrder.po_number}</span>
                                 </div>
-                                <div className="flex justify-between">
+                                 <div className="flex flex-col sm:flex-row sm:items-center gap-1">
                                     <span className="text-sm text-muted-foreground">Status:</span>
                                     <div>{getStatusBadge(purchaseOrder.status)}</div>
                                 </div>
-                                <div className="flex justify-between">
+                                 <div className="flex flex-col sm:flex-row sm:items-center gap-1">
                                     <span className="text-sm text-muted-foreground">Progress:</span>
                                     <div className="flex items-center gap-2">
                                         <div className="flex-1 bg-gray-200 rounded-full h-2 max-w-[100px]">
@@ -107,13 +107,13 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                         <div className="space-y-2">
                             <h4 className="text-sm font-medium text-muted-foreground">Dates</h4>
                             <div className="space-y-1">
-                                <div className="flex justify-between">
+                                 <div className="flex flex-col sm:flex-row sm:items-center gap-1">
                                     <span className="text-sm text-muted-foreground">Order Date:</span>
                                     <span className="text-sm font-medium">
                                         {new Date(purchaseOrder.order_date).toLocaleDateString()}
                                     </span>
                                 </div>
-                                <div className="flex justify-between">
+                                 <div className="flex flex-col sm:flex-row sm:items-center gap-1">
                                     <span className="text-sm text-muted-foreground">Expected Delivery:</span>
                                     <span className="text-sm font-medium">
                                         {new Date(purchaseOrder.expected_delivery_date).toLocaleDateString()}
@@ -160,7 +160,7 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                             <div className="space-y-2">
                                 {purchaseOrder.payments.map((payment) => (
                                     <div key={payment.id} className="p-3 bg-muted rounded-lg text-sm border">
-                                        <div className="flex justify-between items-start mb-1">
+                                         <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-1 mb-1">
                                             <div className="font-medium text-green-700">
                                                 ₱{formatCurrency(payment.amount).replace('₱', '')}
                                             </div>
@@ -174,7 +174,7 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                                             </Badge>
                                         </div>
                                         {payment.payment_method === 'gcash' && (
-                                            <div className="grid grid-cols-2 gap-1 mt-2 text-xs bg-white p-2 rounded border border-blue-100">
+                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-2 text-xs bg-white p-2 rounded border border-blue-100">
                                                 <div><span className="text-muted-foreground">Ref No:</span> {payment.gcash_reference}</div>
                                                 <div><span className="text-muted-foreground">Phone:</span> {payment.gcash_phone}</div>
                                                 <div><span className="text-muted-foreground">Time:</span> {payment.gcash_time}</div>
@@ -201,7 +201,7 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                     )}
                 </div>
                 
-                <DialogFooter>
+                <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
                         Close
                     </Button>

@@ -28,15 +28,17 @@ export function CashierHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbIt
 
     return (
         <>
-            <header className="border-border flex h-16 shrink-0 items-center gap-2 border-b px-6 transition-[width,height] ease-linear">
-                <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-2">
+            <header className="border-border flex h-14 min-w-0 shrink-0 items-center gap-2 border-b px-3 transition-[width,height] ease-linear sm:h-16 sm:px-6">
+                <div className="flex min-w-0 items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                         <img
                             src="/images/mv-oxygen-logo.png"
                             alt="MV Oxygen Trading Logo"
                             className="w-8 h-8"
                         />
-                        <Breadcrumbs breadcrumbs={breadcrumbs} />
+                        <div className="hidden min-w-0 sm:block">
+                            <Breadcrumbs breadcrumbs={breadcrumbs} />
+                        </div>
                     </div>
                 </div>
 
