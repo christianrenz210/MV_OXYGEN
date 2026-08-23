@@ -54,12 +54,7 @@ class AuthenticatedSessionController extends Controller
                 $request->session()->put('shift_start_time', now()->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'));
             }
 
-            return Inertia::render('auth/login-otp', [
-                'user_id' => (string) $user->id,
-                'email' => $user->email,
-                'verified' => true,
-                'redirect_url' => route($user->getDashboardRoute(), [], false),
-            ]);
+            return redirect()->route($user->getDashboardRoute());
         }
 
         // Regular customers — log out temporarily and send OTP for 2FA
@@ -137,13 +132,7 @@ class AuthenticatedSessionController extends Controller
             $request->session()->put('shift_start_time', now()->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'));
         }
 
-        // Return Inertia response so frontend can show success modal before redirect
-        return Inertia::render('auth/login-otp', [
-            'user_id' => (string) $user->id,
-            'email' => $user->email,
-            'verified' => true,
-            'redirect_url' => route($user->getDashboardRoute(), [], false),
-        ]);
+        return redirect()->route($user->getDashboardRoute());
     }
 
     /**
