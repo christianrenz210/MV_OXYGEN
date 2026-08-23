@@ -23,9 +23,7 @@ class RegisteredUserController extends Controller
     public function create(): Response
     {
         return Inertia::render('auth/register', [
-            'recaptchaSiteKey' => app()->environment('production')
-                ? config('services.recaptcha.site_key')
-                : null,
+            'recaptchaSiteKey' => config('services.recaptcha.site_key'),
         ]);
     }
 
