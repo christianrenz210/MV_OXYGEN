@@ -162,7 +162,14 @@ export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_er
                                 {otp_error && <X className="w-5 h-5 flex-shrink-0" />}
                                 {status && <CheckCircle className="w-5 h-5 flex-shrink-0" />}
                                 {otp_sent && <Mail className="w-5 h-5 flex-shrink-0" />}
-                                <span className="text-sm font-medium">{status || otp_sent || otp_error}</span>
+                                <div>
+                                    <span className="text-sm font-medium">{status || otp_sent || otp_error}</span>
+                                    {(status || otp_sent) && (
+                                        <p className="text-xs mt-1">
+                                            If you do not see the OTP in your inbox, please check your Spam or Junk folder.
+                                        </p>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     )}

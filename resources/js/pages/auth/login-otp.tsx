@@ -127,7 +127,12 @@ export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_
                         <div className="bg-green-50 border border-green-200 rounded-2xl p-4 mb-6 relative z-10" role="alert">
                             <div className="flex items-center gap-3">
                                 <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                                <span className="text-sm font-medium text-green-800">{statusMessage}</span>
+                                <div>
+                                    <span className="text-sm font-medium text-green-800">{statusMessage}</span>
+                                    <p className="text-xs text-green-700 mt-1">
+                                        If you do not see the OTP in your inbox, please check your Spam or Junk folder.
+                                    </p>
+                                </div>
                             </div>
                         </div>
                     )}
