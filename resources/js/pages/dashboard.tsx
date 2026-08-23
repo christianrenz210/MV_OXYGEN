@@ -520,7 +520,7 @@ export default function Dashboard({
                 )}
 
                 {/* Chart Section - Exact Design */}
-                <div ref={chartRef} className={`bg-[#f5f5f5] rounded-xl shadow-lg overflow-hidden mb-8 p-8 ${chartVisible ? 'animate-in fade-in slide-in-from-bottom-4 duration-1000' : 'opacity-0'}`}>
+                <div ref={chartRef} className={`bg-[#f5f5f5] rounded-xl shadow-lg overflow-hidden mb-8 p-4 sm:p-8 ${chartVisible ? 'animate-in fade-in slide-in-from-bottom-4 duration-1000' : 'opacity-0'}`}>
                     {/* Header */}
                     <div className="mb-8 flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
                         <div>
@@ -570,7 +570,7 @@ export default function Dashboard({
 
                     {/* Period Selector (Rental only) */}
                     {chartView === 'rental' && (
-                        <div className="mb-6 flex items-center gap-3">
+                        <div className="mb-6 flex flex-wrap items-center gap-3">
                             {statsPeriod === 'monthly' && (
                                 <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
@@ -604,10 +604,10 @@ export default function Dashboard({
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             )}
-                            <div className="flex space-x-1 bg-white rounded-lg p-1 border border-gray-300">
+                            <div className="flex flex-wrap space-x-1 bg-white rounded-lg p-1 border border-gray-300">
                                 <button
                                     onClick={() => setStatsPeriod('daily')}
-                                    className={`px-4 py-2 text-sm rounded-md transition-colors ${
+                                        className={`px-3 py-2 text-sm rounded-md transition-colors sm:px-4 ${
                                         statsPeriod === 'daily'
                                             ? 'bg-black text-white font-semibold'
                                             : 'text-gray-600 hover:text-black'
@@ -617,7 +617,7 @@ export default function Dashboard({
                                 </button>
                                 <button
                                     onClick={() => setStatsPeriod('weekly')}
-                                    className={`px-4 py-2 text-sm rounded-md transition-colors ${
+                                        className={`px-3 py-2 text-sm rounded-md transition-colors sm:px-4 ${
                                         statsPeriod === 'weekly'
                                             ? 'bg-black text-white font-semibold'
                                             : 'text-gray-600 hover:text-black'
@@ -627,7 +627,7 @@ export default function Dashboard({
                                 </button>
                                 <button
                                     onClick={() => setStatsPeriod('monthly')}
-                                    className={`px-4 py-2 text-sm rounded-md transition-colors ${
+                                        className={`px-3 py-2 text-sm rounded-md transition-colors sm:px-4 ${
                                         statsPeriod === 'monthly'
                                             ? 'bg-black text-white font-semibold'
                                             : 'text-gray-600 hover:text-black'
@@ -640,8 +640,9 @@ export default function Dashboard({
                     )}
 
                     {/* Chart Area */}
+                    <div className="overflow-x-auto pb-2">
                     {chartView === 'rental' ? (
-                        <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
+                        <div className="flex min-w-[620px] flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
                             <div className="flex flex-1 items-end gap-8">
                                 {/* Y-Axis */}
                                 <div className="flex h-[360px] flex-col justify-between pr-4">
@@ -839,6 +840,7 @@ export default function Dashboard({
                             </div>
                         </div>
                     )}
+                    </div>
 
                     {/* Bottom Line */}
                     {chartView === 'rental' && <div className="mt-8 border-t-2 border-black"></div>}
