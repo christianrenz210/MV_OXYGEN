@@ -14,28 +14,29 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Detect Render via its built-in RENDER env var (reliable), or the
-        // SENDGRID_API_KEY we set in render.yaml. Use native getenv() because
-        // Laravel's env() helper is replaced when config is cached.
-        $onRender = getenv('RENDER') || getenv('SENDGRID_API_KEY');
+        // Use native getenv() so this still works when Laravel config is cached.
+        $onRender = in_array(strtolower((string) getenv('RENDER')), ['1', 'true', 'yes'], true);
+        $sendgridApiKey = getenv('SENDGRID_API_KEY') ?: null;
 
         if ($onRender) {
             URL::forceScheme('https');
-        }
 
-        // Use the failover mailer: SMTP is tried first, and if it gets
-        // blocked (Render blocks outbound SMTP ports) Laravel automatically
-        // retries through the SendGrid API transport.
-        if (getenv('SENDGRID_API_KEY')) {
+            // Render blocks outbound SMTP ports, so use SendGrid's HTTPS API
+            // directly instead of waiting for an SMTP timeout first.
             config([
-                'mail.default' => 'failover',
+                'mail.default' => 'sendgrid',
                 'mail.mailers.sendgrid' => [
                     'transport' => 'sendgrid',
+                    'api_key' => $sendgridApiKey,
                 ],
-                'services.sendgrid.api_key' => getenv('SENDGRID_API_KEY'),
+                'services.sendgrid.api_key' => $sendgridApiKey,
                 'mail.from.address' => getenv('MAIL_FROM_ADDRESS') ?: 'christianrenzledesma210@gmail.com',
                 'mail.from.name' => getenv('MAIL_FROM_NAME') ?: 'MV_OXYGEN_TRADING',
             ]);
+
+            if (!$sendgridApiKey) {
+                \Log::warning('SENDGRID_API_KEY is not configured; email delivery is unavailable.');
+            }
         }
     }
 }
