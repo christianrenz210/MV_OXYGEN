@@ -40,7 +40,7 @@ class SupplierOrderController extends Controller
      */
     public function supplierIndex(): Response
     {
-        $supplier = Supplier::where('user_id', auth()->id())->first();
+        $supplier = $this->currentSupplier();
         
         if (!$supplier) {
             abort(403, 'No supplier profile found');
@@ -64,7 +64,7 @@ class SupplierOrderController extends Controller
      */
     public function supplierOrders(): Response
     {
-        $supplier = Supplier::where('user_id', auth()->id())->first();
+        $supplier = $this->currentSupplier();
         
         if (!$supplier) {
             abort(403, 'No supplier profile found');
@@ -237,7 +237,7 @@ class SupplierOrderController extends Controller
      */
     public function supplierProducts(): Response
     {
-        $supplier = Supplier::where('user_id', auth()->id())->first();
+        $supplier = $this->currentSupplier();
         
         if (!$supplier) {
             abort(403, 'No supplier profile found');
@@ -262,7 +262,7 @@ class SupplierOrderController extends Controller
      */
     public function storeProduct(Request $request)
     {
-        $supplier = Supplier::where('user_id', auth()->id())->first();
+        $supplier = $this->currentSupplier();
         
         if (!$supplier) {
             abort(403, 'No supplier profile found');
@@ -294,7 +294,7 @@ class SupplierOrderController extends Controller
      */
     public function updateProduct(Request $request, SupplierProduct $product)
     {
-        $supplier = Supplier::where('user_id', auth()->id())->first();
+        $supplier = $this->currentSupplier();
         
         if (!$supplier || $product->supplier_id !== $supplier->id) {
             abort(403, 'Unauthorized');
@@ -326,7 +326,7 @@ class SupplierOrderController extends Controller
      */
     public function destroyProduct(SupplierProduct $product)
     {
-        $supplier = Supplier::where('user_id', auth()->id())->first();
+        $supplier = $this->currentSupplier();
         
         if (!$supplier || $product->supplier_id !== $supplier->id) {
             abort(403, 'Unauthorized');
@@ -342,7 +342,7 @@ class SupplierOrderController extends Controller
      */
     public function settings(): Response
     {
-        $supplier = Supplier::where('user_id', auth()->id())->first();
+        $supplier = $this->currentSupplier();
         
         if (!$supplier) {
             abort(403, 'No supplier profile found');
@@ -361,7 +361,7 @@ class SupplierOrderController extends Controller
      */
     public function updateProfile(Request $request)
     {
-        $supplier = Supplier::where('user_id', auth()->id())->first();
+        $supplier = $this->currentSupplier();
         
         if (!$supplier) {
             abort(403, 'No supplier profile found');
@@ -391,5 +391,34 @@ class SupplierOrderController extends Controller
         }
 
         return redirect()->back()->with('success', 'Profile updated successfully!');
+    }
+
+    /**
+     * Resolve the logged-in supplier and repair profiles created before the
+     * supplier-to-user link was saved correctly.
+     */
+    private function currentSupplier(): ?Supplier
+    {
+        $user = auth()->user();
+
+        if (!$user) {
+            return null;
+        }
+
+        $supplier = Supplier::where('user_id', $user->id)->first();
+
+        if ($supplier) {
+            return $supplier;
+        }
+
+        $supplier = Supplier::whereNull('user_id')
+            ->where('email', $user->email)
+            ->first();
+
+        if ($supplier) {
+            $supplier->update(['user_id' => $user->id]);
+        }
+
+        return $supplier;
     }
 }

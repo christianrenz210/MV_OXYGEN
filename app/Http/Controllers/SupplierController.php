@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 
 class SupplierController extends Controller
 {
@@ -63,32 +64,28 @@ class SupplierController extends Controller
         ]);
 
         try {
-            // Create supplier record
-            $supplier = Supplier::create([
-                'name' => $validated['name'],
-                'plant_name' => $validated['plant_name'] ?? null,
-                'address' => $validated['address'],
-                'contact_person' => $validated['contact_person'],
-                'contact_number' => $validated['contact_number'],
-                'email' => $validated['email'],
-                'notes' => $validated['notes'] ?? null,
-                'is_active' => $validated['is_active'] ?? true,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            DB::transaction(function () use ($validated) {
+                $user = \App\Models\User::create([
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => 'supplier',
+                    'status' => 'active',
+                    'email_verified_at' => now(),
+                ]);
 
-            // Create user account for the supplier
-            $user = \App\Models\User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'password' => Hash::make($validated['password']),
-                'role' => 'supplier',
-                'supplier_id' => $supplier->id,
-                'status' => 'active',
-                'email_verified_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+                Supplier::create([
+                    'user_id' => $user->id,
+                    'name' => $validated['name'],
+                    'plant_name' => $validated['plant_name'] ?? null,
+                    'address' => $validated['address'],
+                    'contact_person' => $validated['contact_person'],
+                    'contact_number' => $validated['contact_number'],
+                    'email' => $validated['email'],
+                    'notes' => $validated['notes'] ?? null,
+                    'is_active' => $validated['is_active'] ?? true,
+                ]);
+            });
 
             return redirect()->route('suppliers.index')->with('success', 'Supplier added successfully!');
         } catch (\Exception $e) {
