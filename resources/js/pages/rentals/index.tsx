@@ -1,6 +1,6 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, Phone, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import AlertModal from '@/components/alert-modal';
@@ -52,8 +52,6 @@ interface Props {
 }
 
 export default function RentalIndex({ rentalRequests, riders }: Props) {
-    const { url } = usePage().props;
-    const isRefillsPage = typeof url === 'string' && url.includes('/refills');
     const [activeFilter, setActiveFilter] = useState<StatusFilter>('all');
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
@@ -292,12 +290,12 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: '/dashboard' },
-        { title: isRefillsPage ? 'Refills' : 'Rentals', href: isRefillsPage ? '/refills' : '/rentals' }
+        { title: 'Rentals', href: '/rentals' }
     ];
 
     return (
         <AppLayout>
-            <Head title={isRefillsPage ? 'Refill Requests - Admin' : 'Rental Requests - Admin'} />
+            <Head title="Rental Requests - Admin" />
             <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
@@ -306,8 +304,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
                 {/* Header */}
                 <div className="mb-8 animate-fadeInUp">
-                    <h1 className="text-3xl font-bold text-gray-800 mb-2">{isRefillsPage ? 'Refill Requests' : 'Rental Requests'}</h1>
-                    <p className="text-gray-600">{isRefillsPage ? 'Manage oxygen tank refill requests and approvals' : 'Manage oxygen tank rental requests and approvals'}</p>
+                    <h1 className="text-3xl font-bold text-gray-800 mb-2">Rental Requests</h1>
+                    <p className="text-gray-600">Manage oxygen tank rental requests and approvals</p>
                 </div>
 
                 {/* Stats Cards */}
@@ -556,7 +554,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                         <td className="py-3 px-4">
                                             <div className="flex flex-wrap gap-2">
                                                 <a
-                                                    href={request.request_type === 'refill' ? `/refills/${request.id}` : `/rentals/${request.id}`}
+                                                    href={`/rentals/${request.id}`}
                                                     className="text-blue-600 hover:text-blue-800"
                                                     title="View Details"
                                                 >

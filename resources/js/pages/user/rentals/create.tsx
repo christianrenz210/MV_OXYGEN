@@ -274,7 +274,6 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 required
                             >
                                 <option value="rental">Rent</option>
-                                <option value="refill">Refill</option>
                             </select>
                             {errors.request_type && (
                                 <p className="mt-1 text-sm text-red-600">{errors.request_type}</p>

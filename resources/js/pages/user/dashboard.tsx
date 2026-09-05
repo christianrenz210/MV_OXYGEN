@@ -576,7 +576,6 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                                     required
                                 >
                                     <option value="rental">New Rental</option>
-                                    <option value="refill">Refill</option>
                                 </select>
                             </div>
 

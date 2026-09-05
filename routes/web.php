@@ -15,7 +15,6 @@ Route::get('/storage/{path}', function (string $path) {
 })->where('path', '.*')->name('storage.serve');
 
 use App\Http\Controllers\RentalController;
-use App\Http\Controllers\RefillController;
 use App\Http\Controllers\CashierController;
 use App\Http\Controllers\UserDashboardController;
 use App\Http\Controllers\UserRentalController;
@@ -353,16 +352,6 @@ Route::middleware(['auth'])->group(function () {
     // Rental Routes
     Route::get('rentals', [RentalController::class, 'index'])->name('rentals.index');
     Route::get('rentals/{rentalRequest}', [RentalController::class, 'show'])->name('rentals.show');
-
-    // Refill Routes
-    Route::get('refills', [RefillController::class, 'index'])->name('refills.index');
-    Route::get('refills/{rentalRequest}', [RefillController::class, 'show'])->name('refills.show');
-    Route::post('refills', [RefillController::class, 'store'])->name('refills.store');
-    Route::post('refills/{rentalRequest}/approve', [RefillController::class, 'approve'])->name('refills.approve');
-    Route::post('refills/{rentalRequest}/dispatch', [RefillController::class, 'dispatchDelivery'])->name('refills.dispatch');
-    Route::post('refills/{rentalRequest}/reject', [RefillController::class, 'reject'])->name('refills.reject');
-    Route::post('refills/{rentalRequest}/return', [RefillController::class, 'markAsReturned'])->name('refills.return');
-    Route::put('refills/{rentalRequest}/notes', [RefillController::class, 'updateNotes'])->name('refills.update-notes');
 
     // Supplier Routes
     Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
