@@ -46,11 +46,15 @@ interface RentalRequest {
     contact_number: string;
     address: string;
     delivery_address?: string;
-    status: 'pending' | 'approved' | 'rejected' | 'completed';
+    status: 'pending' | 'approved' | 'rejected' | 'completed' | 'delivered' | 'in_transit' | 'canceled';
     admin_notes?: string;
     rejected_reason?: string;
     created_at: string;
     rental?: Rental;
+    pod_photo?: string | null;
+    pod_signed_by?: string | null;
+    pod_notes?: string | null;
+    pod_delivered_at?: string | null;
 }
 
 interface Props {
@@ -674,6 +678,49 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 </div>
                             )}
                         </div>
+
+                        {/* Proof of Delivery */}
+                        {rentalRequest.status === 'delivered' && rentalRequest.pod_signed_by && (
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                                    <CheckCircle className="w-5 h-5 mr-2 text-green-600" />
+                                    Proof of Delivery
+                                </h2>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="text-sm font-medium text-gray-500">Received By</label>
+                                        <p className="text-gray-800 font-medium">{rentalRequest.pod_signed_by}</p>
+                                    </div>
+                                    <div>
+                                        <label className="text-sm font-medium text-gray-500">Delivered On</label>
+                                        <p className="text-gray-800">
+                                            {rentalRequest.pod_delivered_at
+                                                ? new Date(rentalRequest.pod_delivered_at).toLocaleString()
+                                                : '—'}
+                                        </p>
+                                    </div>
+                                    {rentalRequest.pod_notes && (
+                                        <div className="sm:col-span-2">
+                                            <label className="text-sm font-medium text-gray-500">Notes</label>
+                                            <p className="text-gray-800">{rentalRequest.pod_notes}</p>
+                                        </div>
+                                    )}
+                                    {rentalRequest.pod_photo && (
+                                        <div className="sm:col-span-2">
+                                            <label className="text-sm font-medium text-gray-500 mb-2 block">Photo Proof</label>
+                                            <a href={`/storage/${rentalRequest.pod_photo}`} target="_blank" rel="noreferrer">
+                                                <img
+                                                    src={`/storage/${rentalRequest.pod_photo}`}
+                                                    alt="Proof of delivery"
+                                                    className="w-full max-w-sm rounded-lg border border-gray-200 object-cover"
+                                                />
+                                            </a>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        )}
 
                         {/* Admin Notes */}
                         <div className="bg-white rounded-xl shadow-lg p-6">

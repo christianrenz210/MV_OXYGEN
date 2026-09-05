@@ -38,8 +38,8 @@ class AuthenticatedSessionController extends Controller
 
         $user = Auth::user();
 
-        // Admin, cashier, and supplier bypass OTP — log in directly
-        if ($user->isAdmin() || $user->role === 'cashier' || $user->role === 'supplier' || $user->role === 'vendor') {
+        // Admin, cashier, supplier, and rider bypass OTP — log in directly
+        if ($user->isAdmin() || $user->role === 'cashier' || $user->role === 'supplier' || $user->role === 'vendor' || $user->role === 'rider') {
             $request->session()->regenerate();
 
             Activity::create([

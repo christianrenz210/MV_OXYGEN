@@ -48,9 +48,10 @@ interface RentalRequest {
 
 interface Props {
     rentalRequests: RentalRequest[];
+    riders: { id: number; name: string }[];
 }
 
-export default function RentalIndex({ rentalRequests }: Props) {
+export default function RentalIndex({ rentalRequests, riders }: Props) {
     const { url } = usePage().props;
     const isRefillsPage = typeof url === 'string' && url.includes('/refills');
     const [activeFilter, setActiveFilter] = useState<StatusFilter>('all');
@@ -68,6 +69,9 @@ export default function RentalIndex({ rentalRequests }: Props) {
     const [depositError, setDepositError] = useState('');
     const [depositPaymentMethod, setDepositPaymentMethod] = useState('cash');
     const [depositReferenceNumber, setDepositReferenceNumber] = useState('');
+
+    // Rider assignment for dispatch
+    const [riderSelections, setRiderSelections] = useState<Record<number, number | ''>>({});
 
     // Alert modal state
     const [showAlertModal, setShowAlertModal] = useState(false);
@@ -254,11 +258,16 @@ export default function RentalIndex({ rentalRequests }: Props) {
     };
 
     const handleDispatch = (id: number) => {
+        const riderId = riderSelections[id];
+        if (!riderId) {
+            showAlert('Select Rider', 'Please assign a delivery rider before dispatching.', 'warning');
+            return;
+        }
         showConfirm(
             'Dispatch Delivery',
             'Are you sure you want to dispatch this order for delivery?',
             () => {
-                router.post(`/rentals/${id}/dispatch`, {}, {
+                router.post(`/rentals/${id}/dispatch`, { rider_id: riderId }, {
                     onSuccess: () => {
                         showAlert('Success', 'Order dispatched for delivery successfully!', 'success');
                     }
@@ -579,13 +588,31 @@ export default function RentalIndex({ rentalRequests }: Props) {
                                                     </>
                                                 )}
                                                 {request.status === 'approved' && (
-                                                    <button
-                                                        onClick={() => handleDispatch(request.id)}
-                                                        className="text-orange-600 hover:text-orange-800"
-                                                        title="Dispatch Delivery"
-                                                    >
-                                                        <Truck className="w-4 h-4" />
-                                                    </button>
+                                                    <>
+                                                        <select
+                                                            value={riderSelections[request.id] ?? ''}
+                                                            onChange={(e) =>
+                                                                setRiderSelections((prev) => ({
+                                                                    ...prev,
+                                                                    [request.id]: e.target.value ? Number(e.target.value) : '',
+                                                                }))
+                                                            }
+                                                            className="border rounded px-2 py-1 text-xs text-gray-700"
+                                                            title="Assign Rider"
+                                                        >
+                                                            <option value="">Assign rider...</option>
+                                                            {riders.map((r) => (
+                                                                <option key={r.id} value={r.id}>{r.name}</option>
+                                                            ))}
+                                                        </select>
+                                                        <button
+                                                            onClick={() => handleDispatch(request.id)}
+                                                            className="text-orange-600 hover:text-orange-800"
+                                                            title="Dispatch Delivery"
+                                                        >
+                                                            <Truck className="w-4 h-4" />
+                                                        </button>
+                                                    </>
                                                 )}
                                             </div>
                                         </td>

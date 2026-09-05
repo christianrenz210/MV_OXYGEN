@@ -54,37 +54,46 @@ class CustomerController extends Controller
     }
 
     /**
-     * Display a listing of the resource.
+     * Build a paginated customer page (chunked load instead of fetching everything).
      */
-    public function index()
+    private function buildCustomerPage(Request $request): array
     {
-        // Fetch all customers except Admin with User relationship and latest delivery address
-        $customersWithRentals = Customer::where('name', '!=', 'Admin')
+        $perPage = 15;
+        $search = $request->get('search');
+        $status = $request->get('status');
+
+        $query = Customer::where('name', '!=', 'Admin')
             ->select('id', 'name', 'contact_number', 'address', 'status', 'total_rentals', 'created_at', 'updated_at', 'profile_image')
-            ->with(['user:id,name,email,phone,role,profile_image,status,updated_at', 'rentalRequests' => function ($query) {
-                $query->whereNotNull('address')
-                    ->orderBy('created_at', 'desc')
-                    ->limit(1);
-            }])
-            ->orderBy('created_at', 'desc')
-            ->get();
+            ->with(['user:id,name,email,phone,role,profile_image,status,updated_at', 'rentalRequests' => function ($q) {
+                $q->whereNotNull('address')->orderBy('created_at', 'desc')->limit(1);
+            }]);
 
-        // Get all recent transactions (last 3 per customer)
+        if ($search) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('contact_number', 'like', "%{$search}%")
+                    ->orWhere('address', 'like', "%{$search}%");
+            });
+        }
+
+        if ($status && in_array($status, ['active', 'inactive', 'archived'])) {
+            $query->where('status', $status);
+        }
+
+        $customers = $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString();
+
         $allRecentTransactions = [];
-        $customersWithRentals->each(function ($customer) use (&$allRecentTransactions) {
-            // Get customer's latest delivery address from rental requests
+        $customers->getCollection()->each(function ($customer) use (&$allRecentTransactions) {
+            // Latest delivery address from rental requests
             $latestRentalRequest = $customer->rentalRequests->first();
-            if ($latestRentalRequest && $latestRentalRequest->address) {
-                $customer->delivery_address = $latestRentalRequest->address;
-            } else {
-                $customer->delivery_address = $customer->address;
-            }
+            $customer->delivery_address = ($latestRentalRequest && $latestRentalRequest->address)
+                ? $latestRentalRequest->address
+                : $customer->address;
 
-            // Calculate actual total rentals based on approved rental requests
-            $approvedRentalsCount = \App\Models\RentalRequest::where('customer_id', $customer->id)
+            // Actual total rentals based on approved rental requests
+            $customer->total_rentals = \App\Models\RentalRequest::where('customer_id', $customer->id)
                 ->where('status', 'approved')
                 ->count();
-            $customer->total_rentals = $approvedRentalsCount;
 
             $recentTransactions = $customer->transactions()
                 ->orderBy('transaction_date', 'desc')
@@ -104,14 +113,32 @@ class CustomerController extends Controller
             }
         });
 
-        // Sort all recent transactions by date (most recent first)
         usort($allRecentTransactions, function ($a, $b) {
             return strcmp($b['transaction_date'], $a['transaction_date']);
         });
 
-        return Inertia::render('customer', [
-            'customers' => $customersWithRentals,
+        $baseQuery = Customer::where('name', '!=', 'Admin');
+        $stats = [
+            'total' => $baseQuery->count(),
+            'active' => (clone $baseQuery)->where('status', 'active')->count(),
+            'inactive' => (clone $baseQuery)->where('status', 'inactive')->count(),
+        ];
+
+        return [
+            'customers' => $customers,
             'recent_transactions' => $allRecentTransactions,
+            'stats' => $stats,
+        ];
+    }
+
+    /**
+     * Display a listing of the resource.
+     */
+    public function index(Request $request)
+    {
+        $data = $this->buildCustomerPage($request);
+
+        return Inertia::render('customer', array_merge($data, [
             'breadcrumbs' => [
                 ['title' => 'Dashboard', 'href' => '/dashboard'],
                 ['title' => 'Customer Management', 'href' => '/customer']
@@ -119,7 +146,7 @@ class CustomerController extends Controller
             'auth' => [
                 'user' => auth()->user()
             ]
-        ]);
+        ]));
     }
 
     /**
@@ -228,38 +255,9 @@ class CustomerController extends Controller
             // Clear OTP verification after successful creation
             \App\Http\Controllers\OtpController::clearEmailVerification($validated['email'], 'customer_creation');
 
-            // Get updated customer list
-            $customers = Customer::orderBy('created_at', 'desc')->get();
-            
-            // Get all recent transactions (last 3 per customer)
-            $allRecentTransactions = [];
-            $customers->each(function ($customer) use (&$allRecentTransactions) {
-                $recentTransactions = $customer->transactions()
-                    ->orderBy('transaction_date', 'desc')
-                    ->take(3)
-                    ->get();
-                
-                foreach ($recentTransactions as $transaction) {
-                    $allRecentTransactions[] = [
-                        'id' => $transaction->id,
-                        'customer_id' => $customer->id,
-                        'customer_name' => $customer->name,
-                        'tank_id' => $transaction->tank_id,
-                        'transaction_type' => $transaction->transaction_type,
-                        'transaction_date' => $transaction->transaction_date,
-                        'created_at' => $transaction->created_at,
-                    ];
-                }
-            });
-            
-            // Sort all recent transactions by date (most recent first)
-            usort($allRecentTransactions, function ($a, $b) {
-                return strcmp($b['transaction_date'], $a['transaction_date']);
-            });
-            
-            return Inertia::render('customer', [
-                'customers' => $customers,
-                'recent_transactions' => $allRecentTransactions,
+            $page = $this->buildCustomerPage($request);
+
+            return Inertia::render('customer', array_merge($page, [
                 'success' => 'Customer successfully added! User account created.',
                 'user_id' => $user->id,
                 'breadcrumbs' => [
@@ -269,7 +267,7 @@ class CustomerController extends Controller
                 'auth' => [
                     'user' => auth()->user()
                 ]
-            ]);
+            ]));
         } catch (\Exception $e) {
             Log::error('Failed to create customer', [
                 'error' => $e->getMessage(),
@@ -371,17 +369,9 @@ class CustomerController extends Controller
         try {
             $customer->update($validated);
             
-            // Get updated customer list
-            $customers = Customer::orderBy('created_at', 'desc')->get();
-            $customers->each(function ($customer) {
-                $customer->recent_transactions = $customer->transactions()
-                    ->orderBy('transaction_date', 'desc')
-                    ->take(3)
-                    ->get();
-            });
-            
-            return Inertia::render('customer', [
-                'customers' => $customers,
+            $page = $this->buildCustomerPage($request);
+
+            return Inertia::render('customer', array_merge($page, [
                 'success' => 'Customer successfully updated!',
                 'breadcrumbs' => [
                     ['title' => 'Dashboard', 'href' => '/dashboard'],
@@ -391,7 +381,7 @@ class CustomerController extends Controller
                 'auth' => [
                     'user' => auth()->user()
                 ]
-            ]);
+            ]));
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withInput()
@@ -412,17 +402,9 @@ class CustomerController extends Controller
             // Archive associated user account
             \App\Models\User::where('name', $customer->name)->update(['status' => 'archived']);
             
-            // Get updated customer list
-            $customers = Customer::orderBy('created_at', 'desc')->get();
-            $customers->each(function ($customer) {
-                $customer->recent_transactions = $customer->transactions()
-                    ->orderBy('transaction_date', 'desc')
-                    ->take(3)
-                    ->get();
-            });
-            
-            return Inertia::render('customer', [
-                'customers' => $customers,
+            $page = $this->buildCustomerPage(request());
+
+            return Inertia::render('customer', array_merge($page, [
                 'success' => 'Customer successfully archived!',
                 'breadcrumbs' => [
                     ['title' => 'Dashboard', 'href' => '/dashboard'],
@@ -431,7 +413,7 @@ class CustomerController extends Controller
                 'auth' => [
                     'user' => auth()->user()
                 ]
-            ]);
+            ]));
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withInput()
@@ -452,17 +434,9 @@ class CustomerController extends Controller
             // Restore associated user account
             \App\Models\User::where('name', $customer->name)->update(['status' => 'active']);
             
-            // Get updated customer list
-            $customers = Customer::orderBy('created_at', 'desc')->get();
-            $customers->each(function ($customer) {
-                $customer->recent_transactions = $customer->transactions()
-                    ->orderBy('transaction_date', 'desc')
-                    ->take(3)
-                    ->get();
-            });
-            
-            return Inertia::render('customer', [
-                'customers' => $customers,
+            $page = $this->buildCustomerPage(request());
+
+            return Inertia::render('customer', array_merge($page, [
                 'success' => 'Customer successfully restored!',
                 'breadcrumbs' => [
                     ['title' => 'Dashboard', 'href' => '/dashboard'],
@@ -471,7 +445,7 @@ class CustomerController extends Controller
                 'auth' => [
                     'user' => auth()->user()
                 ]
-            ]);
+            ]));
         } catch (\Exception $e) {
             return redirect()->back()
                 ->withInput()

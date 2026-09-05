@@ -143,7 +143,28 @@ class User extends Authenticatable
             return 'cashier.index';
         }
         
+        // Delivery riders go to the rider dashboard
+        if ($this->role === 'rider') {
+            return 'rider.dashboard';
+        }
+        
         // Customer users go to user dashboard
         return 'user.dashboard';
+    }
+
+    /**
+     * Check if user is a delivery rider.
+     */
+    public function isRider(): bool
+    {
+        return $this->role === 'rider';
+    }
+
+    /**
+     * Scope to delivery riders.
+     */
+    public function scopeRiders($query)
+    {
+        return $query->where('role', 'rider');
     }
 }

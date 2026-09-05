@@ -28,6 +28,7 @@ class RefillController extends Controller
 
         return Inertia::render('refills/index', [
             'rentalRequests' => $refillRequests,
+            'riders' => \App\Models\User::riders()->where('status', 'active')->get(['id', 'name']),
             'auth' => [
                 'user' => auth()->user()
             ]
@@ -190,7 +191,7 @@ class RefillController extends Controller
     /**
      * Dispatch the specified refill request for delivery.
      */
-    public function dispatchDelivery(RentalRequest $rentalRequest)
+    public function dispatchDelivery(Request $request, RentalRequest $rentalRequest)
     {
         if ($rentalRequest->request_type !== 'refill') {
             abort(404);
@@ -200,7 +201,12 @@ class RefillController extends Controller
             return redirect()->back()->with('error', 'Only approved requests can be dispatched.');
         }
 
-        $rentalRequest->update(['status' => 'in_transit']);
+        $riderId = $request->input('rider_id');
+
+        $rentalRequest->update([
+            'status' => 'in_transit',
+            'rider_id' => $riderId ?: $rentalRequest->rider_id,
+        ]);
 
         // Log activity
         $admin = auth()->user();

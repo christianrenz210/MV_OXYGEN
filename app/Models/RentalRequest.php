@@ -14,6 +14,7 @@ class RentalRequest extends Model
         'product_id',
         'tank_type',
         'assigned_tank_id',
+        'rider_id',
         'quantity',
         'start_date',
         'end_date',
@@ -25,6 +26,19 @@ class RentalRequest extends Model
         'admin_notes',
         'rejected_reason',
         'tracking_number',
+        'delivery_lat',
+        'delivery_lng',
+        'delivery_address',
+        'pickup_lat',
+        'pickup_lng',
+        'pickup_address',
+        'current_lat',
+        'current_lng',
+        'location_updated_at',
+        'pod_photo',
+        'pod_signed_by',
+        'pod_notes',
+        'pod_delivered_at',
     ];
 
     protected $casts = [
@@ -39,6 +53,11 @@ class RentalRequest extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function rider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'rider_id');
     }
 
     public function product(): BelongsTo

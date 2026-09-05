@@ -67,6 +67,23 @@ export default function Reports({
         type: 'info' as 'success' | 'error' | 'warning' | 'info'
     });
 
+    // Custom range modal state
+    const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
+
+    const handleApplyCustomRange = () => {
+        if (customStartDate && customEndDate) {
+            setIsCustomModalOpen(false);
+            router.get('/reports', {
+                period: currentPeriod,
+                compare: 'custom',
+                start_date: customStartDate,
+                end_date: customEndDate,
+            });
+        } else {
+            showAlert('Error', 'Please select both start and end dates', 'warning');
+        }
+    };
+
     const formatCurrency = (value: number) => {
         return new Intl.NumberFormat('en-PH', {
             style: 'currency',
@@ -466,7 +483,7 @@ export default function Reports({
                                         innerRadius={70}
                                         outerRadius={130}
                                         paddingAngle={4}
-                                        label={({ percent }) => `${(percent * 100).toFixed(0)}%`}
+                                        label={({ percent }) => `${((percent ?? 0) * 100).toFixed(0)}%`}
                                     >
                                         {cylinderDistribution.map((entry, index) => (
                                             <Cell key={`cell-${index}`} fill={entry.color} />
@@ -633,13 +650,7 @@ export default function Reports({
                                     Last 30 Days
                                 </button>
                                 <button
-                                    onClick={() => {
-                                        if (customStartDate && customEndDate) {
-                                            router.get('/reports', { period: currentPeriod, compare: 'custom', start_date: customStartDate, end_date: customEndDate });
-                                        } else {
-                                            showAlert('Error', 'Please select both start and end dates', 'warning');
-                                        }
-                                    }}
+                                    onClick={() => setIsCustomModalOpen(true)}
                                     className={`px-3 py-1 rounded text-sm font-medium transition-colors ${
                                         compareMode === 'custom' 
                                             ? 'bg-blue-600 text-white' 
@@ -651,23 +662,47 @@ export default function Reports({
                             </div>
                         </div>
                         
-                        {compareMode === 'custom' && (
-                            <div className="flex items-center gap-2">
-                                <input
-                                    type="date"
-                                    value={customStartDate}
-                                    onChange={(e) => setCustomStartDate(e.target.value)}
-                                    className="px-3 py-1 border border-gray-300 rounded text-sm"
-                                    placeholder="Start date"
-                                />
-                                <span className="text-gray-500">to</span>
-                                <input
-                                    type="date"
-                                    value={customEndDate}
-                                    onChange={(e) => setCustomEndDate(e.target.value)}
-                                    className="px-3 py-1 border border-gray-300 rounded text-sm"
-                                    placeholder="End date"
-                                />
+                        {isCustomModalOpen && (
+                            <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999] p-4">
+                                <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md animate-fadeIn">
+                                    <h3 className="text-xl font-bold mb-4 text-gray-800">Custom Date Range</h3>
+                                    <div className="space-y-4">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                                            <input
+                                                type="date"
+                                                value={customStartDate}
+                                                onChange={(e) => setCustomStartDate(e.target.value)}
+                                                className="w-full px-3 py-2 border border-gray-300 rounded text-sm"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
+                                            <input
+                                                type="date"
+                                                value={customEndDate}
+                                                onChange={(e) => setCustomEndDate(e.target.value)}
+                                                className="w-full px-3 py-2 border border-gray-300 rounded text-sm"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className="flex gap-3 mt-6">
+                                        <button
+                                            type="button"
+                                            onClick={() => setIsCustomModalOpen(false)}
+                                            className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 font-medium cursor-pointer"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleApplyCustomRange}
+                                            className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium cursor-pointer"
+                                        >
+                                            Apply
+                                        </button>
+                                    </div>
+                                </div>
                             </div>
                         )}
                     </div>
@@ -809,8 +844,8 @@ export default function Reports({
                                                 tankCounts[item.tank_type] = (tankCounts[item.tank_type] || 0) + 1;
                                             }
                                         });
-                                        const mostCommon = Object.keys(tankCounts).reduce((a, b) => tankCounts[a] > tankCounts[b] ? a : b, 'N/A');
-                                        return mostCommon;
+                                        const mostCommon = Object.keys(tankCounts).reduce((a, b) => tankCounts[a] > tankCounts[b] ? a : b, '');
+                                        return mostCommon || '0';
                                     })()}
                                 </p>
                             </div>

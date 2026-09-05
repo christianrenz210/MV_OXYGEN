@@ -1,0 +1,24 @@
+import { ReactNode } from 'react';
+import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
+import { RiderSidebar } from '@/components/rider-sidebar';
+
+interface RiderLayoutProps {
+    children: ReactNode;
+}
+
+export default function RiderLayout({ children }: RiderLayoutProps) {
+    return (
+        <SidebarProvider>
+            <RiderSidebar />
+            <SidebarInset>
+                <header className="flex h-14 min-w-0 shrink-0 items-center gap-3 border-b px-3 sm:h-16 sm:px-6">
+                    <SidebarTrigger className="-ml-1" />
+                    <span className="truncate text-sm font-semibold sm:text-base">Rider Portal</span>
+                </header>
+                <main className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-6">
+                    {children}
+                </main>
+            </SidebarInset>
+        </SidebarProvider>
+    );
+}

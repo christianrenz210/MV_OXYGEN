@@ -441,6 +441,12 @@ Route::middleware(['auth'])->group(function () {
     Route::put('rentals/{rentalRequest}/notes', [RentalController::class, 'updateNotes'])->name('rentals.update-notes');
     Route::post('rentals/{rentalRequest}/pay-remaining-balance', [RentalController::class, 'payRemainingBalance'])->name('rentals.pay-remaining-balance');
     
+    // Rider Delivery Routes
+    Route::get('rider/dashboard', [\App\Http\Controllers\RiderController::class, 'index'])->name('rider.dashboard');
+    Route::post('rider/deliveries/{rentalRequest}/start', [\App\Http\Controllers\RiderController::class, 'startDelivery'])->name('rider.deliveries.start');
+    Route::post('rider/deliveries/{rentalRequest}/deliver', [\App\Http\Controllers\RiderController::class, 'deliver'])->name('rider.deliveries.deliver');
+    Route::post('rider/deliveries/{rentalRequest}/location', [\App\Http\Controllers\RiderController::class, 'updateLocation'])->name('rider.deliveries.location');
+
     // Notification Routes
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');

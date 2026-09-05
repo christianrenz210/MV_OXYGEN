@@ -21,6 +21,7 @@ class RentalController extends Controller
 
         return Inertia::render('rentals/index', [
             'rentalRequests' => $rentalRequests,
+            'riders' => \App\Models\User::riders()->where('status', 'active')->get(['id', 'name']),
             'auth' => [
                 'user' => auth()->user()
             ]
@@ -167,14 +168,19 @@ class RentalController extends Controller
         return redirect()->back()->with('success', 'Rental request approved and customer notified.');
     }
 
-    public function dispatchDelivery(RentalRequest $rentalRequest)
+    public function dispatchDelivery(Request $request, RentalRequest $rentalRequest)
     {
         // Only allow dispatching of approved requests
         if ($rentalRequest->status !== 'approved') {
             return redirect()->back()->with('error', 'Only approved requests can be dispatched.');
         }
 
-        $rentalRequest->update(['status' => 'in_transit']);
+        $riderId = $request->input('rider_id');
+
+        $rentalRequest->update([
+            'status' => 'in_transit',
+            'rider_id' => $riderId ?: $rentalRequest->rider_id,
+        ]);
 
         // Log activity
         $admin = auth()->user();
