@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { Package, Calendar, Eye, PlusCircle, Clock, CheckCircle, AlertCircle, History, MapPin } from 'lucide-react';
+import { Package, Calendar, Eye, PlusCircle, Clock, CheckCircle, AlertCircle, History, MapPin, ClipboardList, XCircle } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 
 interface RentalRequest {
@@ -14,7 +14,7 @@ interface RentalRequest {
     purpose: string;
     contact_number: string;
     address?: string;
-    status: 'pending' | 'approved' | 'rejected' | 'completed' | 'in_transit' | 'delivered';
+    status: 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
     admin_notes?: string;
     rejected_reason?: string;
     created_at: string;
@@ -39,10 +39,12 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
         const badges = {
             pending: 'bg-yellow-100 text-yellow-800',
             approved: 'bg-green-100 text-green-800',
-            rejected: 'bg-red-100 text-red-800',
-            completed: 'bg-blue-100 text-blue-800',
+            preparing: 'bg-indigo-100 text-indigo-800',
             in_transit: 'bg-orange-100 text-orange-800',
-            delivered: 'bg-purple-100 text-purple-800'
+            delivered: 'bg-purple-100 text-purple-800',
+            completed: 'bg-blue-100 text-blue-800',
+            rejected: 'bg-red-100 text-red-800',
+            canceled: 'bg-gray-100 text-gray-800'
         };
         return badges[status as keyof typeof badges] || 'bg-gray-100 text-gray-800';
     };
@@ -51,12 +53,28 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
         const icons = {
             pending: Clock,
             approved: CheckCircle,
-            rejected: AlertCircle,
-            completed: History,
+            preparing: ClipboardList,
             in_transit: Package,
-            delivered: CheckCircle
+            delivered: CheckCircle,
+            completed: History,
+            rejected: AlertCircle,
+            canceled: XCircle
         };
         return icons[status as keyof typeof icons] || Package;
+    };
+
+    const getStatusLabel = (status: string) => {
+        const labels: Record<string, string> = {
+            pending: 'Order Placed',
+            approved: 'Confirmed',
+            preparing: 'Preparing',
+            in_transit: 'Out for Delivery',
+            delivered: 'Delivered',
+            completed: 'Completed',
+            rejected: 'Rejected',
+            canceled: 'Cancelled',
+        };
+        return labels[status] || status;
     };
 
     const handleCreateNew = () => {
@@ -187,7 +205,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                             <tbody>
                                 {rentalRequests.map((request) => {
                                     const StatusIcon = getStatusIcon(request.status);
-                                    const isTrackable = ['approved', 'in_transit', 'delivered'].includes(request.status);
+                                    const isTrackable = ['approved', 'preparing', 'in_transit', 'delivered'].includes(request.status);
                                     const pickupType = request.delivery_address ? 'Delivery' : 'Pickup';
                                     return (
                                         <tr key={request.id} className="border-b border-gray-100 hover:bg-gray-50">
@@ -209,7 +227,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                             </td>
                                             <td className="py-3 px-4">
                                                 <span className={`px-2 py-1 text-xs rounded-full ${getStatusBadge(request.status)}`}>
-                                                    {request.status}
+                                                    {getStatusLabel(request.status)}
                                                 </span>
                                             </td>
                                             <td className="py-3 px-4 text-gray-600">

@@ -15,7 +15,6 @@ class RentalController extends Controller
     public function index()
     {
         $rentalRequests = RentalRequest::with(['customer', 'product'])
-            ->where('request_type', '!=', 'refill')
             ->orderBy('created_at', 'desc')
             ->get();
 
@@ -99,6 +98,8 @@ class RentalController extends Controller
             }
         }
 
+        $totalAmount = $tankPrice > 0 ? $tankPrice : ($rentalRequest->product ? $rentalRequest->product->price : 0);
+
         $rentalData = [
             'rental_request_id' => $rentalRequest->id,
             'customer_id' => $rentalRequest->customer_id,
@@ -108,27 +109,50 @@ class RentalController extends Controller
             'end_date' => $rentalRequest->end_date ?? now()->addDays(30),
             'status' => 'active',
             'pickup_date' => now(),
-            'total_amount' => $tankPrice > 0 ? $tankPrice : ($rentalRequest->product ? $rentalRequest->product->price : 0),
+            'total_amount' => $totalAmount,
             'deposit_type' => 'Security Deposit',
             'deposit_amount' => 0,
             'deposit_payment_date' => now(),
             'deposit_status' => 'pending',
         ];
 
-        // Add deposit information if provided
-        if ($request->has('deposit_amount') && $request->deposit_amount) {
+        // Carry over the payment the customer already claimed at order-submission
+        // time (see UserRentalController::store), unless the admin overrides it
+        // with an explicit deposit_amount on the confirm request.
+        $depositAmount = $request->input('deposit_amount', $rentalRequest->amount_paid);
+        $paymentMethod = $request->input('payment_method', $rentalRequest->payment_method);
+        $referenceNumber = $request->input('deposit_reference_number', $rentalRequest->reference_number);
+        $paymentType = $request->input('payment_type', $rentalRequest->payment_type);
+        $cashAmount = $request->input('cash_amount', $rentalRequest->cash_amount);
+
+        if ($depositAmount) {
             // Validate minimum deposit amount
-            if ($request->deposit_amount < 1000) {
+            if ($depositAmount < 1000) {
                 return redirect()->back()
                     ->with('error', 'Minimum deposit amount is PHP 1,000. Deposits below this amount are not allowed.')
                     ->withInput();
             }
-            
-            $rentalData['deposit_amount'] = $request->deposit_amount;
-            $rentalData['deposit_payment_method'] = $request->deposit_payment_method ?? 'cash';
+
+            if ($paymentMethod && !in_array($paymentMethod, ['cash', 'gcash'], true)) {
+                return redirect()->back()
+                    ->with('error', 'Payment method must be Cash or GCash.')
+                    ->withInput();
+            }
+
+            if ($paymentMethod === 'gcash' && !$referenceNumber) {
+                return redirect()->back()
+                    ->with('error', 'Reference number is required for GCash payments.')
+                    ->withInput();
+            }
+
+            $rentalData['deposit_amount'] = $depositAmount;
+            $rentalData['deposit_payment_method'] = $paymentMethod ?? 'cash';
             $rentalData['deposit_payment_date'] = now();
-            $rentalData['deposit_status'] = 'paid';
-            $rentalData['deposit_reference_number'] = $request->deposit_reference_number;
+            $rentalData['deposit_status'] = $depositAmount >= $totalAmount && $totalAmount > 0 ? 'paid' : 'partial_paid';
+            $rentalData['deposit_reference_number'] = $referenceNumber;
+            $rentalData['payment_type'] = $paymentType ?? ($depositAmount >= $totalAmount && $totalAmount > 0 ? 'full' : 'partial');
+            $rentalData['cash_amount'] = $paymentMethod === 'cash' ? $cashAmount : null;
+            $rentalData['change_amount'] = ($paymentMethod === 'cash' && $cashAmount) ? max($cashAmount - $depositAmount, 0) : null;
         }
 
         // Create transaction record
@@ -168,11 +192,44 @@ class RentalController extends Controller
         return redirect()->back()->with('success', 'Rental request approved and customer notified.');
     }
 
+    public function markPreparing(RentalRequest $rentalRequest)
+    {
+        if ($rentalRequest->status !== 'approved') {
+            return redirect()->back()->with('error', 'Only confirmed requests can be moved to preparing.');
+        }
+
+        $rentalRequest->update(['status' => 'preparing']);
+
+        $admin = auth()->user();
+        \App\Models\Activity::create([
+            'user_id' => $admin->id,
+            'customer_id' => $rentalRequest->customer_id,
+            'rental_request_id' => $rentalRequest->id,
+            'action' => 'rental_preparing',
+            'description' => "Admin {$admin->name} started preparing {$rentalRequest->tank_type} for {$rentalRequest->customer->name}",
+            'type' => 'info',
+        ]);
+
+        $customerUser = \App\Models\User::where('name', $rentalRequest->customer->name)->first();
+        if ($customerUser) {
+            \App\Models\Notification::create([
+                'user_id' => $customerUser->id,
+                'type' => 'info',
+                'title' => 'Order Preparing',
+                'message' => "Your order for {$rentalRequest->tank_type} is being prepared",
+                'link' => "/user/rentals/{$rentalRequest->id}",
+                'read' => false,
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Order marked as preparing.');
+    }
+
     public function dispatchDelivery(Request $request, RentalRequest $rentalRequest)
     {
-        // Only allow dispatching of approved requests
-        if ($rentalRequest->status !== 'approved') {
-            return redirect()->back()->with('error', 'Only approved requests can be dispatched.');
+        // Only allow dispatching of requests that are being prepared (or already-approved, for backwards compatibility)
+        if (!in_array($rentalRequest->status, ['preparing', 'approved'], true)) {
+            return redirect()->back()->with('error', 'Only orders that are preparing can be dispatched.');
         }
 
         $riderId = $request->input('rider_id');
@@ -184,7 +241,7 @@ class RentalController extends Controller
 
         // Log activity
         $admin = auth()->user();
-        $requestType = $rentalRequest->request_type === 'refill' ? 'refill oxygen customer' : 'rental';
+        $requestType = 'rental';
         \App\Models\Activity::create([
             'user_id' => $admin->id,
             'customer_id' => $rentalRequest->customer_id,
@@ -223,7 +280,7 @@ class RentalController extends Controller
 
         // Log activity
         $admin = auth()->user();
-        $requestType = $rentalRequest->request_type === 'refill' ? 'refill oxygen customer' : 'rental';
+        $requestType = 'rental';
         \App\Models\Activity::create([
             'user_id' => $admin->id,
             'customer_id' => $rentalRequest->customer_id,
@@ -345,8 +402,9 @@ class RentalController extends Controller
     {
         $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|in:cash,gcash,card',
-            'reference_number' => 'nullable|string',
+            'payment_method' => 'required|string|in:cash,gcash',
+            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
+            'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
             'notes' => 'nullable|string|max:500'
         ]);
 
@@ -358,14 +416,16 @@ class RentalController extends Controller
         $currentDeposit = $rental->deposit_amount ?? 0;
         $totalRentalCost = $rental->total_amount ?? 0;
         $newPaymentAmount = $request->amount;
-        
+
         // Calculate new total deposit
         $newTotalDeposit = $currentDeposit + $newPaymentAmount;
-        
+
         // Check if payment exceeds remaining balance
         if ($totalRentalCost > 0 && $newTotalDeposit > $totalRentalCost) {
             return back()->with('error', 'Payment amount exceeds remaining balance. Maximum payable amount is: PHP ' . ($totalRentalCost - $currentDeposit));
         }
+
+        $cashAmount = $request->payment_method === 'cash' ? $request->cash_amount : null;
 
         // Update rental deposit amount
         $rental->update([
@@ -373,7 +433,10 @@ class RentalController extends Controller
             'deposit_payment_method' => $request->payment_method,
             'deposit_payment_date' => now(),
             'deposit_reference_number' => $request->reference_number,
-            'deposit_status' => ($newTotalDeposit >= $totalRentalCost) ? 'paid' : 'partial_paid'
+            'deposit_status' => ($newTotalDeposit >= $totalRentalCost) ? 'paid' : 'partial_paid',
+            'payment_type' => ($newTotalDeposit >= $totalRentalCost) ? 'full' : 'partial',
+            'cash_amount' => $cashAmount,
+            'change_amount' => $cashAmount ? max($cashAmount - $newPaymentAmount, 0) : null,
         ]);
 
         // Create deposit record for this payment

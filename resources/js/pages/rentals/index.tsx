@@ -9,7 +9,20 @@ import PromptModal from '@/components/prompt-modal';
 import { useState } from 'react';
 import { formatPhoneNumber } from '@/utils/phone';
 
-type StatusFilter = 'all' | 'pending' | 'approved' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
+type StatusFilter = 'all' | 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
+
+const STATUS_LABELS: Record<string, string> = {
+    pending: 'Order Placed',
+    approved: 'Confirmed',
+    preparing: 'Preparing',
+    in_transit: 'Out for Delivery',
+    delivered: 'Delivered',
+    completed: 'Completed',
+    rejected: 'Rejected',
+    canceled: 'Cancelled',
+};
+
+const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
 interface Rental {
     id: number;
@@ -38,7 +51,7 @@ interface RentalRequest {
     purpose: string;
     contact_number: string;
     address: string;
-    status: 'pending' | 'approved' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
+    status: 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
     admin_notes?: string;
     rejected_reason?: string;
     created_at: string;
@@ -67,6 +80,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
     const [depositError, setDepositError] = useState('');
     const [depositPaymentMethod, setDepositPaymentMethod] = useState('cash');
     const [depositReferenceNumber, setDepositReferenceNumber] = useState('');
+    const [depositPaymentType, setDepositPaymentType] = useState<'partial' | 'full'>('full');
+    const [depositCashAmount, setDepositCashAmount] = useState('');
 
     // Rider assignment for dispatch
     const [riderSelections, setRiderSelections] = useState<Record<number, number | ''>>({});
@@ -145,6 +160,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         setDepositError('');
         setDepositPaymentMethod('cash');
         setDepositReferenceNumber('');
+        setDepositPaymentType('full');
+        setDepositCashAmount('');
         setShowDepositModal(true);
     };
 
@@ -172,10 +189,19 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
             return;
         }
 
+        if (depositPaymentMethod === 'gcash' && !depositReferenceNumber.trim()) {
+            setDepositError('Reference number is required for GCash payments.');
+            return;
+        }
+
         router.post(`/rentals/${selectedRequest}/approve`, {
             deposit_amount: depositAmount,
             payment_method: depositPaymentMethod,
-            reference_number: depositReferenceNumber
+            deposit_payment_method: depositPaymentMethod,
+            reference_number: depositReferenceNumber,
+            deposit_reference_number: depositReferenceNumber,
+            payment_type: depositPaymentType,
+            cash_amount: depositPaymentMethod === 'cash' ? depositCashAmount : undefined,
         }, {
             onSuccess: () => {
                 showAlert('Success', 'Rental request approved successfully!', 'success');
@@ -206,6 +232,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         setDepositAmount('');
         setDepositError('');
         setDepositReferenceNumber('');
+        setDepositPaymentType('full');
+        setDepositCashAmount('');
         console.log('Modal closed successfully');
     };
 
@@ -255,6 +283,21 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         );
     };
 
+    const handleStartPreparing = (id: number) => {
+        showConfirm(
+            'Start Preparing',
+            'Mark this confirmed order as being prepared for delivery?',
+            () => {
+                router.post(`/rentals/${id}/preparing`, {}, {
+                    onSuccess: () => {
+                        showAlert('Success', 'Order marked as preparing!', 'success');
+                    }
+                });
+            },
+            'info'
+        );
+    };
+
     const handleDispatch = (id: number) => {
         const riderId = riderSelections[id];
         if (!riderId) {
@@ -262,8 +305,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
             return;
         }
         showConfirm(
-            'Dispatch Delivery',
-            'Are you sure you want to dispatch this order for delivery?',
+            'Dispatch for Delivery',
+            'Dispatch this order for delivery now that it has been prepared?',
             () => {
                 router.post(`/rentals/${id}/dispatch`, { rider_id: riderId }, {
                     onSuccess: () => {
@@ -279,6 +322,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         const badges = {
             pending: 'bg-yellow-100 text-yellow-800',
             approved: 'bg-green-100 text-green-800',
+            preparing: 'bg-indigo-100 text-indigo-800',
             in_transit: 'bg-orange-100 text-orange-800',
             delivered: 'bg-teal-100 text-teal-800',
             rejected: 'bg-red-100 text-red-800',
@@ -292,6 +336,12 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         { title: 'Dashboard', href: '/dashboard' },
         { title: 'Rentals', href: '/rentals' }
     ];
+
+    // Deposit modal computed payment values
+    const depositAmountNum = parseFloat(depositAmount) || 0;
+    const depositCashAmountNum = parseFloat(depositCashAmount) || 0;
+    const depositChange = depositPaymentMethod === 'cash' ? Math.max(depositCashAmountNum - depositAmountNum, 0) : 0;
+    const depositGcashMissingReference = depositPaymentMethod === 'gcash' && !depositReferenceNumber.trim();
 
     return (
         <AppLayout>
@@ -339,7 +389,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Pending</p>
+                                <p className="text-gray-500 text-sm">Order Placed</p>
                                 <p className="text-2xl font-bold text-gray-800">
                                     {rentalRequests.filter(r => r.status === 'pending').length}
                                 </p>
@@ -360,7 +410,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Approved</p>
+                                <p className="text-gray-500 text-sm">Confirmed</p>
                                 <p className="text-2xl font-bold text-gray-800">
                                     {rentalRequests.filter(r => r.status === 'approved').length}
                                 </p>
@@ -423,7 +473,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Canceled</p>
+                                <p className="text-gray-500 text-sm">Cancelled</p>
                                 <p className="text-2xl font-bold text-gray-800">
                                     {rentalRequests.filter(r => r.status === 'canceled').length}
                                 </p>
@@ -439,12 +489,13 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                 <div className="bg-white rounded-xl shadow-lg p-6 animate-fadeInUp" style={{ animationDelay: '0.7s' }}>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                         <h2 className="text-xl font-bold text-gray-800">
-                            {activeFilter === 'all' ? 'All Rental Requests' : 
-                             activeFilter === 'pending' ? 'Pending Requests' :
-                             activeFilter === 'approved' ? 'Approved Requests' :
+                            {activeFilter === 'all' ? 'All Rental Requests' :
+                             activeFilter === 'pending' ? 'Order Placed Requests' :
+                             activeFilter === 'approved' ? 'Confirmed Requests' :
+                             activeFilter === 'preparing' ? 'Preparing Requests' :
                              activeFilter === 'rejected' ? 'Rejected Requests' :
                              activeFilter === 'completed' ? 'Completed Requests' :
-                             'Canceled Requests'}
+                             'Cancelled Requests'}
                         </h2>
                     </div>
 
@@ -497,11 +548,12 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                     className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                 >
                                     <option value="all">All Statuses</option>
-                                    <option value="pending">Pending</option>
-                                    <option value="approved">Approved</option>
+                                    <option value="pending">Order Placed</option>
+                                    <option value="approved">Confirmed</option>
+                                    <option value="preparing">Preparing</option>
                                     <option value="rejected">Rejected</option>
                                     <option value="completed">Completed</option>
-                                    <option value="canceled">Canceled</option>
+                                    <option value="canceled">Cancelled</option>
                                 </select>
                             </div>
                         </div>
@@ -548,7 +600,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                         </td>
                                         <td className="py-3 px-4">
                                             <span className={`px-2 py-1 text-xs rounded-full ${getStatusBadge(request.status)}`}>
-                                                {request.status}
+                                                {getStatusLabel(request.status)}
                                             </span>
                                         </td>
                                         <td className="py-3 px-4">
@@ -586,6 +638,16 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                     </>
                                                 )}
                                                 {request.status === 'approved' && (
+                                                    <button
+                                                        onClick={() => handleStartPreparing(request.id)}
+                                                        className="px-3 py-1 bg-indigo-600 text-white text-xs rounded hover:bg-indigo-700 transition-colors flex items-center gap-1"
+                                                        title="Start Preparing"
+                                                    >
+                                                        <Package className="w-3 h-3" />
+                                                        Start Preparing
+                                                    </button>
+                                                )}
+                                                {request.status === 'preparing' && (
                                                     <>
                                                         <select
                                                             value={riderSelections[request.id] ?? ''}
@@ -641,8 +703,9 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                 <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
                                 <p>
                                     {activeFilter === 'all' ? 'No rental requests found.' :
-                                     activeFilter === 'pending' ? 'No pending requests found.' :
-                                     activeFilter === 'approved' ? 'No approved requests found.' :
+                                     activeFilter === 'pending' ? 'No order placed requests found.' :
+                                     activeFilter === 'approved' ? 'No confirmed requests found.' :
+                                     activeFilter === 'preparing' ? 'No preparing requests found.' :
                                      activeFilter === 'rejected' ? 'No rejected requests found.' :
                                      'No completed requests found.'}
                                 </p>
@@ -807,6 +870,34 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                 </div>
 
                                 <div className="mb-4">
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Type</label>
+                                    <div className="flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setDepositPaymentType('partial')}
+                                            className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                                                depositPaymentType === 'partial'
+                                                    ? 'bg-blue-600 text-white border-blue-600'
+                                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                            }`}
+                                        >
+                                            Partial Payment
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setDepositPaymentType('full')}
+                                            className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
+                                                depositPaymentType === 'full'
+                                                    ? 'bg-blue-600 text-white border-blue-600'
+                                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                            }`}
+                                        >
+                                            Full Payment
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="mb-4">
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Deposit Amount (₱)</label>
                                     <input
                                         type="number"
@@ -822,6 +913,11 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                     {depositError && (
                                         <p className="text-red-500 text-sm mt-1">{depositError}</p>
                                     )}
+                                    {depositPaymentType === 'full' && (
+                                        <p className="text-xs text-gray-500 mt-1">
+                                            Total rental cost isn't calculated until after approval — enter the full amount the customer is paying now.
+                                        </p>
+                                    )}
                                 </div>
 
                                 <div className="mb-4">
@@ -832,24 +928,67 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                                     >
                                         <option value="cash">Cash</option>
-                                        <option value="bank_transfer">Bank Transfer</option>
                                         <option value="gcash">GCash</option>
-                                        <option value="maya">Maya</option>
                                     </select>
                                 </div>
 
-                                {(depositPaymentMethod === 'bank_transfer' || depositPaymentMethod === 'gcash' || depositPaymentMethod === 'maya') && (
+                                {depositPaymentMethod === 'cash' && (
+                                    <div className="mb-4 grid grid-cols-2 gap-3">
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Cash Amount (₱)</label>
+                                            <input
+                                                type="number"
+                                                value={depositCashAmount}
+                                                onChange={(e) => setDepositCashAmount(e.target.value)}
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                placeholder="Amount tendered"
+                                                min="0"
+                                                step="0.01"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-sm font-medium text-gray-700 mb-1">Change (₱)</label>
+                                            <input
+                                                type="text"
+                                                value={depositChange.toFixed(2)}
+                                                disabled
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600"
+                                            />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {depositPaymentMethod === 'gcash' && (
                                     <div className="mb-4">
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Reference Number</label>
+                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                            Reference Number <span className="text-red-500">*</span>
+                                        </label>
                                         <input
                                             type="text"
                                             value={depositReferenceNumber}
                                             onChange={(e) => setDepositReferenceNumber(e.target.value)}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                            placeholder="Enter reference number"
+                                            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                                                depositGcashMissingReference ? 'border-red-500' : 'border-gray-300'
+                                            }`}
+                                            placeholder="Enter GCash reference number"
+                                            required
                                         />
+                                        {depositGcashMissingReference && (
+                                            <p className="text-red-500 text-sm mt-1">Reference number is required for GCash payments.</p>
+                                        )}
                                     </div>
                                 )}
+
+                                <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                                    <div className="flex justify-between">
+                                        <span>Amount Paying Now:</span>
+                                        <span className="font-semibold">₱{depositAmountNum.toFixed(2)}</span>
+                                    </div>
+                                    <div className="flex justify-between font-bold mt-1">
+                                        <span>Outstanding Balance:</span>
+                                        <span>Calculated after approval</span>
+                                    </div>
+                                </div>
                             </div>
 
                             <div className="flex flex-col-reverse sm:flex-row gap-3">
@@ -862,7 +1001,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                 <button
                                     onClick={handleConfirmApproval}
                                     className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                    disabled={!depositAmount || parseFloat(depositAmount) < 1000}
+                                    disabled={!depositAmount || parseFloat(depositAmount) < 1000 || depositGcashMissingReference}
                                 >
                                     Approve with Deposit
                                 </button>

@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { Package, Calendar, MapPin, Phone, ArrowLeft, CheckCircle } from 'lucide-react';
+import { Package, Calendar, MapPin, Phone, ArrowLeft, CheckCircle, User } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useState, useEffect } from 'react';
@@ -19,6 +19,7 @@ interface Props {
 export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }], approved_rental_requests = [], tankTypes = [], flash }: Props) {
     const [formData, setFormData] = useState({
         request_type: 'rental',
+        recipient_name: '',
         tank_types: [''],
         purpose: '',
         purpose_other: '',
@@ -29,7 +30,12 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
         house_number: '',
         landmark: '',
         pickup_type: 'delivery',
-        priority: 'normal'
+        priority: 'normal',
+        payment_type: 'partial',
+        payment_method: 'cash',
+        amount_paid: '',
+        cash_amount: '',
+        reference_number: ''
     });
 
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -78,6 +84,19 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
         submitData.tank_type = submitData.tank_types.filter((t: string) => t !== '').join(', ');
         delete submitData.tank_types;
 
+        // Remove the payment field that doesn't apply to the selected payment method
+        if (submitData.payment_method === 'cash') {
+            delete submitData.reference_number;
+        } else {
+            delete submitData.cash_amount;
+        }
+
+        // Convert payment amounts to numbers
+        submitData.amount_paid = parseFloat(submitData.amount_paid) || 0;
+        if (submitData.cash_amount !== undefined) {
+            submitData.cash_amount = parseFloat(submitData.cash_amount) || 0;
+        }
+
         router.post('/user/rentals', submitData, {
             onError: (errors) => {
                 setErrors(errors as Record<string, string>);
@@ -87,6 +106,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                 // Reset form after successful submission
                 setFormData({
                     request_type: 'rental',
+                    recipient_name: '',
                     tank_types: [''],
                     purpose: '',
                     purpose_other: '',
@@ -97,7 +117,12 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                     house_number: '',
                     landmark: '',
                     pickup_type: 'delivery',
-                    priority: 'normal'
+                    priority: 'normal',
+                    payment_type: 'partial',
+                    payment_method: 'cash',
+                    amount_paid: '',
+                    cash_amount: '',
+                    reference_number: ''
                 });
             }
         });
@@ -145,6 +170,15 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
             } else {
                 setErrors(prev => ({ ...prev, contact_number: '' }));
             }
+        } else if (field === 'payment_method') {
+            // Clear the field that doesn't apply to the newly selected payment method
+            setFormData(prev => ({
+                ...prev,
+                payment_method: value as string,
+                cash_amount: value === 'cash' ? prev.cash_amount : '',
+                reference_number: value === 'gcash' ? prev.reference_number : ''
+            }));
+            setErrors(prev => ({ ...prev, payment_method: '', cash_amount: '', reference_number: '' }));
         } else {
             setFormData(prev => ({ ...prev, [field]: value }));
             if (errors[field]) {
@@ -214,6 +248,19 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
     // Calculate total with delivery fee
     const totalWithDelivery = totalPrice + deliveryFee;
 
+    // Payment calculations
+    const amountPaidNum = parseFloat(formData.amount_paid) || 0;
+    const outstandingBalance = Math.max(totalPrice - amountPaidNum, 0);
+    const cashAmountNum = parseFloat(formData.cash_amount) || 0;
+    const changeAmount = Math.max(cashAmountNum - amountPaidNum, 0);
+
+    // Auto-fill amount paid with the full order total when Full Payment is selected
+    useEffect(() => {
+        if (formData.payment_type === 'full' && totalPrice > 0) {
+            setFormData(prev => ({ ...prev, amount_paid: totalPrice.toFixed(2) }));
+        }
+    }, [formData.payment_type, totalPrice]);
+
     const getAutoPurpose = (tankType: string): string => {
         const lowerTankType = tankType.toLowerCase();
         if (lowerTankType.includes('medical') || lowerTankType.includes('oxygen')) {
@@ -278,6 +325,30 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                             {errors.request_type && (
                                 <p className="mt-1 text-sm text-red-600">{errors.request_type}</p>
                             )}
+                        </div>
+
+                        {/* Recipient Name */}
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                Recipient Name *
+                            </label>
+                            <div className="relative">
+                                <User className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                                <input
+                                    type="text"
+                                    value={formData.recipient_name}
+                                    onChange={(e) => handleChange('recipient_name', e.target.value)}
+                                    className={`w-full p-3 pl-10 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                                        errors.recipient_name ? 'border-red-500' : 'border-gray-300'
+                                    }`}
+                                    placeholder="Full name of the person receiving the delivery"
+                                    required
+                                />
+                            </div>
+                            {errors.recipient_name && (
+                                <p className="mt-1 text-sm text-red-600">{errors.recipient_name}</p>
+                            )}
+                            <p className="mt-1 text-xs text-gray-500">This may be different from your own name</p>
                         </div>
 
                         {/* Priority */}
@@ -412,6 +483,163 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                         <span className="text-xl font-bold text-gray-800">Total:</span>
                                         <span className="text-2xl font-bold text-blue-600">₱{totalWithDelivery.toFixed(2)}</span>
                                     </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Payment Information */}
+                        {totalPrice > 0 && (
+                            <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 space-y-4">
+                                <h3 className="text-sm font-semibold text-gray-700">Payment Information</h3>
+
+                                {/* Payment Type */}
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Payment Type *
+                                    </label>
+                                    <div className="space-y-2">
+                                        <label className="flex items-center">
+                                            <input
+                                                type="radio"
+                                                name="payment_type"
+                                                value="partial"
+                                                checked={formData.payment_type === 'partial'}
+                                                onChange={(e) => handleChange('payment_type', e.target.value)}
+                                                className="mr-2"
+                                            />
+                                            <span>Partial Payment</span>
+                                        </label>
+                                        <label className="flex items-center">
+                                            <input
+                                                type="radio"
+                                                name="payment_type"
+                                                value="full"
+                                                checked={formData.payment_type === 'full'}
+                                                onChange={(e) => handleChange('payment_type', e.target.value)}
+                                                className="mr-2"
+                                            />
+                                            <span>Full Payment</span>
+                                        </label>
+                                    </div>
+                                    {errors.payment_type && (
+                                        <p className="mt-1 text-sm text-red-600">{errors.payment_type}</p>
+                                    )}
+                                </div>
+
+                                {/* Payment Method */}
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Payment Method *
+                                    </label>
+                                    <div className="space-y-2">
+                                        <label className="flex items-center">
+                                            <input
+                                                type="radio"
+                                                name="payment_method"
+                                                value="cash"
+                                                checked={formData.payment_method === 'cash'}
+                                                onChange={(e) => handleChange('payment_method', e.target.value)}
+                                                className="mr-2"
+                                            />
+                                            <span>Cash</span>
+                                        </label>
+                                        <label className="flex items-center">
+                                            <input
+                                                type="radio"
+                                                name="payment_method"
+                                                value="gcash"
+                                                checked={formData.payment_method === 'gcash'}
+                                                onChange={(e) => handleChange('payment_method', e.target.value)}
+                                                className="mr-2"
+                                            />
+                                            <span>GCash</span>
+                                        </label>
+                                    </div>
+                                    {errors.payment_method && (
+                                        <p className="mt-1 text-sm text-red-600">{errors.payment_method}</p>
+                                    )}
+                                </div>
+
+                                {/* Amount Paid */}
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Amount Paid (₱) *
+                                    </label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        max={totalPrice}
+                                        value={formData.amount_paid}
+                                        onChange={(e) => handleChange('amount_paid', e.target.value)}
+                                        disabled={formData.payment_type === 'full'}
+                                        className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                                            formData.payment_type === 'full' ? 'bg-gray-100 text-gray-600' : ''
+                                        } ${errors.amount_paid ? 'border-red-500' : 'border-gray-300'}`}
+                                        placeholder="0.00"
+                                        required
+                                    />
+                                    {errors.amount_paid && (
+                                        <p className="mt-1 text-sm text-red-600">{errors.amount_paid}</p>
+                                    )}
+                                    {formData.payment_type === 'full' && (
+                                        <p className="mt-1 text-xs text-gray-500">Auto-filled with the full order total</p>
+                                    )}
+                                </div>
+
+                                {/* Cash Amount - only when paying with cash */}
+                                {formData.payment_method === 'cash' && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Cash Amount *
+                                        </label>
+                                        <input
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={formData.cash_amount}
+                                            onChange={(e) => handleChange('cash_amount', e.target.value)}
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                                                errors.cash_amount ? 'border-red-500' : 'border-gray-300'
+                                            }`}
+                                            placeholder="Amount of cash you will bring"
+                                            required
+                                        />
+                                        {errors.cash_amount && (
+                                            <p className="mt-1 text-sm text-red-600">{errors.cash_amount}</p>
+                                        )}
+                                        {cashAmountNum > 0 && (
+                                            <p className="mt-1 text-xs text-gray-500">Change: ₱{changeAmount.toFixed(2)}</p>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Reference Number - only when paying with GCash */}
+                                {formData.payment_method === 'gcash' && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            GCash Reference Number *
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={formData.reference_number}
+                                            onChange={(e) => handleChange('reference_number', e.target.value)}
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                                                errors.reference_number ? 'border-red-500' : 'border-gray-300'
+                                            }`}
+                                            placeholder="Enter your GCash transaction reference number"
+                                            required
+                                        />
+                                        {errors.reference_number && (
+                                            <p className="mt-1 text-sm text-red-600">{errors.reference_number}</p>
+                                        )}
+                                    </div>
+                                )}
+
+                                {/* Outstanding Balance */}
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t border-gray-300">
+                                    <span className="text-sm font-medium text-gray-700">Outstanding Balance:</span>
+                                    <span className="text-lg font-bold text-amber-600">₱{outstandingBalance.toFixed(2)}</span>
                                 </div>
                             </div>
                         )}

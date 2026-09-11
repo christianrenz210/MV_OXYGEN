@@ -55,7 +55,7 @@ class TransactionSeeder extends Seeder
             [
                 'customer_id' => $juan->customer_id,
                 'tank_id' => '03',
-                'transaction_type' => 'Refill',
+                'transaction_type' => 'Returned',
                 'transaction_date' => '2026-03-15',
             ],
             [

@@ -83,18 +83,6 @@ class UserRentalController extends Controller
         // Find customer record for this user
         $customer = Customer::where('name', $user->name)->first();
 
-        // Get approved rental requests for this customer
-        $approvedRentalRequests = [];
-        if ($customer) {
-            $approvedRentalRequests = RentalRequest::where('customer_id', $customer->id)
-                ->where('status', 'approved')
-                ->get(['tank_type'])
-                ->pluck('tank_type')
-                ->unique()
-                ->values()
-                ->toArray();
-        }
-
         // Get available tank types from inventory with prices, quantity, and images
         $tankTypes = \App\Models\Tank::where('status', 'available')
             ->where('quantity', '>', 0)
@@ -160,7 +148,6 @@ class UserRentalController extends Controller
                 ['title' => 'My Rentals', 'href' => '/user/rentals'],
                 ['title' => 'New Request', 'href' => '/user/rentals/create']
             ],
-            'approved_rental_requests' => $approvedRentalRequests,
             'tankTypes' => $tankTypes,
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
@@ -173,13 +160,19 @@ class UserRentalController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'request_type' => 'required|in:rental,refill',
+            'request_type' => 'required|in:rental',
+            'recipient_name' => 'required|string|max:255',
             'tank_type' => 'required|string|max:255',
             'purpose' => 'required|string|max:1000',
             'contact_number' => 'required|string|max:20',
             'address' => 'required_if:pickup_type,delivery|string|max:500',
             'pickup_type' => 'required|in:delivery,pickup',
-            'priority' => 'required|in:low,normal,high,urgent'
+            'priority' => 'required|in:low,normal,high,urgent',
+            'payment_type' => 'required|in:partial,full',
+            'payment_method' => 'required|in:cash,gcash',
+            'amount_paid' => 'required|numeric|min:0',
+            'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
+            'reference_number' => 'required_if:payment_method,gcash|nullable|string|max:255',
         ]);
 
         if ($validator->fails()) {
@@ -202,9 +195,20 @@ class UserRentalController extends Controller
             ]
         );
 
+        // Resolve unit price to validate the claimed amount paid against the order total
+        $tank = \App\Models\Tank::where('tank_type', $request->tank_type)->first();
+        $totalAmount = (float) ($tank->price ?? 0);
+
+        if ($totalAmount > 0 && (float) $request->amount_paid > $totalAmount) {
+            return redirect()->back()
+                ->withErrors(['amount_paid' => 'Amount paid cannot exceed the order total of PHP ' . number_format($totalAmount, 2) . '.'])
+                ->withInput();
+        }
+
         // Prepare rental data with required fields
         $rentalData = [
             'customer_id' => $customer->id,
+            'recipient_name' => $request->recipient_name,
             'request_type' => $request->request_type,
             'product_id' => null,
             'tank_type' => $request->tank_type,
@@ -217,6 +221,11 @@ class UserRentalController extends Controller
             'status' => 'pending',
             'priority' => $request->priority ?? 'normal',
             'delivery_fee' => $request->pickup_type === 'delivery' ? ($request->delivery_fee ?? 0) : 0,
+            'payment_type' => $request->payment_type,
+            'payment_method' => $request->payment_method,
+            'amount_paid' => $request->amount_paid,
+            'cash_amount' => $request->payment_method === 'cash' ? $request->cash_amount : null,
+            'reference_number' => $request->payment_method === 'gcash' ? $request->reference_number : null,
             'admin_notes' => null,
             'rejected_reason' => null
         ];
@@ -230,10 +239,8 @@ class UserRentalController extends Controller
             'user_id' => $user->id,
             'customer_id' => $customer->id,
             'rental_request_id' => $rentalRequest->id,
-            'action' => $request->request_type === 'refill' ? 'refill_request' : 'rental_request',
-            'description' => $request->request_type === 'refill'
-                ? "User {$user->name} submitted a refill customer oxygen request for {$request->tank_type}"
-                : "User {$user->name} submitted a {$request->request_type} request for {$request->tank_type}",
+            'action' => 'rental_request',
+            'description' => "User {$user->name} submitted a rental request for {$request->tank_type}",
             'type' => 'info',
         ]);
 
@@ -334,10 +341,10 @@ class UserRentalController extends Controller
         $customer = Customer::where('name', $user->name)->first();
 
         if ($customer) {
-            // Delete only completed, rejected, and cancelled requests
+            // Delete only completed, rejected, and canceled requests
             // Keep pending and approved requests
             RentalRequest::where('customer_id', $customer->id)
-                ->whereIn('status', ['completed', 'rejected', 'cancelled'])
+                ->whereIn('status', ['completed', 'rejected', 'canceled'])
                 ->delete();
         }
 
@@ -604,19 +611,6 @@ class UserRentalController extends Controller
             return redirect()->route('user.rentals.show', $rentalRequest)
                 ->with('error', 'You can only edit pending requests.');
         }
-
-        // Get approved rental requests for this customer
-        $approvedRentalRequests = [];
-        if ($customer) {
-            $approvedRentalRequests = RentalRequest::where('customer_id', $customer->id)
-                ->where('status', 'approved')
-                ->get(['tank_type'])
-                ->pluck('tank_type')
-                ->unique()
-                ->values()
-                ->toArray();
-        }
-
         // Get available tank types from inventory with prices, quantity, and images
         $tankTypes = \App\Models\Tank::where('status', 'available')
             ->where('quantity', '>', 0)
@@ -702,7 +696,6 @@ class UserRentalController extends Controller
             ],
             'rentalRequest' => $rentalRequest,
             'tankTypes' => $tankTypes,
-            'approved_rental_requests' => $approvedRentalRequests,
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
             'auth' => [
@@ -730,7 +723,7 @@ class UserRentalController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'request_type' => 'required|in:rental,refill',
+            'request_type' => 'required|in:rental',
             'tank_type' => 'required|string|max:255',
             'purpose' => 'required|string|max:1000',
             'contact_number' => 'required|string|max:20',
@@ -779,7 +772,7 @@ class UserRentalController extends Controller
         }
 
         $rentalRequest->update([
-            'status' => 'cancelled',
+            'status' => 'canceled',
             'rejected_reason' => 'Cancelled by customer'
         ]);
 
@@ -805,30 +798,25 @@ class UserRentalController extends Controller
             abort(403, 'You do not have permission to view this rental request.');
         }
 
-        // Calculate billing info for this specific rental
-        $billingInfo = [];
-        if ($rentalRequest->rental) {
-            $rental = $rentalRequest->rental;
-            $totalAmount = $rental->total_amount ?? 0;
-            $depositAmount = $rental->deposit_amount ?? 0;
-            $remainingBalance = max($totalAmount - $depositAmount, 0);
-            
-            // Get payment history for this rental
-            $paymentHistory = \App\Models\Deposit::where('rental_id', $rental->id)
+        // Calculate billing info for this specific rental/order (works whether
+        // or not a Rental has been created yet — payment is now captured at
+        // order-submission time).
+        $summary = $rentalRequest->getBillingSummary();
+        $paymentHistory = $rentalRequest->rental
+            ? \App\Models\Deposit::where('rental_id', $rentalRequest->rental->id)
                 ->where('status', 'paid')
                 ->orderBy('payment_date', 'desc')
                 ->get()
-                ->toArray();
-            
-            // Always show billing info regardless of remaining balance
-            $billingInfo = [
-                'total_amount' => $totalAmount,
-                'deposit_amount' => $depositAmount,
-                'remaining_balance' => $remainingBalance,
-                'deposit_status' => $rental->deposit_status ?? 'pending',
-                'payment_history' => $paymentHistory,
-            ];
-        }
+                ->toArray()
+            : [];
+
+        $billingInfo = [
+            'total_amount' => $summary['total_amount'],
+            'deposit_amount' => $summary['amount_paid'],
+            'remaining_balance' => $summary['outstanding_balance'],
+            'deposit_status' => $rentalRequest->rental ? ($rentalRequest->rental->deposit_status ?? 'pending') : $summary['payment_status'],
+            'payment_history' => $paymentHistory,
+        ];
         
         $sidebarBillingInfo = [];
         if ($customer) {
@@ -879,8 +867,9 @@ class UserRentalController extends Controller
     {
         $request->validate([
             'amount' => 'required|numeric|min:0.01',
-            'payment_method' => 'required|string|in:cash,gcash,card',
-            'reference_number' => 'nullable|string',
+            'payment_method' => 'required|string|in:cash,gcash',
+            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
+            'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
             'notes' => 'nullable|string|max:500'
         ]);
 
@@ -892,22 +881,26 @@ class UserRentalController extends Controller
         $currentDeposit = $rental->deposit_amount ?? 0;
         $totalRentalCost = $rental->total_amount ?? 0;
         $newPaymentAmount = $request->amount;
-        
+
         $newTotalDeposit = $currentDeposit + $newPaymentAmount;
-        
+
         if ($totalRentalCost > 0 && $newTotalDeposit > $totalRentalCost) {
             return back()->with('error', 'Payment amount exceeds remaining balance. Maximum payable amount is: PHP ' . ($totalRentalCost - $currentDeposit));
         }
 
         // Generate transaction ID
         $transactionId = 'TXN-' . strtoupper(uniqid()) . '-' . date('Ymd');
+        $cashAmount = $request->payment_method === 'cash' ? $request->cash_amount : null;
 
         $rental->update([
             'deposit_amount' => $newTotalDeposit,
             'deposit_payment_method' => $request->payment_method,
             'deposit_payment_date' => now(),
             'deposit_reference_number' => $request->reference_number,
-            'deposit_status' => ($newTotalDeposit >= $totalRentalCost) ? 'paid' : 'partial_paid'
+            'deposit_status' => ($newTotalDeposit >= $totalRentalCost) ? 'paid' : 'partial_paid',
+            'payment_type' => ($newTotalDeposit >= $totalRentalCost) ? 'full' : 'partial',
+            'cash_amount' => $cashAmount,
+            'change_amount' => $cashAmount ? max($cashAmount - $newPaymentAmount, 0) : null,
         ]);
 
         $deposit = \App\Models\Deposit::create([

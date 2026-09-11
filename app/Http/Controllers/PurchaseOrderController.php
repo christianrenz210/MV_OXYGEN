@@ -39,6 +39,8 @@ class PurchaseOrderController extends Controller
                     'status' => $po->status,
                     'payment_method' => $po->payment_method,
                     'payment_status' => $po->payment_status,
+                    'amount_paid' => $po->amount_paid,
+                    'outstanding_balance' => $po->outstanding_balance,
                     'items_count' => $po->items_count,
                     'received_count' => $po->received_count,
                     'notes' => $po->notes,
@@ -130,7 +132,7 @@ class PurchaseOrderController extends Controller
             'po_number' => 'required|string|unique:purchase_orders,po_number',
             'order_date' => 'required|date',
             'expected_delivery_date' => 'required|date|after_or_equal:order_date',
-            'payment_method' => 'required|in:cash,gcash,cash_on_delivery',
+            'payment_method' => 'required|in:cash,gcash',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:supplier_products,id',
@@ -241,7 +243,10 @@ class PurchaseOrderController extends Controller
             'items' => 'required|array',
             'items.*.item_id' => 'nullable|exists:purchase_order_items,id',
             'items.*.received_quantity' => 'required|integer|min:0',
-            'payment_status' => 'required|in:unpaid,partial_paid,paid'
+            'payment_status' => 'required|in:unpaid,partial_paid,paid',
+            'payment_method' => 'nullable|in:cash,gcash',
+            'partial_amount' => 'nullable|numeric|min:0',
+            'gcash_reference' => 'required_if:payment_method,gcash|nullable|string',
         ]);
 
         $totalQuantity = 0;
@@ -295,12 +300,6 @@ class PurchaseOrderController extends Controller
             $status = 'received';
         }
 
-        // Update both order status and payment status
-        $order->update([
-            'status' => $status,
-            'payment_status' => $request->payment_status
-        ]);
-
         // Log payment if amount is provided
         if ($request->has('partial_amount') && $request->partial_amount > 0) {
             PurchaseOrderPayment::create([
@@ -313,8 +312,15 @@ class PurchaseOrderController extends Controller
             ]);
         }
 
+        // Update order status; derive payment_status from actual recorded
+        // payments rather than trusting the raw client value, so status and
+        // the payments table can never diverge.
+        $order->update(['status' => $status]);
+        $order->refresh();
+        $order->update(['payment_status' => $order->derivePaymentStatus()]);
+
         $statusText = str_replace('_', ' ', ucfirst($status));
-        $paymentText = str_replace('_', ' ', ucfirst($request->payment_status));
+        $paymentText = str_replace('_', ' ', ucfirst($order->payment_status));
         
         return redirect()->back()->with('success', 
             "Items received successfully! Order status: {$statusText}, Payment status: {$paymentText}. Items added to inventory."
@@ -364,8 +370,11 @@ class PurchaseOrderController extends Controller
             return redirect()->back()->with('error', 'This purchase order is already ' . $order->status . '.');
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'payment_status' => 'nullable|in:unpaid,partial_paid,paid',
+            'amount' => 'required_if:payment_status,partial_paid|nullable|numeric|min:0.01',
+            'payment_method' => 'nullable|in:cash,gcash',
+            'gcash_reference' => 'required_if:payment_method,gcash|nullable|string',
         ]);
 
         DB::beginTransaction();
@@ -382,14 +391,34 @@ class PurchaseOrderController extends Controller
                 }
             }
 
-            $order->update([
-                'status' => 'received',
-                'payment_status' => $request->payment_status ?? $order->payment_status ?? 'unpaid',
-            ]);
+            $order->update(['status' => 'received']);
+            $order->refresh();
+
+            $requestedStatus = $validated['payment_status'] ?? null;
+            $amount = (float) ($validated['amount'] ?? 0);
+
+            // Marking "paid" without an explicit amount means "pay off whatever
+            // is still outstanding" — always record the matching payment so
+            // payment_status and the payments table never diverge.
+            if ($requestedStatus === 'paid' && $amount <= 0) {
+                $amount = $order->outstanding_balance;
+            }
+
+            if ($amount > 0) {
+                PurchaseOrderPayment::create([
+                    'purchase_order_id' => $order->id,
+                    'amount' => $amount,
+                    'payment_method' => $validated['payment_method'] ?? 'cash',
+                    'gcash_reference' => $validated['gcash_reference'] ?? null,
+                ]);
+                $order->refresh();
+            }
+
+            $order->update(['payment_status' => $order->derivePaymentStatus()]);
 
             DB::commit();
 
-            $paymentText = ucfirst(str_replace('_', ' ', $order->fresh()->payment_status));
+            $paymentText = ucfirst(str_replace('_', ' ', $order->payment_status));
             return redirect()->back()->with('success', "Purchase order {$order->po_number} marked as received. Payment: {$paymentText}. Items added to inventory.");
         } catch (\Exception $e) {
             DB::rollBack();

@@ -155,7 +155,7 @@ export default function PartialReceiveDialog({ purchaseOrder, open, onOpenChange
                 items: itemsPayload,
                 payment_status: paymentStatus,
                 payment_method: paymentStatus !== 'unpaid' ? paymentMethod : null,
-                partial_amount: paymentStatus === 'partial_paid' ? parseFloat(partialAmount) || 0 : null,
+                partial_amount: paymentStatus !== 'unpaid' ? parseFloat(partialAmount) || 0 : null,
                 gcash_reference: paymentMethod === 'gcash' ? gcashReferenceNumber : null,
                 gcash_phone: paymentMethod === 'gcash' ? gcashPhoneNumber : null,
                 gcash_time: paymentMethod === 'gcash' ? gcashPaymentTime : null,

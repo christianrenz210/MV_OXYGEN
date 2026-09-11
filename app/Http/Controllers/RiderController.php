@@ -70,7 +70,7 @@ class RiderController extends Controller
 
         $this->authorizeRider($rentalRequest, $rider);
 
-        if (!in_array($rentalRequest->status, ['approved', 'in_transit'])) {
+        if (!in_array($rentalRequest->status, ['approved', 'preparing', 'in_transit'])) {
             return redirect()->back()->with('error', 'This order cannot be started for delivery.');
         }
 
@@ -99,7 +99,7 @@ class RiderController extends Controller
 
         $this->authorizeRider($rentalRequest, $rider);
 
-        if ($rentalRequest->status !== 'in_transit' && $rentalRequest->status !== 'approved') {
+        if (!in_array($rentalRequest->status, ['in_transit', 'preparing', 'approved'], true)) {
             return redirect()->back()->with('error', 'This order cannot be marked as delivered.');
         }
 
@@ -146,29 +146,6 @@ class RiderController extends Controller
         $this->notifyCustomer($rentalRequest, 'Delivery Complete', "Your delivery for {$rentalRequest->tank_type} has been delivered.");
 
         return redirect()->back()->with('success', 'Order marked as delivered with proof of delivery.');
-    }
-
-    /**
-     * Update the live location of the rider for an active delivery.
-     */
-    public function updateLocation(Request $request, RentalRequest $rentalRequest)
-    {
-        $rider = auth()->user();
-
-        $this->authorizeRider($rentalRequest, $rider);
-
-        $validated = $request->validate([
-            'lat' => 'required|numeric|between:-90,90',
-            'lng' => 'required|numeric|between:-180,180',
-        ]);
-
-        $rentalRequest->update([
-            'current_lat' => $validated['lat'],
-            'current_lng' => $validated['lng'],
-            'location_updated_at' => now(),
-        ]);
-
-        return response()->json(['success' => true]);
     }
 
     /**

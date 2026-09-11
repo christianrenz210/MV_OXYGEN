@@ -333,7 +333,7 @@ export default function Contact() {
                                 />
                                 <div>
                                     <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">MV Oxygen Trading</h3>
-                                    <p className="text-sm text-[#706f6c] dark:text-[#A1A09A]">Oxygen Tank Rental & Refill Services</p>
+                                    <p className="text-sm text-[#706f6c] dark:text-[#A1A09A]">Oxygen Tank Rental Services</p>
                                 </div>
                             </div>
                             <div className="space-y-3 text-sm text-[#706f6c] dark:text-[#A1A09A]">
@@ -398,7 +398,7 @@ export default function Contact() {
                                     <span className="text-lg font-semibold">MV Oxygen Trading</span>
                                 </div>
                                 <p className="text-gray-400 text-sm mb-4">
-                                    Oxygen Tank Rental & Refill Management System
+                                    Oxygen Tank Rental Management System
                                 </p>
                                 <div className="flex items-center gap-4 mt-6">
                                     <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-[#1877F2] transition-colors" aria-label="Facebook">

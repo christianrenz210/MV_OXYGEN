@@ -470,7 +470,7 @@ export default function SupplierOrders({ orders, supplier }: Props) {
                                     {selectedOrder.status === 'partial_received' && (
                                         <p><strong>Already Received:</strong> {selectedOrder.received_count || 0}</p>
                                     )}
-                                    <p><strong>Price:</strong> ₱{Number(selectedOrder.price || selectedOrder.total_amount / selectedOrder.quantity).toFixed(2)}</p>
+                                    <p><strong>Price:</strong> {selectedOrder.quantity > 0 ? `₱${Number(selectedOrder.price || selectedOrder.total_amount / selectedOrder.quantity).toFixed(2)}` : 'N/A'}</p>
                                 </div>
 
                                 <div>

@@ -48,7 +48,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
         po_number: nextPoNumber,
         order_date: new Date().toISOString().split('T')[0],
         expected_delivery_date: '',
-        payment_method: 'cash_on_delivery',
+        payment_method: 'cash',
         notes: ''
     });
     const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
@@ -123,7 +123,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                 po_number: nextPoNumber,
                 order_date: new Date().toISOString().split('T')[0],
                 expected_delivery_date: getFutureDate(5),
-                payment_method: 'cash_on_delivery',
+                payment_method: 'cash',
                 notes: ''
             });
         }
@@ -137,7 +137,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                 po_number: nextPoNumber,
                 order_date: new Date().toISOString().split('T')[0],
                 expected_delivery_date: getFutureDate(5),
-                payment_method: 'cash_on_delivery',
+                payment_method: 'cash',
                 notes: ''
             });
             setOrderItems([]);
@@ -285,7 +285,6 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                             <SelectContent>
                                 <SelectItem value="cash">Cash</SelectItem>
                                 <SelectItem value="gcash">GCash</SelectItem>
-                                <SelectItem value="cash_on_delivery">Cash on Delivery</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>

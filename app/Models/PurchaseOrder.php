@@ -64,4 +64,28 @@ class PurchaseOrder extends Model
     {
         return $this->items->sum('received_quantity');
     }
+
+    public function getAmountPaidAttribute(): float
+    {
+        return (float) $this->payments->sum('amount');
+    }
+
+    public function getOutstandingBalanceAttribute(): float
+    {
+        return max((float) $this->total_amount - $this->amount_paid, 0);
+    }
+
+    /**
+     * Derive the payment status from actual recorded payments rather than
+     * trusting a client-supplied value, so payment_status and the payments
+     * table can never diverge.
+     */
+    public function derivePaymentStatus(): string
+    {
+        if ($this->amount_paid <= 0) {
+            return 'unpaid';
+        }
+
+        return $this->outstanding_balance <= 0 ? 'paid' : 'partial_paid';
+    }
 }

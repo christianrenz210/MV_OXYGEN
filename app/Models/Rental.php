@@ -21,7 +21,10 @@ class Rental extends Model
         'return_date',
         'notes',
         'deposit_type',
+        'payment_type',
         'deposit_amount',
+        'cash_amount',
+        'change_amount',
         'deposit_payment_method',
         'deposit_payment_date',
         'deposit_status',
@@ -33,8 +36,36 @@ class Rental extends Model
         'end_date' => 'date',
         'pickup_date' => 'datetime',
         'return_date' => 'datetime',
-        'total_amount' => 'decimal:2'
+        'total_amount' => 'decimal:2',
+        'deposit_amount' => 'decimal:2',
+        'cash_amount' => 'decimal:2',
+        'change_amount' => 'decimal:2',
     ];
+
+    protected $appends = [
+        'amount_paid',
+        'outstanding_balance',
+        'payment_status',
+    ];
+
+    public function getAmountPaidAttribute(): float
+    {
+        return (float) ($this->deposit_amount ?? 0);
+    }
+
+    public function getOutstandingBalanceAttribute(): float
+    {
+        return max((float) ($this->total_amount ?? 0) - $this->amount_paid, 0);
+    }
+
+    public function getPaymentStatusAttribute(): string
+    {
+        if ($this->amount_paid <= 0) {
+            return 'unpaid';
+        }
+
+        return $this->outstanding_balance <= 0 ? 'fully_paid' : 'partially_paid';
+    }
 
     public function customer(): BelongsTo
     {

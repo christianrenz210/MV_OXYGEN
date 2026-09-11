@@ -10,6 +10,7 @@ class RentalRequest extends Model
 {
     protected $fillable = [
         'customer_id',
+        'recipient_name',
         'request_type',
         'product_id',
         'tank_type',
@@ -23,6 +24,12 @@ class RentalRequest extends Model
         'address',
         'status',
         'priority',
+        'delivery_fee',
+        'payment_type',
+        'payment_method',
+        'amount_paid',
+        'cash_amount',
+        'reference_number',
         'admin_notes',
         'rejected_reason',
         'tracking_number',
@@ -32,9 +39,6 @@ class RentalRequest extends Model
         'pickup_lat',
         'pickup_lng',
         'pickup_address',
-        'current_lat',
-        'current_lng',
-        'location_updated_at',
         'pod_photo',
         'pod_signed_by',
         'pod_notes',
@@ -43,7 +47,10 @@ class RentalRequest extends Model
 
     protected $casts = [
         'start_date' => 'date',
-        'end_date' => 'date'
+        'end_date' => 'date',
+        'amount_paid' => 'decimal:2',
+        'cash_amount' => 'decimal:2',
+        'delivery_fee' => 'decimal:2',
     ];
 
     protected $appends = [
@@ -83,13 +90,46 @@ class RentalRequest extends Model
     public function getStatusBadgeAttribute(): string
     {
         return match($this->status) {
-            'pending' => '<span class="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">Pending</span>',
-            'approved' => '<span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Approved</span>',
+            'pending' => '<span class="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">Order Placed</span>',
+            'approved' => '<span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Confirmed</span>',
+            'preparing' => '<span class="px-2 py-1 text-xs rounded-full bg-indigo-100 text-indigo-800">Preparing</span>',
+            'in_transit' => '<span class="px-2 py-1 text-xs rounded-full bg-purple-100 text-purple-800">Out for Delivery</span>',
+            'delivered' => '<span class="px-2 py-1 text-xs rounded-full bg-teal-100 text-teal-800">Delivered</span>',
             'rejected' => '<span class="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">Rejected</span>',
             'canceled' => '<span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">Cancelled</span>',
             'completed' => '<span class="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">Completed</span>',
             default => '<span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">' . $this->status . '</span>'
         };
+    }
+
+    /**
+     * Compute a consistent total/paid/outstanding/status snapshot for this
+     * request, whether or not a Rental record has been created for it yet
+     * (payment is now captured at order-submission time, before approval).
+     */
+    public function getBillingSummary(): array
+    {
+        if ($this->rental) {
+            $totalAmount = (float) ($this->rental->total_amount ?? 0);
+            $amountPaid = (float) ($this->rental->deposit_amount ?? 0);
+        } else {
+            $tank = \App\Models\Tank::where('tank_type', $this->tank_type)->first();
+            $unitPrice = $tank->price ?? ($this->product->price ?? 0);
+            $totalAmount = (float) $unitPrice * max((int) $this->quantity, 1);
+            $amountPaid = (float) ($this->amount_paid ?? 0);
+        }
+
+        $outstandingBalance = max($totalAmount - $amountPaid, 0);
+        $paymentStatus = $amountPaid <= 0
+            ? 'unpaid'
+            : ($outstandingBalance <= 0 ? 'fully_paid' : 'partially_paid');
+
+        return [
+            'total_amount' => $totalAmount,
+            'amount_paid' => $amountPaid,
+            'outstanding_balance' => $outstandingBalance,
+            'payment_status' => $paymentStatus,
+        ];
     }
 
     public function getDaysUntilReturnAttribute(): int
@@ -104,22 +144,28 @@ class RentalRequest extends Model
         return $today->diffInDays($endDate, false);
     }
 
+    /**
+     * Statuses where the tank is confirmed and somewhere in the fulfillment
+     * pipeline (not yet returned/completed) — used for return-tracking checks.
+     */
+    private const ACTIVE_STATUSES = ['approved', 'preparing', 'in_transit', 'delivered'];
+
     public function isOverdue(): bool
     {
-        return $this->getDaysUntilReturnAttribute() < 0 && $this->status === 'approved';
+        return $this->getDaysUntilReturnAttribute() < 0 && in_array($this->status, self::ACTIVE_STATUSES, true);
     }
 
     public function isDueSoon(): bool
     {
         $daysUntil = $this->getDaysUntilReturnAttribute();
-        return $daysUntil >= 0 && $daysUntil <= 3 && $this->status === 'approved';
+        return $daysUntil >= 0 && $daysUntil <= 3 && in_array($this->status, self::ACTIVE_STATUSES, true);
     }
 
     public static function getTanksDueForReturn(int $days = 365)
     {
         $query = self::with(['customer', 'rental'])
             ->where(function($query) {
-                $query->where('status', 'approved')
+                $query->whereIn('status', self::ACTIVE_STATUSES)
                       ->orWhereHas('rental', function($q) {
                           $q->where('status', 'active');
                       });
@@ -145,7 +191,7 @@ class RentalRequest extends Model
     {
         return self::with(['customer', 'rental'])
             ->where(function($query) {
-                $query->where('status', 'approved')
+                $query->whereIn('status', self::ACTIVE_STATUSES)
                       ->orWhereHas('rental', function($q) {
                           $q->where('status', 'active');
                       });

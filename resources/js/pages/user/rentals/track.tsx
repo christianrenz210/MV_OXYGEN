@@ -96,68 +96,59 @@ export default function RentalTracking({
           {/* Horizontal Steps */}
            <div className="overflow-x-auto">
            <div className="flex items-center justify-center min-w-max px-2">
-            {[
-              { key: 'ordered', label: 'Ordered', icon: CheckCircle },
-              { key: 'packed', label: 'Packed', icon: ClipboardList },
-              { key: 'in_transit', label: 'In Transit', icon: Truck },
-              { key: 'delivered', label: 'Delivered', icon: MapPin },
-            ].map((step, index) => {
-              const isActive = 
-                step.key === 'ordered' 
-                  ? ['pending', 'approved', 'in_transit', 'delivered'].includes(rental.status)
-                  : step.key === 'packed'
-                    ? ['approved', 'in_transit', 'delivered'].includes(rental.status)
-                    : step.key === 'in_transit'
-                      ? ['in_transit', 'delivered'].includes(rental.status)
-                      : rental.status === 'delivered';
-              const isCompleted =
-                step.key === 'ordered'
-                  ? ['approved', 'in_transit', 'delivered'].includes(rental.status)
-                  : step.key === 'packed'
-                    ? ['in_transit', 'delivered'].includes(rental.status)
-                    : step.key === 'in_transit'
-                      ? rental.status === 'delivered'
-                      : rental.status === 'delivered';
+            {(() => {
+              const steps = [
+                { key: 'pending', label: 'Order Placed', icon: CheckCircle },
+                { key: 'approved', label: 'Confirmed', icon: ClipboardList },
+                { key: 'preparing', label: 'Preparing', icon: Package },
+                { key: 'in_transit', label: 'Out for Delivery', icon: Truck },
+                { key: 'delivered', label: 'Delivered', icon: MapPin },
+              ];
+              const currentIndex = steps.findIndex(step => step.key === rental.status);
+              const lastIndex = steps.length - 1;
 
-              return (
-                <div key={step.key} className="flex items-center">
-                  {/* Step Circle + Label */}
-                  <div className="flex flex-col items-center">
-                    <div className={`flex items-center justify-center w-12 h-12 rounded-full shrink-0 ${
-                      isCompleted ? 'bg-green-500 text-white' :
-                      isActive ? 'bg-orange-500 text-white' :
-                      'bg-gray-200 text-gray-400'
-                    }`}>
-                       <step.icon className="w-6 h-6" />
-                     </div>
-                    <span className={`mt-2 text-sm font-semibold text-center ${
-                      isCompleted || isActive ? 'text-gray-900' : 'text-gray-400'
-                    }`}>
-                      {step.label}
-                    </span>
-                    {step.key === 'packed' && rental.status === 'approved' && (
-                      <span className="mt-1 text-xs text-orange-600 font-medium text-center">Preparing your order</span>
-                    )}
-                    {step.key === 'in_transit' && rental.status === 'in_transit' && (
-                      <span className="mt-1 text-xs text-orange-600 font-medium">Your order is on the way!</span>
-                    )}
-                    {step.key === 'delivered' && rental.status === 'delivered' && (
-                      <span className="mt-1 text-xs text-green-600 font-medium text-center max-w-[120px]">Delivery complete!</span>
+              return steps.map((step, index) => {
+                const isCompleted = currentIndex === -1
+                  ? false
+                  : (index < currentIndex || (index === currentIndex && index === lastIndex));
+                const isActive = currentIndex !== -1 && index === currentIndex && index !== lastIndex;
+
+                return (
+                  <div key={step.key} className="flex items-center">
+                    {/* Step Circle + Label */}
+                    <div className="flex flex-col items-center">
+                      <div className={`flex items-center justify-center w-12 h-12 rounded-full shrink-0 ${
+                        isCompleted ? 'bg-green-500 text-white' :
+                        isActive ? 'bg-orange-500 text-white' :
+                        'bg-gray-200 text-gray-400'
+                      }`}>
+                         <step.icon className="w-6 h-6" />
+                       </div>
+                      <span className={`mt-2 text-sm font-semibold text-center ${
+                        isCompleted || isActive ? 'text-gray-900' : 'text-gray-400'
+                      }`}>
+                        {step.label}
+                      </span>
+                      {step.key === 'preparing' && rental.status === 'preparing' && (
+                        <span className="mt-1 text-xs text-orange-600 font-medium text-center">Preparing your order</span>
+                      )}
+                      {step.key === 'in_transit' && rental.status === 'in_transit' && (
+                        <span className="mt-1 text-xs text-orange-600 font-medium">Your order is on the way!</span>
+                      )}
+                      {step.key === 'delivered' && rental.status === 'delivered' && (
+                        <span className="mt-1 text-xs text-green-600 font-medium text-center max-w-[120px]">Delivery complete!</span>
+                      )}
+                    </div>
+                    {/* Connector line */}
+                    {index < lastIndex && (
+                      <div className={`w-16 h-1 mx-1.5 rounded ${
+                        currentIndex !== -1 && currentIndex > index ? 'bg-green-500' : 'bg-gray-300'
+                      }`} />
                     )}
                   </div>
-                  {/* Connector line */}
-                  {index < 3 && (
-                    <div className={`w-16 h-1 mx-1.5 rounded ${
-                      index === 0
-                        ? (['approved', 'in_transit', 'delivered'].includes(rental.status) ? 'bg-green-500' : 'bg-gray-300')
-                        : index === 1
-                          ? (['in_transit', 'delivered'].includes(rental.status) ? 'bg-green-500' : 'bg-gray-300')
-                          : (rental.status === 'delivered' ? 'bg-green-500' : 'bg-gray-300')
-                    }`} />
-                  )}
-                </div>
-              );
-            })}
+                );
+              });
+            })()}
           </div>
         </div>
         </div>

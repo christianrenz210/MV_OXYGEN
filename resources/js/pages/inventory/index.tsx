@@ -93,6 +93,8 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
     const [showLowStockModal, setShowLowStockModal] = useState(false);
     const [isQuantityEditEnabled, setIsQuantityEditEnabled] = useState(false);
     const [activeInventoryFilter, setActiveInventoryFilter] = useState<InventoryFilter>('all');
+    const [purchaseRequestQuantities, setPurchaseRequestQuantities] = useState<Record<number, string>>({});
+    const [purchaseRequestSubmitting, setPurchaseRequestSubmitting] = useState<Record<number, boolean>>({});
 
     // Alert modal state
     const [showAlertModal, setShowAlertModal] = useState(false);
@@ -260,6 +262,36 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
     const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
         setAlertConfig({ title, message, type });
         setShowAlertModal(true);
+    };
+
+    const handleCreatePurchaseRequest = (item: Product) => {
+        const quantityValue = purchaseRequestQuantities[item.id] ?? '10';
+        const quantity = parseInt(quantityValue, 10);
+
+        if (!quantity || quantity <= 0) {
+            showAlert('Invalid Quantity', 'Please enter a valid quantity greater than 0.', 'warning');
+            return;
+        }
+
+        setPurchaseRequestSubmitting(prev => ({ ...prev, [item.id]: true }));
+
+        router.post('/purchase-requests', {
+            tank_id: item.id,
+            tank_type: item.tank_type,
+            quantity_requested: quantity,
+        }, {
+            preserveScroll: true,
+            onSuccess: () => {
+                showAlert('Success', 'Purchase request created', 'success');
+            },
+            onError: (errors) => {
+                const firstError = Object.values(errors)[0];
+                showAlert('Error', typeof firstError === 'string' ? firstError : 'Failed to create purchase request. Please try again.', 'error');
+            },
+            onFinish: () => {
+                setPurchaseRequestSubmitting(prev => ({ ...prev, [item.id]: false }));
+            },
+        });
     };
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -1256,12 +1288,29 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                             <p className="font-semibold text-gray-800">{item.tank_type}</p>
                                             <p className="text-sm text-red-600">Only {item.quantity} remaining</p>
                                         </div>
-                                        <div className="w-8 h-8 bg-red-200 rounded-full flex items-center justify-center">
-                                            <Package className="w-4 h-4 text-red-600" />
+                                        <div className="flex items-center gap-2 w-full sm:w-auto">
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                value={purchaseRequestQuantities[item.id] ?? '10'}
+                                                onChange={(e) => setPurchaseRequestQuantities(prev => ({ ...prev, [item.id]: e.target.value }))}
+                                                className="w-16 px-2 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400"
+                                                aria-label={`Quantity to request for ${item.tank_type}`}
+                                            />
+                                            <button
+                                                onClick={() => handleCreatePurchaseRequest(item)}
+                                                disabled={!!purchaseRequestSubmitting[item.id]}
+                                                className="px-3 py-1.5 text-sm bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                                            >
+                                                {purchaseRequestSubmitting[item.id] ? 'Requesting...' : 'Action'}
+                                            </button>
                                         </div>
                                     </div>
                                 ))}
                             </div>
+                            <p className="text-xs text-gray-500 mb-4 -mt-2">
+                                Click "Action" to create a purchase request for a tank type. An admin can convert it into a purchase order from the Purchase Order page.
+                            </p>
 
                             <div className="bg-yellow-50 rounded-lg p-4 mb-4">
                                 <div className="flex items-center gap-2 mb-2">

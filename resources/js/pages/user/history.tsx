@@ -34,7 +34,6 @@ interface RentalRequest {
         tank_type: string;
         quantity: number;
         status: string;
-        last_refilled?: string;
     };
     maintenance?: {
         tank_type: string;

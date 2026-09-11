@@ -1,7 +1,7 @@
 import RiderLayout from '@/layouts/rider-layout';
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
-import { Truck, MapPin, Package, CheckCircle2, Clock, Phone, Navigation, X, Camera } from 'lucide-react';
+import { Truck, MapPin, Package, CheckCircle2, Clock, Phone, X, Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ConfirmModal from '@/components/confirm-modal';
 
@@ -10,7 +10,7 @@ interface Delivery {
     request_type: string;
     tank_type: string;
     quantity: number;
-    status: 'pending' | 'approved' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
+    status: 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
     tracking_number: string | null;
     address: string | null;
     delivery_address: string | null;
@@ -32,10 +32,14 @@ interface Props {
 }
 
 const statusConfig: Record<string, { label: string; className: string; icon: any }> = {
-    approved: { label: 'Ready for Delivery', className: 'bg-yellow-100 text-yellow-800', icon: Clock },
-    in_transit: { label: 'In Transit', className: 'bg-orange-100 text-orange-800', icon: Truck },
+    pending: { label: 'Order Placed', className: 'bg-gray-100 text-gray-800', icon: Clock },
+    approved: { label: 'Confirmed', className: 'bg-yellow-100 text-yellow-800', icon: Clock },
+    preparing: { label: 'Preparing', className: 'bg-purple-100 text-purple-800', icon: Package },
+    in_transit: { label: 'Out for Delivery', className: 'bg-orange-100 text-orange-800', icon: Truck },
     delivered: { label: 'Delivered', className: 'bg-green-100 text-green-800', icon: CheckCircle2 },
     completed: { label: 'Completed', className: 'bg-blue-100 text-blue-800', icon: CheckCircle2 },
+    canceled: { label: 'Cancelled', className: 'bg-gray-100 text-gray-800', icon: X },
+    rejected: { label: 'Rejected', className: 'bg-red-100 text-red-800', icon: X },
 };
 
 export default function RiderDashboard({ deliveries, rider }: Props) {
@@ -46,7 +50,6 @@ export default function RiderDashboard({ deliveries, rider }: Props) {
         onConfirm: () => {},
         type: 'warning' as 'warning' | 'danger' | 'info',
     });
-    const [locating, setLocating] = useState<number | null>(null);
     const [podDelivery, setPodDelivery] = useState<Delivery | null>(null);
     const [podForm, setPodForm] = useState({
         pod_signed_by: '',
@@ -120,36 +123,9 @@ export default function RiderDashboard({ deliveries, rider }: Props) {
         });
     };
 
-    const handleShareLocation = async (id: number, lat: number, lng: number) => {
-        setLocating(id);
-        try {
-            await router.post(
-                `/rider/deliveries/${id}/location`,
-                { lat, lng },
-                {
-                    preserveScroll: true,
-                    onSuccess: () => setLocating(null),
-                    onError: () => setLocating(null),
-                }
-            );
-        } catch {
-            setLocating(null);
-        }
-    };
-
-    const getCurrentLocation = (id: number) => {
-        if (!navigator.geolocation) {
-            alert('Geolocation is not supported by this browser.');
-            return;
-        }
-        navigator.geolocation.getCurrentPosition(
-            (pos) => handleShareLocation(id, pos.coords.latitude, pos.coords.longitude),
-            () => alert('Unable to get your current location.'),
-            { enableHighAccuracy: true }
-        );
-    };
-
-    const activeDeliveries = deliveries.filter((d) => d.status === 'approved' || d.status === 'in_transit');
+    const activeDeliveries = deliveries.filter(
+        (d) => d.status === 'approved' || d.status === 'preparing' || d.status === 'in_transit'
+    );
     const deliveredCount = deliveries.filter((d) => d.status === 'delivered' || d.status === 'completed').length;
 
     const getStatusBadge = (status: string) => {
@@ -256,21 +232,15 @@ export default function RiderDashboard({ deliveries, rider }: Props) {
                                         </div>
 
                                         <div className="flex flex-wrap gap-2 shrink-0">
-                                            {d.status === 'approved' && (
+                                            {(d.status === 'approved' || d.status === 'preparing') && (
                                                 <Button onClick={() => handleStart(d.id)} className="bg-orange-600 hover:bg-orange-700">
                                                     <Truck className="w-4 h-4 mr-1" /> Start Delivery
                                                 </Button>
                                             )}
                                             {d.status === 'in_transit' && (
-                                                <>
-                                                    <Button onClick={() => getCurrentLocation(d.id)} disabled={locating === d.id} variant="outline">
-                                                        <Navigation className="w-4 h-4 mr-1" />
-                                                        {locating === d.id ? 'Sharing...' : 'Share Location'}
-                                                    </Button>
-                                                    <Button onClick={() => openPODModal(d)} className="bg-green-600 hover:bg-green-700">
-                                                        <CheckCircle2 className="w-4 h-4 mr-1" /> Mark Delivered
-                                                    </Button>
-                                                </>
+                                                <Button onClick={() => openPODModal(d)} className="bg-green-600 hover:bg-green-700">
+                                                    <CheckCircle2 className="w-4 h-4 mr-1" /> Mark Delivered
+                                                </Button>
                                             )}
                                             {(d.status === 'delivered' || d.status === 'completed') && (
                                                 <Button variant="ghost" disabled>

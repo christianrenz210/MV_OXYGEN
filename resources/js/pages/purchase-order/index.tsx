@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Search, Plus, Eye, Edit, Package, CheckCircle, Clock, AlertCircle, Truck, Building2, Calendar, DollarSign, Download, Filter, XCircle } from 'lucide-react';
+import { Search, Plus, Eye, Edit, Package, CheckCircle, Clock, AlertCircle, Truck, Building2, Calendar, DollarSign, Download, Filter, XCircle, ClipboardList, X } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import AddPurchaseOrderDialog from '@/components/add-purchase-order-dialog';
 import ViewPurchaseOrderDialog from '@/components/view-purchase-order-dialog';
@@ -74,6 +74,8 @@ interface PurchaseOrder {
     status: 'pending' | 'partial_received' | 'received' | 'cancelled';
     payment_method?: string;
     payment_status?: string;
+    amount_paid?: number;
+    outstanding_balance?: number;
     items_count: number;
     received_count: number;
     created_at: string;
@@ -81,6 +83,15 @@ interface PurchaseOrder {
     notes?: string;
     items?: PurchaseOrderItem[];
     payments?: PurchaseOrderPayment[];
+}
+
+interface PurchaseRequest {
+    id: number;
+    tank_type: string;
+    quantity_requested: number;
+    requested_by: string;
+    notes?: string | null;
+    created_at: string;
 }
 
 interface SupplierProduct {
@@ -119,6 +130,8 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
     const [partialReceiveOrder, setPartialReceiveOrder] = useState<PurchaseOrder | null>(null);
     const [showMarkReceivedDialog, setShowMarkReceivedDialog] = useState(false);
     const [markReceivedOrder, setMarkReceivedOrder] = useState<PurchaseOrder | null>(null);
+    const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
+    const [convertingRequestId, setConvertingRequestId] = useState<number | null>(null);
     const itemsPerPage = 10;
 
     // Confirm modal state
@@ -146,7 +159,36 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
             return () => clearTimeout(timer);
         }
     }, [success]);
-    
+
+    const fetchPurchaseRequests = () => {
+        fetch('/purchase-requests', {
+            headers: { Accept: 'application/json' },
+        })
+            .then((response) => response.json())
+            .then((data) => setPurchaseRequests(data.purchaseRequests || []))
+            .catch(() => {
+                // Silently ignore - the section simply stays empty/unchanged.
+            });
+    };
+
+    // Load pending purchase requests on mount
+    useEffect(() => {
+        fetchPurchaseRequests();
+    }, []);
+
+    const handleDismissPurchaseRequest = (request: PurchaseRequest) => {
+        router.post(`/purchase-requests/${request.id}/dismiss`, {}, {
+            preserveScroll: true,
+            onSuccess: () => fetchPurchaseRequests(),
+        });
+    };
+
+    const handleCreatePurchaseOrderFromRequest = (request: PurchaseRequest) => {
+        setConvertingRequestId(request.id);
+        setShowAddDialog(true);
+    };
+
+
     // Handle case where purchaseOrders might be undefined or null
     const purchaseOrders = Array.isArray(initialPurchaseOrders) ? initialPurchaseOrders : [];
     
@@ -251,6 +293,65 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                         New Purchase Order
                     </Button>
                 </div>
+
+                {/* Pending Purchase Requests */}
+                {purchaseRequests.length > 0 && (
+                    <Card style={fadeInSectionDelay(0.12)} className="border-orange-200">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2">
+                                <ClipboardList className="h-5 w-5 text-orange-600" />
+                                Pending Purchase Requests
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="rounded-md border overflow-x-auto">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Tank Type</TableHead>
+                                            <TableHead>Quantity Requested</TableHead>
+                                            <TableHead>Requested By</TableHead>
+                                            <TableHead>Requested On</TableHead>
+                                            <TableHead className="text-right">Actions</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {purchaseRequests.map((request) => (
+                                            <TableRow key={request.id} className="hover:bg-muted/50">
+                                                <TableCell className="font-medium">{request.tank_type}</TableCell>
+                                                <TableCell>{request.quantity_requested}</TableCell>
+                                                <TableCell>{request.requested_by}</TableCell>
+                                                <TableCell>{new Date(request.created_at).toLocaleDateString()}</TableCell>
+                                                <TableCell className="text-right">
+                                                    <div className="flex items-center gap-1 justify-end">
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() => handleCreatePurchaseOrderFromRequest(request)}
+                                                            className="gap-1"
+                                                        >
+                                                            <Plus className="h-4 w-4" />
+                                                            Create Purchase Order
+                                                        </Button>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            onClick={() => handleDismissPurchaseRequest(request)}
+                                                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                                            title="Dismiss"
+                                                        >
+                                                            <X className="h-4 w-4" />
+                                                        </Button>
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
 
                 {/* Stats Cards */}
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -358,7 +459,7 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                         </div>
                     </CardHeader>
                     <CardContent>
-                        <div className="rounded-md border">
+                        <div className="rounded-md border overflow-x-auto">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -366,6 +467,8 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                         <TableHead>Supplier</TableHead>
                                         <TableHead>Expected Delivery</TableHead>
                                         <TableHead>Total Amount</TableHead>
+                                        <TableHead>Amount Paid</TableHead>
+                                        <TableHead>Outstanding Balance</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead>Progress</TableHead>
                                         <TableHead className="text-right">Actions</TableHead>
@@ -392,6 +495,14 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                                     <span className="font-bold text-muted-foreground">₱</span>
                                                     <span className="font-medium">{formatCurrency(po.total_amount)}</span>
                                                 </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <span className="font-medium text-green-700">{formatCurrency(po.amount_paid ?? 0)}</span>
+                                            </TableCell>
+                                            <TableCell>
+                                                <span className={`font-medium ${(po.outstanding_balance ?? 0) > 0 ? 'text-red-600' : 'text-gray-600'}`}>
+                                                    {formatCurrency(po.outstanding_balance ?? 0)}
+                                                </span>
                                             </TableCell>
                                             <TableCell>
                                                 {getStatusBadge(po.status)}
@@ -539,8 +650,37 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
             {/* Add Purchase Order Dialog */}
             <AddPurchaseOrderDialog
                 open={showAddDialog}
-                onOpenChange={setShowAddDialog}
-                onSuccess={() => router.visit('/purchase-order')}
+                onOpenChange={(open) => {
+                    setShowAddDialog(open);
+                    if (!open) {
+                        setConvertingRequestId(null);
+                    }
+                }}
+                onSuccess={() => {
+                    if (convertingRequestId !== null) {
+                        const requestIdToConvert = convertingRequestId;
+                        setConvertingRequestId(null);
+                        router.reload({
+                            only: ['purchaseOrders'],
+                            onSuccess: (page) => {
+                                const reloadedOrders = (page.props.purchaseOrders as PurchaseOrder[] | undefined) || [];
+                                if (reloadedOrders.length > 0) {
+                                    const newestOrder = reloadedOrders.reduce((latest, current) => (
+                                        current.id > latest.id ? current : latest
+                                    ));
+                                    router.post(`/purchase-requests/${requestIdToConvert}/convert`, {
+                                        purchase_order_id: newestOrder.id,
+                                    }, {
+                                        preserveScroll: true,
+                                    });
+                                }
+                            },
+                        });
+                        fetchPurchaseRequests();
+                    } else {
+                        router.visit('/purchase-order');
+                    }
+                }}
                 suppliers={suppliers || []}
                 nextPoNumber={nextPoNumber}
             />

@@ -84,7 +84,6 @@ interface Tank {
     tank_id: string;
     tank_type: string;
     quantity: number;
-    last_refilled: string | null;
     status: string;
 }
 
@@ -913,7 +912,6 @@ export default function Dashboard({
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Tank ID</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Tank Type</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Quantity</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Last Refilled</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700">Status</th>
                                 </tr>
                             </thead>
@@ -924,7 +922,6 @@ export default function Dashboard({
                                             <td className="py-3 px-4 text-gray-800">{tank.tank_id}</td>
                                             <td className="py-3 px-4 text-gray-800">{tank.tank_type}</td>
                                             <td className="py-3 px-4 text-gray-800">{tank.quantity}</td>
-                                            <td className="py-3 px-4 text-gray-600">{tank.last_refilled ? new Date(tank.last_refilled).toLocaleDateString() : 'N/A'}</td>
                                             <td className="py-3 px-4">
                                                 <span className={`px-2 py-1 text-xs rounded-full ${
                                                     tank.status === 'available' ? 'bg-green-100 text-green-800' :

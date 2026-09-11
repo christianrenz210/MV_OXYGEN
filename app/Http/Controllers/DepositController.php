@@ -18,8 +18,8 @@ class DepositController extends Controller
         $request->validate([
             'rental_id' => 'required|exists:rentals,id',
             'amount' => 'required|numeric|min:0',
-            'payment_method' => 'required|string',
-            'reference_number' => 'nullable|string',
+            'payment_method' => 'required|in:cash,gcash',
+            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
             'notes' => 'nullable|string',
         ]);
 
@@ -55,8 +55,8 @@ class DepositController extends Controller
     {
         $request->validate([
             'amount' => 'required|numeric|min:0',
-            'payment_method' => 'required|string',
-            'reference_number' => 'nullable|string',
+            'payment_method' => 'required|in:cash,gcash',
+            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
             'status' => 'required|in:pending,paid,refunded',
             'notes' => 'nullable|string',
         ]);
@@ -105,8 +105,8 @@ class DepositController extends Controller
     {
         $request->validate([
             'amount' => 'required|numeric|min:0',
-            'payment_method' => 'required|string',
-            'reference_number' => 'nullable|string',
+            'payment_method' => 'required|in:cash,gcash',
+            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
             'notes' => 'nullable|string',
         ]);
 

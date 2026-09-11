@@ -100,7 +100,7 @@ class SupplierOrderController extends Controller
                     'type' => 'purchase_order',
                     'tank_type' => $po->items->pluck('product_name')->join(', '),
                     'quantity' => $po->items->sum('quantity'),
-                    'price' => $po->items->avg('price'),
+                    'price' => $po->items->avg('price') ?? 0,
                     'total_amount' => $po->total_amount,
                     'status' => $po->status,
                     'payment_method' => $po->payment_method,

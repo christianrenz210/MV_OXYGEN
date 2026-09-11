@@ -5,7 +5,7 @@ import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, DollarSign } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, DollarSign, Truck, ClipboardList } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import ConfirmModal from '@/components/confirm-modal';
 import AlertModal from '@/components/alert-modal';
@@ -13,6 +13,7 @@ import AlertModal from '@/components/alert-modal';
 interface RentalRequest {
     id: number;
     request_type: string;
+    recipient_name?: string;
     tank_type: string;
     assigned_tank_id?: string;
     quantity: number;
@@ -21,7 +22,7 @@ interface RentalRequest {
     purpose: string;
     contact_number: string;
     address: string;
-    status: 'pending' | 'approved' | 'rejected' | 'completed' | 'cancelled';
+    status: 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
     admin_notes?: string;
     rejected_reason?: string;
     created_at: string;
@@ -161,11 +162,17 @@ export default function RentalShow() {
         switch (status) {
             case 'approved':
                 return 'bg-green-100 text-green-800';
+            case 'preparing':
+                return 'bg-indigo-100 text-indigo-800';
+            case 'in_transit':
+                return 'bg-orange-100 text-orange-800';
+            case 'delivered':
+                return 'bg-purple-100 text-purple-800';
             case 'rejected':
                 return 'bg-red-100 text-red-800';
             case 'completed':
                 return 'bg-blue-100 text-blue-800';
-            case 'cancelled':
+            case 'canceled':
                 return 'bg-gray-100 text-gray-800';
             case 'pending':
             default:
@@ -177,16 +184,36 @@ export default function RentalShow() {
         switch (status) {
             case 'approved':
                 return <CheckCircle className="w-4 h-4" />;
+            case 'preparing':
+                return <ClipboardList className="w-4 h-4" />;
+            case 'in_transit':
+                return <Truck className="w-4 h-4" />;
+            case 'delivered':
+                return <CheckCircle className="w-4 h-4" />;
             case 'rejected':
                 return <XCircle className="w-4 h-4" />;
             case 'completed':
                 return <CheckCircle className="w-4 h-4" />;
-            case 'cancelled':
+            case 'canceled':
                 return <XCircle className="w-4 h-4" />;
             case 'pending':
             default:
                 return <AlertCircle className="w-4 h-4" />;
         }
+    };
+
+    const getStatusLabel = (status: string) => {
+        const labels: Record<string, string> = {
+            pending: 'Order Placed',
+            approved: 'Confirmed',
+            preparing: 'Preparing',
+            in_transit: 'Out for Delivery',
+            delivered: 'Delivered',
+            completed: 'Completed',
+            rejected: 'Rejected',
+            canceled: 'Cancelled',
+        };
+        return labels[status] || status;
     };
 
     const formatDate = (dateString: string) => {
@@ -235,9 +262,19 @@ export default function RentalShow() {
                     </div>
                     <Badge className={`flex items-center gap-2 ${getStatusColor(rentalRequest.status)}`}>
                         {getStatusIcon(rentalRequest.status)}
-                        {rentalRequest.status.charAt(0).toUpperCase() + rentalRequest.status.slice(1)}
+                        {getStatusLabel(rentalRequest.status)}
                     </Badge>
                 </div>
+
+                {/* Amount to Collect Upon Delivery */}
+                {billingInfo && (rentalRequest.status === 'preparing' || rentalRequest.status === 'in_transit') && parseFloat(billingInfo.remaining_balance) > 0 && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-xl shadow-sm p-4">
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+                            <span className="font-medium text-amber-800">Amount to Collect Upon Delivery</span>
+                            <span className="font-bold text-lg text-amber-900">{formatCurrency(billingInfo.remaining_balance)}</span>
+                        </div>
+                    </div>
+                )}
 
                 {/* Main Content */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -322,6 +359,15 @@ export default function RentalShow() {
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
+                                {rentalRequest.recipient_name && (
+                                    <div className="flex items-center gap-3">
+                                        <User className="w-4 h-4 text-gray-400" />
+                                        <div>
+                                            <label className="text-sm font-medium text-gray-500">Recipient Name</label>
+                                            <p className="text-gray-900">{rentalRequest.recipient_name}</p>
+                                        </div>
+                                    </div>
+                                )}
                                 <div className="flex items-center gap-3">
                                     <Phone className="w-4 h-4 text-gray-400" />
                                     <div>

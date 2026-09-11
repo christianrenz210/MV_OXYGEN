@@ -4,7 +4,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { LayoutGrid, Users, Package, RefreshCw, FileText, BarChart3, Settings, ShoppingCart, TrendingUp, AlertCircle, Calendar, DollarSign, CreditCard } from 'lucide-react';
+import { LayoutGrid, Users, Package, FileText, BarChart3, Settings, ShoppingCart, TrendingUp, AlertCircle, Calendar, DollarSign, CreditCard } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const adminNavItems: NavItem[] = [
@@ -27,12 +27,6 @@ const adminNavItems: NavItem[] = [
         title: 'Rentals',
         url: '/rentals',
         icon: Package,
-    },
-    {
-        title: 'Refills',
-        url: '#',
-        icon: RefreshCw,
-        disabled: true,
     },
     {
         title: 'Inventory',

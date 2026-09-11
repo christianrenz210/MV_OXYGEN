@@ -24,7 +24,7 @@ interface Transaction {
     customer_id: number;
     customer_name: string;
     tank_id: string;
-    transaction_type: 'Rent' | 'Returned' | 'Refill';
+    transaction_type: 'Rent' | 'Returned';
     transaction_date: string;
     created_at: string;
 }
@@ -511,14 +511,10 @@ export default function Customer({
                                                     <TableCell>
                                                         <Badge
                                                             variant={
-                                                                transaction.transaction_type === 'Rent' ? 'default' :
-                                                                transaction.transaction_type === 'Returned' ? 'secondary' :
-                                                                'outline'
+                                                                transaction.transaction_type === 'Rent' ? 'default' : 'secondary'
                                                             }
                                                             className={
-                                                                transaction.transaction_type === 'Rent' ? 'bg-blue-100 text-blue-800' :
-                                                                transaction.transaction_type === 'Returned' ? 'bg-gray-100 text-gray-800' :
-                                                                'bg-green-100 text-green-800'
+                                                                transaction.transaction_type === 'Rent' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
                                                             }
                                                         >
                                                             {transaction.transaction_type}

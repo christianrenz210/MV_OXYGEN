@@ -3,14 +3,13 @@ import React, { useState } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { BreadcrumbItem } from '@/types';
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, Legend } from 'recharts';
-import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, ChevronLeft, ChevronRight, Download } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
 import AlertModal from '@/components/alert-modal';
 
 interface ChartData {
     label: string;
     rentals: number;
     sales: number;
-    refills: number;
 }
 
 interface CylinderData {
@@ -147,19 +146,6 @@ export default function Reports({
         return csvContent;
     };
 
-    const exportRefillsData = () => {
-        const refillsData = tableData
-            .filter(item => item.type === 'refill')
-            .map(item => ({
-                'Period/Date': currentPeriod === 'monthly' ? item.full_date : item.period,
-                'Customer Name': item.customer_name,
-                'Tank Type': item.tank_type,
-                'Refills': item.amount || 0
-            }));
-        
-        exportToCSV(refillsData, `refills_report_${currentPeriod}_${new Date().toISOString().split('T')[0]}`);
-    };
-
     const exportRentalsData = () => {
         const rentalsData = tableData
             .filter(item => item.type === 'rental')
@@ -197,94 +183,6 @@ export default function Reports({
     const totalCylinders = cylinderDistribution.reduce((sum, item) => sum + item.quantity, 0);
 
     const charts = [
-        {
-            id: 'refills',
-            title: `${currentPeriod === 'daily' ? 'Daily' : currentPeriod === 'weekly' ? 'Weekly' : 'Monthly'} Refills`,
-            component: (
-                <div>
-                    <div style={{ height: '400px' }}>
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={compareMode !== 'none' && comparisonChartData ? comparisonChartData : chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
-                                <defs>
-                                    <linearGradient id="colorRefills" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#f97316" stopOpacity={0.3}/>
-                                        <stop offset="95%" stopColor="#f97316" stopOpacity={0}/>
-                                    </linearGradient>
-                                </defs>
-                                <XAxis dataKey="label" />
-                                <YAxis />
-                                <Tooltip formatter={(value) => [`${value} refills`, 'Refill Requests']} />
-                                <Area 
-                                    type="monotone" 
-                                    dataKey="refills" 
-                                    stroke="#f97316" 
-                                    strokeWidth={3}
-                                    fillOpacity={1} 
-                                    fill="url(#colorRefills)" 
-                                />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    </div>
-                    <div className="mt-6 flex flex-col items-center">
-                        <div className="overflow-x-auto w-full max-w-4xl">
-                            <table className="w-full text-sm text-center">
-                                <thead>
-                                    <tr className="border-b border-gray-200">
-                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">
-                                            {currentPeriod === 'monthly' ? 'Date' : 'Period'}
-                                        </th>
-                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Customer Name</th>
-                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Tank Type</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {tableData
-                                        .filter(item => item.type === 'refill')
-                                        .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
-                                        .map((item, index) => (
-                                            <tr key={index} className="border-b border-gray-100">
-                                                <td className="py-3 px-4 text-gray-800 text-center">
-                                                    {currentPeriod === 'monthly' ? item.full_date : item.period}
-                                                </td>
-                                                <td className="py-3 px-4 text-gray-800 text-center">{item.customer_name}</td>
-                                                <td className="py-3 px-4 text-gray-800 text-center">{item.tank_type}</td>
-                                            </tr>
-                                        ))}
-                                </tbody>
-                            </table>
-                        </div>
-                        <div className="flex items-center justify-center gap-4 mt-4">
-                            <button
-                                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                                disabled={currentPage === 1}
-                                className="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                Previous
-                            </button>
-                            <span className="text-sm text-gray-600">
-                                Page {currentPage} of {Math.ceil(tableData.filter(item => item.type === 'refill').length / itemsPerPage)}
-                            </span>
-                            <button
-                                onClick={() => setCurrentPage(prev => Math.min(Math.ceil(tableData.filter(item => item.type === 'refill').length / itemsPerPage), prev + 1))}
-                                disabled={currentPage >= Math.ceil(tableData.filter(item => item.type === 'refill').length / itemsPerPage)}
-                                className="px-3 py-1 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                Next
-                            </button>
-                        </div>
-                        <div className="flex justify-end mt-4">
-                            <button
-                                onClick={exportRefillsData}
-                                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                            >
-                                <Download className="w-4 h-4" />
-                                Export Refills
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )
-        },
         {
             id: 'rentals',
             title: `${currentPeriod === 'daily' ? 'Daily' : currentPeriod === 'weekly' ? 'Weekly' : 'Monthly'} Rentals`,
@@ -719,13 +617,11 @@ export default function Reports({
                                         <p className="text-sm text-gray-600">Today</p>
                                         <p className="text-2xl font-bold text-gray-800">{comparisonData.today.rentals} rentals</p>
                                         <p className="text-sm text-gray-600">{formatCurrency(comparisonData.today.sales)} sales</p>
-                                        <p className="text-sm text-gray-600">{comparisonData.today.refills} refills</p>
                                     </div>
                                     <div className="bg-white rounded-lg p-4">
                                         <p className="text-sm text-gray-600">Yesterday</p>
                                         <p className="text-2xl font-bold text-gray-800">{comparisonData.yesterday.rentals} rentals</p>
                                         <p className="text-sm text-gray-600">{formatCurrency(comparisonData.yesterday.sales)} sales</p>
-                                        <p className="text-sm text-gray-600">{comparisonData.yesterday.refills} refills</p>
                                     </div>
                                     <div className="bg-white rounded-lg p-4">
                                         <p className="text-sm text-gray-600">Change</p>
@@ -734,9 +630,6 @@ export default function Reports({
                                         </p>
                                         <p className={`text-sm ${comparisonData.percentChanges.sales >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                             {comparisonData.percentChanges.sales >= 0 ? '+' : ''}{comparisonData.percentChanges.sales.toFixed(1)}% sales
-                                        </p>
-                                        <p className={`text-sm ${comparisonData.percentChanges.refills >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                            {comparisonData.percentChanges.refills >= 0 ? '+' : ''}{comparisonData.percentChanges.refills.toFixed(1)}% refills
                                         </p>
                                     </div>
                                 </>
@@ -747,13 +640,11 @@ export default function Reports({
                                         <p className="text-sm text-gray-600">Last 30 Days</p>
                                         <p className="text-2xl font-bold text-gray-800">{comparisonData.last30Days.rentals} rentals</p>
                                         <p className="text-sm text-gray-600">{formatCurrency(comparisonData.last30Days.sales)} sales</p>
-                                        <p className="text-sm text-gray-600">{comparisonData.last30Days.refills} refills</p>
                                     </div>
                                     <div className="bg-white rounded-lg p-4">
                                         <p className="text-sm text-gray-600">Previous 30 Days</p>
                                         <p className="text-2xl font-bold text-gray-800">{comparisonData.previous30Days.rentals} rentals</p>
                                         <p className="text-sm text-gray-600">{formatCurrency(comparisonData.previous30Days.sales)} sales</p>
-                                        <p className="text-sm text-gray-600">{comparisonData.previous30Days.refills} refills</p>
                                     </div>
                                     <div className="bg-white rounded-lg p-4">
                                         <p className="text-sm text-gray-600">Change</p>
@@ -762,9 +653,6 @@ export default function Reports({
                                         </p>
                                         <p className={`text-sm ${comparisonData.percentChanges.sales >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                             {comparisonData.percentChanges.sales >= 0 ? '+' : ''}{comparisonData.percentChanges.sales.toFixed(1)}% sales
-                                        </p>
-                                        <p className={`text-sm ${comparisonData.percentChanges.refills >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                            {comparisonData.percentChanges.refills >= 0 ? '+' : ''}{comparisonData.percentChanges.refills.toFixed(1)}% refills
                                         </p>
                                     </div>
                                 </>
@@ -776,14 +664,12 @@ export default function Reports({
                                         <p className="text-xs text-gray-500">{comparisonData.custom.startDate} to {comparisonData.custom.endDate}</p>
                                         <p className="text-2xl font-bold text-gray-800">{comparisonData.custom.rentals} rentals</p>
                                         <p className="text-sm text-gray-600">{formatCurrency(comparisonData.custom.sales)} sales</p>
-                                        <p className="text-sm text-gray-600">{comparisonData.custom.refills} refills</p>
                                     </div>
                                     <div className="bg-white rounded-lg p-4">
                                         <p className="text-sm text-gray-600">Previous Period</p>
                                         <p className="text-xs text-gray-500">{comparisonData.previous.startDate} to {comparisonData.previous.endDate}</p>
                                         <p className="text-2xl font-bold text-gray-800">{comparisonData.previous.rentals} rentals</p>
                                         <p className="text-sm text-gray-600">{formatCurrency(comparisonData.previous.sales)} sales</p>
-                                        <p className="text-sm text-gray-600">{comparisonData.previous.refills} refills</p>
                                     </div>
                                     <div className="bg-white rounded-lg p-4">
                                         <p className="text-sm text-gray-600">Change</p>
@@ -792,9 +678,6 @@ export default function Reports({
                                         </p>
                                         <p className={`text-sm ${comparisonData.percentChanges.sales >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                             {comparisonData.percentChanges.sales >= 0 ? '+' : ''}{comparisonData.percentChanges.sales.toFixed(1)}% sales
-                                        </p>
-                                        <p className={`text-sm ${comparisonData.percentChanges.refills >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                            {comparisonData.percentChanges.refills >= 0 ? '+' : ''}{comparisonData.percentChanges.refills.toFixed(1)}% refills
                                         </p>
                                     </div>
                                 </>
@@ -806,58 +689,10 @@ export default function Reports({
                 {/* Stats Cards - Dynamic based on current chart */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8 animate-fadeInUp" style={{ animationDelay: '0.3s' }}>
                     {currentChart === 0 && (
-                        // Refills Statistics
-                        <>
-                            <div className="bg-white rounded-xl shadow-lg p-6">
-                                <p className="text-gray-500 text-sm">Total Refills</p>
-                                <p className="text-2xl font-bold text-gray-800">
-                                    {tableData.filter(item => item.type === 'refill').length}
-                                </p>
-                            </div>
-
-                            <div className="bg-white rounded-xl shadow-lg p-6">
-                                <p className="text-gray-500 text-sm">
-                                    {currentPeriod === 'daily' ? 'Today' : currentPeriod === 'weekly' ? 'This Week' : 'This Month'} Refills
-                                </p>
-                                <p className="text-2xl font-bold text-gray-800">
-                                    {tableData.filter(item => item.type === 'refill' && 
-                                        (currentPeriod === 'daily' ? item.period === new Date().toLocaleDateString('en-US', { weekday: 'short' }) :
-                                         currentPeriod === 'weekly' ? item.period.startsWith('Week') :
-                                         true)).length}
-                                </p>
-                            </div>
-
-                            <div className="bg-white rounded-xl shadow-lg p-6">
-                                <p className="text-gray-500 text-sm">Unique Customers</p>
-                                <p className="text-2xl font-bold text-gray-800">
-                                    {[...new Set(tableData.filter(item => item.type === 'refill').map(item => item.customer_name))].length}
-                                </p>
-                            </div>
-
-                            <div className="bg-white rounded-xl shadow-lg p-6">
-                                <p className="text-gray-500 text-sm">Most Common Tank</p>
-                                <p className="text-2xl font-bold text-gray-800">
-                                    {(() => {
-                                        const tankCounts: Record<string, number> = {};
-                                        tableData.filter(item => item.type === 'refill').forEach(item => {
-                                            if (item.tank_type && item.tank_type !== 'N/A') {
-                                                tankCounts[item.tank_type] = (tankCounts[item.tank_type] || 0) + 1;
-                                            }
-                                        });
-                                        const mostCommon = Object.keys(tankCounts).reduce((a, b) => tankCounts[a] > tankCounts[b] ? a : b, '');
-                                        return mostCommon || '0';
-                                    })()}
-                                </p>
-                            </div>
-                        </>
-                    )}
-
-                    {currentChart === 1 && (
                         // Rentals Statistics
                         <>
                             <div className="bg-white rounded-xl shadow-lg p-6">
-                                <p className="text-gray-500 text-sm">Total Rentals</p>
-                                <p className="text-2xl font-bold text-gray-800">{totalRentals}</p>
+                                <p className="text-gray-500 text-sm">Total Rentals</p>                                <p className="text-2xl font-bold text-gray-800">{totalRentals}</p>
                             </div>
 
                             <div className="bg-white rounded-xl shadow-lg p-6">
@@ -881,7 +716,7 @@ export default function Reports({
                         </>
                     )}
 
-                    {currentChart === 2 && (
+                    {currentChart === 1 && (
                         // Sales Statistics
                         <>
                             <div className="bg-white rounded-xl shadow-lg p-6">
@@ -915,7 +750,7 @@ export default function Reports({
                         </>
                     )}
 
-                    {currentChart === 3 && (
+                    {currentChart === 2 && (
                         // Cylinder Distribution Statistics
                         <>
                             <div className="bg-white rounded-xl shadow-lg p-6">

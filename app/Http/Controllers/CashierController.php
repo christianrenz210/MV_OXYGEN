@@ -43,27 +43,35 @@ class CashierController extends Controller
         
         $request->validate([
             'customer_name' => 'required|string|max:255',
-            'payment_method' => 'required|in:cash,gcash,card',
+            'payment_method' => 'required|in:cash,gcash',
+            'payment_type' => 'required|in:partial,full',
+            'amount_paid' => 'required|numeric|min:0',
+            'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
+            'gcash_reference' => 'required_if:payment_method,gcash|nullable|string|max:255',
             'items' => 'required|array',
             'items.*.tank_id' => 'required|exists:tanks,id',
             'items.*.quantity' => 'required|integer|min:1',
-            'total_amount' => 'required|numeric|min:0'
         ]);
-        
+
         \Log::info('Validation passed');
-        
+
         try {
             DB::beginTransaction();
-            
+
             \Log::info('Database transaction started');
-            
+
+            // Recompute the total server-side from actual tank prices rather
+            // than trusting the client-calculated total.
+            $subtotal = 0;
+
             // Update tank quantities
             foreach ($request->items as $item) {
                 \Log::info("Processing item: " . json_encode($item));
                 $tank = Tank::find($item['tank_id']);
                 \Log::info("Found tank: " . ($tank ? $tank->tank_type : 'null'));
-                
+
                 if ($tank && $tank->quantity >= $item['quantity']) {
+                    $subtotal += (float) $tank->price * (int) $item['quantity'];
                     $oldQuantity = $tank->quantity;
                     $tank->quantity -= $item['quantity'];
                     $tank->save();
@@ -72,24 +80,41 @@ class CashierController extends Controller
                     throw new \Exception("Insufficient quantity for {$tank->tank_type}");
                 }
             }
-            
+
+            $totalAmount = round($subtotal * 1.12, 2); // 12% tax, matching the POS display
+
+            $amountPaid = (float) $request->amount_paid;
+            if ($amountPaid > $totalAmount) {
+                throw new \Exception("Amount paid (₱" . number_format($amountPaid, 2) . ") cannot exceed the total (₱" . number_format($totalAmount, 2) . ").");
+            }
+
+            $outstandingBalance = max($totalAmount - $amountPaid, 0);
+            $paymentStatus = $amountPaid <= 0 ? 'unpaid' : ($outstandingBalance <= 0 ? 'fully_paid' : 'partially_paid');
+            $cashAmount = $request->payment_method === 'cash' ? (float) $request->cash_amount : null;
+            $changeAmount = $cashAmount !== null ? max($cashAmount - $amountPaid, 0) : null;
+
             // Create sale record
             \Log::info('Creating sale record');
             $userId = auth()->id();
             \Log::info("User ID: {$userId}");
-            
+
             $trackingNumber = 'MV-' . strtoupper(substr(str_shuffle('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'), 0, 8));
 
             $saleData = [
                 'customer_name' => $request->customer_name,
                 'payment_method' => $request->payment_method,
-                'total_amount' => $request->total_amount,
+                'payment_type' => $request->payment_type,
+                'total_amount' => $totalAmount,
+                'amount_paid' => $amountPaid,
+                'cash_amount' => $cashAmount,
+                'change_amount' => $changeAmount,
+                'payment_status' => $paymentStatus,
                 'items' => $request->items,
                 'status' => 'completed',
                 'user_id' => $userId,
                 'tracking_number' => $trackingNumber,
             ];
-            
+
             // Add GCash verification details if payment method is GCash
             if ($request->payment_method === 'gcash') {
                 $saleData['gcash_reference'] = $request->gcash_reference;
@@ -97,7 +122,7 @@ class CashierController extends Controller
                 $saleData['payment_time'] = $request->payment_time;
                 \Log::info('GCash verification details added');
             }
-            
+
             $sale = Sale::create($saleData);
             
             \Log::info("Sale created with ID: {$sale->id}");

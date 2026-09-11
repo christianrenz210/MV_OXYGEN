@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
 import { router } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CheckCircle, AlertCircle, DollarSign, Truck, Banknote } from 'lucide-react';
+import { CheckCircle, AlertCircle, Banknote, Smartphone } from 'lucide-react';
 
 interface PurchaseOrder {
     id: number;
@@ -14,6 +15,8 @@ interface PurchaseOrder {
     status: string;
     payment_method?: string;
     payment_status?: string;
+    amount_paid?: number;
+    outstanding_balance?: number;
     items_count: number;
     received_count: number;
 }
@@ -26,40 +29,62 @@ interface MarkReceivedDialogProps {
 
 export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }: MarkReceivedDialogProps) {
     const [paymentStatus, setPaymentStatus] = useState<'unpaid' | 'partial_paid' | 'paid'>('unpaid');
+    const [amount, setAmount] = useState<string>('');
+    const [paymentMethod, setPaymentMethod] = useState<'cash' | 'gcash'>('cash');
+    const [gcashReference, setGcashReference] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
+    const outstanding = purchaseOrder?.outstanding_balance ?? purchaseOrder?.total_amount ?? 0;
+
     useEffect(() => {
         if (purchaseOrder) {
-            // For COD, default to "paid" since cashier collects upon delivery
-            const isCOD = purchaseOrder.payment_method === 'cash_on_delivery';
-            setPaymentStatus(isCOD ? 'paid' : (purchaseOrder.payment_status as any) || 'unpaid');
+            setPaymentStatus((purchaseOrder.payment_status as any) || 'unpaid');
+            setAmount('');
+            setPaymentMethod('cash');
+            setGcashReference('');
             setError(null);
         }
     }, [purchaseOrder, open]);
 
     if (!purchaseOrder) return null;
 
-    const isCOD = purchaseOrder.payment_method === 'cash_on_delivery';
     const remaining = purchaseOrder.items_count - purchaseOrder.received_count;
 
-    const formatCurrency = (amount: number) =>
-        new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(amount);
+    const formatCurrency = (value: number) =>
+        new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(value);
 
-    const formatPaymentMethod = (method?: string) => {
-        if (!method) return 'N/A';
-        return method
-            .split('_')
-            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-            .join(' ');
+    const handleStatusChange = (value: string) => {
+        setPaymentStatus(value as any);
+        if (value === 'paid') {
+            setAmount(String(outstanding));
+        } else if (value === 'unpaid') {
+            setAmount('');
+        }
     };
 
     const handleSubmit = () => {
         setError(null);
+
+        if (paymentStatus === 'partial_paid' && (parseFloat(amount) || 0) <= 0) {
+            setError('Please enter the amount paid.');
+            return;
+        }
+
+        if (paymentMethod === 'gcash' && paymentStatus !== 'unpaid' && !gcashReference.trim()) {
+            setError('Please enter the GCash reference number.');
+            return;
+        }
+
         setSubmitting(true);
         router.post(
             `/purchase-order/${purchaseOrder.id}/mark-received`,
-            { payment_status: paymentStatus },
+            {
+                payment_status: paymentStatus,
+                amount: paymentStatus !== 'unpaid' ? parseFloat(amount) || 0 : null,
+                payment_method: paymentStatus !== 'unpaid' ? paymentMethod : null,
+                gcash_reference: paymentMethod === 'gcash' ? gcashReference : null,
+            },
             {
                 preserveScroll: true,
                 onSuccess: () => {
@@ -82,13 +107,10 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
                         <CheckCircle className="h-5 w-5 text-green-600" />
                         Mark as Fully Received
                     </DialogTitle>
-                    <DialogDescription>
-                        Confirm the order is fully received{isCOD ? ' and record the cash payment' : ''}.
-                    </DialogDescription>
+                    <DialogDescription>Confirm the order is fully received and record any payment.</DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4">
-                    {/* Order Summary */}
                     <div className="rounded-lg border bg-muted/30 p-4 space-y-2">
                         <div className="flex justify-between">
                             <span className="text-sm text-muted-foreground">PO Number:</span>
@@ -106,38 +128,15 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
                             <span className="text-sm font-semibold">Total Amount:</span>
                             <span className="text-base font-bold text-green-700">{formatCurrency(purchaseOrder.total_amount)}</span>
                         </div>
-                    </div>
-
-                    {/* Payment Method Highlight */}
-                    <div className={`rounded-lg border p-4 flex items-start gap-3 ${isCOD ? 'border-orange-300 bg-orange-50' : 'border-gray-200 bg-gray-50'}`}>
-                        {isCOD ? (
-                            <Banknote className="h-5 w-5 text-orange-600 mt-0.5 flex-shrink-0" />
-                        ) : (
-                            <Truck className="h-5 w-5 text-gray-600 mt-0.5 flex-shrink-0" />
-                        )}
-                        <div className="flex-1">
-                            <p className="text-sm font-semibold text-gray-900">
-                                Payment Method: {formatPaymentMethod(purchaseOrder.payment_method)}
-                            </p>
-                            {isCOD ? (
-                                <p className="text-xs text-orange-700 mt-1">
-                                    💵 This is a Cash on Delivery order. Please collect <strong>{formatCurrency(purchaseOrder.total_amount)}</strong> from the supplier and record the payment status below.
-                                </p>
-                            ) : (
-                                <p className="text-xs text-gray-600 mt-1">
-                                    Update the payment status if needed.
-                                </p>
-                            )}
+                        <div className="flex justify-between">
+                            <span className="text-sm text-muted-foreground">Outstanding Balance:</span>
+                            <span className="text-sm font-semibold text-red-600">{formatCurrency(outstanding)}</span>
                         </div>
                     </div>
 
-                    {/* Payment Status */}
                     <div className="space-y-2">
-                        <Label className="flex items-center gap-1.5">
-                            <span className="h-4 w-4 font-bold">₱</span>
-                            Payment Status {isCOD && <span className="text-red-500">*</span>}
-                        </Label>
-                        <Select value={paymentStatus} onValueChange={(v) => setPaymentStatus(v as any)}>
+                        <Label>Payment Status</Label>
+                        <Select value={paymentStatus} onValueChange={handleStatusChange}>
                             <SelectTrigger>
                                 <SelectValue />
                             </SelectTrigger>
@@ -145,13 +144,13 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
                                 <SelectItem value="paid">
                                     <div className="flex items-center gap-2">
                                         <span className="w-2 h-2 rounded-full bg-green-500" />
-                                        Paid
+                                        Fully Paid
                                     </div>
                                 </SelectItem>
                                 <SelectItem value="partial_paid">
                                     <div className="flex items-center gap-2">
                                         <span className="w-2 h-2 rounded-full bg-yellow-500" />
-                                        Partial Paid
+                                        Partially Paid
                                     </div>
                                 </SelectItem>
                                 <SelectItem value="unpaid">
@@ -162,13 +161,69 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
                                 </SelectItem>
                             </SelectContent>
                         </Select>
-                        {isCOD && paymentStatus !== 'paid' && (
-                            <p className="text-xs text-orange-700 flex items-center gap-1">
-                                <AlertCircle className="h-3 w-3" />
-                                Note: COD orders are usually marked as Paid upon delivery.
-                            </p>
-                        )}
                     </div>
+
+                    {paymentStatus !== 'unpaid' && (
+                        <div className="space-y-3">
+                            <div className="space-y-1">
+                                <Label>Amount Paid</Label>
+                                <div className="relative max-w-[200px]">
+                                    <span className="absolute left-3 top-2 text-sm text-muted-foreground">₱</span>
+                                    <Input
+                                        type="number"
+                                        min={0.01}
+                                        step={0.01}
+                                        value={amount}
+                                        onChange={(e) => setAmount(e.target.value)}
+                                        className="pl-7 h-9"
+                                        placeholder="0.00"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="space-y-1">
+                                <Label>Payment Method</Label>
+                                <div className="flex gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setPaymentMethod('cash')}
+                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors ${
+                                            paymentMethod === 'cash'
+                                                ? 'bg-blue-600 text-white border-blue-600'
+                                                : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400'
+                                        }`}
+                                    >
+                                        <Banknote className="h-4 w-4" />
+                                        Cash
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPaymentMethod('gcash')}
+                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors ${
+                                            paymentMethod === 'gcash'
+                                                ? 'bg-blue-600 text-white border-blue-600'
+                                                : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400'
+                                        }`}
+                                    >
+                                        <Smartphone className="h-4 w-4" />
+                                        GCash
+                                    </button>
+                                </div>
+                            </div>
+
+                            {paymentMethod === 'gcash' && (
+                                <div className="space-y-1">
+                                    <Label>GCash Reference Number *</Label>
+                                    <Input
+                                        type="text"
+                                        placeholder="Reference number"
+                                        value={gcashReference}
+                                        onChange={(e) => setGcashReference(e.target.value)}
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {error && (
                         <div className="rounded-md border border-red-200 bg-red-50 p-3 flex gap-2 items-start">

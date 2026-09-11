@@ -222,10 +222,10 @@ export default function Welcome() {
                                 <header>
                                     <h1 className="font-bold mb-3 text-[#1b1b18] dark:text-[#EDEDEC]" style={{ fontSize: 'clamp(1.75rem, 5vw, 2.5rem)' }}>
                                         <span>Oxygen Tank Rental &</span><br />
-                                        <span className="text-blue-600 italic" style={{ color: '#2563EB' }}>Refill management system</span>
+                                        <span className="text-blue-600 italic" style={{ color: '#2563EB' }}>management system</span>
                                     </h1>
                                     <p className="text-[#706f6c] dark:text-[#A1A09A] mb-4" style={{ fontSize: 'clamp(1rem, 2.5vw, 1.25rem)' }}>
-                                        Manage rentals, track refills, monitor inventory in real-time
+                                        Manage rentals, monitor inventory in real-time
                                     </p>
                                 </header>
                                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
@@ -262,7 +262,7 @@ export default function Welcome() {
                                 )}
 
                                 {/* Feature Cards */}
-                                <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 lg:mt-5">
+                                <section className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 lg:mt-5">
                                     <article className="bg-white border-0 shadow-sm rounded-lg p-3 text-center animate-fadeInUp hover:shadow-lg transition-all duration-300" style={{ animationDelay: '0.4s' }}>
                                         <div className="mx-auto mb-2 flex items-center justify-center rounded-full" style={{ width: '48px', height: '48px', backgroundColor: '#E3F2FD' }}>
                                             <svg className="w-6 h-6" style={{ color: '#2563EB' }} fill="currentColor" viewBox="0 0 20 20">
@@ -273,15 +273,6 @@ export default function Welcome() {
                                         <small className="text-[#706f6c]" style={{ fontSize: '0.75rem' }}>Manage and track oxygen tank rentals easily.</small>
                                     </article>
                                     <article className="bg-white border-0 shadow-sm rounded-lg p-3 text-center animate-fadeInUp hover:shadow-lg transition-all duration-300" style={{ animationDelay: '0.6s' }}>
-                                        <div className="mx-auto mb-2 flex items-center justify-center rounded-full" style={{ width: '48px', height: '48px', backgroundColor: '#E3F2FD' }}>
-                                            <svg className="w-6 h-6" style={{ color: '#2563EB' }} fill="currentColor" viewBox="0 0 20 20">
-                                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
-                                            </svg>
-                                        </div>
-                                        <h6 className="font-semibold mb-1" style={{ color: '#2563EB' }}>Refill Tracking</h6>
-                                        <small className="text-[#706f6c]" style={{ fontSize: '0.75rem' }}>Monitor refill requests and tank status in real-time.</small>
-                                    </article>
-                                    <article className="bg-white border-0 shadow-sm rounded-lg p-3 text-center animate-fadeInUp hover:shadow-lg transition-all duration-300" style={{ animationDelay: '0.8s' }}>
                                         <div className="mx-auto mb-2 flex items-center justify-center rounded-full" style={{ width: '48px', height: '48px', backgroundColor: '#E8F5E9' }}>
                                             <svg className="w-6 h-6 text-green-600" fill="currentColor" viewBox="0 0 20 20">
                                                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
@@ -326,7 +317,7 @@ export default function Welcome() {
                             {
                                 step: 2,
                                 title: 'Submit Request',
-                                desc: 'Choose your tank type, fill in details, and submit a rental or refill request.',
+                                desc: 'Choose your tank type, fill in details, and submit a rental request.',
                                 icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
                             },
                             {
@@ -613,7 +604,7 @@ export default function Welcome() {
                                     <span className="text-lg font-semibold">MV Oxygen Trading</span>
                                 </div>
                                 <p className="text-gray-400 text-sm mb-4">
-                                    Oxygen Tank Rental & Refill Management System
+                                    Oxygen Tank Rental Management System
                                 </p>
                                 <div className="flex items-center gap-4 mt-6">
                                     <a href="https://www.facebook.com/mvoxygentrading" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-[#1877F2] transition-colors" aria-label="Facebook">

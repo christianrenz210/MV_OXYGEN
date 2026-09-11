@@ -290,7 +290,7 @@ export default function FAQ() {
                             className="w-full text-left flex justify-between items-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 -m-2 transition-colors"
                         >
                             <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">
-                                How do I request a refill?
+                                Is delivery available?
                             </h3>
                             <svg
                                 className={`w-5 h-5 text-[#706f6c] dark:text-[#A1A09A] transition-transform duration-200 ${openFaq === 3 ? 'rotate-180' : ''}`}
@@ -303,7 +303,7 @@ export default function FAQ() {
                         </button>
                         {openFaq === 3 && (
                             <p className="mt-4 text-[#706f6c] dark:text-[#A1A09A] animate-fadeIn">
-                                Through our dashboard, you can easily request refills for your rented tanks. We monitor tank levels and provide timely delivery services to ensure you never run out of oxygen.
+                                Yes, we offer delivery services within Metro Manila and surrounding areas. Delivery fees may apply depending on your location. Same-day delivery is available for emergency requests.
                             </p>
                         )}
                     </div>
@@ -321,7 +321,7 @@ export default function FAQ() {
                             className="w-full text-left flex justify-between items-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 -m-2 transition-colors"
                         >
                             <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">
-                                Is delivery available?
+                                What safety measures should I follow?
                             </h3>
                             <svg
                                 className={`w-5 h-5 text-[#706f6c] dark:text-[#A1A09A] transition-transform duration-200 ${openFaq === 4 ? 'rotate-180' : ''}`}
@@ -333,37 +333,6 @@ export default function FAQ() {
                             </svg>
                         </button>
                         {openFaq === 4 && (
-                            <p className="mt-4 text-[#706f6c] dark:text-[#A1A09A] animate-fadeIn">
-                                Yes, we offer delivery services within Metro Manila and surrounding areas. Delivery fees may apply depending on your location. Same-day delivery is available for emergency requests.
-                            </p>
-                        )}
-                    </div>
-
-                    {/* FAQ Item 5 */}
-                    <div
-                        ref={(el) => (faqRefs.current[4] = el)}
-                        data-faq-index="4"
-                        className={`bg-white dark:bg-gray-800 rounded-lg p-6 hover:shadow-lg transition-all duration-300 ${visibleFaqItems.has(4) ? 'animate-fadeInUp' : 'opacity-0'
-                            }`}
-                        style={{ animationDelay: visibleFaqItems.has(4) ? '0.5s' : '0s' }}
-                    >
-                        <button
-                            onClick={() => setOpenFaq(openFaq === 5 ? null : 5)}
-                            className="w-full text-left flex justify-between items-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 -m-2 transition-colors"
-                        >
-                            <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">
-                                What safety measures should I follow?
-                            </h3>
-                            <svg
-                                className={`w-5 h-5 text-[#706f6c] dark:text-[#A1A09A] transition-transform duration-200 ${openFaq === 5 ? 'rotate-180' : ''}`}
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
-                        </button>
-                        {openFaq === 5 && (
                             <p className="mt-4 text-[#706f6c] dark:text-[#A1A09A] animate-fadeIn">
                                 Keep tanks upright, away from heat sources and open flames. Ensure proper ventilation in the usage area. Our team provides comprehensive safety guidelines with every rental.
                             </p>
@@ -516,7 +485,7 @@ export default function FAQ() {
                                     <span className="text-lg font-semibold">MV Oxygen Trading</span>
                                 </div>
                                 <p className="text-gray-400 text-sm mb-4">
-                                    Oxygen Tank Rental & Refill Management System
+                                    Oxygen Tank Rental Management System
                                 </p>
                                 <div className="flex items-center gap-4 mt-6">
                                     <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-[#1877F2] transition-colors" aria-label="Facebook">

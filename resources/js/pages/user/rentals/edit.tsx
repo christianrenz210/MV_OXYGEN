@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 
 interface RentalRequest {
     id: number;
+    recipient_name?: string;
     tank_type: string;
     quantity: number;
     start_date: string;
@@ -16,13 +17,11 @@ interface RentalRequest {
     contact_number: string;
     address: string;
     status: string;
-    request_type?: string;
     assigned_tank?: {
         tank_id: string;
         tank_type: string;
         quantity: number;
         status: string;
-        last_refilled?: string;
         image?: string;
     };
 }
@@ -43,7 +42,7 @@ interface PageProps {
 
 export default function RentalRequestEdit() {
     const { props } = usePage<PageProps>();
-    const { rentalRequest, breadcrumbs, tankTypes = [], approved_rental_requests = [] } = props;
+    const { rentalRequest, breadcrumbs, tankTypes = [] } = props;
 
     // Debug: Check if assigned_tank and image are received
     console.log('Edit page rentalRequest:', rentalRequest);
@@ -219,10 +218,7 @@ export default function RentalRequestEdit() {
         }
     };
 
-    // Filter tank types based on request type
-    const availableTankTypes = formData.request_type === 'refill'
-        ? tankTypes.filter(tank => approved_rental_requests.includes(tank.type))
-        : tankTypes;
+    const availableTankTypes = tankTypes;
 
     // Calculate total price
     const totalPrice = formData.tank_types.reduce((sum, tankType) => {
@@ -284,6 +280,22 @@ export default function RentalRequestEdit() {
                             {errors.request_type && (
                                 <p className="mt-1 text-sm text-red-600">{errors.request_type}</p>
                             )}
+                        </div>
+
+                        {/* Recipient Name (read-only) */}
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                Recipient Name
+                            </label>
+                            <input
+                                type="text"
+                                value={rentalRequest.recipient_name || ''}
+                                readOnly
+                                className="w-full p-3 border border-gray-300 rounded-lg bg-gray-100 text-gray-700"
+                            />
+                            <p className="mt-1 text-xs text-gray-500">
+                                Recipient name cannot be changed here. Contact support if this needs to be updated.
+                            </p>
                         </div>
 
                         {/* Priority */}

@@ -22,6 +22,9 @@ interface PurchaseOrder {
     expected_delivery_date: string;
     total_amount: number;
     status: 'pending' | 'partial_received' | 'received' | 'cancelled';
+    payment_status?: string;
+    amount_paid?: number;
+    outstanding_balance?: number;
     items_count: number;
     received_count: number;
     created_at: string;
@@ -58,6 +61,19 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
             currency: 'PHP',
             minimumFractionDigits: 2
         }).format(amount);
+    };
+
+    const getPaymentStatusBadge = (paymentStatus?: string) => {
+        switch (paymentStatus) {
+            case 'paid':
+                return <Badge className="bg-green-100 text-green-800">Paid</Badge>;
+            case 'partial_paid':
+                return <Badge className="bg-blue-100 text-blue-800">Partially Paid</Badge>;
+            case 'unpaid':
+                return <Badge className="bg-red-100 text-red-800">Unpaid</Badge>;
+            default:
+                return null;
+        }
     };
 
     return (
@@ -143,12 +159,31 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
 
                     {/* Financial Information */}
                     <div className="space-y-2">
-                        <h4 className="text-sm font-medium text-muted-foreground">Financial Information</h4>
-                        <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
-                            <span className="h-5 w-5 text-muted-foreground font-bold">₱</span>
-                            <div>
-                                <div className="font-medium">{formatCurrency(purchaseOrder.total_amount)}</div>
-                                <div className="text-sm text-muted-foreground">Total Amount</div>
+                        <div className="flex items-center justify-between gap-2">
+                            <h4 className="text-sm font-medium text-muted-foreground">Financial Information</h4>
+                            {getPaymentStatusBadge(purchaseOrder.payment_status)}
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+                                <span className="h-5 w-5 text-muted-foreground font-bold">₱</span>
+                                <div>
+                                    <div className="font-medium">{formatCurrency(purchaseOrder.total_amount)}</div>
+                                    <div className="text-sm text-muted-foreground">Total Amount</div>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+                                <span className="h-5 w-5 text-green-600 font-bold">₱</span>
+                                <div>
+                                    <div className="font-medium text-green-700">{formatCurrency(purchaseOrder.amount_paid ?? 0)}</div>
+                                    <div className="text-sm text-muted-foreground">Amount Paid</div>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+                                <span className="h-5 w-5 text-red-600 font-bold">₱</span>
+                                <div>
+                                    <div className="font-medium text-red-700">{formatCurrency(purchaseOrder.outstanding_balance ?? 0)}</div>
+                                    <div className="text-sm text-muted-foreground">Outstanding Balance</div>
+                                </div>
                             </div>
                         </div>
                     </div>

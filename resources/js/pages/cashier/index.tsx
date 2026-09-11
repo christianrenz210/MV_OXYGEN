@@ -29,7 +29,10 @@ interface CartItem {
 export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
     const [cart, setCart] = useState<CartItem[]>([]);
     const [customerName, setCustomerName] = useState('');
-    const [paymentMethod, setPaymentMethod] = useState('');
+    const [paymentMethod, setPaymentMethod] = useState<'' | 'cash' | 'gcash'>('');
+    const [paymentType, setPaymentType] = useState<'partial' | 'full'>('full');
+    const [amountPaid, setAmountPaid] = useState<string>('');
+    const [amountPaidWarning, setAmountPaidWarning] = useState<string>('');
     const [cashAmount, setCashAmount] = useState<string>('');
     const [cashWarning, setCashWarning] = useState<string>('');
     const [searchQuery, setSearchQuery] = useState<string>('');
@@ -53,10 +56,23 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
         type: 'info' as 'success' | 'error' | 'warning' | 'info'
     });
 
+    // Amount actually being paid right now: full total when payment type is
+    // 'full', or the cashier-entered partial amount when 'partial'.
+    const getAmountPaidValue = () => {
+        if (paymentType === 'full') {
+            return getTotalAmount();
+        }
+        return parseFloat(amountPaid) || 0;
+    };
+
+    const getOutstandingBalance = () => {
+        return Math.max(0, getTotalAmount() - getAmountPaidValue());
+    };
+
     const getChange = () => {
         const cash = parseFloat(cashAmount) || 0;
-        const total = getTotalAmount();
-        return Math.max(0, cash - total);
+        const paid = getAmountPaidValue();
+        return Math.max(0, cash - paid);
     };
 
     const showGCashQR = () => {
@@ -79,18 +95,35 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
         }
     }, [flashSuccess, flashError]);
 
-    // Check cash warning when cart or cash amount changes
+    // Check cash warning when cart, cash amount, or amount due changes
     useEffect(() => {
         if (paymentMethod === 'cash' && cashAmount) {
             const cash = parseFloat(cashAmount) || 0;
-            const total = getTotalAmount();
-            if (cash < total) {
-                setCashWarning(`Insufficient cash! Need ₱${(total - cash).toFixed(2)} more`);
+            const paid = getAmountPaidValue();
+            if (cash < paid) {
+                setCashWarning(`Insufficient cash! Need ₱${(paid - cash).toFixed(2)} more`);
             } else {
                 setCashWarning('');
             }
         }
-    }, [cart, paymentMethod, cashAmount]);
+    }, [cart, paymentMethod, cashAmount, paymentType, amountPaid]);
+
+    // Validate partial payment amount (must be > 0 and < total)
+    useEffect(() => {
+        if (paymentType === 'partial' && amountPaid) {
+            const paid = parseFloat(amountPaid) || 0;
+            const total = getTotalAmount();
+            if (paid <= 0) {
+                setAmountPaidWarning('Amount paid must be greater than ₱0');
+            } else if (paid >= total) {
+                setAmountPaidWarning('Amount paid must be less than the total. Use Full Payment instead.');
+            } else {
+                setAmountPaidWarning('');
+            }
+        } else {
+            setAmountPaidWarning('');
+        }
+    }, [paymentType, amountPaid, cart]);
 
     const addToCart = (tank: Tank) => {
         setCart(prevCart => {
@@ -297,12 +330,29 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
             return;
         }
 
-        // Validate cash amount for cash payments
+        const total = getTotalAmount();
+
+        // Validate partial payment amount
+        if (paymentType === 'partial') {
+            const paid = parseFloat(amountPaid) || 0;
+            if (!amountPaid || paid <= 0) {
+                setAmountPaidWarning('Amount paid must be greater than ₱0');
+                return;
+            }
+            if (paid >= total) {
+                setAmountPaidWarning('Amount paid must be less than the total. Use Full Payment instead.');
+                return;
+            }
+            setAmountPaidWarning('');
+        }
+
+        const amountPaidValue = getAmountPaidValue();
+
+        // Validate cash amount for cash payments (must cover the amount being paid now)
         if (paymentMethod === 'cash') {
             const cash = parseFloat(cashAmount);
-            const total = getTotalAmount();
-            if (!cashAmount || cash < total) {
-                setCashWarning(`Insufficient cash! Amount must be at least ₱${total.toFixed(2)}`);
+            if (!cashAmount || cash < amountPaidValue) {
+                setCashWarning(`Insufficient cash! Amount must be at least ₱${amountPaidValue.toFixed(2)}`);
                 return;
             }
             setCashWarning('');
@@ -318,8 +368,14 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
         const saleData = {
             customer_name: customerName,
             payment_method: paymentMethod,
+            payment_type: paymentType,
+            amount_paid: amountPaidValue,
             items: items,
-            total_amount: getTotalAmount(),
+            total_amount: total,
+            // Add cash tendered for cash payments
+            ...(paymentMethod === 'cash' && {
+                cash_amount: parseFloat(cashAmount)
+            }),
             // Add GCash verification details if payment method is GCash
             ...(paymentMethod === 'gcash' && {
                 gcash_reference: gcashReferenceNumber,
@@ -333,13 +389,16 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                 // Store sale data for receipt, show modal, and auto-print
                 if (response.props.flash?.success) {
                     const saleId = response.props.flash.success.match(/Sale #(\d+)/)?.[1];
-                    
+
                     const receiptData = {
                         id: saleId ? parseInt(saleId) : undefined,
                         customer_name: customerName,
                         payment_method: paymentMethod,
-                        total_amount: getTotalAmount(),
-                        cash_amount: paymentMethod === 'cash' ? parseFloat(cashAmount) : getTotalAmount(),
+                        payment_type: paymentType,
+                        total_amount: total,
+                        amount_paid: amountPaidValue,
+                        outstanding_balance: Math.max(0, total - amountPaidValue),
+                        cash_amount: paymentMethod === 'cash' ? parseFloat(cashAmount) : amountPaidValue,
                         change: paymentMethod === 'cash' ? getChange() : 0,
                         items: cart.map(item => ({
                             tank_type: item.tank.tank_type,
@@ -348,17 +407,20 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                         })),
                         created_at: new Date().toISOString()
                     };
-                    
+
                     setLastSaleData(receiptData);
-                    
+
                     // Show receipt modal (auto-print happens inside ReceiptPrint component)
                     setShowReceipt(true);
-                    
+
                     // Clear cart after showing receipt
                     setTimeout(() => {
                         setCart([]);
                         setCustomerName('');
                         setPaymentMethod('');
+                        setPaymentType('full');
+                        setAmountPaid('');
+                        setAmountPaidWarning('');
                         setCashAmount('');
                         setCashWarning('');
                     }, 2000);
@@ -876,7 +938,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                 <div>
                                     <label className="text-sm font-medium">Payment Method</label>
                                     <Select value={paymentMethod} onValueChange={(value) => {
-                                        setPaymentMethod(value);
+                                        setPaymentMethod(value as 'cash' | 'gcash');
                                         if (value !== 'cash') {
                                             setCashAmount('');
                                             setCashWarning('');
@@ -892,6 +954,60 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                     </Select>
                                 </div>
 
+                                <div>
+                                    <label className="text-sm font-medium">Payment Type</label>
+                                    <div className="grid grid-cols-2 gap-2 mt-1">
+                                        <Button
+                                            type="button"
+                                            variant={paymentType === 'full' ? 'default' : 'outline'}
+                                            onClick={() => {
+                                                setPaymentType('full');
+                                                setAmountPaid('');
+                                                setAmountPaidWarning('');
+                                            }}
+                                            className="w-full"
+                                        >
+                                            Full Payment
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            variant={paymentType === 'partial' ? 'default' : 'outline'}
+                                            onClick={() => setPaymentType('partial')}
+                                            className="w-full"
+                                        >
+                                            Partial Payment
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="text-sm font-medium">Amount Paid</label>
+                                    {paymentType === 'full' ? (
+                                        <Input
+                                            type="number"
+                                            value={getTotalAmount().toFixed(2)}
+                                            disabled
+                                            readOnly
+                                            className="bg-gray-100"
+                                        />
+                                    ) : (
+                                        <>
+                                            <Input
+                                                type="number"
+                                                min={0.01}
+                                                step="0.01"
+                                                value={amountPaid}
+                                                onChange={(e) => setAmountPaid(e.target.value)}
+                                                placeholder={`Less than ₱${getTotalAmount().toFixed(2)}`}
+                                                className={amountPaidWarning ? 'border-red-500 focus-visible:ring-red-500' : ''}
+                                            />
+                                            {amountPaidWarning && (
+                                                <p className="text-red-600 text-xs mt-1">{amountPaidWarning}</p>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+
                                 {/* GCash QR Code Display */}
                                 {paymentMethod === 'gcash' && (
                                     <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
@@ -901,6 +1017,16 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                                 <p className="text-sm text-blue-600">
                                                     Total: ₱{getTotalAmount().toFixed(2)}
                                                 </p>
+                                                {paymentType === 'partial' && (
+                                                    <>
+                                                        <p className="text-sm text-blue-600">
+                                                            Amount Due Now: ₱{getAmountPaidValue().toFixed(2)}
+                                                        </p>
+                                                        <p className="text-sm text-orange-600 font-medium">
+                                                            Outstanding Balance: ₱{getOutstandingBalance().toFixed(2)}
+                                                        </p>
+                                                    </>
+                                                )}
                                             </div>
                                             <Button
                                                 onClick={showGCashQR}
@@ -922,21 +1048,21 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                             <label className="text-sm font-medium">Cash Received</label>
                                             <Input
                                                 type="number"
-                                                min={getTotalAmount()}
+                                                min={getAmountPaidValue()}
                                                 step="0.01"
                                                 value={cashAmount}
                                                 onChange={(e) => {
                                                     const value = e.target.value;
                                                     setCashAmount(value);
                                                     const cash = parseFloat(value) || 0;
-                                                    const total = getTotalAmount();
-                                                    if (value && cash < total) {
-                                                        setCashWarning(`Insufficient cash! Need ₱${(total - cash).toFixed(2)} more`);
+                                                    const paid = getAmountPaidValue();
+                                                    if (value && cash < paid) {
+                                                        setCashWarning(`Insufficient cash! Need ₱${(paid - cash).toFixed(2)} more`);
                                                     } else {
                                                         setCashWarning('');
                                                     }
                                                 }}
-                                                placeholder={`Minimum: ₱${getTotalAmount().toFixed(2)}`}
+                                                placeholder={`Minimum: ₱${getAmountPaidValue().toFixed(2)}`}
                                                 className={cashWarning ? 'border-red-500 focus-visible:ring-red-500' : ''}
                                             />
                                         </div>
@@ -950,7 +1076,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                                 <div>
                                                     <p className="text-red-700 font-medium text-sm">{cashWarning}</p>
                                                     <p className="text-red-500 text-xs mt-0.5">
-                                                        Minimum required: ₱{getTotalAmount().toFixed(2)}
+                                                        Minimum required: ₱{getAmountPaidValue().toFixed(2)}
                                                     </p>
                                                 </div>
                                             </div>
@@ -963,6 +1089,12 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                                     <span className="text-green-700">Total:</span>
                                                     <span className="font-medium">₱{getTotalAmount().toFixed(2)}</span>
                                                 </div>
+                                                {paymentType === 'partial' && (
+                                                    <div className="flex justify-between text-sm">
+                                                        <span className="text-green-700">Amount Paid Now:</span>
+                                                        <span className="font-medium">₱{getAmountPaidValue().toFixed(2)}</span>
+                                                    </div>
+                                                )}
                                                 <div className="flex justify-between text-sm">
                                                     <span className="text-green-700">Cash:</span>
                                                     <span className="font-medium">₱{parseFloat(cashAmount || '0').toFixed(2)}</span>
@@ -971,6 +1103,12 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                                     <span>Change:</span>
                                                     <span>₱{getChange().toFixed(2)}</span>
                                                 </div>
+                                                {getOutstandingBalance() > 0 && (
+                                                    <div className="flex justify-between text-sm font-bold text-orange-700 border-t border-green-200 pt-1 mt-1">
+                                                        <span>Outstanding Balance:</span>
+                                                        <span>₱{getOutstandingBalance().toFixed(2)}</span>
+                                                    </div>
+                                                )}
                                             </div>
                                         )}
                                     </div>
@@ -1072,7 +1210,12 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                         <Button
                                             onClick={processSale}
                                             className="w-full"
-                                            disabled={cart.length === 0 || !customerName || !paymentMethod}
+                                            disabled={
+                                                cart.length === 0 ||
+                                                !customerName ||
+                                                !paymentMethod ||
+                                                (paymentType === 'partial' && (!amountPaid || parseFloat(amountPaid) <= 0 || parseFloat(amountPaid) >= getTotalAmount()))
+                                            }
                                         >
                                             <Receipt className="h-4 w-4 mr-2" />
                                             Process Sale
@@ -1116,9 +1259,20 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                     
                     <div className="flex flex-col items-center space-y-4">
                         <p className="text-center text-gray-600 mb-4">
-                            Scan this QR code with your GCash app to complete the payment of ₱{getTotalAmount().toFixed(2)}
+                            Scan this QR code with your GCash app to complete the payment of ₱{getAmountPaidValue().toFixed(2)}
                         </p>
-                        
+
+                        {paymentType === 'partial' && (
+                            <div className="w-full bg-orange-50 border border-orange-200 rounded-lg p-3 text-center">
+                                <p className="text-sm text-orange-700">
+                                    Total: ₱{getTotalAmount().toFixed(2)} &nbsp;|&nbsp; Amount Due Now: ₱{getAmountPaidValue().toFixed(2)}
+                                </p>
+                                <p className="text-sm text-orange-700 font-medium">
+                                    Outstanding Balance: ₱{getOutstandingBalance().toFixed(2)}
+                                </p>
+                            </div>
+                        )}
+
                         {/* QR Code Display */}
                         <div className="bg-white p-3 rounded-lg border-2 border-gray-200">
                             <div className="w-48 h-48 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
@@ -1143,7 +1297,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                     <strong>Step 1:</strong> Customer scans QR code with GCash app
                                 </p>
                                 <p className="text-sm text-yellow-800 text-center mt-1">
-                                    <strong>Step 2:</strong> Verify payment details match (Amount: ₱{getTotalAmount().toFixed(2)})
+                                    <strong>Step 2:</strong> Verify payment details match (Amount: ₱{getAmountPaidValue().toFixed(2)})
                                 </p>
                                 <p className="text-sm text-yellow-800 text-center mt-1">
                                     <strong>Step 3:</strong> Check customer's GCash app for "Payment Successful"
@@ -1213,7 +1367,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                             I confirm that:
                                         </label>
                                         <ul className="text-xs text-green-700 mt-1 space-y-1">
-                                            <li>• Customer has successfully paid ₱{getTotalAmount().toFixed(2)} via GCash</li>
+                                            <li>• Customer has successfully paid ₱{getAmountPaidValue().toFixed(2)} via GCash</li>
                                             <li>• I have verified the payment on customer's GCash app</li>
                                             <li>• All payment details above are accurate and complete</li>
                                             <li>• I understand this action cannot be undone</li>
@@ -1246,10 +1400,11 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                     processSale();
                                 }}
                                 disabled={
-                                    !gcashPaymentConfirmed || 
-                                    !/^\d{13}$/.test(gcashReferenceNumber) || 
-                                    !/^09\d{9}$/.test(customerPhoneNumber) || 
-                                    !paymentTimestamp.trim()
+                                    !gcashPaymentConfirmed ||
+                                    !/^\d{13}$/.test(gcashReferenceNumber) ||
+                                    !/^09\d{9}$/.test(customerPhoneNumber) ||
+                                    !paymentTimestamp.trim() ||
+                                    (paymentType === 'partial' && (!amountPaid || parseFloat(amountPaid) <= 0 || parseFloat(amountPaid) >= getTotalAmount()))
                                 }
                                 className="bg-green-600 hover:bg-green-700"
                             >
