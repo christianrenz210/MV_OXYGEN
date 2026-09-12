@@ -164,12 +164,12 @@ export default function RentalShow({ rentalRequest }: Props) {
 
     const getDepositStatusBadge = (status: string) => {
         const badges: Record<string, string> = {
-            paid: 'bg-emerald-100 text-emerald-700',
-            pending: 'bg-amber-100 text-amber-700',
-            refunded: 'bg-sky-100 text-sky-700',
-            overdue: 'bg-red-100 text-red-700',
+            paid: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
+            pending: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+            refunded: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300',
+            overdue: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
         };
-        return badges[status] ?? 'bg-gray-100 text-gray-700';
+        return badges[status] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
     };
 
     const handleApprove = () => {
@@ -430,16 +430,16 @@ export default function RentalShow({ rentalRequest }: Props) {
 
     const getStatusBadge = (status: string) => {
         const badges: Record<string, string> = {
-            pending: 'bg-yellow-100 text-yellow-800',
-            approved: 'bg-green-100 text-green-800',
-            preparing: 'bg-indigo-100 text-indigo-800',
-            in_transit: 'bg-orange-100 text-orange-800',
-            delivered: 'bg-teal-100 text-teal-800',
-            rejected: 'bg-red-100 text-red-800',
-            completed: 'bg-blue-100 text-blue-800',
-            canceled: 'bg-gray-100 text-gray-800'
+            pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
+            approved: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
+            preparing: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300',
+            in_transit: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
+            delivered: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300',
+            rejected: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+            completed: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+            canceled: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
         };
-        return badges[status] || 'bg-gray-100 text-gray-800';
+        return badges[status] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300';
     };
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -451,7 +451,7 @@ export default function RentalShow({ rentalRequest }: Props) {
     return (
         <AppLayout>
             <Head title="Rental Request Details - Admin" />
-            <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
+            <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -461,12 +461,12 @@ export default function RentalShow({ rentalRequest }: Props) {
                 <div className="mb-8">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div>
-                            <h1 className="text-3xl font-bold text-gray-800 mb-2">Rental Request Details</h1>
-                            <p className="text-gray-600">View and manage rental request information</p>
+                            <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Rental Request Details</h1>
+                            <p className="text-gray-600 dark:text-gray-400">View and manage rental request information</p>
                         </div>
                         <a
                             href="/rentals"
-                            className="flex items-center text-gray-600 hover:text-gray-800"
+                            className="flex items-center text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
                         >
                             <ArrowLeft className="w-4 h-4 mr-2" />
                             Back to Rentals
@@ -478,31 +478,31 @@ export default function RentalShow({ rentalRequest }: Props) {
                     {/* Main Details */}
                     <div className="lg:col-span-2 space-y-6">
                         {/* Customer Information */}
-                        <div className="bg-white rounded-xl shadow-lg p-6">
-                            <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center">
                                 <Users className="w-5 h-5 mr-2 text-blue-600" />
                                 Customer Information
                             </h2>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">Name</label>
-                                    <p className="text-gray-800">{rentalRequest.customer.name}</p>
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Name</label>
+                                    <p className="text-gray-800 dark:text-gray-100">{rentalRequest.customer.name}</p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">Email</label>
-                                    <p className="text-gray-800">{rentalRequest.customer.email}</p>
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Email</label>
+                                    <p className="text-gray-800 dark:text-gray-100">{rentalRequest.customer.email}</p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">Contact Number</label>
-                                    <p className="text-gray-800 flex items-center">
-                                        <Phone className="w-4 h-4 mr-2 text-gray-400" />
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Contact Number</label>
+                                    <p className="text-gray-800 dark:text-gray-100 flex items-center">
+                                        <Phone className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                         {rentalRequest.contact_number}
                                     </p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">Delivery Address</label>
-                                    <p className="text-gray-800 flex items-center">
-                                        <MapPin className="w-4 h-4 mr-2 text-gray-400" />
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Delivery Address</label>
+                                    <p className="text-gray-800 dark:text-gray-100 flex items-center">
+                                        <MapPin className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                         {rentalRequest.delivery_address || rentalRequest.address}
                                     </p>
                                 </div>
@@ -510,24 +510,24 @@ export default function RentalShow({ rentalRequest }: Props) {
                         </div>
 
                         {/* Rental Details */}
-                        <div className="bg-white rounded-xl shadow-lg p-6">
-                            <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center">
                                 <Package className="w-5 h-5 mr-2 text-blue-600" />
                                 Rental Details
                             </h2>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">Tank Type</label>
-                                    <p className="text-gray-800">{rentalRequest.tank_type}</p>
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Tank Type</label>
+                                    <p className="text-gray-800 dark:text-gray-100">{rentalRequest.tank_type}</p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">Quantity</label>
-                                    <p className="text-gray-800">{rentalRequest.quantity} unit(s)</p>
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Quantity</label>
+                                    <p className="text-gray-800 dark:text-gray-100">{rentalRequest.quantity} unit(s)</p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">Start Date</label>
-                                    <p className="text-gray-800 flex items-center">
-                                        <Calendar className="w-4 h-4 mr-2 text-gray-400" />
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Start Date</label>
+                                    <p className="text-gray-800 dark:text-gray-100 flex items-center">
+                                        <Calendar className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                         {new Date(rentalRequest.start_date).toLocaleDateString('en-US', {
                                             year: 'numeric',
                                             month: 'long',
@@ -536,9 +536,9 @@ export default function RentalShow({ rentalRequest }: Props) {
                                     </p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">End Date</label>
-                                    <p className="text-gray-800 flex items-center">
-                                        <Calendar className="w-4 h-4 mr-2 text-gray-400" />
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">End Date</label>
+                                    <p className="text-gray-800 dark:text-gray-100 flex items-center">
+                                        <Calendar className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                         {new Date(rentalRequest.end_date).toLocaleDateString('en-US', {
                                             year: 'numeric',
                                             month: 'long',
@@ -547,27 +547,27 @@ export default function RentalShow({ rentalRequest }: Props) {
                                     </p>
                                 </div>
                                 <div className="md:col-span-2">
-                                    <label className="text-sm font-medium text-gray-500">Purpose</label>
-                                    <p className="text-gray-800">{rentalRequest.purpose}</p>
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Purpose</label>
+                                    <p className="text-gray-800 dark:text-gray-100">{rentalRequest.purpose}</p>
                                 </div>
                             </div>
                         </div>
 
                         {/* Rental Information (if approved) */}
                         {rentalRequest.rental && (
-                            <div className="bg-white rounded-xl shadow-lg p-6">
-                                <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                                <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center">
                                     <CheckCircle className="w-5 h-5 mr-2 text-green-600" />
                                     Active Rental Information
                                 </h2>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="text-sm font-medium text-gray-500">Rental Status</label>
-                                        <p className="text-gray-800">{rentalRequest.rental.status}</p>
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Rental Status</label>
+                                        <p className="text-gray-800 dark:text-gray-100">{rentalRequest.rental.status}</p>
                                     </div>
                                     <div>
-                                        <label className="text-sm font-medium text-gray-500">Pickup Date</label>
-                                        <p className="text-gray-800">
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Pickup Date</label>
+                                        <p className="text-gray-800 dark:text-gray-100">
                                             {rentalRequest.rental.pickup_date ?
                                                 new Date(rentalRequest.rental.pickup_date).toLocaleString() :
                                                 'Not set'
@@ -575,8 +575,8 @@ export default function RentalShow({ rentalRequest }: Props) {
                                         </p>
                                     </div>
                                     <div>
-                                        <label className="text-sm font-medium text-gray-500">Total Amount</label>
-                                        <p className="text-gray-800">
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Total Amount</label>
+                                        <p className="text-gray-800 dark:text-gray-100">
                                             {rentalRequest.rental.total_amount ?
                                                 `₱${rentalRequest.rental.total_amount}` :
                                                 'Not calculated'
@@ -584,8 +584,8 @@ export default function RentalShow({ rentalRequest }: Props) {
                                         </p>
                                     </div>
                                     <div>
-                                        <label className="text-sm font-medium text-gray-500">Return Date</label>
-                                        <p className="text-gray-800">
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Return Date</label>
+                                        <p className="text-gray-800 dark:text-gray-100">
                                             {rentalRequest.rental.return_date ?
                                                 new Date(rentalRequest.rental.return_date).toLocaleString() :
                                                 'Not returned'
@@ -598,9 +598,9 @@ export default function RentalShow({ rentalRequest }: Props) {
 
                         {/* Deposit Information */}
                         {rentalRequest.rental && (
-                            <div className="bg-white rounded-xl shadow-lg p-6">
+                            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
                                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-                                    <h2 className="text-xl font-bold text-gray-800 flex items-center">
+                                    <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center">
                                         <span className="w-5 h-5 mr-2 text-blue-600">₱</span>
                                         Deposit Information
                                     </h2>
@@ -626,41 +626,41 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 <div className="overflow-x-auto">
                                     <table className="min-w-max w-full text-sm">
                                     <tbody>
-                                        <tr className="border-b border-gray-100">
-                                            <td className="py-3 px-4 font-medium text-gray-500 w-1/3">Deposit Status</td>
-                                            <td className="py-3 px-4 text-gray-800">
+                                        <tr className="border-b border-gray-100 dark:border-gray-700">
+                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400 w-1/3">Deposit Status</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${getDepositStatusBadge(depositStatus)}`}>
                                                     {depositStatus.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())}
                                                 </span>
                                             </td>
                                         </tr>
-                                        <tr className="border-b border-gray-100">
-                                            <td className="py-3 px-4 font-medium text-gray-500 w-1/3">Type</td>
-                                            <td className="py-3 px-4 text-gray-800">
+                                        <tr className="border-b border-gray-100 dark:border-gray-700">
+                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400 w-1/3">Type</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {rentalRequest.rental.deposit_type || 'Security Deposit'}
                                             </td>
                                         </tr>
-                                        <tr className="border-b border-gray-100">
-                                            <td className="py-3 px-4 font-medium text-gray-500">Deposit Amount</td>
-                                            <td className="py-3 px-4 text-gray-800 font-semibold">
+                                        <tr className="border-b border-gray-100 dark:border-gray-700">
+                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Deposit Amount</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100 font-semibold">
                                                 {formatCurrency(rentalRequest.rental.deposit_amount)}
                                             </td>
                                         </tr>
-                                        <tr className="border-b border-gray-100">
-                                            <td className="py-3 px-4 font-medium text-gray-500">Total Rental Cost</td>
-                                            <td className="py-3 px-4 text-gray-800">
+                                        <tr className="border-b border-gray-100 dark:border-gray-700">
+                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Total Rental Cost</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {totalRentalCost !== null ? formatCurrency(totalRentalCost) : 'Not set'}
                                             </td>
                                         </tr>
-                                        <tr className="border-b border-gray-100">
-                                            <td className="py-3 px-4 font-medium text-gray-500">Remaining Balance</td>
-                                            <td className={`py-3 px-4 ${remainingBalance !== null && remainingBalance > 0 ? 'text-amber-600 font-bold' : 'text-emerald-600 font-bold'}`}>
+                                        <tr className="border-b border-gray-100 dark:border-gray-700">
+                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Remaining Balance</td>
+                                            <td className={`py-3 px-4 ${remainingBalance !== null && remainingBalance > 0 ? 'text-amber-600 font-bold dark:text-amber-400' : 'text-emerald-600 font-bold dark:text-emerald-400'}`}>
                                                 {remainingBalance !== null ? formatCurrency(remainingBalance) : 'Awaiting rental total'}
                                             </td>
                                         </tr>
-                                        <tr className="border-b border-gray-100">
-                                            <td className="py-3 px-4 font-medium text-gray-500">Payment Method</td>
-                                            <td className="py-3 px-4 text-gray-800">
+                                        <tr className="border-b border-gray-100 dark:border-gray-700">
+                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Payment Method</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {rentalRequest.rental.deposit_payment_date ?
                                                     new Date(rentalRequest.rental.deposit_payment_date).toLocaleDateString('en-US', {
                                                         month: '2-digit',
@@ -676,12 +676,12 @@ export default function RentalShow({ rentalRequest }: Props) {
                                             </td>
                                         </tr>
                                         <tr>
-                                            <td className="py-3 px-4 font-medium text-gray-500">Payment Status</td>
+                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Payment Status</td>
                                             <td className="py-3 px-4">
                                                 <span className={`px-2 py-1 text-xs rounded-full ${
-                                                    rentalRequest.rental.deposit_status === 'paid' ? 'bg-green-100 text-green-800' :
-                                                    rentalRequest.rental.deposit_status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                                                    'bg-gray-100 text-gray-800'
+                                                    rentalRequest.rental.deposit_status === 'paid' ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' :
+                                                    rentalRequest.rental.deposit_status === 'pending' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300' :
+                                                    'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
                                                 }`}>
                                                     {rentalRequest.rental.deposit_status || 'pending'}
                                                 </span>
@@ -692,7 +692,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 </div>
 
                                 {amountToCollectUponDelivery !== null && (
-                                    <div className="mt-6 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800 flex items-center gap-2">
+                                    <div className="mt-6 rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800 flex items-center gap-2 dark:bg-orange-900/20 dark:border-orange-800 dark:text-orange-300">
                                         <Truck className="w-4 h-4 flex-shrink-0" />
                                         <p>
                                             <span className="font-semibold">Amount to Collect Upon Delivery:</span>{' '}
@@ -705,8 +705,8 @@ export default function RentalShow({ rentalRequest }: Props) {
                                     <div
                                         className={`mt-6 rounded-lg border p-4 text-sm ${
                                             remainingBalance !== null && remainingBalance > 0
-                                                ? 'border-amber-200 bg-amber-50 text-amber-800'
-                                                : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                                ? 'border-amber-200 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-300'
+                                                : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-300'
                                         }`}
                                     >
                                         {remainingBalance !== null && remainingBalance > 0 ? (
@@ -729,11 +729,11 @@ export default function RentalShow({ rentalRequest }: Props) {
                     {/* Sidebar */}
                     <div className="space-y-6">
                         {/* Status and Actions */}
-                        <div className="bg-white rounded-xl shadow-lg p-6">
-                            <h2 className="text-xl font-bold text-gray-800 mb-4">Status & Actions</h2>
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Status & Actions</h2>
 
                             <div className="mb-6">
-                                <label className="text-sm font-medium text-gray-500">Current Status</label>
+                                <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Current Status</label>
                                 <div className="mt-2">
                                     <span className={`px-3 py-1 text-sm rounded-full ${getStatusBadge(rentalRequest.status)}`}>
                                         {getStatusLabel(rentalRequest.status)}
@@ -742,7 +742,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                             </div>
 
                             {amountToCollectUponDelivery !== null && (
-                                <div className="mb-6 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800">
+                                <div className="mb-6 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800 dark:bg-orange-900/20 dark:border-orange-800 dark:text-orange-300">
                                     <p className="font-semibold flex items-center gap-1">
                                         <Truck className="w-4 h-4" />
                                         Amount to Collect Upon Delivery
@@ -783,29 +783,29 @@ export default function RentalShow({ rentalRequest }: Props) {
                             )}
 
                             {rentalRequest.status === 'rejected' && rentalRequest.rejected_reason && (
-                                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
-                                    <label className="text-sm font-medium text-red-800">Rejection Reason</label>
-                                    <p className="text-red-700 mt-1">{rentalRequest.rejected_reason}</p>
+                                <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg dark:bg-red-900/20 dark:border-red-800">
+                                    <label className="text-sm font-medium text-red-800 dark:text-red-300">Rejection Reason</label>
+                                    <p className="text-red-700 mt-1 dark:text-red-300">{rentalRequest.rejected_reason}</p>
                                 </div>
                             )}
                         </div>
 
                         {/* Proof of Delivery */}
                         {rentalRequest.status === 'delivered' && rentalRequest.pod_signed_by && (
-                            <div className="bg-white rounded-xl shadow-lg p-6">
-                                <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                                <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center">
                                     <CheckCircle className="w-5 h-5 mr-2 text-green-600" />
                                     Proof of Delivery
                                 </h2>
 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="text-sm font-medium text-gray-500">Received By</label>
-                                        <p className="text-gray-800 font-medium">{rentalRequest.pod_signed_by}</p>
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Received By</label>
+                                        <p className="text-gray-800 dark:text-gray-100 font-medium">{rentalRequest.pod_signed_by}</p>
                                     </div>
                                     <div>
-                                        <label className="text-sm font-medium text-gray-500">Delivered On</label>
-                                        <p className="text-gray-800">
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Delivered On</label>
+                                        <p className="text-gray-800 dark:text-gray-100">
                                             {rentalRequest.pod_delivered_at
                                                 ? new Date(rentalRequest.pod_delivered_at).toLocaleString()
                                                 : '—'}
@@ -813,18 +813,18 @@ export default function RentalShow({ rentalRequest }: Props) {
                                     </div>
                                     {rentalRequest.pod_notes && (
                                         <div className="sm:col-span-2">
-                                            <label className="text-sm font-medium text-gray-500">Notes</label>
-                                            <p className="text-gray-800">{rentalRequest.pod_notes}</p>
+                                            <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Notes</label>
+                                            <p className="text-gray-800 dark:text-gray-100">{rentalRequest.pod_notes}</p>
                                         </div>
                                     )}
                                     {rentalRequest.pod_photo && (
                                         <div className="sm:col-span-2">
-                                            <label className="text-sm font-medium text-gray-500 mb-2 block">Photo Proof</label>
+                                            <label className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2 block">Photo Proof</label>
                                             <a href={`/storage/${rentalRequest.pod_photo}`} target="_blank" rel="noreferrer">
                                                 <img
                                                     src={`/storage/${rentalRequest.pod_photo}`}
                                                     alt="Proof of delivery"
-                                                    className="w-full max-w-sm rounded-lg border border-gray-200 object-cover"
+                                                    className="w-full max-w-sm rounded-lg border border-gray-200 dark:border-gray-700 object-cover"
                                                 />
                                             </a>
                                         </div>
@@ -834,13 +834,13 @@ export default function RentalShow({ rentalRequest }: Props) {
                         )}
 
                         {/* Admin Notes */}
-                        <div className="bg-white rounded-xl shadow-lg p-6">
-                            <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4 flex items-center">
                                 <Edit className="w-5 h-5 mr-2 text-blue-600" />
                                 Admin Notes
                             </h2>
                             <textarea
-                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                 rows={4}
                                 placeholder="Add notes about this rental request..."
                                 defaultValue={rentalRequest.admin_notes || ''}
@@ -849,16 +849,16 @@ export default function RentalShow({ rentalRequest }: Props) {
                         </div>
 
                         {/* Request Information */}
-                        <div className="bg-white rounded-xl shadow-lg p-6">
-                            <h2 className="text-xl font-bold text-gray-800 mb-4">Request Information</h2>
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Request Information</h2>
                             <div className="space-y-3">
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">Request ID</label>
-                                    <p className="text-gray-800">#{rentalRequest.id}</p>
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Request ID</label>
+                                    <p className="text-gray-800 dark:text-gray-100">#{rentalRequest.id}</p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500">Submitted On</label>
-                                    <p className="text-gray-800">
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Submitted On</label>
+                                    <p className="text-gray-800 dark:text-gray-100">
                                         {new Date(rentalRequest.created_at).toLocaleString()}
                                     </p>
                                 </div>
@@ -878,15 +878,15 @@ export default function RentalShow({ rentalRequest }: Props) {
                         setDepositError('Please enter a valid deposit amount (minimum ₱1,000) before closing.');
                     }
                 }}>
-                    <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-                            <h3 className="text-xl font-bold text-gray-800 flex items-center">
+                            <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center">
                                 <span className="w-5 h-5 mr-2 text-blue-600">₱</span>
                                 Deposit Information
                             </h3>
                             <button
                                 onClick={handleCloseDepositModal}
-                                className="text-gray-400 hover:text-gray-600"
+                                className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -897,13 +897,13 @@ export default function RentalShow({ rentalRequest }: Props) {
                             {totalRentalCost !== null && (
                                 <div className={`rounded-lg border p-3 ${
                                     remainingBalance !== null && remainingBalance > 0
-                                        ? 'border-amber-200 bg-amber-50'
-                                        : 'border-emerald-200 bg-emerald-50'
+                                        ? 'border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800'
+                                        : 'border-emerald-200 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-800'
                                 }`}>
                                     <p className={`text-sm font-medium mb-2 ${
                                         remainingBalance !== null && remainingBalance > 0
-                                            ? 'text-amber-800'
-                                            : 'text-emerald-800'
+                                            ? 'text-amber-800 dark:text-amber-300'
+                                            : 'text-emerald-800 dark:text-emerald-300'
                                     }`}>
                                         {remainingBalance !== null && remainingBalance > 0
                                             ? 'Remaining Balance'
@@ -912,17 +912,17 @@ export default function RentalShow({ rentalRequest }: Props) {
                                     </p>
                                     <div className="space-y-1 text-sm">
                                         <div className="flex justify-between">
-                                            <span className="text-gray-600">Total Rental Cost:</span>
+                                            <span className="text-gray-600 dark:text-gray-400">Total Rental Cost:</span>
                                             <span className="font-semibold">{formatCurrency(totalRentalCost)}</span>
                                         </div>
                                         <div className="flex justify-between">
-                                            <span className="text-gray-600">Current Deposit:</span>
+                                            <span className="text-gray-600 dark:text-gray-400">Current Deposit:</span>
                                             <span className="font-semibold">{formatCurrency(depositAmount)}</span>
                                         </div>
                                         <div className={`flex justify-between font-bold ${
                                             remainingBalance !== null && remainingBalance > 0
-                                                ? 'text-amber-700'
-                                                : 'text-emerald-700'
+                                                ? 'text-amber-700 dark:text-amber-400'
+                                                : 'text-emerald-700 dark:text-emerald-400'
                                         }`}>
                                             <span>Remaining Balance:</span>
                                             <span>{remainingBalance !== null ? formatCurrency(remainingBalance) : '₱0.00'}</span>
@@ -931,14 +931,14 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 </div>
                             )}
 
-                            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                                <p className="text-sm text-yellow-800 font-medium">
+                            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 dark:bg-yellow-900/20 dark:border-yellow-800">
+                                <p className="text-sm text-yellow-800 font-medium dark:text-yellow-300">
                                     Minimum deposit: ₱1,000
                                 </p>
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Payment Type</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Type</label>
                                 <div className="flex gap-2">
                                     <button
                                         type="button"
@@ -946,7 +946,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                         className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
                                             depositForm.payment_type === 'partial'
                                                 ? 'bg-blue-600 text-white border-blue-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
                                         }`}
                                     >
                                         Partial Payment
@@ -957,7 +957,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                         className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
                                             depositForm.payment_type === 'full'
                                                 ? 'bg-blue-600 text-white border-blue-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
                                         }`}
                                     >
                                         Full Payment
@@ -966,11 +966,11 @@ export default function RentalShow({ rentalRequest }: Props) {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Method</label>
                                 <select
                                     value={depositForm.payment_method}
                                     onChange={(e) => setDepositForm({ ...depositForm, payment_method: e.target.value })}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                 >
                                     <option value="cash">Cash</option>
                                     <option value="gcash">GCash</option>
@@ -978,24 +978,24 @@ export default function RentalShow({ rentalRequest }: Props) {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Deposit Amount</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deposit Amount</label>
                                 <input
                                     type="number"
                                     step="0.01"
                                     value={depositForm.amount}
                                     onChange={(e) => handleDepositAmountChange(e.target.value)}
                                     disabled={depositForm.payment_type === 'full' && totalRentalCost !== null}
-                                    className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500 ${
-                                        depositError ? 'border-red-500' : 'border-gray-300'
+                                    className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:disabled:bg-gray-700 dark:disabled:text-gray-400 ${
+                                        depositError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                     }`}
                                     placeholder="0.00"
                                     min="1000"
                                 />
                                 {depositError && (
-                                    <p className="text-red-500 text-sm mt-1">{depositError}</p>
+                                    <p className="text-red-500 text-sm mt-1 dark:text-red-400">{depositError}</p>
                                 )}
                                 {depositForm.payment_type === 'full' && totalRentalCost === null && (
-                                    <p className="text-xs text-gray-500 mt-1">
+                                    <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">
                                         Total rental cost isn't calculated yet — enter the full amount manually.
                                     </p>
                                 )}
@@ -1004,24 +1004,24 @@ export default function RentalShow({ rentalRequest }: Props) {
                             {depositForm.payment_method === 'cash' && (
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Cash Amount</label>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cash Amount</label>
                                         <input
                                             type="number"
                                             step="0.01"
                                             value={depositForm.cash_amount}
                                             onChange={(e) => setDepositForm({ ...depositForm, cash_amount: e.target.value })}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                             placeholder="Amount tendered"
                                             min="0"
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Change</label>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Change</label>
                                         <input
                                             type="text"
                                             value={depositFormChange.toFixed(2)}
                                             disabled
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400"
                                         />
                                     </div>
                                 </div>
@@ -1029,47 +1029,47 @@ export default function RentalShow({ rentalRequest }: Props) {
 
                             {depositForm.payment_method === 'gcash' && (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                         Reference Number <span className="text-red-500">*</span>
                                     </label>
                                     <input
                                         type="text"
                                         value={depositForm.reference_number}
                                         onChange={(e) => setDepositForm({ ...depositForm, reference_number: e.target.value })}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                                            depositFormGcashMissingReference ? 'border-red-500' : 'border-gray-300'
+                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                            depositFormGcashMissingReference ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                         }`}
                                         placeholder="e.g., 1234567890"
                                         required
                                     />
                                     {depositFormGcashMissingReference && (
-                                        <p className="text-red-500 text-sm mt-1">Reference number is required for GCash payments.</p>
+                                        <p className="text-red-500 text-sm mt-1 dark:text-red-400">Reference number is required for GCash payments.</p>
                                     )}
                                 </div>
                             )}
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Date</label>
                                 <input
                                     type="date"
                                     value={new Date().toISOString().split('T')[0]}
                                     disabled
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-500 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400"
                                 />
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Notes (Optional)</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Notes (Optional)</label>
                                 <textarea
                                     value={depositForm.notes}
                                     onChange={(e) => setDepositForm({ ...depositForm, notes: e.target.value })}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     rows={2}
                                     placeholder="Additional notes..."
                                 />
                             </div>
 
-                            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                            <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300">
                                 <div className="flex justify-between">
                                     <span>Amount Paying Now:</span>
                                     <span className="font-semibold">{formatCurrency(depositFormAmountNum)}</span>
@@ -1085,7 +1085,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                             <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                 <button
                                     onClick={handleCloseDepositModal}
-                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
                                 >
                                     Cancel
                                 </button>
@@ -1105,15 +1105,15 @@ export default function RentalShow({ rentalRequest }: Props) {
             {/* Payment Modal for Remaining Balance */}
             {showPaymentModal && (
                 <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4">
-                            <h3 className="text-xl font-bold text-gray-800 flex items-center">
+                            <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center">
                                 <span className="w-5 h-5 mr-2 text-green-600">₱</span>
                                 Pay Remaining Balance
                             </h3>
                             <button
                                 onClick={handleClosePaymentModal}
-                                className="text-gray-400 hover:text-gray-600"
+                                className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -1124,29 +1124,29 @@ export default function RentalShow({ rentalRequest }: Props) {
                             {totalRentalCost !== null && (
                                 <div className={`rounded-lg border p-3 ${
                                     remainingBalance !== null && remainingBalance > 0
-                                        ? 'border-amber-200 bg-amber-50'
-                                        : 'border-emerald-200 bg-emerald-50'
+                                        ? 'border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800'
+                                        : 'border-emerald-200 bg-emerald-50 dark:bg-emerald-900/20 dark:border-emerald-800'
                                 }`}>
                                     <p className={`text-sm font-medium mb-2 ${
                                         remainingBalance !== null && remainingBalance > 0
-                                            ? 'text-amber-800'
-                                            : 'text-emerald-800'
+                                            ? 'text-amber-800 dark:text-amber-300'
+                                            : 'text-emerald-800 dark:text-emerald-300'
                                     }`}>
                                         Payment Summary
                                     </p>
                                     <div className="space-y-1 text-sm">
                                         <div className="flex justify-between">
-                                            <span className="text-gray-600">Total Rental Cost:</span>
+                                            <span className="text-gray-600 dark:text-gray-400">Total Rental Cost:</span>
                                             <span className="font-semibold">{formatCurrency(totalRentalCost)}</span>
                                         </div>
                                         <div className="flex justify-between">
-                                            <span className="text-gray-600">Current Deposit:</span>
+                                            <span className="text-gray-600 dark:text-gray-400">Current Deposit:</span>
                                             <span className="font-semibold">{formatCurrency(depositAmount)}</span>
                                         </div>
                                         <div className={`flex justify-between font-bold ${
                                             remainingBalance !== null && remainingBalance > 0
-                                                ? 'text-amber-700'
-                                                : 'text-emerald-700'
+                                                ? 'text-amber-700 dark:text-amber-400'
+                                                : 'text-emerald-700 dark:text-emerald-400'
                                         }`}>
                                             <span>Remaining Balance:</span>
                                             <span>{remainingBalance !== null ? formatCurrency(remainingBalance) : '₱0.00'}</span>
@@ -1156,7 +1156,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                             )}
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Payment Type</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Type</label>
                                 <div className="flex gap-2">
                                     <button
                                         type="button"
@@ -1164,7 +1164,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                         className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
                                             paymentForm.payment_type === 'partial'
                                                 ? 'bg-green-600 text-white border-green-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
                                         }`}
                                     >
                                         Partial Payment
@@ -1175,7 +1175,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                                         className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
                                             paymentForm.payment_type === 'full'
                                                 ? 'bg-green-600 text-white border-green-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
                                         }`}
                                     >
                                         Full Payment
@@ -1184,11 +1184,11 @@ export default function RentalShow({ rentalRequest }: Props) {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Method</label>
                                 <select
                                     value={paymentForm.payment_method}
                                     onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                 >
                                     <option value="cash">Cash</option>
                                     <option value="gcash">GCash</option>
@@ -1196,45 +1196,45 @@ export default function RentalShow({ rentalRequest }: Props) {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Payment Amount</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Amount</label>
                                 <input
                                     type="number"
                                     step="0.01"
                                     value={paymentForm.amount}
                                     onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
                                     disabled={paymentForm.payment_type === 'full' && remainingBalance !== null}
-                                    className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500 ${
-                                        paymentError ? 'border-red-500' : 'border-gray-300'
+                                    className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:disabled:bg-gray-700 dark:disabled:text-gray-400 ${
+                                        paymentError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                     }`}
                                     placeholder="0.00"
                                     min="0"
                                 />
                                 {paymentError && (
-                                    <p className="text-red-500 text-sm mt-1">{paymentError}</p>
+                                    <p className="text-red-500 text-sm mt-1 dark:text-red-400">{paymentError}</p>
                                 )}
                             </div>
 
                             {paymentForm.payment_method === 'cash' && (
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Cash Amount</label>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cash Amount</label>
                                         <input
                                             type="number"
                                             step="0.01"
                                             value={paymentForm.cash_amount}
                                             onChange={(e) => setPaymentForm({ ...paymentForm, cash_amount: e.target.value })}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                             placeholder="Amount tendered"
                                             min="0"
                                         />
                                     </div>
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Change</label>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Change</label>
                                         <input
                                             type="text"
                                             value={paymentFormChange.toFixed(2)}
                                             disabled
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400"
                                         />
                                     </div>
                                 </div>
@@ -1242,37 +1242,37 @@ export default function RentalShow({ rentalRequest }: Props) {
 
                             {paymentForm.payment_method === 'gcash' && (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                         Reference Number <span className="text-red-500">*</span>
                                     </label>
                                     <input
                                         type="text"
                                         value={paymentForm.reference_number}
                                         onChange={(e) => setPaymentForm({ ...paymentForm, reference_number: e.target.value })}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                                            paymentFormGcashMissingReference ? 'border-red-500' : 'border-gray-300'
+                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                            paymentFormGcashMissingReference ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                         }`}
                                         placeholder="Enter GCash reference number"
                                         required
                                     />
                                     {paymentFormGcashMissingReference && (
-                                        <p className="text-red-500 text-sm mt-1">Reference number is required for GCash payments.</p>
+                                        <p className="text-red-500 text-sm mt-1 dark:text-red-400">Reference number is required for GCash payments.</p>
                                     )}
                                 </div>
                             )}
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Notes (Optional)</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Notes (Optional)</label>
                                 <textarea
                                     value={paymentForm.notes}
                                     onChange={(e) => setPaymentForm({ ...paymentForm, notes: e.target.value })}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     rows={2}
                                     placeholder="Additional notes..."
                                 />
                             </div>
 
-                            <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+                            <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800 dark:bg-green-900/20 dark:border-green-800 dark:text-green-300">
                                 <div className="flex justify-between">
                                     <span>Amount Paying Now:</span>
                                     <span className="font-semibold">{formatCurrency(paymentFormAmountNum)}</span>
@@ -1288,7 +1288,7 @@ export default function RentalShow({ rentalRequest }: Props) {
                             <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                 <button
                                     onClick={handleClosePaymentModal}
-                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
                                 >
                                     Cancel
                                 </button>
