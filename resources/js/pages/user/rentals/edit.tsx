@@ -238,14 +238,14 @@ export default function RentalRequestEdit() {
                     <form onSubmit={handleSubmit} className="space-y-6">
                         {/* Request Type */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Request Type *
                             </label>
                             <select
                                 value={formData.request_type}
                                 onChange={(e) => handleChange('request_type', e.target.value)}
-                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                    errors.request_type ? 'border-red-500' : 'border-gray-300'
+                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                    errors.request_type ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                 }`}
                                 required
                             >
@@ -258,7 +258,7 @@ export default function RentalRequestEdit() {
 
                         {/* Recipient Name (read-only) */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Recipient Name
                             </label>
                             <input
@@ -274,14 +274,14 @@ export default function RentalRequestEdit() {
 
                         {/* Priority */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Priority Level *
                             </label>
                             <select
                                 value={formData.priority}
                                 onChange={(e) => handleChange('priority', e.target.value)}
-                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                    errors.priority ? 'border-red-500' : 'border-gray-300'
+                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                    errors.priority ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                 }`}
                                 required
                             >
@@ -410,7 +410,7 @@ export default function RentalRequestEdit() {
 
                         {/* Pickup Type */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Pickup Type *
                             </label>
                             <div className="space-y-2">
@@ -444,14 +444,14 @@ export default function RentalRequestEdit() {
 
                         {/* Purpose */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Purpose *
                             </label>
                             <select
                                 value={formData.purpose}
                                 onChange={(e) => handleChange('purpose', e.target.value)}
-                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                    errors.purpose ? 'border-red-500' : 'border-gray-300'
+                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                    errors.purpose ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                 }`}
                                 required
                             >
@@ -472,15 +472,15 @@ export default function RentalRequestEdit() {
                         {/* Purpose Other - Only show when Others is selected */}
                         {formData.purpose === 'Others' && (
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                     Please Specify *
                                 </label>
                                 <textarea
                                     value={formData.purpose_other}
                                     onChange={(e) => handleTextAreaChange('purpose_other', e.target.value)}
                                     rows={3}
-                                    className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                    errors.purpose_other ? 'border-red-500' : 'border-gray-300'
+                                    className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                    errors.purpose_other ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                 }`}
                                     placeholder="Please describe the purpose of your rental request..."
                                     required
@@ -493,7 +493,7 @@ export default function RentalRequestEdit() {
 
                         {/* Contact Information */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Contact Number *
                             </label>
                             <div className="relative">
@@ -504,8 +504,8 @@ export default function RentalRequestEdit() {
                                     inputMode="numeric"
                                     value={stripCountryCode(formData.contact_number)}
                                     onChange={(e) => handleChange('contact_number', e.target.value)}
-                                    className={`w-full p-3 pl-20 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                        errors.contact_number ? 'border-red-500' : 'border-gray-300'
+                                    className={`w-full p-3 pl-20 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                        errors.contact_number ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                     }`}
                                     placeholder="9XXXXXXXXX"
                                     maxLength={10}
@@ -531,7 +531,7 @@ export default function RentalRequestEdit() {
                                 <div className="space-y-4">
                                     {/* Location */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             Location/Municipality *
                                         </label>
                                         <input
@@ -539,7 +539,7 @@ export default function RentalRequestEdit() {
                                             value={formData.location}
                                             readOnly
                                             className={`w-full p-3 border rounded-lg bg-gray-100 text-gray-700 ${
-                                                errors.location ? 'border-red-500' : 'border-gray-300'
+                                                errors.location ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="General Tinio, Nueva Ecija"
                                             required={formData.pickup_type === 'delivery'}
@@ -552,14 +552,14 @@ export default function RentalRequestEdit() {
 
                                     {/* Barangay */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             Barangay *
                                         </label>
                                         <select
                                             value={formData.barangay}
                                             onChange={(e) => handleChange('barangay', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.barangay ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.barangay ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             required={formData.pickup_type === 'delivery'}
                                         >
@@ -585,15 +585,15 @@ export default function RentalRequestEdit() {
 
                                     {/* Street */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             Street *
                                         </label>
                                         <input
                                             type="text"
                                             value={formData.street}
                                             onChange={(e) => handleChange('street', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.street ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.street ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="e.g., Rizal Street"
                                             required={formData.pickup_type === 'delivery'}
@@ -605,15 +605,15 @@ export default function RentalRequestEdit() {
 
                                     {/* House Number */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             House Number/Block/Lot *
                                         </label>
                                         <input
                                             type="text"
                                             value={formData.house_number}
                                             onChange={(e) => handleChange('house_number', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.house_number ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.house_number ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="e.g., Block 1 Lot 23, House No. 45"
                                             required={formData.pickup_type === 'delivery'}
@@ -625,15 +625,15 @@ export default function RentalRequestEdit() {
 
                                     {/* Landmark */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             Landmark (Optional)
                                         </label>
                                         <input
                                             type="text"
                                             value={formData.landmark}
                                             onChange={(e) => handleChange('landmark', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.landmark ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.landmark ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="e.g., Near school, beside church, in front of market"
                                         />

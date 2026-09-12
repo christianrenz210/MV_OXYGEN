@@ -106,7 +106,7 @@ export default function SupplierCreate() {
     return (
         <AppLayout>
             <Head title="Add Supplier - MV Oxygen Trading" />
-            
+
             <div className="p-4 sm:p-6 space-y-6">
                 {/* Breadcrumbs at the bottom */}
             <div className="flex items-center space-x-2 text-sm text-muted-foreground">
@@ -119,12 +119,12 @@ export default function SupplierCreate() {
                         </Button>
                     </Link>
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900">Add Supplier</h1>
-                        <p className="mt-2 text-gray-600">Add a new oxygen tank supplier or plant</p>
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Add Supplier</h1>
+                        <p className="mt-2 text-gray-600 dark:text-gray-400">Add a new oxygen tank supplier or plant</p>
                     </div>
                 </div>
 
-                <div className="bg-white rounded-lg shadow p-6">
+                <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
@@ -156,7 +156,7 @@ export default function SupplierCreate() {
                         <div>
                             <Label htmlFor="address">Address *</Label>
                             <div className="relative">
-                                <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                                <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4" />
                                 <Input
                                     id="address"
                                     type="text"
@@ -174,7 +174,7 @@ export default function SupplierCreate() {
                             <div>
                                 <Label htmlFor="contact_person">Contact Person *</Label>
                                 <div className="relative">
-                                    <AlertCircle className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                                    <AlertCircle className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4" />
                                     <Input
                                         id="contact_person"
                                         type="text"
@@ -191,8 +191,8 @@ export default function SupplierCreate() {
                             <div>
                                 <Label htmlFor="contact_number">Contact Number *</Label>
                                 <div className="relative flex items-center">
-                                    <Phone className="absolute left-3 text-gray-400 w-4 h-4 pointer-events-none" />
-                                    <span className="absolute left-9 text-gray-600 text-sm font-medium">+63</span>
+                                    <Phone className="absolute left-3 text-gray-400 dark:text-gray-500 w-4 h-4 pointer-events-none" />
+                                    <span className="absolute left-9 text-gray-600 dark:text-gray-400 text-sm font-medium">+63</span>
                                     <Input
                                         id="contact_number"
                                         type="tel"
@@ -212,7 +212,7 @@ export default function SupplierCreate() {
                         <div>
                             <Label htmlFor="email">Email Address *</Label>
                             <div className="relative">
-                                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                                <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4" />
                                 <Input
                                     id="email"
                                     type="email"
@@ -245,7 +245,7 @@ export default function SupplierCreate() {
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700"
+                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                                     >
                                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                     </button>
@@ -254,7 +254,7 @@ export default function SupplierCreate() {
                                     <div className="mt-2">
                                         <div className="flex gap-1 mb-1">
                                             {[1,2,3,4,5].map((level) => (
-                                                <div key={level} className={`h-1.5 flex-1 rounded-full ${level <= passwordStrength / 20 ? 'bg-blue-500' : 'bg-gray-200'}`} />
+                                                <div key={level} className={`h-1.5 flex-1 rounded-full ${level <= passwordStrength / 20 ? 'bg-blue-500' : 'bg-gray-200 dark:bg-gray-700'}`} />
                                             ))}
                                         </div>
                                         <p className={`text-xs ${passwordStrengthColor}`}>{passwordStrengthText}</p>
@@ -277,7 +277,7 @@ export default function SupplierCreate() {
                                     <button
                                         type="button"
                                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700"
+                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                                     >
                                         {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                                     </button>
@@ -294,7 +294,7 @@ export default function SupplierCreate() {
                                 onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setData('notes', e.target.value)}
                                 placeholder="Additional notes about this supplier..."
                                 rows={3}
-                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                             />
                             <InputError message={errors.notes} />
                         </div>
@@ -305,7 +305,7 @@ export default function SupplierCreate() {
                                 id="is_active"
                                 checked={data.is_active}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setData('is_active', e.target.checked as any)}
-                                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900"
                             />
                             <Label htmlFor="is_active" className="text-sm font-normal">
                                 Active supplier

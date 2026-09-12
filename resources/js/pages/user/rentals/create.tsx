@@ -266,7 +266,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
     return (
         <AppLayout>
             <Head title="New Rental Request" />
-            <div className="min-h-screen bg-gray-50 p-4 sm:p-6 w-full">
+            <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 w-full">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbsWithCreate} />
@@ -276,12 +276,12 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                 <div className="mb-8">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div>
-                            <h1 className="text-3xl font-bold text-gray-800 mb-2">New Rental Request</h1>
-                            <p className="text-gray-600">Submit a request for oxygen tank rental</p>
+                            <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">New Rental Request</h1>
+                            <p className="text-gray-600 dark:text-gray-400">Submit a request for oxygen tank rental</p>
                         </div>
                         <a
                             href="/user/dashboard"
-                            className="flex items-center text-gray-600 hover:text-gray-800"
+                            className="flex items-center text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
                         >
                             <ArrowLeft className="w-4 h-4 mr-2" />
                             Back to Dashboard
@@ -290,7 +290,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                 </div>
 
                 {/* Form */}
-                <div className="bg-white rounded-xl shadow-lg p-6">
+                <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
                     <form onSubmit={handleSubmit} className="space-y-6">
                         {/* Request Type */}
                         <div>
@@ -318,7 +318,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 Recipient Name *
                             </label>
                             <div className="relative">
-                                <User className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                                <User className="absolute left-3 top-3 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                 <input
                                     type="text"
                                     value={formData.recipient_name}
@@ -333,7 +333,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                             {errors.recipient_name && (
                                 <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.recipient_name}</p>
                             )}
-                            <p className="mt-1 text-xs text-gray-500">This may be different from your own name</p>
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">This may be different from your own name</p>
                         </div>
 
                         {/* Priority */}
@@ -362,13 +362,13 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                         {/* Tank Type */}
                         <div>
                             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
-                                <label className="block text-sm font-medium text-gray-700">
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                                     Tank Type *
                                 </label>
                                 <button
                                     type="button"
                                     onClick={addTank}
-                                    className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                                    className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-1"
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -380,14 +380,14 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                             {/* Multiple Tank Selections */}
                             <div className="space-y-6">
                                 {formData.tank_types.map((selectedTank, index) => (
-                                    <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                                    <div key={index} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 bg-gray-50 dark:bg-gray-900/50">
                                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
-                                            <span className="text-sm font-medium text-gray-700">Tank #{index + 1}</span>
+                                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Tank #{index + 1}</span>
                                             {formData.tank_types.length > 1 && (
                                                 <button
                                                     type="button"
                                                     onClick={() => removeTank(index)}
-                                                    className="text-sm text-red-600 hover:text-red-800 flex items-center gap-1"
+                                                    className="text-sm text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 flex items-center gap-1"
                                                 >
                                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -403,13 +403,13 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                                     onClick={() => handleTankTypeChange(index, tank.type)}
                                                     className={`relative cursor-pointer rounded-lg border-2 transition-all ${
                                                         selectedTank === tank.type
-                                                            ? 'border-blue-500 bg-blue-50'
-                                                            : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 bg-white'
+                                                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                                            : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 bg-white dark:border-gray-700 dark:hover:border-gray-600 dark:hover:bg-gray-700 dark:bg-gray-800'
                                                     }`}
                                                 >
                                                     <div className="p-4">
                                                         {tank.image ? (
-                                                            <div className="w-full h-32 bg-gray-100 rounded-md mb-3 overflow-hidden flex items-center justify-center">
+                                                            <div className="w-full h-32 bg-gray-100 dark:bg-gray-700 rounded-md mb-3 overflow-hidden flex items-center justify-center">
                                                                 <img
                                                                     src={tank.image}
                                                                     alt={tank.type}
@@ -422,12 +422,12 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                                                 />
                                                             </div>
                                                         ) : null}
-                                                        <div className={`w-full h-32 bg-gray-200 rounded-md mb-3 flex items-center justify-center ${tank.image ? 'hidden' : ''}`}>
-                                                            <Package className="w-10 h-10 text-gray-400" />
+                                                        <div className={`w-full h-32 bg-gray-200 dark:bg-gray-700 rounded-md mb-3 flex items-center justify-center ${tank.image ? 'hidden' : ''}`}>
+                                                            <Package className="w-10 h-10 text-gray-400 dark:text-gray-500" />
                                                         </div>
-                                                        <h3 className="font-semibold text-gray-800 mb-1 text-sm">{tank.type}</h3>
-                                                        <p className="text-sm text-gray-600 mb-1">₱{tank.price.toFixed(2)}</p>
-                                                        <p className="text-xs text-gray-500">Stock: {tank.quantity}</p>
+                                                        <h3 className="font-semibold text-gray-800 dark:text-gray-100 mb-1 text-sm">{tank.type}</h3>
+                                                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">₱{tank.price.toFixed(2)}</p>
+                                                        <p className="text-xs text-gray-500 dark:text-gray-400">Stock: {tank.quantity}</p>
                                                     </div>
                                                     {selectedTank === tank.type && (
                                                         <div className="absolute top-2 right-2 w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center">
@@ -440,7 +440,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                             ))}
                                         </div>
                                         {selectedTank === '' && (
-                                            <p className="text-sm text-gray-500 mt-2">Please select a tank type</p>
+                                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Please select a tank type</p>
                                         )}
                                     </div>
                                 ))}
@@ -452,21 +452,21 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
                         {/* Total Price */}
                         {totalPrice > 0 && (
-                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 dark:bg-blue-900/20 dark:border-blue-800">
                                 <div className="space-y-2">
                                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                                        <span className="text-lg font-medium text-gray-700">Subtotal:</span>
-                                        <span className="text-xl font-semibold text-gray-800">₱{totalPrice.toFixed(2)}</span>
+                                        <span className="text-lg font-medium text-gray-700 dark:text-gray-300">Subtotal:</span>
+                                        <span className="text-xl font-semibold text-gray-800 dark:text-gray-100">₱{totalPrice.toFixed(2)}</span>
                                     </div>
                                     {formData.pickup_type === 'delivery' && (
                                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                                            <span className="text-lg font-medium text-gray-700">Delivery Fee (10%):</span>
-                                            <span className="text-xl font-semibold text-gray-800">₱{deliveryFee.toFixed(2)}</span>
+                                            <span className="text-lg font-medium text-gray-700 dark:text-gray-300">Delivery Fee (10%):</span>
+                                            <span className="text-xl font-semibold text-gray-800 dark:text-gray-100">₱{deliveryFee.toFixed(2)}</span>
                                         </div>
                                     )}
-                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t border-blue-300">
-                                        <span className="text-xl font-bold text-gray-800">Total:</span>
-                                        <span className="text-2xl font-bold text-blue-600">₱{totalWithDelivery.toFixed(2)}</span>
+                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t border-blue-300 dark:border-blue-800">
+                                        <span className="text-xl font-bold text-gray-800 dark:text-gray-100">Total:</span>
+                                        <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">₱{totalWithDelivery.toFixed(2)}</span>
                                     </div>
                                 </div>
                             </div>
@@ -474,8 +474,8 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
                         {/* Payment Information */}
                         {totalPrice > 0 && (
-                            <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 space-y-4">
-                                <h3 className="text-sm font-semibold text-gray-700">Payment Information</h3>
+                            <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 space-y-4 dark:border-gray-700 dark:bg-gray-900/50">
+                                <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Payment Information</h3>
 
                                 {/* Payment Type */}
                                 <div>
@@ -559,7 +559,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                         onChange={(e) => handleChange('amount_paid', e.target.value)}
                                         disabled={formData.payment_type === 'full'}
                                         className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
-                                            formData.payment_type === 'full' ? 'bg-gray-100 text-gray-600' : ''
+                                            formData.payment_type === 'full' ? 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400' : ''
                                         } ${errors.amount_paid ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'}`}
                                         placeholder="0.00"
                                         required
@@ -568,7 +568,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                         <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.amount_paid}</p>
                                     )}
                                     {formData.payment_type === 'full' && (
-                                        <p className="mt-1 text-xs text-gray-500">Auto-filled with the full order total</p>
+                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Auto-filled with the full order total</p>
                                     )}
                                 </div>
 
@@ -594,7 +594,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                             <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.cash_amount}</p>
                                         )}
                                         {cashAmountNum > 0 && (
-                                            <p className="mt-1 text-xs text-gray-500">Change: ₱{changeAmount.toFixed(2)}</p>
+                                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Change: ₱{changeAmount.toFixed(2)}</p>
                                         )}
                                     </div>
                                 )}
@@ -622,9 +622,9 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 )}
 
                                 {/* Outstanding Balance */}
-                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t border-gray-300">
-                                    <span className="text-sm font-medium text-gray-700">Outstanding Balance:</span>
-                                    <span className="text-lg font-bold text-amber-600">₱{outstandingBalance.toFixed(2)}</span>
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t border-gray-300 dark:border-gray-600">
+                                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Outstanding Balance:</span>
+                                    <span className="text-lg font-bold text-amber-600 dark:text-amber-400">₱{outstandingBalance.toFixed(2)}</span>
                                 </div>
                             </div>
                         )}
@@ -718,8 +718,8 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 Contact Number *
                             </label>
                             <div className="relative">
-                                <div className="absolute left-3 top-3 text-gray-600 font-medium">+63</div>
-                                <Phone className="absolute left-16 top-3 w-4 h-4 text-gray-400" />
+                                <div className="absolute left-3 top-3 text-gray-600 dark:text-gray-400 font-medium">+63</div>
+                                <Phone className="absolute left-16 top-3 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                 <input
                                     type="tel"
                                     inputMode="numeric"
@@ -736,15 +736,15 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                             {errors.contact_number && (
                                 <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.contact_number}</p>
                             )}
-                            <p className="mt-1 text-xs text-gray-500">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
                         </div>
 
                         {/* Delivery Address - Only show when delivery is selected */}
                         {formData.pickup_type === 'delivery' && (
                             <div>
                                 <div className="flex items-center mb-3">
-                                    <MapPin className="w-4 h-4 text-gray-600 mr-2" />
-                                    <label className="text-sm font-medium text-gray-700">
+                                    <MapPin className="w-4 h-4 text-gray-600 dark:text-gray-400 mr-2" />
+                                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         Delivery Address *
                                     </label>
                                 </div>
@@ -759,13 +759,13 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                             type="text"
                                             value={formData.location}
                                             readOnly
-                                            className={`w-full p-3 border rounded-lg bg-gray-100 text-gray-700 ${
+                                            className={`w-full p-3 border rounded-lg bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 ${
                                                 errors.location ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="General Tinio, Nueva Ecija"
                                             required={formData.pickup_type === 'delivery'}
                                         />
-                                        <p className="text-xs text-gray-500 mt-1">Fixed to General Tinio, Nueva Ecija</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Fixed to General Tinio, Nueva Ecija</p>
                                         {errors.location && (
                                             <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.location}</p>
                                         )}
@@ -862,7 +862,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                         {errors.landmark && (
                                             <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.landmark}</p>
                                         )}
-                                        <p className="text-xs text-gray-500 mt-1">Helps our delivery team find your location easily</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Helps our delivery team find your location easily</p>
                                     </div>
                                 </div>
                             </div>
@@ -870,13 +870,13 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
                         {/* Submit error banner */}
                         {submitError && (
-                            <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4">
-                                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-red-100">
-                                    <span className="text-red-600 font-bold">!</span>
+                            <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 dark:bg-red-900/20 dark:border-red-800">
+                                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/40">
+                                    <span className="text-red-600 dark:text-red-300 font-bold">!</span>
                                 </div>
                                 <div>
-                                    <p className="font-semibold text-red-800">Something went wrong</p>
-                                    <p className="text-sm text-red-700 mt-0.5">{submitError}</p>
+                                    <p className="font-semibold text-red-800 dark:text-red-300">Something went wrong</p>
+                                    <p className="text-sm text-red-700 mt-0.5 dark:text-red-400">{submitError}</p>
                                 </div>
                             </div>
                         )}
@@ -885,7 +885,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                             <a
                                 href="/user/dashboard"
-                                className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                                className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
                             >
                                 Cancel
                             </a>
@@ -918,13 +918,13 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                     <DialogContent>
                         <DialogHeader>
                             <div className="flex flex-col items-center text-center">
-                                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
-                                    <CheckCircle className="w-8 h-8 text-green-600" />
+                                <div className="w-16 h-16 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center mb-4">
+                                    <CheckCircle className="w-8 h-8 text-green-600 dark:text-green-300" />
                                 </div>
                                 <DialogTitle className="text-2xl">Order Placed!</DialogTitle>
                                 <DialogDescription className="text-base mt-2">
                                     {flash?.new_tracking_number ? (
-                                        <>Your order <span className="font-semibold text-gray-800">#{flash.new_tracking_number}</span> has been submitted.</>
+                                        <>Your order <span className="font-semibold text-gray-800 dark:text-gray-100">#{flash.new_tracking_number}</span> has been submitted.</>
                                     ) : (
                                         'Your rental request has been submitted successfully.'
                                     )}
@@ -932,7 +932,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                             </div>
                         </DialogHeader>
 
-                        <div className="mt-2 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
+                        <div className="mt-2 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300">
                             <p className="font-semibold">What happens next</p>
                             <p className="mt-1">Our team will review and confirm your order shortly. You'll be notified as it moves through Confirmed → Preparing → Out for Delivery.</p>
                         </div>
@@ -940,7 +940,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                         <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                             <a
                                 href="/user/rentals"
-                                className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                                className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
                             >
                                 View My Rentals
                             </a>
