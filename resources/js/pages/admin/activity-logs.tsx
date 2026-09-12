@@ -79,18 +79,18 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
         switch (action.toLowerCase()) {
             case 'login':
             case 'logout':
-                return 'bg-green-100 text-green-800';
+                return 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300';
             case 'create':
             case 'update':
-                return 'bg-blue-100 text-blue-800';
+                return 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300';
             case 'delete':
-                return 'bg-red-100 text-red-800';
+                return 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300';
             case 'error':
-                return 'bg-red-100 text-red-800';
+                return 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300';
             case 'view':
-                return 'bg-gray-100 text-gray-800';
+                return 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100';
             default:
-                return 'bg-yellow-100 text-yellow-800';
+                return 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300';
         }
     };
 
@@ -151,8 +151,8 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
                 {/* Header */}
                 <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center animate-fadeInUp">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900">Activity Logs</h1>
-                        <p className="text-gray-600">Monitor all system activities and user actions</p>
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Activity Logs</h1>
+                        <p className="text-gray-600 dark:text-gray-400">Monitor all system activities and user actions</p>
                     </div>
                     
                     <div className="flex gap-2">
@@ -171,9 +171,9 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
                     <CardContent className="p-6">
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Search</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Search</label>
                                 <div className="relative">
-                                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+                                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400 dark:text-gray-500" />
                                     <Input
                                         placeholder="Search by user, action, or description..."
                                         value={searchQuery}
@@ -184,7 +184,7 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
                             </div>
                             
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Action</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Action</label>
                                 <Select value={actionFilter} onValueChange={setActionFilter}>
                                     <SelectTrigger>
                                         <SelectValue placeholder="Filter by action" />
@@ -203,7 +203,7 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
                             </div>
                             
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">Date</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Date</label>
                                 <Select value={dateFilter} onValueChange={setDateFilter}>
                                     <SelectTrigger>
                                         <SelectValue placeholder="Filter by date" />
@@ -222,7 +222,7 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
 
                 {/* Success Message */}
                 {success && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg">
+                    <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-300 px-4 py-3 rounded-lg">
                         <div className="flex items-center">
                             <CheckCircle className="h-5 w-5 mr-2" />
                             <span className="font-medium">{success}</span>
@@ -294,9 +294,9 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
                     <CardContent className="p-6">
                         {currentLogs.length === 0 ? (
                             <div className="text-center py-8">
-                                <Activity className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                                <h3 className="text-lg font-medium text-gray-900 mb-2">No activity logs found</h3>
-                                <p className="text-gray-600">
+                                <Activity className="h-12 w-12 text-gray-400 dark:text-gray-500 mx-auto mb-4" />
+                                <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">No activity logs found</h3>
+                                <p className="text-gray-600 dark:text-gray-400">
                                     {searchQuery || actionFilter !== 'all' || dateFilter !== 'all' 
                                         ? 'No logs match your current filters. Try adjusting your search criteria.'
                                         : 'No activity logs have been recorded yet.'
@@ -305,20 +305,20 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
                             </div>
                         ) : (
                             <div className="overflow-x-auto">
-                                <table className="min-w-full divide-y divide-gray-200">
-                                    <thead className="bg-gray-50">
+                                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                    <thead className="bg-gray-50 dark:bg-gray-900">
                                         <tr>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
-                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">ID</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">User</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Action</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Description</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="bg-white divide-y divide-gray-200">
+                                    <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                                         {currentLogs.map((log, index) => (
-                                            <tr key={log.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                                                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                                            <tr key={log.id} className={index % 2 === 0 ? 'bg-white dark:bg-gray-800' : 'bg-gray-50 dark:bg-gray-900'}>
+                                                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-100">
                                                     #{log.id}
                                                 </td>
                                                 <td className="px-6 py-4 whitespace-nowrap">
@@ -339,10 +339,10 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
                                                         {log.action}
                                                     </Badge>
                                                 </td>
-                                                <td className="px-6 py-4 text-sm text-gray-900 max-w-xs truncate">
+                                                <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 max-w-xs truncate">
                                                     {log.description}
                                                 </td>
-                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                                                     {new Date(log.created_at).toLocaleString()}
                                                 </td>
                                             </tr>
@@ -354,8 +354,8 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
                         
                         {/* Pagination */}
                         {totalPages > 1 && (
-                            <div className="flex items-center justify-between px-6 py-4 bg-white border-t mt-4">
-                                <div className="text-sm text-gray-700">
+                            <div className="flex items-center justify-between px-6 py-4 bg-white dark:bg-gray-800 border-t mt-4">
+                                <div className="text-sm text-gray-700 dark:text-gray-300">
                                     Showing {startIndex} to {endIndex} of {totalLogs} total activities
                                 </div>
                                 <div className="flex gap-2">
@@ -367,7 +367,7 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
                                     >
                                         Previous
                                     </Button>
-                                    <span className="px-3 py-2 text-sm text-gray-700">
+                                    <span className="px-3 py-2 text-sm text-gray-700 dark:text-gray-300">
                                         Page {currentPage} of {totalPages}
                                     </span>
                                     <Button

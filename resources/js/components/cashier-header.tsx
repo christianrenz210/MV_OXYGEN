@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { UserMenuContent } from '@/components/user-menu-content';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { useInitials } from '@/hooks/use-initials';
 import { usePage, router } from '@inertiajs/react';
 import { type SharedData } from '@/types';
@@ -45,6 +46,7 @@ export function CashierHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbIt
                 
                 {/* User Menu - Right */}
                 <div className="flex items-center gap-2 ml-auto">
+                    <ThemeToggle />
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="size-10 rounded-full p-1">

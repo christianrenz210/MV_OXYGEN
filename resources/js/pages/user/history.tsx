@@ -77,14 +77,14 @@ export default function UserHistory() {
     const getStatusColor = (status: string) => {
         switch (status) {
             case 'approved':
-                return 'bg-green-100 text-green-800';
+                return 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300';
             case 'rejected':
-                return 'bg-red-100 text-red-800';
+                return 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300';
             case 'completed':
-                return 'bg-blue-100 text-blue-800';
+                return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300';
             case 'pending':
             default:
-                return 'bg-yellow-100 text-yellow-800';
+                return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300';
         }
     };
 
@@ -137,8 +137,8 @@ export default function UserHistory() {
                 {/* Header */}
                 <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-800">Rental History</h1>
-                        <p className="text-gray-600">View your complete rental request history</p>
+                        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Rental History</h1>
+                        <p className="text-gray-600 dark:text-gray-400">View your complete rental request history</p>
                     </div>
                     {rentalRequests.length > 0 && (
                         <Button
@@ -168,7 +168,7 @@ export default function UserHistory() {
                                 {rentalRequests.map((request) => (
                                     <div
                                         key={request.id}
-                                        className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer hover:border-blue-300"
+                                        className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer hover:border-blue-300 dark:hover:bg-gray-700"
                                         onClick={() => handleViewDetails(request.id)}
                                     >
                                         <div className="flex justify-between items-start mb-3">
@@ -180,42 +180,42 @@ export default function UserHistory() {
                                                     'bg-yellow-500'
                                                 }`}></div>
                                                 <div>
-                                                    <span className="font-medium text-gray-800">{request.tank_type}</span>
+                                                    <span className="font-medium text-gray-800 dark:text-gray-100">{request.tank_type}</span>
                                                     <Badge className={`ml-2 ${getStatusColor(request.status)}`}>
                                                         {getStatusIcon(request.status)}
                                                         <span className="ml-1">{request.status.charAt(0).toUpperCase() + request.status.slice(1)}</span>
                                                     </Badge>
                                                 </div>
                                             </div>
-                                            <div className="text-sm text-gray-500">
+                                            <div className="text-sm text-gray-500 dark:text-gray-400">
                                                 Request #{request.id}
                                             </div>
                                         </div>
 
                                         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
-                                            <div className="flex items-center text-gray-600">
-                                                <Calendar className="w-4 h-4 mr-2 text-gray-400" />
+                                            <div className="flex items-center text-gray-600 dark:text-gray-400">
+                                                <Calendar className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                                 <div>
                                                     <div className="font-medium">Duration</div>
                                                     <div className="text-xs">{calculateDuration(request.start_date, request.end_date)}</div>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center text-gray-600">
-                                                <Package className="w-4 h-4 mr-2 text-gray-400" />
+                                            <div className="flex items-center text-gray-600 dark:text-gray-400">
+                                                <Package className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                                 <div>
                                                     <div className="font-medium">Quantity</div>
                                                     <div className="text-xs">{request.quantity} unit(s)</div>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center text-gray-600">
-                                                <Clock className="w-4 h-4 mr-2 text-gray-400" />
+                                            <div className="flex items-center text-gray-600 dark:text-gray-400">
+                                                <Clock className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                                 <div>
                                                     <div className="font-medium">Requested</div>
                                                     <div className="text-xs">{formatDate(request.created_at)}</div>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center text-gray-600">
-                                                <CheckCircle className="w-4 h-4 mr-2 text-gray-400" />
+                                            <div className="flex items-center text-gray-600 dark:text-gray-400">
+                                                <CheckCircle className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                                 <div>
                                                     <div className="font-medium">Updated</div>
                                                     <div className="text-xs">{formatDate(request.updated_at)}</div>
@@ -224,10 +224,10 @@ export default function UserHistory() {
                                         </div>
 
                                         {/* Inventory and Inspection Details */}
-                                        <div className="mt-3 pt-3 border-t border-gray-100 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                                        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
                                             {request.assigned_tank && (
-                                                <div className="flex items-center text-gray-600">
-                                                    <Warehouse className="w-4 h-4 mr-2 text-gray-400" />
+                                                <div className="flex items-center text-gray-600 dark:text-gray-400">
+                                                    <Warehouse className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                                     <div>
                                                         <div className="font-medium">Inventory Quantity</div>
                                                         <div className="text-xs">{request.assigned_tank.quantity} available</div>
@@ -235,8 +235,8 @@ export default function UserHistory() {
                                                 </div>
                                             )}
                                             {request.maintenance && (
-                                                <div className="flex items-center text-gray-600">
-                                                    <Wrench className="w-4 h-4 mr-2 text-gray-400" />
+                                                <div className="flex items-center text-gray-600 dark:text-gray-400">
+                                                    <Wrench className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                                     <div>
                                                         <div className="font-medium">Inspection Details</div>
                                                         <div className="text-xs">Condition: {request.maintenance.condition}, Valve: {request.maintenance.valve}</div>
@@ -245,8 +245,8 @@ export default function UserHistory() {
                                             )}
                                         </div>
 
-                                        <div className="mt-3 pt-3 border-t border-gray-100">
-                                            <div className="text-sm text-gray-500">
+                                        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
+                                            <div className="text-sm text-gray-500 dark:text-gray-400">
                                                 Purpose: {request.purpose}
                                             </div>
                                         </div>
@@ -254,8 +254,8 @@ export default function UserHistory() {
                                 ))}
                             </div>
                         ) : (
-                            <div className="text-center py-12 text-gray-500">
-                                <Package className="w-16 h-16 mx-auto mb-4 text-gray-300" />
+                            <div className="text-center py-12 text-gray-500 dark:text-gray-400">
+                                <Package className="w-16 h-16 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
                                 <p className="text-lg font-medium mb-2">No rental requests yet</p>
                                 <p className="text-sm mb-4">Create your first rental request to get started</p>
                                 <Button onClick={handleCreateRequest}>
@@ -270,22 +270,22 @@ export default function UserHistory() {
                 {/* Clear History Confirmation Modal */}
                 {showClearConfirm && (
                     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
-                        <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md mx-4">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md mx-4">
                             <div className="flex items-center gap-3 mb-4">
-                                <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                                    <Trash2 className="w-6 h-6 text-red-600" />
+                                <div className="w-12 h-12 bg-red-100 dark:bg-red-900/40 rounded-full flex items-center justify-center">
+                                    <Trash2 className="w-6 h-6 text-red-600 dark:text-red-300" />
                                 </div>
                                 <div>
-                                    <h3 className="text-xl font-bold text-gray-800">Clear Rental History?</h3>
-                                    <p className="text-sm text-gray-500">This action cannot be undone</p>
+                                    <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Clear Rental History?</h3>
+                                    <p className="text-sm text-gray-500 dark:text-gray-400">This action cannot be undone</p>
                                 </div>
                             </div>
 
-                            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
-                                <p className="text-sm text-red-800">
+                            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 dark:bg-red-900/20 dark:border-red-800">
+                                <p className="text-sm text-red-800 dark:text-red-300">
                                     This will permanently delete all your <strong>completed, rejected, and cancelled</strong> rental requests.
                                 </p>
-                                <p className="text-sm text-red-700 mt-2">
+                                <p className="text-sm text-red-700 mt-2 dark:text-red-300">
                                     <strong>Pending and approved requests will not be affected.</strong>
                                 </p>
                             </div>

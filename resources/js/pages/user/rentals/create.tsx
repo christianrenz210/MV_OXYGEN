@@ -294,27 +294,27 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                     <form onSubmit={handleSubmit} className="space-y-6">
                         {/* Request Type */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Request Type *
                             </label>
                             <select
                                 value={formData.request_type}
                                 onChange={(e) => handleChange('request_type', e.target.value)}
-                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                    errors.request_type ? 'border-red-500' : 'border-gray-300'
+                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                    errors.request_type ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                 }`}
                                 required
                             >
                                 <option value="rental">Rent</option>
                             </select>
                             {errors.request_type && (
-                                <p className="mt-1 text-sm text-red-600">{errors.request_type}</p>
+                                <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.request_type}</p>
                             )}
                         </div>
 
                         {/* Recipient Name */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Recipient Name *
                             </label>
                             <div className="relative">
@@ -323,29 +323,29 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                     type="text"
                                     value={formData.recipient_name}
                                     onChange={(e) => handleChange('recipient_name', e.target.value)}
-                                    className={`w-full p-3 pl-10 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                        errors.recipient_name ? 'border-red-500' : 'border-gray-300'
+                                    className={`w-full p-3 pl-10 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                        errors.recipient_name ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                     }`}
                                     placeholder="Full name of the person receiving the delivery"
                                     required
                                 />
                             </div>
                             {errors.recipient_name && (
-                                <p className="mt-1 text-sm text-red-600">{errors.recipient_name}</p>
+                                <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.recipient_name}</p>
                             )}
                             <p className="mt-1 text-xs text-gray-500">This may be different from your own name</p>
                         </div>
 
                         {/* Priority */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Priority Level *
                             </label>
                             <select
                                 value={formData.priority}
                                 onChange={(e) => handleChange('priority', e.target.value)}
-                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                    errors.priority ? 'border-red-500' : 'border-gray-300'
+                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                    errors.priority ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                 }`}
                                 required
                             >
@@ -355,7 +355,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 <option value="urgent">Urgent</option>
                             </select>
                             {errors.priority && (
-                                <p className="mt-1 text-sm text-red-600">{errors.priority}</p>
+                                <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.priority}</p>
                             )}
                         </div>
 
@@ -479,7 +479,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
                                 {/* Payment Type */}
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                         Payment Type *
                                     </label>
                                     <div className="space-y-2">
@@ -507,13 +507,13 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                         </label>
                                     </div>
                                     {errors.payment_type && (
-                                        <p className="mt-1 text-sm text-red-600">{errors.payment_type}</p>
+                                        <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.payment_type}</p>
                                     )}
                                 </div>
 
                                 {/* Payment Method */}
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                         Payment Method *
                                     </label>
                                     <div className="space-y-2">
@@ -541,13 +541,13 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                         </label>
                                     </div>
                                     {errors.payment_method && (
-                                        <p className="mt-1 text-sm text-red-600">{errors.payment_method}</p>
+                                        <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.payment_method}</p>
                                     )}
                                 </div>
 
                                 {/* Amount Paid */}
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                         Amount Paid (₱) *
                                     </label>
                                     <input
@@ -558,14 +558,14 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                         value={formData.amount_paid}
                                         onChange={(e) => handleChange('amount_paid', e.target.value)}
                                         disabled={formData.payment_type === 'full'}
-                                        className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                                        className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
                                             formData.payment_type === 'full' ? 'bg-gray-100 text-gray-600' : ''
-                                        } ${errors.amount_paid ? 'border-red-500' : 'border-gray-300'}`}
+                                        } ${errors.amount_paid ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'}`}
                                         placeholder="0.00"
                                         required
                                     />
                                     {errors.amount_paid && (
-                                        <p className="mt-1 text-sm text-red-600">{errors.amount_paid}</p>
+                                        <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.amount_paid}</p>
                                     )}
                                     {formData.payment_type === 'full' && (
                                         <p className="mt-1 text-xs text-gray-500">Auto-filled with the full order total</p>
@@ -575,7 +575,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 {/* Cash Amount - only when paying with cash */}
                                 {formData.payment_method === 'cash' && (
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                             Cash Amount *
                                         </label>
                                         <input
@@ -584,14 +584,14 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                             min="0"
                                             value={formData.cash_amount}
                                             onChange={(e) => handleChange('cash_amount', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.cash_amount ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.cash_amount ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="Amount of cash you will bring"
                                             required
                                         />
                                         {errors.cash_amount && (
-                                            <p className="mt-1 text-sm text-red-600">{errors.cash_amount}</p>
+                                            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.cash_amount}</p>
                                         )}
                                         {cashAmountNum > 0 && (
                                             <p className="mt-1 text-xs text-gray-500">Change: ₱{changeAmount.toFixed(2)}</p>
@@ -602,21 +602,21 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 {/* Reference Number - only when paying with GCash */}
                                 {formData.payment_method === 'gcash' && (
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                             GCash Reference Number *
                                         </label>
                                         <input
                                             type="text"
                                             value={formData.reference_number}
                                             onChange={(e) => handleChange('reference_number', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.reference_number ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.reference_number ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="Enter your GCash transaction reference number"
                                             required
                                         />
                                         {errors.reference_number && (
-                                            <p className="mt-1 text-sm text-red-600">{errors.reference_number}</p>
+                                            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.reference_number}</p>
                                         )}
                                     </div>
                                 )}
@@ -631,7 +631,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
                         {/* Pickup Type */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Pickup Type *
                             </label>
                             <div className="space-y-2">
@@ -659,20 +659,20 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 </label>
                             </div>
                             {errors.pickup_type && (
-                                <p className="mt-1 text-sm text-red-600">{errors.pickup_type}</p>
+                                <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.pickup_type}</p>
                             )}
                         </div>
 
                         {/* Purpose */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Purpose *
                             </label>
                             <select
                                 value={formData.purpose}
                                 onChange={(e) => handleChange('purpose', e.target.value)}
-                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                    errors.purpose ? 'border-red-500' : 'border-gray-300'
+                                className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                    errors.purpose ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                 }`}
                                 required
                             >
@@ -686,35 +686,35 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 <option value="Others">Others</option>
                             </select>
                             {errors.purpose && (
-                                <p className="mt-1 text-sm text-red-600">{errors.purpose}</p>
+                                <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.purpose}</p>
                             )}
                         </div>
 
                         {/* Purpose Other - Only show when Others is selected */}
                         {formData.purpose === 'Others' && (
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                     Please Specify *
                                 </label>
                                 <textarea
                                     value={formData.purpose_other}
                                     onChange={(e) => handleTextAreaChange('purpose_other', e.target.value)}
                                     rows={3}
-                                    className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                    errors.purpose_other ? 'border-red-500' : 'border-gray-300'
+                                    className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                    errors.purpose_other ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                 }`}
                                     placeholder="Please describe the purpose of your rental request..."
                                     required
                                 />
                                 {errors.purpose_other && (
-                                    <p className="mt-1 text-sm text-red-600">{errors.purpose_other}</p>
+                                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.purpose_other}</p>
                                 )}
                             </div>
                         )}
 
                         {/* Contact Information */}
                         <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                                 Contact Number *
                             </label>
                             <div className="relative">
@@ -725,8 +725,8 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                     inputMode="numeric"
                                     value={stripCountryCode(formData.contact_number)}
                                     onChange={(e) => handleChange('contact_number', e.target.value)}
-                                    className={`w-full p-3 pl-20 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                        errors.contact_number ? 'border-red-500' : 'border-gray-300'
+                                    className={`w-full p-3 pl-20 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                        errors.contact_number ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                     }`}
                                     placeholder="9XXXXXXXXX"
                                     maxLength={10}
@@ -734,7 +734,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 />
                             </div>
                             {errors.contact_number && (
-                                <p className="mt-1 text-sm text-red-600">{errors.contact_number}</p>
+                                <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.contact_number}</p>
                             )}
                             <p className="mt-1 text-xs text-gray-500">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
                         </div>
@@ -752,7 +752,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 <div className="space-y-4">
                                     {/* Location */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             Location/Municipality *
                                         </label>
                                         <input
@@ -760,27 +760,27 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                             value={formData.location}
                                             readOnly
                                             className={`w-full p-3 border rounded-lg bg-gray-100 text-gray-700 ${
-                                                errors.location ? 'border-red-500' : 'border-gray-300'
+                                                errors.location ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="General Tinio, Nueva Ecija"
                                             required={formData.pickup_type === 'delivery'}
                                         />
                                         <p className="text-xs text-gray-500 mt-1">Fixed to General Tinio, Nueva Ecija</p>
                                         {errors.location && (
-                                            <p className="mt-1 text-sm text-red-600">{errors.location}</p>
+                                            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.location}</p>
                                         )}
                                     </div>
 
                                     {/* Barangay */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             Barangay *
                                         </label>
                                         <select
                                             value={formData.barangay}
                                             onChange={(e) => handleChange('barangay', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.barangay ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.barangay ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             required={formData.pickup_type === 'delivery'}
                                         >
@@ -800,67 +800,67 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                             <option value="Palale">Palale</option>
                                         </select>
                                         {errors.barangay && (
-                                            <p className="mt-1 text-sm text-red-600">{errors.barangay}</p>
+                                            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.barangay}</p>
                                         )}
                                     </div>
 
 
                                     {/* Street */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             Street *
                                         </label>
                                         <input
                                             type="text"
                                             value={formData.street}
                                             onChange={(e) => handleChange('street', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.street ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.street ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="e.g., Rizal Street"
                                             required={formData.pickup_type === 'delivery'}
                                         />
                                         {errors.street && (
-                                            <p className="mt-1 text-sm text-red-600">{errors.street}</p>
+                                            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.street}</p>
                                         )}
                                     </div>
 
                                     {/* House Number */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             House Number/Block/Lot *
                                         </label>
                                         <input
                                             type="text"
                                             value={formData.house_number}
                                             onChange={(e) => handleChange('house_number', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.house_number ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.house_number ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="e.g., Block 1 Lot 23, House No. 45"
                                             required={formData.pickup_type === 'delivery'}
                                         />
                                         {errors.house_number && (
-                                            <p className="mt-1 text-sm text-red-600">{errors.house_number}</p>
+                                            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.house_number}</p>
                                         )}
                                     </div>
 
                                     {/* Landmark */}
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-600 mb-1">
+                                        <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-1">
                                             Landmark (Optional)
                                         </label>
                                         <input
                                             type="text"
                                             value={formData.landmark}
                                             onChange={(e) => handleChange('landmark', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
-                                                errors.landmark ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                errors.landmark ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="e.g., Near school, beside church, in front of market"
                                         />
                                         {errors.landmark && (
-                                            <p className="mt-1 text-sm text-red-600">{errors.landmark}</p>
+                                            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.landmark}</p>
                                         )}
                                         <p className="text-xs text-gray-500 mt-1">Helps our delivery team find your location easily</p>
                                     </div>

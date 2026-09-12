@@ -106,15 +106,15 @@ export default function UserSettings() {
             <div className="w-full space-y-6 p-4 sm:p-6">
                 {/* Success Message */}
                 {successMessage && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg">
+                    <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg dark:bg-green-900/20 dark:border-green-800 dark:text-green-300">
                         {successMessage}
                     </div>
                 )}
 
                 {/* Header */}
                 <div>
-                    <h1 className="text-3xl font-bold text-gray-800">Settings</h1>
-                    <p className="text-gray-600">Manage your account settings and preferences</p>
+                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Settings</h1>
+                    <p className="text-gray-600 dark:text-gray-400">Manage your account settings and preferences</p>
                 </div>
 
                 {/* Profile Information */}
@@ -134,20 +134,20 @@ export default function UserSettings() {
                                         <img
                                             src={`/storage/${user.profile_image}`}
                                             alt="Profile"
-                                            className="w-24 h-24 rounded-full object-cover border-2 border-gray-200"
+                                            className="w-24 h-24 rounded-full object-cover border-2 border-gray-200 dark:border-gray-700"
                                             onError={(e) => {
                                                 e.currentTarget.style.display = 'none';
                                                 e.currentTarget.nextElementSibling?.classList.remove('hidden');
                                             }}
                                         />
                                     ) : null}
-                                    <div className={`w-24 h-24 rounded-full bg-gray-200 flex items-center justify-center border-2 border-gray-200 ${user.profile_image ? 'hidden' : ''}`}>
-                                        <User className="w-12 h-12 text-gray-400" />
+                                    <div className={`w-24 h-24 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center border-2 border-gray-200 dark:border-gray-700 ${user.profile_image ? 'hidden' : ''}`}>
+                                        <User className="w-12 h-12 text-gray-400 dark:text-gray-500" />
                                     </div>
                                 </div>
                                 <div>
-                                    <p className="text-sm text-gray-600">User Profile</p>
-                                    <p className="text-xs text-gray-500 mt-1">Manage your profile information</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">User Profile</p>
+                                    <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">Manage your profile information</p>
                                     <div className="mt-3 flex gap-2">
                                         <input
                                             type="file"
@@ -183,7 +183,7 @@ export default function UserSettings() {
                                         )}
                                     </div>
                                     {formData.profile_image && (
-                                        <p className="text-xs text-gray-500 mt-1">Selected: {formData.profile_image.name}</p>
+                                        <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">Selected: {formData.profile_image.name}</p>
                                     )}
                                 </div>
                             </div>
@@ -214,7 +214,7 @@ export default function UserSettings() {
                                 <div>
                                     <Label htmlFor="contact_number">Contact Number</Label>
                                     <div className="mt-1 flex items-center gap-2">
-                                        <span className="text-gray-600 text-sm font-medium">+63</span>
+                                        <span className="text-gray-600 text-sm font-medium dark:text-gray-400">+63</span>
                                         <Input
                                             id="contact_number"
                                             name="contact_number"

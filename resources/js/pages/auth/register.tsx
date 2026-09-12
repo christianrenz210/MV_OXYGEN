@@ -2,6 +2,7 @@ import { Head, useForm, router } from '@inertiajs/react';
 import { LoaderCircle, Eye, EyeOff, ArrowLeft, UserPlus, Shield, CheckCircle, Info, AlertTriangle, Mail, Hourglass, RotateCcw, X } from 'lucide-react';
 import { FormEventHandler, useState, useEffect } from 'react';
 import { formatPhoneNumber, stripCountryCode, sanitizePhoneDigits } from '@/utils/phone';
+import { showAlert } from '@/lib/toast';
 
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -109,7 +110,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
             lowercase: /[a-z]/.test(password),
             uppercase: /[A-Z]/.test(password),
             number: /[0-9]/.test(password),
-            special: /[^A-Za-z0-9]/.test(password),
+            special: /[^A-Za-z0-9\s]/.test(password),
         };
 
         setRequirements(reqs);
@@ -413,11 +414,21 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 }}
                                                 value={data.password}
                                                 onChange={(e) => {
-                                                    setData('password', e.target.value);
-                                                    checkPasswordStrength(e.target.value);
+                                                    const noSpaces = e.target.value.replace(/\s/g, '');
+                                                    setData('password', noSpaces);
+                                                    checkPasswordStrength(noSpaces);
                                                 }}
+                                                onCopy={(e) => {
+                                                    e.preventDefault();
+                                                    showAlert('Copying disabled', 'For your security, passwords cannot be copied. Please retype it in the confirmation field.', 'warning');
+                                                }}
+                                                onCut={(e) => {
+                                                    e.preventDefault();
+                                                    showAlert('Cutting disabled', 'For your security, passwords cannot be cut/copied.', 'warning');
+                                                }}
+                                                autoComplete="new-password"
                                                 required
-                                                placeholder="Create a password"
+                                                placeholder="Create a password (no spaces)"
                                             />
                                             <button
                                                 type="button"
@@ -502,9 +513,26 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                     border: passwordMatch === 'match' ? '1px solid #198754' : passwordMatch === 'nomatch' ? '1px solid #dc3545' : '1px solid #ddd'
                                                 }}
                                                 value={data.password_confirmation}
-                                                onChange={(e) => setData('password_confirmation', e.target.value)}
+                                                onChange={(e) => setData('password_confirmation', e.target.value.replace(/\s/g, ''))}
+                                                onPaste={(e) => {
+                                                    e.preventDefault();
+                                                    showAlert('Pasting disabled', 'Please retype your password here instead of pasting it — this confirms you typed it correctly.', 'warning');
+                                                }}
+                                                onCopy={(e) => {
+                                                    e.preventDefault();
+                                                    showAlert('Copying disabled', 'For your security, passwords cannot be copied.', 'warning');
+                                                }}
+                                                onCut={(e) => {
+                                                    e.preventDefault();
+                                                    showAlert('Cutting disabled', 'For your security, passwords cannot be cut/copied.', 'warning');
+                                                }}
+                                                onDrop={(e) => {
+                                                    e.preventDefault();
+                                                    showAlert('Action blocked', 'Dragging text into this field is disabled — please type your password.', 'warning');
+                                                }}
+                                                autoComplete="new-password"
                                                 required
-                                                placeholder="Confirm your password"
+                                                placeholder="Confirm your password (please re-type)"
                                             />
                                             <button
                                                 type="button"

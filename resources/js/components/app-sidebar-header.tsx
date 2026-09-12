@@ -3,6 +3,7 @@ import { SidebarTrigger } from '@/components/ui/sidebar';
 import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
 import { Search } from 'lucide-react';
 import { Notifications } from '@/components/notifications';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -60,6 +61,7 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
 
                 {/* Notifications & User Menu - Right */}
                 <div className="flex items-center gap-2 ml-auto">
+                    <ThemeToggle />
                     <Notifications />
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>

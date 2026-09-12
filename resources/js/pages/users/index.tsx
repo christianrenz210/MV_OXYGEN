@@ -84,11 +84,11 @@ export default function UserIndex() {
 
     const getStatusBadge = (status: string) => {
         const badges = {
-            active: 'bg-green-100 text-green-800',
-            inactive: 'bg-yellow-100 text-yellow-800',
-            archived: 'bg-red-100 text-red-800',
+            active: 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300',
+            inactive: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300',
+            archived: 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300',
         };
-        return badges[status as keyof typeof badges] || 'bg-gray-100 text-gray-800';
+        return badges[status as keyof typeof badges] || 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100';
     };
 
     return (
@@ -98,8 +98,8 @@ export default function UserIndex() {
             <div className="w-full space-y-6 p-4 sm:p-6">
                 {/* Header */}
                 <div>
-                    <h1 className="text-3xl font-bold text-gray-800">User Management</h1>
-                    <p className="text-gray-600">Manage user accounts and their status</p>
+                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">User Management</h1>
+                    <p className="text-gray-600 dark:text-gray-400">Manage user accounts and their status</p>
                 </div>
 
                 {/* Users Table */}
@@ -125,7 +125,7 @@ export default function UserIndex() {
                                 </thead>
                                 <tbody>
                                     {users.map((user) => (
-                                        <tr key={user.id} className="border-b hover:bg-gray-50">
+                                        <tr key={user.id} className="border-b hover:bg-gray-50 dark:hover:bg-gray-700">
                                             <td className="p-3">{user.name}</td>
                                             <td className="p-3">{user.email}</td>
                                             <td className="p-3">

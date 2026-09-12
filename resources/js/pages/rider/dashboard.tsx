@@ -32,14 +32,14 @@ interface Props {
 }
 
 const statusConfig: Record<string, { label: string; className: string; icon: any }> = {
-    pending: { label: 'Order Placed', className: 'bg-gray-100 text-gray-800', icon: Clock },
-    approved: { label: 'Confirmed', className: 'bg-yellow-100 text-yellow-800', icon: Clock },
-    preparing: { label: 'Preparing', className: 'bg-purple-100 text-purple-800', icon: Package },
-    in_transit: { label: 'Out for Delivery', className: 'bg-orange-100 text-orange-800', icon: Truck },
-    delivered: { label: 'Delivered', className: 'bg-green-100 text-green-800', icon: CheckCircle2 },
-    completed: { label: 'Completed', className: 'bg-blue-100 text-blue-800', icon: CheckCircle2 },
-    canceled: { label: 'Cancelled', className: 'bg-gray-100 text-gray-800', icon: X },
-    rejected: { label: 'Rejected', className: 'bg-red-100 text-red-800', icon: X },
+    pending: { label: 'Order Placed', className: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300', icon: Clock },
+    approved: { label: 'Confirmed', className: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300', icon: Clock },
+    preparing: { label: 'Preparing', className: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300', icon: Package },
+    in_transit: { label: 'Out for Delivery', className: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300', icon: Truck },
+    delivered: { label: 'Delivered', className: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300', icon: CheckCircle2 },
+    completed: { label: 'Completed', className: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300', icon: CheckCircle2 },
+    canceled: { label: 'Cancelled', className: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300', icon: X },
+    rejected: { label: 'Rejected', className: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', icon: X },
 };
 
 export default function RiderDashboard({ deliveries, rider }: Props) {
@@ -129,7 +129,7 @@ export default function RiderDashboard({ deliveries, rider }: Props) {
     const deliveredCount = deliveries.filter((d) => d.status === 'delivered' || d.status === 'completed').length;
 
     const getStatusBadge = (status: string) => {
-        const config = statusConfig[status] || { label: status, className: 'bg-gray-100 text-gray-800', icon: Package };
+        const config = statusConfig[status] || { label: status, className: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300', icon: Package };
         const Icon = config.icon;
         return (
             <span className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full ${config.className}`}>
@@ -147,85 +147,85 @@ export default function RiderDashboard({ deliveries, rider }: Props) {
                 {/* Header */}
                 <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900">Rider Dashboard</h1>
-                        <p className="mt-2 text-gray-600">Welcome, {rider.name}</p>
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Rider Dashboard</h1>
+                        <p className="mt-2 text-gray-600 dark:text-gray-400">Welcome, {rider.name}</p>
                     </div>
                 </div>
 
                 {/* Stats Cards */}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div className="bg-white rounded-lg shadow p-6">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm text-gray-600">Assigned To Me</p>
-                                <p className="text-2xl font-bold text-gray-900">{deliveries.length}</p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">Assigned To Me</p>
+                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{deliveries.length}</p>
                             </div>
-                            <Package className="w-8 h-8 text-blue-600" />
+                            <Package className="w-8 h-8 text-blue-600 dark:text-blue-400" />
                         </div>
                     </div>
-                    <div className="bg-white rounded-lg shadow p-6">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm text-gray-600">Active Deliveries</p>
-                                <p className="text-2xl font-bold text-gray-900">{activeDeliveries.length}</p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">Active Deliveries</p>
+                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{activeDeliveries.length}</p>
                             </div>
-                            <Truck className="w-8 h-8 text-orange-600" />
+                            <Truck className="w-8 h-8 text-orange-600 dark:text-orange-400" />
                         </div>
                     </div>
-                    <div className="bg-white rounded-lg shadow p-6">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm text-gray-600">Delivered</p>
-                                <p className="text-2xl font-bold text-gray-900">{deliveredCount}</p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">Delivered</p>
+                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{deliveredCount}</p>
                             </div>
-                            <CheckCircle2 className="w-8 h-8 text-green-600" />
+                            <CheckCircle2 className="w-8 h-8 text-green-600 dark:text-green-400" />
                         </div>
                     </div>
                 </div>
 
                 {/* Deliveries */}
-                <div className="bg-white rounded-lg shadow">
-                    <div className="p-6 border-b flex items-center justify-between">
-                        <h2 className="text-xl font-semibold text-gray-900">My Deliveries</h2>
-                        <span className="text-sm text-gray-500">{deliveries.length} order(s)</span>
+                <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
+                    <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                        <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">My Deliveries</h2>
+                        <span className="text-sm text-gray-500 dark:text-gray-400">{deliveries.length} order(s)</span>
                     </div>
 
                     {deliveries.length === 0 ? (
-                        <div className="text-center py-16 text-gray-500">
-                            <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                        <div className="text-center py-16 text-gray-500 dark:text-gray-400">
+                            <Package className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
                             <p>No deliveries assigned to you yet.</p>
                             <p className="text-sm">Orders will appear here once an admin assigns them to you.</p>
                         </div>
                     ) : (
-                        <ul className="divide-y">
+                        <ul className="divide-y divide-gray-200 dark:divide-gray-700">
                             {deliveries.map((d) => (
                                 <li key={d.id} className="p-6">
                                     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                                         <div className="space-y-2 flex-1">
                                             <div className="flex flex-wrap items-center gap-3">
-                                                <h3 className="font-semibold text-gray-900">
+                                                <h3 className="font-semibold text-gray-900 dark:text-gray-100">
                                                     {d.customer_name || 'Customer'} — {d.quantity} x {d.tank_type}
                                                 </h3>
                                                 {getStatusBadge(d.status)}
                                             </div>
 
-                                            <div className="grid gap-2 text-sm text-gray-600 sm:grid-cols-2">
+                                            <div className="grid gap-2 text-sm text-gray-600 dark:text-gray-400 sm:grid-cols-2">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-gray-400">{d.tracking_number ? 'Tracking' : 'Order'} #</span>
+                                                    <span className="text-gray-400 dark:text-gray-500">{d.tracking_number ? 'Tracking' : 'Order'} #</span>
                                                     <span className="font-mono text-xs">{d.tracking_number || `RR-${d.id}`}</span>
                                                 </div>
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-gray-400">Type</span>
+                                                    <span className="text-gray-400 dark:text-gray-500">Type</span>
                                                     <span className="capitalize">{d.request_type}</span>
                                                 </div>
                                                 {d.customer_phone && (
                                                     <div className="flex items-center gap-2">
-                                                        <Phone className="w-4 h-4 text-gray-400" />
+                                                        <Phone className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                                                         <span>{d.customer_phone}</span>
                                                     </div>
                                                 )}
                                                 <div className="flex items-start gap-2">
-                                                    <MapPin className="w-4 h-4 text-gray-400 mt-0.5 shrink-0" />
+                                                    <MapPin className="w-4 h-4 text-gray-400 dark:text-gray-500 mt-0.5 shrink-0" />
                                                     <span>{d.delivery_address || d.address || 'No address on file'}</span>
                                                 </div>
                                             </div>
@@ -271,20 +271,20 @@ export default function RiderDashboard({ deliveries, rider }: Props) {
             {/* Proof of Delivery Modal */}
             {podDelivery && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-                    <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-white p-6 shadow-2xl">
+                    <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-xl bg-white dark:bg-gray-800 p-6 shadow-2xl">
                         <div className="mb-4 flex items-start justify-between gap-3">
                             <div>
-                                <h3 className="flex items-center text-xl font-bold text-gray-900">
-                                    <Camera className="mr-2 w-5 h-5 text-green-600" />
+                                <h3 className="flex items-center text-xl font-bold text-gray-900 dark:text-gray-100">
+                                    <Camera className="mr-2 w-5 h-5 text-green-600 dark:text-green-400" />
                                     Proof of Delivery
                                 </h3>
-                                <p className="mt-1 text-sm text-gray-600">
+                                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
                                     {podDelivery.customer_name} — {podDelivery.quantity} x {podDelivery.tank_type}
                                 </p>
                             </div>
                             <button
                                 onClick={closePODModal}
-                                className="text-gray-400 hover:text-gray-600"
+                                className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
                             >
                                 <X className="w-5 h-5" />
                             </button>
@@ -292,36 +292,36 @@ export default function RiderDashboard({ deliveries, rider }: Props) {
 
                         <div className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                     Received By (Name) <span className="text-red-500">*</span>
                                 </label>
                                 <input
                                     type="text"
                                     value={podForm.pod_signed_by}
                                     onChange={(e) => setPodForm({ ...podForm, pod_signed_by: e.target.value })}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
                                     placeholder="Name of the person who received the item"
                                 />
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Photo Proof <span className="text-gray-400">(optional)</span>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                    Photo Proof <span className="text-gray-400 dark:text-gray-500">(optional)</span>
                                 </label>
                                 <div className="flex items-center gap-3">
                                     {podPhotoUrl ? (
                                         <img
                                             src={podPhotoUrl}
                                             alt="POD preview"
-                                            className="h-20 w-20 rounded-lg object-cover border border-gray-300"
+                                            className="h-20 w-20 rounded-lg object-cover border border-gray-300 dark:border-gray-600"
                                         />
                                     ) : (
-                                        <div className="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-gray-300 text-gray-400">
+                                        <div className="flex h-20 w-20 items-center justify-center rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500">
                                             <Camera className="w-6 h-6" />
                                         </div>
                                     )}
                                     <label className="cursor-pointer">
-                                        <span className="inline-block px-4 py-2 text-sm bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors">
+                                        <span className="inline-block px-4 py-2 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
                                             {podPhotoUrl ? 'Change Photo' : 'Upload Photo'}
                                         </span>
                                         <input
@@ -335,13 +335,13 @@ export default function RiderDashboard({ deliveries, rider }: Props) {
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Notes <span className="text-gray-400">(optional)</span>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                                    Notes <span className="text-gray-400 dark:text-gray-500">(optional)</span>
                                 </label>
                                 <textarea
                                     value={podForm.pod_notes}
                                     onChange={(e) => setPodForm({ ...podForm, pod_notes: e.target.value })}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500"
                                     rows={3}
                                     placeholder="Any delivery notes..."
                                 />

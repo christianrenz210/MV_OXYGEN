@@ -155,15 +155,15 @@ export default function AdminSettings() {
             <div className="w-full space-y-6 p-4 sm:p-6">
                 {/* Success Message */}
                 {successMessage && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg">
+                    <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 text-green-800 dark:text-green-300 px-4 py-3 rounded-lg">
                         {successMessage}
                     </div>
                 )}
 
                 {/* Header */}
                 <div className="animate-fadeInUp">
-                    <h1 className="text-3xl font-bold text-gray-800">Admin Settings</h1>
-                    <p className="text-gray-600">Manage system settings and data</p>
+                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Admin Settings</h1>
+                    <p className="text-gray-600 dark:text-gray-400">Manage system settings and data</p>
                 </div>
 
                 {/* Profile Information */}
@@ -182,20 +182,20 @@ export default function AdminSettings() {
                                         <img
                                             src={`/storage/${auth.user.profile_image}`}
                                             alt="Profile"
-                                            className="w-24 h-24 rounded-full object-cover border-2 border-gray-200"
+                                            className="w-24 h-24 rounded-full object-cover border-2 border-gray-200 dark:border-gray-700"
                                             onError={(e) => {
                                                 e.currentTarget.style.display = 'none';
                                                 e.currentTarget.nextElementSibling?.classList.remove('hidden');
                                             }}
                                         />
                                     ) : null}
-                                    <div className={`w-24 h-24 rounded-full bg-gray-200 flex items-center justify-center border-2 border-gray-200 ${auth.user.profile_image ? 'hidden' : ''}`}>
-                                        <User className="w-12 h-12 text-gray-400" />
+                                    <div className={`w-24 h-24 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center border-2 border-gray-200 dark:border-gray-700 ${auth.user.profile_image ? 'hidden' : ''}`}>
+                                        <User className="w-12 h-12 text-gray-400 dark:text-gray-500" />
                                     </div>
                                 </div>
                                 <div>
-                                    <p className="text-sm text-gray-600">Admin Profile</p>
-                                    <p className="text-xs text-gray-500 mt-1">Manage your admin account information</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">Admin Profile</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Manage your admin account information</p>
                                     <div className="mt-3 flex gap-2">
                                         <input
                                             type="file"
@@ -228,7 +228,7 @@ export default function AdminSettings() {
                                         )}
                                     </div>
                                     {profileImage && (
-                                        <p className="text-xs text-gray-500 mt-1">Selected: {profileImage.name}</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Selected: {profileImage.name}</p>
                                     )}
                                 </div>
                             </div>
@@ -259,7 +259,7 @@ export default function AdminSettings() {
                                 <div>
                                     <Label htmlFor="phone">Contact Number</Label>
                                     <div className="mt-1 flex items-center gap-2">
-                                        <span className="text-sm font-medium text-gray-600">+63</span>
+                                        <span className="text-sm font-medium text-gray-600 dark:text-gray-400">+63</span>
                                         <Input
                                             id="phone"
                                             name="phone"
@@ -303,9 +303,9 @@ export default function AdminSettings() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="flex items-start gap-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                            <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5" />
-                            <div className="text-sm text-blue-800">
+                        <div className="flex items-start gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                            <AlertCircle className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5" />
+                            <div className="text-sm text-blue-800 dark:text-blue-300">
                                 <p className="font-semibold">Backup Information</p>
                                 <p className="mt-1">Regular backups are recommended to prevent data loss. Backups include all customers, rentals, inventory, and user data.</p>
                             </div>
@@ -336,9 +336,9 @@ export default function AdminSettings() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="flex items-start gap-3 p-4 bg-yellow-50 border border-yellow-200 rounded-lg">
-                            <AlertCircle className="w-5 h-5 text-yellow-600 mt-0.5" />
-                            <div className="text-sm text-yellow-800">
+                        <div className="flex items-start gap-3 p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+                            <AlertCircle className="w-5 h-5 text-yellow-600 dark:text-yellow-400 mt-0.5" />
+                            <div className="text-sm text-yellow-800 dark:text-yellow-300">
                                 <p className="font-semibold">Warning</p>
                                 <p className="mt-1">Restoring from a backup will replace all current data. This action cannot be undone.</p>
                             </div>
@@ -359,7 +359,7 @@ export default function AdminSettings() {
                                     }}
                                     className="mt-1"
                                 />
-                                <p className="text-xs text-gray-500 mt-1">Select a .sql backup file to restore the database.</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Select a .sql backup file to restore the database.</p>
                             </div>
 
                             <div className="flex gap-3">
@@ -382,7 +382,7 @@ export default function AdminSettings() {
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle className="flex items-center gap-2">
-                                <CheckCircle className="w-5 h-5 text-green-600" />
+                                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
                                 Backup Created Successfully
                             </DialogTitle>
                             <DialogDescription>

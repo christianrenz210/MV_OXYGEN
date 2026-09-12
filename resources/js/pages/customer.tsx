@@ -226,7 +226,7 @@ export default function Customer({
                 </div>
                 {/* Success Alert */}
                 {showSuccess && success && (
-                    <Alert className="bg-green-50 border-green-200 text-green-800">
+                    <Alert className="bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800 text-green-800 dark:text-green-300">
                         <CheckCircle className="h-4 w-4" />
                         <AlertDescription>{success}</AlertDescription>
                     </Alert>
@@ -243,56 +243,56 @@ export default function Customer({
 
                 {/* Stats Cards */}
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-indigo-500 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.1s' }}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-indigo-500 dark:border-indigo-400 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.1s' }}>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Total Customers</p>
-                                <p className="text-2xl font-bold text-gray-800">{stats.total}</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Total Customers</p>
+                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">{stats.total}</p>
                                 <p className="text-xs text-muted-foreground">Registered customers</p>
                             </div>
-                            <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center">
-                                <Users className="w-6 h-6 text-indigo-600" />
+                            <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/40 rounded-full flex items-center justify-center">
+                                <Users className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-green-500 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-green-500 dark:border-green-400 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Active Customers</p>
-                                <p className="text-2xl font-bold text-green-600">{stats.active}</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Active Customers</p>
+                                <p className="text-2xl font-bold text-green-600 dark:text-green-400">{stats.active}</p>
                                 <p className="text-xs text-muted-foreground">Currently active</p>
                             </div>
-                            <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                                <CheckCircle className="w-6 h-6 text-green-600" />
+                            <div className="w-12 h-12 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center">
+                                <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-400" />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-red-500 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.3s' }}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-red-500 dark:border-red-400 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.3s' }}>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Inactive Customers</p>
-                                <p className="text-2xl font-bold text-red-600">{stats.inactive}</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Inactive Customers</p>
+                                <p className="text-2xl font-bold text-red-600 dark:text-red-400">{stats.inactive}</p>
                                 <p className="text-xs text-muted-foreground">Currently inactive</p>
                             </div>
-                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                                <AlertCircle className="w-6 h-6 text-red-600" />
+                            <div className="w-12 h-12 bg-red-100 dark:bg-red-900/40 rounded-full flex items-center justify-center">
+                                <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-400" />
                             </div>
                         </div>
                     </div>
 
-                    <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-blue-500 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.4s' }}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-blue-500 dark:border-blue-400 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.4s' }}>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Total Rentals</p>
-                                <p className="text-2xl font-bold text-blue-600">
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Total Rentals</p>
+                                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
                                     {list.reduce((sum, c) => sum + (c.total_rentals ?? 0), 0)}
                                 </p>
                                 <p className="text-xs text-muted-foreground">All-time rentals (this page)</p>
                             </div>
-                            <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
-                                <Package className="w-6 h-6 text-blue-600" />
+                            <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/40 rounded-full flex items-center justify-center">
+                                <Package className="w-6 h-6 text-blue-600 dark:text-blue-400" />
                             </div>
                         </div>
                     </div>
@@ -371,8 +371,8 @@ export default function Customer({
                                                             }}
                                                         />
                                                     ) : (
-                                                        <div className="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center">
-                                                            <span className="text-gray-500 text-sm font-medium">
+                                                        <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                                                            <span className="text-gray-500 dark:text-gray-400 text-sm font-medium">
                                                                 {customer.name.split(' ').map((n) => n[0]).join('').toUpperCase().slice(0, 2)}
                                                             </span>
                                                         </div>
@@ -403,10 +403,10 @@ export default function Customer({
                                                 <Badge
                                                     variant={customer.status === 'active' ? 'default' : 'secondary'}
                                                     className={
-                                                        customer.status === 'active' ? 'bg-green-100 text-green-800 hover:bg-green-200' :
-                                                        customer.status === 'inactive' ? 'bg-red-100 text-red-800 hover:bg-red-200' :
-                                                        customer.status === 'archived' ? 'bg-orange-100 text-orange-800 hover:bg-orange-200' :
-                                                        'bg-gray-100 text-gray-800 hover:bg-gray-200'
+                                                        customer.status === 'active' ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 hover:bg-green-200 dark:hover:bg-green-900/60' :
+                                                        customer.status === 'inactive' ? 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 hover:bg-red-200 dark:hover:bg-red-900/60' :
+                                                        customer.status === 'archived' ? 'bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-300 hover:bg-orange-200 dark:hover:bg-orange-900/60' :
+                                                        'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 hover:bg-gray-200'
                                                     }
                                                 >
                                                     {customer.status}
@@ -503,9 +503,9 @@ export default function Customer({
                                                     <TableCell className="font-medium">{transaction.customer_name}</TableCell>
                                                     <TableCell>
                                                         {transaction.tank_id && transaction.tank_id !== '-' && transaction.tank_id.trim() !== '' ? (
-                                                            <span className="text-blue-600 font-medium">{transaction.tank_id}</span>
+                                                            <span className="text-blue-600 dark:text-blue-400 font-medium">{transaction.tank_id}</span>
                                                         ) : (
-                                                            <span className="text-gray-400 italic">Not Assigned</span>
+                                                            <span className="text-gray-400 dark:text-gray-500 italic">Not Assigned</span>
                                                         )}
                                                     </TableCell>
                                                     <TableCell>
@@ -514,7 +514,7 @@ export default function Customer({
                                                                 transaction.transaction_type === 'Rent' ? 'default' : 'secondary'
                                                             }
                                                             className={
-                                                                transaction.transaction_type === 'Rent' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-800'
+                                                                transaction.transaction_type === 'Rent' ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300' : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100'
                                                             }
                                                         >
                                                             {transaction.transaction_type}

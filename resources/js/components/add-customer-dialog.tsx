@@ -241,13 +241,13 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     required
                                 />
                                 {errors.name && (
-                                    <p className="text-sm text-red-600">{errors.name}</p>
+                                    <p className="text-sm text-red-600 dark:text-red-400">{errors.name}</p>
                                 )}
                             </div>
                             <div className="grid gap-2">
                                 <Label htmlFor="email">Email Address</Label>
                                 <div className="relative">
-                                    <Mail className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                                    <Mail className="absolute left-3 top-3 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                     <Input
                                         id="email"
                                         type="email"
@@ -259,7 +259,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     />
                                 </div>
                                 {errors.email && (
-                                    <p className="text-sm text-red-600 flex items-center gap-1">
+                                    <p className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                                         </svg>
@@ -270,7 +270,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                             <div className="grid gap-2">
                                 <Label htmlFor="contact_number">Contact Number (Optional)</Label>
                                 <div className="flex items-center gap-2">
-                                    <span className="text-gray-600 text-sm font-medium">+63</span>
+                                    <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">+63</span>
                                     <Input
                                         id="contact_number"
                                         type="tel"
@@ -287,7 +287,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     />
                                 </div>
                                 {errors.contact_number && (
-                                    <p className="text-sm text-red-600 flex items-center gap-1">
+                                    <p className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                                         </svg>
@@ -317,7 +317,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700"
+                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
                                         style={{
                                             borderRadius: '0 8px 8px 0',
                                             border: 'none',
@@ -356,7 +356,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     {/* Password Requirements */}
                                     {data.password && (
                                         <div className="mt-2 p-3 bg-light rounded">
-                                            <h6 className="fw-semibold mb-2 text-black">Password Requirements:</h6>
+                                            <h6 className="fw-semibold mb-2 text-black dark:text-gray-300">Password Requirements:</h6>
                                             <ul className="mb-0 ps-3 small">
                                                 <li className={requirements.length ? 'text-success' : 'text-black'}>
                                                     {requirements.length && '✓ '}At least 8 characters
@@ -397,7 +397,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     <button
                                         type="button"
                                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700"
+                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
                                         style={{
                                             borderRadius: '0 8px 8px 0',
                                             border: 'none',
@@ -412,13 +412,13 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     </button>
                                 </div>
                                 {passwordMatch === 'match' && (
-                                    <p className="text-sm text-green-600 flex items-center gap-1">
+                                    <p className="text-sm text-green-600 dark:text-green-400 flex items-center gap-1">
                                         <CheckCircle className="w-4 h-4" />
                                         Passwords match
                                     </p>
                                 )}
                                 {passwordMatch === 'nomatch' && (
-                                    <p className="text-sm text-red-600 flex items-center gap-1">
+                                    <p className="text-sm text-red-600 dark:text-red-400 flex items-center gap-1">
                                         <AlertTriangle className="w-4 h-4" />
                                         Passwords do not match
                                     </p>
@@ -437,7 +437,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     <option value="inactive">Inactive</option>
                                 </select>
                                 {errors.status && (
-                                    <p className="text-sm text-red-600">{errors.status}</p>
+                                    <p className="text-sm text-red-600 dark:text-red-400">{errors.status}</p>
                                 )}
                             </div>
                         </div>

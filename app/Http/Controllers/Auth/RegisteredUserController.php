@@ -39,8 +39,10 @@ class RegisteredUserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
-            'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'password' => ['required', 'confirmed', 'regex:/^\S+$/', Rules\Password::defaults()],
             'recaptcha_token' => app()->environment('local', 'testing') ? 'nullable|string' : 'required|string',
+        ], [
+            'password.regex' => 'Password must not contain spaces.',
         ]);
 
         // reCAPTCHA verification is temporarily bypassed for all environments

@@ -529,24 +529,24 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
             {showCreateModal && createPortal(
                 <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
                     <div
-                        className="bg-white rounded-lg p-6 max-w-md w-full shadow-xl animate-in fade-in zoom-in duration-200"
+                        className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-md w-full shadow-xl animate-in fade-in zoom-in duration-200"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-start justify-between gap-3 mb-4">
-                            <h3 className="text-lg font-semibold text-gray-900">New Rental Request</h3>
-                            <button onClick={handleCloseModal} className="text-gray-400 hover:text-gray-600">
+                            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">New Rental Request</h3>
+                            <button onClick={handleCloseModal} className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-400">
                                 <X className="w-5 h-5" />
                             </button>
                         </div>
 
                         <form onSubmit={handleSubmitRequest} className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Request Type</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Request Type</label>
                                 <select
                                     name="request_type"
                                     value={formData.request_type}
                                     onChange={handleFormChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     required
                                 >
                                     <option value="rental">New Rental</option>
@@ -554,12 +554,12 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Tank Type</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tank Type</label>
                                 <select
                                     name="tank_type"
                                     value={formData.tank_type}
                                     onChange={handleFormChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     required
                                 >
                                     <option value="">Select Tank Type</option>
@@ -570,12 +570,12 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Purpose</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Purpose</label>
                                 <select
                                     name="purpose"
                                     value={formData.purpose}
                                     onChange={handleFormChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     required
                                 >
                                     <option value="">Select Purpose</option>
@@ -591,13 +591,13 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
 
                             {formData.purpose === 'Others' && (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Please Specify</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Please Specify</label>
                                     <textarea
                                         name="purpose_other"
                                         value={formData.purpose_other}
                                         onChange={handleFormChange}
                                         placeholder="Describe the purpose of your request"
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                         rows={3}
                                         required
                                     />
@@ -605,9 +605,9 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                             )}
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Contact Number</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Contact Number</label>
                                 <div className="relative">
-                                    <div className="absolute left-3 top-2 text-gray-600 font-medium">+63</div>
+                                    <div className="absolute left-3 top-2 text-gray-600 dark:text-gray-400 font-medium">+63</div>
                                     <input
                                         type="tel"
                                         inputMode="numeric"
@@ -615,21 +615,21 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                                         value={stripCountryCode(formData.contact_number)}
                                         onChange={handleFormChange}
                                         placeholder="9XXXXXXXXX"
-                                        className="w-full px-3 py-2 pl-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 pl-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                         maxLength={10}
                                         required
                                     />
                                 </div>
-                                <p className="mt-1 text-xs text-gray-500">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
+                                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Pickup Type</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Pickup Type</label>
                                 <select
                                     name="pickup_type"
                                     value={formData.pickup_type}
                                     onChange={handleFormChange}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     required
                                 >
                                     <option value="delivery">Delivery</option>
@@ -639,13 +639,13 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
 
                             {formData.pickup_type === 'delivery' && (
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Address</label>
                                     <textarea
                                         name="address"
                                         value={formData.address}
                                         onChange={handleFormChange}
                                         placeholder="Enter your delivery address"
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                         rows={2}
                                         required={formData.pickup_type === 'delivery'}
                                     />
@@ -656,7 +656,7 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                                 <button
                                     type="button"
                                     onClick={handleCloseModal}
-                                    className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors"
+                                    className="px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
                                 >
                                     Cancel
                                 </button>
@@ -677,15 +677,15 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
             {showSuccessModal && createPortal(
                 <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-[100] p-4">
                     <div
-                        className="bg-white rounded-lg p-6 max-w-sm w-full shadow-xl animate-in fade-in zoom-in duration-200"
+                        className="bg-white dark:bg-gray-800 rounded-lg p-6 max-w-sm w-full shadow-xl animate-in fade-in zoom-in duration-200"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="text-center">
-                            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 mb-4">
-                                <CheckCircle className="h-6 w-6 text-green-600" />
+                            <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-green-100 dark:bg-green-900/40 mb-4">
+                                <CheckCircle className="h-6 w-6 text-green-600 dark:text-green-300" />
                             </div>
-                            <h3 className="text-lg font-semibold text-gray-900 mb-2">Request Submitted Successfully!</h3>
-                            <p className="text-gray-600 mb-6">Your rental request has been submitted and is now pending approval.</p>
+                            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">Request Submitted Successfully!</h3>
+                            <p className="text-gray-600 dark:text-gray-400 mb-6">Your rental request has been submitted and is now pending approval.</p>
                             <button
                                 onClick={() => setShowSuccessModal(false)}
                                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
