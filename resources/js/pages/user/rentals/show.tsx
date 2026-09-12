@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, DollarSign, Truck, ClipboardList } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import ConfirmModal from '@/components/confirm-modal';
-import AlertModal from '@/components/alert-modal';
+import { showAlert } from '@/lib/toast';
 
 interface RentalRequest {
     id: number;
@@ -60,18 +60,13 @@ export default function RentalShow() {
         amount: '',
         payment_method: 'cash',
         reference_number: '',
+        cash_amount: '',
         notes: ''
     });
     const [paymentError, setPaymentError] = React.useState('');
 
     // Modal states
-    const [showAlertModal, setShowAlertModal] = React.useState(false);
     const [showConfirmModal, setShowConfirmModal] = React.useState(false);
-    const [alertConfig, setAlertConfig] = React.useState({
-        title: '',
-        message: '',
-        type: 'info' as 'success' | 'error' | 'warning' | 'info'
-    });
     const [confirmConfig, setConfirmConfig] = React.useState({
         title: '',
         message: '',
@@ -94,6 +89,7 @@ export default function RentalShow() {
                 amount: billingInfo.remaining_balance.toString(),
                 payment_method: 'cash',
                 reference_number: '',
+                cash_amount: '',
                 notes: ''
             });
         }
@@ -107,6 +103,7 @@ export default function RentalShow() {
             amount: '',
             payment_method: 'cash',
             reference_number: '',
+            cash_amount: '',
             notes: ''
         });
         setPaymentError('');
@@ -124,6 +121,16 @@ export default function RentalShow() {
             return;
         }
 
+        if (paymentForm.payment_method === 'gcash' && !paymentForm.reference_number.trim()) {
+            setPaymentError('Reference number is required for GCash payments');
+            return;
+        }
+
+        if (paymentForm.payment_method === 'cash' && (!paymentForm.cash_amount || parseFloat(paymentForm.cash_amount) < numAmount)) {
+            setPaymentError('Please enter the cash amount tendered (must be at least the payment amount)');
+            return;
+        }
+
         router.post(`/user/rentals/${rentalRequest.id}/pay-remaining`, paymentForm, {
             onSuccess: (page) => {
                 setShowPaymentModal(false);
@@ -131,6 +138,7 @@ export default function RentalShow() {
                     amount: '',
                     payment_method: 'cash',
                     reference_number: '',
+                    cash_amount: '',
                     notes: ''
                 });
                 setPaymentError('');
@@ -222,11 +230,6 @@ export default function RentalShow() {
             month: 'long',
             day: 'numeric',
         });
-    };
-
-    const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
-        setAlertConfig({ title, message, type });
-        setShowAlertModal(true);
     };
 
     const showConfirm = (title: string, message: string, onConfirm: () => void, type: 'warning' | 'danger' | 'info' = 'warning') => {
@@ -683,27 +686,47 @@ export default function RentalShow() {
                                 </label>
                                 <select
                                     value={paymentForm.payment_method}
-                                    onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value })}
+                                    onChange={(e) => setPaymentForm({ ...paymentForm, payment_method: e.target.value, reference_number: '', cash_amount: '' })}
                                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
                                 >
                                     <option value="cash">Cash</option>
                                     <option value="gcash">GCash</option>
-                                    <option value="card">Card</option>
                                 </select>
                             </div>
 
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Reference Number (Optional)
-                                </label>
-                                <input
-                                    type="text"
-                                    value={paymentForm.reference_number}
-                                    onChange={(e) => setPaymentForm({ ...paymentForm, reference_number: e.target.value })}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                                    placeholder="Enter reference number"
-                                />
-                            </div>
+                            {paymentForm.payment_method === 'cash' ? (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Cash Amount
+                                    </label>
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        value={paymentForm.cash_amount}
+                                        onChange={(e) => setPaymentForm({ ...paymentForm, cash_amount: e.target.value })}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                                        placeholder="Amount tendered"
+                                    />
+                                    {paymentForm.cash_amount && paymentForm.amount && (
+                                        <p className="text-xs text-gray-500 mt-1">
+                                            Change: {formatCurrency(Math.max(parseFloat(paymentForm.cash_amount) - parseFloat(paymentForm.amount), 0))}
+                                        </p>
+                                    )}
+                                </div>
+                            ) : (
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        Reference Number <span className="text-red-500">*</span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={paymentForm.reference_number}
+                                        onChange={(e) => setPaymentForm({ ...paymentForm, reference_number: e.target.value })}
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                                        placeholder="Enter GCash reference number"
+                                    />
+                                </div>
+                            )}
 
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -837,14 +860,6 @@ export default function RentalShow() {
             )}
 
             {/* Alert Modal */}
-            <AlertModal
-                isOpen={showAlertModal}
-                onClose={() => setShowAlertModal(false)}
-                title={alertConfig.title}
-                message={alertConfig.message}
-                type={alertConfig.type}
-            />
-
             {/* Confirm Modal */}
             <ConfirmModal
                 isOpen={showConfirmModal}

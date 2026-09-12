@@ -9,6 +9,7 @@ use Inertia\Inertia;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use App\Rules\PhilippineMobileNumber;
 use Illuminate\Support\Facades\Log;
 
 class CustomerController extends Controller
@@ -170,6 +171,7 @@ class CustomerController extends Controller
                 'nullable',
                 'string',
                 'min:10',
+                new PhilippineMobileNumber(),
             ],
             'password' => 'required|string|min:8|confirmed',
             'status' => 'required|in:active,inactive',
@@ -358,6 +360,7 @@ class CustomerController extends Controller
                 'required',
                 'string',
                 'min:10',
+                new PhilippineMobileNumber(),
             ],
             'address' => 'required|string|max:500',
             'status' => 'required|in:active,inactive',

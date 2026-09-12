@@ -1,9 +1,10 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, Phone, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck } from 'lucide-react';
+import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, Phone, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck, Info } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
-import AlertModal from '@/components/alert-modal';
+import { showAlert } from '@/lib/toast';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import ConfirmModal from '@/components/confirm-modal';
 import PromptModal from '@/components/prompt-modal';
 import { useState } from 'react';
@@ -24,6 +25,9 @@ const STATUS_LABELS: Record<string, string> = {
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
+const formatCurrency = (value?: number) =>
+    new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(value ?? 0);
+
 interface Rental {
     id: number;
     status: string;
@@ -31,6 +35,10 @@ interface Rental {
     deposit_amount?: number;
     deposit_payment_date?: string;
     deposit_status?: string;
+    total_amount?: number;
+    amount_paid?: number;
+    outstanding_balance?: number;
+    payment_status?: string;
 }
 
 interface RentalRequest {
@@ -87,13 +95,6 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
     const [riderSelections, setRiderSelections] = useState<Record<number, number | ''>>({});
 
     // Alert modal state
-    const [showAlertModal, setShowAlertModal] = useState(false);
-    const [alertConfig, setAlertConfig] = useState({
-        title: '',
-        message: '',
-        type: 'info' as 'success' | 'error' | 'warning' | 'info'
-    });
-
     // Confirm modal state
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [confirmConfig, setConfirmConfig] = useState({
@@ -112,11 +113,6 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         onConfirm: (value: string) => {},
         type: 'info' as 'info' | 'warning' | 'danger'
     });
-
-    const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
-        setAlertConfig({ title, message, type });
-        setShowAlertModal(true);
-    };
 
     const showConfirm = (title: string, message: string, onConfirm: () => void, type: 'warning' | 'danger' | 'info' = 'warning') => {
         setConfirmConfig({ title, message, onConfirm, type });
@@ -577,9 +573,51 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                 {paginatedRequests.map((request) => (
                                     <tr key={request.id} className="border-b border-gray-100 hover:bg-gray-50">
                                         <td className="py-3 px-4">
-                                            <div>
-                                                <div className="font-medium text-gray-800">{request.customer.name}</div>
-                                                <div className="text-xs text-gray-500">{request.customer.email}</div>
+                                            <div className="flex items-start gap-1.5">
+                                                <div>
+                                                    <div className="font-medium text-gray-800">{request.customer.name}</div>
+                                                    <div className="text-xs text-gray-500">{request.customer.email}</div>
+                                                </div>
+                                                <Popover>
+                                                    <PopoverTrigger asChild>
+                                                        <button
+                                                            type="button"
+                                                            className="mt-0.5 text-gray-400 hover:text-blue-600 transition-colors"
+                                                            title="Quick preview"
+                                                        >
+                                                            <Info className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    </PopoverTrigger>
+                                                    <PopoverContent align="start">
+                                                        <div className="space-y-2 text-sm">
+                                                            <p className="font-semibold text-gray-800">{request.tank_type} &times; {request.quantity}</p>
+                                                            <div className="flex justify-between text-gray-600">
+                                                                <span>Rental period</span>
+                                                                <span>{new Date(request.start_date).toLocaleDateString()} – {new Date(request.end_date).toLocaleDateString()}</span>
+                                                            </div>
+                                                            {request.rental ? (
+                                                                <>
+                                                                    <div className="flex justify-between text-gray-600">
+                                                                        <span>Total amount</span>
+                                                                        <span>{formatCurrency(request.rental.total_amount)}</span>
+                                                                    </div>
+                                                                    <div className="flex justify-between text-gray-600">
+                                                                        <span>Amount paid</span>
+                                                                        <span>{formatCurrency(request.rental.amount_paid)}</span>
+                                                                    </div>
+                                                                    <div className="flex justify-between font-medium">
+                                                                        <span>Outstanding</span>
+                                                                        <span className={(request.rental.outstanding_balance ?? 0) > 0 ? 'text-red-600' : 'text-green-600'}>
+                                                                            {formatCurrency(request.rental.outstanding_balance)}
+                                                                        </span>
+                                                                    </div>
+                                                                </>
+                                                            ) : (
+                                                                <p className="text-gray-500">No payment recorded yet.</p>
+                                                            )}
+                                                        </div>
+                                                    </PopoverContent>
+                                                </Popover>
                                             </div>
                                         </td>
                                         <td className="py-3 px-4 text-gray-800">{request.tank_type}</td>
@@ -1012,14 +1050,6 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
             </div>
 
             {/* Alert Modal */}
-            <AlertModal
-                isOpen={showAlertModal}
-                onClose={() => setShowAlertModal(false)}
-                title={alertConfig.title}
-                message={alertConfig.message}
-                type={alertConfig.type}
-            />
-
             {/* Confirm Modal */}
             <ConfirmModal
                 isOpen={showConfirmModal}

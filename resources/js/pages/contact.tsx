@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, FormEventHandler } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { Mail, Phone, MapPin, Send, Clock, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react';
-import AlertModal from '@/components/alert-modal';
+import { showAlert } from '@/lib/toast';
 import { type SharedData } from '@/types';
 
 export default function Contact() {
@@ -16,19 +16,6 @@ export default function Contact() {
         message: ''
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    // Alert modal state
-    const [showAlertModal, setShowAlertModal] = useState(false);
-    const [alertConfig, setAlertConfig] = useState({
-        title: '',
-        message: '',
-        type: 'info' as 'success' | 'error' | 'warning' | 'info'
-    });
-
-    const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
-        setAlertConfig({ title, message, type });
-        setShowAlertModal(true);
-    };
 
     const currentPath = url || '';
 
@@ -479,13 +466,6 @@ export default function Contact() {
             </footer>
 
             {/* Alert Modal */}
-            <AlertModal
-                isOpen={showAlertModal}
-                onClose={() => setShowAlertModal(false)}
-                title={alertConfig.title}
-                message={alertConfig.message}
-                type={alertConfig.type}
-            />
         </>
     );
 }

@@ -10,6 +10,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Rules\PhilippineMobileNumber;
 
 class CashierDashboardController extends Controller
 {
@@ -133,7 +134,7 @@ class CashierDashboardController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
-            'phone' => 'nullable|string|max:20',
+            'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
         ]);
         
         $user->update($request->only(['name', 'email', 'phone']));

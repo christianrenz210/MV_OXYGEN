@@ -5,6 +5,7 @@ import { Package, Calendar, MapPin, Phone, ArrowLeft, CheckCircle, User } from '
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useState, useEffect } from 'react';
+import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode, isValidPhilippinePhone } from '@/utils/phone';
 
 interface Props {
     breadcrumbs?: BreadcrumbItem[];
@@ -13,6 +14,8 @@ interface Props {
     flash?: {
         success?: string;
         error?: string;
+        new_request_id?: number;
+        new_tracking_number?: string;
     };
 }
 
@@ -40,6 +43,8 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [showSuccessModal, setShowSuccessModal] = useState(false);
+    const [processing, setProcessing] = useState(false);
+    const [submitError, setSubmitError] = useState('');
 
     // Show success modal if there's a success message from backend
     useEffect(() => {
@@ -97,9 +102,13 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
             submitData.cash_amount = parseFloat(submitData.cash_amount) || 0;
         }
 
+        setSubmitError('');
+        setProcessing(true);
+
         router.post('/user/rentals', submitData, {
             onError: (errors) => {
                 setErrors(errors as Record<string, string>);
+                setSubmitError('Some details need your attention below. Please review and try again.');
             },
             onSuccess: () => {
                 setShowSuccessModal(true);
@@ -124,49 +133,25 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                     cash_amount: '',
                     reference_number: ''
                 });
+            },
+            onFinish: () => {
+                setProcessing(false);
             }
         });
     };
 
-    const validateContactNumber = (number: string): { isValid: boolean; formatted: string; error?: string } => {
-        // Remove all non-digit characters
-        const digitsOnly = number.replace(/\D/g, '');
-        
-        // Check if it has exactly 10 digits
-        if (digitsOnly.length === 0) {
-            return { isValid: false, formatted: '', error: '' };
-        }
-        
-        if (digitsOnly.length < 10) {
-            return { isValid: false, formatted: number, error: 'Contact number must be exactly 10 digits' };
-        }
-        
-        if (digitsOnly.length > 10) {
-            return { isValid: false, formatted: number, error: 'Contact number must be exactly 10 digits' };
-        }
-        
-        if (!digitsOnly.startsWith('9')) {
-            return { isValid: false, formatted: number, error: 'Contact number must start with 9' };
-        }
-        
-        // Format as 9XX-XXX-XXXX
-        const formatted = `${digitsOnly.slice(0, 3)}-${digitsOnly.slice(3, 6)}-${digitsOnly.slice(6)}`;
-        return { isValid: true, formatted };
-    };
-
     const handleChange = (field: string, value: string | number) => {
         if (field === 'contact_number') {
-            const contactNumber = value as string;
-            const validation = validateContactNumber(contactNumber);
-            
-            setFormData(prev => ({ ...prev, [field]: validation.formatted }));
-            
-            if (contactNumber.length > 0) {
-                if (validation.isValid) {
-                    setErrors(prev => ({ ...prev, contact_number: '' }));
-                } else {
-                    setErrors(prev => ({ ...prev, contact_number: validation.error || 'Invalid contact number format' }));
-                }
+            const rawInput = value as string;
+            const formatted = formatPhoneNumber(sanitizePhoneDigits(rawInput));
+
+            setFormData(prev => ({ ...prev, [field]: formatted }));
+
+            if (formatted.length > 3) {
+                setErrors(prev => ({
+                    ...prev,
+                    contact_number: isValidPhilippinePhone(formatted) ? '' : 'Enter a valid 10-digit mobile number starting with 9'
+                }));
             } else {
                 setErrors(prev => ({ ...prev, contact_number: '' }));
             }
@@ -737,20 +722,21 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 <Phone className="absolute left-16 top-3 w-4 h-4 text-gray-400" />
                                 <input
                                     type="tel"
-                                    value={formData.contact_number}
+                                    inputMode="numeric"
+                                    value={stripCountryCode(formData.contact_number)}
                                     onChange={(e) => handleChange('contact_number', e.target.value)}
                                     className={`w-full p-3 pl-20 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
                                         errors.contact_number ? 'border-red-500' : 'border-gray-300'
                                     }`}
-                                    placeholder="9XX-XXX-XXXX"
-                                    maxLength={12} // 9XX-XXX-XXXX format
+                                    placeholder="9XXXXXXXXX"
+                                    maxLength={10}
                                     required
                                 />
                             </div>
                             {errors.contact_number && (
                                 <p className="mt-1 text-sm text-red-600">{errors.contact_number}</p>
                             )}
-                            <p className="mt-1 text-xs text-gray-500">Format: 9XX-XXX-XXXX (without 0)</p>
+                            <p className="mt-1 text-xs text-gray-500">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
                         </div>
 
                         {/* Delivery Address - Only show when delivery is selected */}
@@ -882,6 +868,19 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                             </div>
                         )}
 
+                        {/* Submit error banner */}
+                        {submitError && (
+                            <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4">
+                                <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-red-100">
+                                    <span className="text-red-600 font-bold">!</span>
+                                </div>
+                                <div>
+                                    <p className="font-semibold text-red-800">Something went wrong</p>
+                                    <p className="text-sm text-red-700 mt-0.5">{submitError}</p>
+                                </div>
+                            </div>
+                        )}
+
                         {/* Submit Button */}
                         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                             <a
@@ -892,16 +891,29 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                             </a>
                             <button
                                 type="submit"
-                                className="w-full sm:w-auto justify-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
+                                disabled={processing}
+                                className="w-full sm:w-auto justify-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                                <Package className="w-4 h-4 mr-2" />
-                                Submit Request
+                                {processing ? (
+                                    <>
+                                        <svg className="w-4 h-4 mr-2 animate-spin" viewBox="0 0 24 24" fill="none">
+                                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                        </svg>
+                                        Submitting...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Package className="w-4 h-4 mr-2" />
+                                        Submit Request
+                                    </>
+                                )}
                             </button>
                         </div>
                     </form>
                 </div>
 
-                {/* Success Modal */}
+                {/* Success Modal — confirms the order and points to the next step */}
                 <Dialog open={showSuccessModal} onOpenChange={setShowSuccessModal}>
                     <DialogContent>
                         <DialogHeader>
@@ -909,19 +921,44 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mb-4">
                                     <CheckCircle className="w-8 h-8 text-green-600" />
                                 </div>
-                                <DialogTitle className="text-2xl">Request Submitted!</DialogTitle>
+                                <DialogTitle className="text-2xl">Order Placed!</DialogTitle>
                                 <DialogDescription className="text-base mt-2">
-                                    Your rental request has been submitted successfully. We will review your request and get back to you soon.
+                                    {flash?.new_tracking_number ? (
+                                        <>Your order <span className="font-semibold text-gray-800">#{flash.new_tracking_number}</span> has been submitted.</>
+                                    ) : (
+                                        'Your rental request has been submitted successfully.'
+                                    )}
                                 </DialogDescription>
                             </div>
                         </DialogHeader>
-                        <div className="flex justify-center mt-6">
-                            <button
-                                onClick={() => setShowSuccessModal(false)}
-                                className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+
+                        <div className="mt-2 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
+                            <p className="font-semibold">What happens next</p>
+                            <p className="mt-1">Our team will review and confirm your order shortly. You'll be notified as it moves through Confirmed → Preparing → Out for Delivery.</p>
+                        </div>
+
+                        <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
+                            <a
+                                href="/user/rentals"
+                                className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                             >
-                                Close
-                            </button>
+                                View My Rentals
+                            </a>
+                            {flash?.new_request_id ? (
+                                <a
+                                    href={`/user/rentals/${flash.new_request_id}`}
+                                    className="w-full sm:w-auto text-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                >
+                                    Track Order
+                                </a>
+                            ) : (
+                                <button
+                                    onClick={() => setShowSuccessModal(false)}
+                                    className="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                >
+                                    Close
+                                </button>
+                            )}
                         </div>
                     </DialogContent>
                 </Dialog>

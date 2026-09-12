@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useState, useEffect } from 'react';
+import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 
 const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Dashboard', href: '/dashboard' },
@@ -189,15 +190,18 @@ export default function SupplierCreate() {
 
                             <div>
                                 <Label htmlFor="contact_number">Contact Number *</Label>
-                                <div className="relative">
-                                    <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                                <div className="relative flex items-center">
+                                    <Phone className="absolute left-3 text-gray-400 w-4 h-4 pointer-events-none" />
+                                    <span className="absolute left-9 text-gray-600 text-sm font-medium">+63</span>
                                     <Input
                                         id="contact_number"
-                                        type="text"
-                                        value={data.contact_number}
-                                        onChange={(e) => setData('contact_number', e.target.value)}
-                                        placeholder="e.g., +63 912 345 6789"
-                                        className="pl-10"
+                                        type="tel"
+                                        inputMode="numeric"
+                                        maxLength={10}
+                                        value={stripCountryCode(data.contact_number)}
+                                        onChange={(e) => setData('contact_number', formatPhoneNumber(sanitizePhoneDigits(e.target.value)))}
+                                        placeholder="9XXXXXXXXX"
+                                        className="pl-16"
                                         required
                                     />
                                 </div>

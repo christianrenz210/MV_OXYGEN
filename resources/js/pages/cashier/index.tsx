@@ -8,8 +8,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator';
 import { Search, ShoppingCart, Plus, Minus, Trash2, DollarSign, Receipt, ChevronLeft, Package, QrCode, FileText, Printer, Play } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { sanitizePhoneDigits, formatPhoneNumber } from '@/utils/phone';
 import ReceiptPrint from '@/components/receipt-print';
-import AlertModal from '@/components/alert-modal';
+import { showAlert } from '@/lib/toast';
 import EndShiftReport from '@/components/end-shift-report';
 
 interface Tank {
@@ -49,13 +50,6 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
     const [endShiftData, setEndShiftData] = useState<any>(null);
 
     // Alert modal state
-    const [showAlertModal, setShowAlertModal] = useState(false);
-    const [alertConfig, setAlertConfig] = useState({
-        title: '',
-        message: '',
-        type: 'info' as 'success' | 'error' | 'warning' | 'info'
-    });
-
     // Amount actually being paid right now: full total when payment type is
     // 'full', or the cashier-entered partial amount when 'partial'.
     const getAmountPaidValue = () => {
@@ -179,11 +173,6 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
         const subtotal = getSubtotal();
         const tax = getTax();
         return subtotal + tax;
-    };
-
-    const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
-        setAlertConfig({ title, message, type });
-        setShowAlertModal(true);
     };
 
     const getTotalItems = () => {
@@ -379,7 +368,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
             // Add GCash verification details if payment method is GCash
             ...(paymentMethod === 'gcash' && {
                 gcash_reference: gcashReferenceNumber,
-                customer_phone: customerPhoneNumber,
+                customer_phone: formatPhoneNumber(customerPhoneNumber),
                 payment_time: paymentTimestamp
             })
         };
@@ -1328,16 +1317,20 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
 
                                 <div>
                                     <label className="text-xs font-semibold text-red-700 bg-red-50 px-2 py-1 rounded">Customer Phone Number *</label>
-                                    <Input
-                                        type="text"
-                                        maxLength={11}
-                                        placeholder="09XXXXXXXXX"
-                                        value={customerPhoneNumber}
-                                        onChange={(e) => setCustomerPhoneNumber(e.target.value.replace(/\D/g, ''))}
-                                        className={`mt-1 bg-red-50 ${customerPhoneNumber && !/^09\d{9}$/.test(customerPhoneNumber) ? 'border-red-500 ring-1 ring-red-500' : 'border-red-300 focus:border-red-500 focus:ring-red-500'}`}
-                                    />
-                                    {customerPhoneNumber && !/^09\d{9}$/.test(customerPhoneNumber) && (
-                                        <p className="text-xs text-red-600 mt-1 font-medium">Must be 11 digits starting with 09</p>
+                                    <div className="mt-1 flex items-center gap-2">
+                                        <span className="text-gray-600 text-sm font-medium">+63</span>
+                                        <Input
+                                            type="tel"
+                                            inputMode="numeric"
+                                            maxLength={10}
+                                            placeholder="9XXXXXXXXX"
+                                            value={customerPhoneNumber}
+                                            onChange={(e) => setCustomerPhoneNumber(sanitizePhoneDigits(e.target.value).replace(/^0+/, '').slice(0, 10))}
+                                            className={`bg-red-50 ${customerPhoneNumber && !/^9\d{9}$/.test(customerPhoneNumber) ? 'border-red-500 ring-1 ring-red-500' : 'border-red-300 focus:border-red-500 focus:ring-red-500'}`}
+                                        />
+                                    </div>
+                                    {customerPhoneNumber && !/^9\d{9}$/.test(customerPhoneNumber) && (
+                                        <p className="text-xs text-red-600 mt-1 font-medium">Must be 10 digits starting with 9</p>
                                     )}
                                 </div>
 
@@ -1402,7 +1395,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                 disabled={
                                     !gcashPaymentConfirmed ||
                                     !/^\d{13}$/.test(gcashReferenceNumber) ||
-                                    !/^09\d{9}$/.test(customerPhoneNumber) ||
+                                    !/^9\d{9}$/.test(customerPhoneNumber) ||
                                     !paymentTimestamp.trim() ||
                                     (paymentType === 'partial' && (!amountPaid || parseFloat(amountPaid) <= 0 || parseFloat(amountPaid) >= getTotalAmount()))
                                 }
@@ -1450,13 +1443,6 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
         )}
 
         {/* Alert Modal */}
-        <AlertModal
-            isOpen={showAlertModal}
-            onClose={() => setShowAlertModal(false)}
-            title={alertConfig.title}
-            message={alertConfig.message}
-            type={alertConfig.type}
-        />
     </CashierLayout>
     );
 }

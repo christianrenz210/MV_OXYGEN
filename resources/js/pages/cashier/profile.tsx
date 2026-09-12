@@ -15,6 +15,7 @@ import {
     Save
 } from 'lucide-react';
 import { useState } from 'react';
+import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 import { router, usePage } from '@inertiajs/react';
 
 interface ProfileProps {
@@ -215,13 +216,18 @@ export default function CashierProfile({ auth }: ProfileProps) {
                                     
                                     <div className="space-y-2">
                                         <Label htmlFor="phone">Phone Number</Label>
-                                        <Input
-                                            id="phone"
-                                            type="tel"
-                                            value={formData.phone}
-                                            onChange={(e) => handleInputChange('phone', e.target.value)}
-                                            placeholder="Enter your phone number"
-                                        />
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-gray-600 text-sm font-medium">+63</span>
+                                            <Input
+                                                id="phone"
+                                                type="tel"
+                                                inputMode="numeric"
+                                                maxLength={10}
+                                                value={stripCountryCode(formData.phone)}
+                                                onChange={(e) => handleInputChange('phone', formatPhoneNumber(sanitizePhoneDigits(e.target.value)))}
+                                                placeholder="9XXXXXXXXX"
+                                            />
+                                        </div>
                                     </div>
 
                                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-4">

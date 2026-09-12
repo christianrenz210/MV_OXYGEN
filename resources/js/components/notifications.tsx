@@ -160,13 +160,15 @@ export function Notifications() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsOpen(!isOpen)}
-                className="relative p-2 hover:bg-gray-100 rounded-lg"
+                aria-expanded={isOpen}
+                aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
+                className="relative h-12 w-12 sm:h-9 sm:w-9 p-0 hover:bg-gray-100 rounded-lg"
             >
-                <Bell className={`w-5 h-5 ${loading ? 'animate-pulse text-blue-500' : 'text-gray-600'}`} />
+                <Bell className={`h-6 w-6 sm:h-5 sm:w-5 ${loading ? 'animate-pulse text-blue-500' : 'text-gray-600'}`} />
                 {unreadCount > 0 && (
-                    <Badge 
-                        variant="destructive" 
-                        className="absolute -top-1 -right-1 w-5 h-5 p-0 flex items-center justify-center text-xs"
+                    <Badge
+                        variant="destructive"
+                        className="absolute top-1 right-1 sm:-top-1 sm:-right-1 w-5 h-5 p-0 flex items-center justify-center text-xs"
                     >
                         {unreadCount > 9 ? '9+' : unreadCount}
                     </Badge>
@@ -176,41 +178,42 @@ export function Notifications() {
             {isOpen && (
                 <>
                     {/* Backdrop */}
-                    <div 
-                        className="fixed inset-0 z-40" 
+                    <div
+                        className="fixed inset-0 z-40 bg-black/40 sm:bg-transparent"
                         onClick={() => setIsOpen(false)}
                     />
-                    
-                    {/* Dropdown */}
-                    <Card className="absolute right-0 top-full mt-2 w-80 z-50 shadow-lg border">
-                        <CardContent className="p-0">
+
+                    {/* Mobile: bottom sheet. Desktop (sm+): anchored dropdown. */}
+                    <Card className="fixed inset-x-0 bottom-0 rounded-b-none rounded-t-2xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 sm:rounded-lg z-50 shadow-lg border max-h-[85vh] sm:max-h-none flex flex-col">
+                        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-gray-300 sm:hidden" />
+                        <CardContent className="p-0 flex flex-col min-h-0">
                             {/* Header */}
                             <div className="flex items-center justify-between p-4 border-b">
                                 <h3 className="font-semibold text-gray-800">Notifications</h3>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1">
                                     <Button
                                         variant="ghost"
                                         size="sm"
                                         onClick={fetchNotifications}
                                         disabled={loading}
-                                        className="p-1 hover:bg-gray-100"
+                                        className="h-10 w-10 sm:h-8 sm:w-8 p-0 hover:bg-gray-100"
                                         title="Refresh notifications"
                                     >
-                                        <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                                        <RefreshCw className={`h-5 w-5 sm:h-4 sm:w-4 ${loading ? 'animate-spin' : ''}`} />
                                     </Button>
                                     <Button
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => setIsOpen(false)}
-                                        className="p-1 hover:bg-gray-100"
+                                        className="h-10 w-10 sm:h-8 sm:w-8 p-0 hover:bg-gray-100"
                                     >
-                                        <X className="w-4 h-4" />
+                                        <X className="h-5 w-5 sm:h-4 sm:w-4" />
                                     </Button>
                                 </div>
                             </div>
 
                             {/* Notifications List */}
-                            <div className="max-h-96 overflow-y-auto">
+                            <div className="overflow-y-auto max-h-[60vh] sm:max-h-96">
                                 {loading ? (
                                     <div className="p-8 text-center text-gray-500">
                                         <div className="animate-spin w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full mx-auto mb-2"></div>
@@ -266,7 +269,7 @@ export function Notifications() {
                                         variant="ghost"
                                         size="sm"
                                         onClick={handleMarkAllAsRead}
-                                        className="w-full text-sm text-blue-600 hover:text-blue-700"
+                                        className="w-full h-11 sm:h-8 text-sm text-blue-600 hover:text-blue-700"
                                     >
                                         Mark all as read
                                     </Button>

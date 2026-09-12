@@ -15,6 +15,7 @@ use App\Models\SupplierProduct;
 use App\Models\Notification;
 use App\Models\Tank;
 use Illuminate\Support\Facades\DB;
+use App\Rules\PhilippineMobileNumber;
 
 class PurchaseOrderController extends Controller
 {
@@ -247,6 +248,7 @@ class PurchaseOrderController extends Controller
             'payment_method' => 'nullable|in:cash,gcash',
             'partial_amount' => 'nullable|numeric|min:0',
             'gcash_reference' => 'required_if:payment_method,gcash|nullable|string',
+            'gcash_phone' => ['nullable', 'string', new PhilippineMobileNumber()],
         ]);
 
         $totalQuantity = 0;

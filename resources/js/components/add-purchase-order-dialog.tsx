@@ -7,7 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Plus, Trash2, Calendar } from 'lucide-react';
 import { router } from '@inertiajs/react';
-import AlertModal from '@/components/alert-modal';
+import { showAlert } from '@/lib/toast';
 
 interface SupplierProduct {
     id: number;
@@ -56,18 +56,6 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
     const [quantity, setQuantity] = useState<string>('1');
 
     // Alert modal state
-    const [showAlertModal, setShowAlertModal] = useState(false);
-    const [alertConfig, setAlertConfig] = useState({
-        title: '',
-        message: '',
-        type: 'info' as 'success' | 'error' | 'warning' | 'info'
-    });
-
-    const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
-        setAlertConfig({ title, message, type });
-        setShowAlertModal(true);
-    };
-
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         
@@ -411,15 +399,6 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                 </form>
             </DialogContent>
         </Dialog>
-
-        {/* Alert Modal - Outside Dialog to avoid stacking context issues */}
-        <AlertModal
-            isOpen={showAlertModal}
-            onClose={() => setShowAlertModal(false)}
-            title={alertConfig.title}
-            message={alertConfig.message}
-            type={alertConfig.type}
-        />
     </>
     );
 }

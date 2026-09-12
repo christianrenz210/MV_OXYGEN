@@ -4,7 +4,7 @@ import { Head, router } from '@inertiajs/react';
 import { BreadcrumbItem } from '@/types';
 import { ResponsiveContainer, AreaChart, Area, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, PieChart, Pie, Legend } from 'recharts';
 import { ChevronLeft, ChevronRight, Download } from 'lucide-react';
-import AlertModal from '@/components/alert-modal';
+import { showAlert } from '@/lib/toast';
 
 interface ChartData {
     label: string;
@@ -16,6 +16,99 @@ interface CylinderData {
     name: string;
     quantity: number;
     color: string;
+}
+
+interface PaymentChartRow {
+    label: string;
+    cash: number;
+    gcash: number;
+    total: number;
+}
+
+interface PaymentTableRow {
+    period: string;
+    full_date?: string;
+    type: string;
+    customer_name: string;
+    method: string;
+    payment_type: string;
+    amount: number;
+}
+
+interface OutstandingTableRow {
+    customer_name: string;
+    total_amount: number;
+    amount_paid: number;
+    outstanding_balance: number;
+    payment_status: string;
+    full_date: string;
+}
+
+interface OutstandingChartRow {
+    label: string;
+    count: number;
+    amount: number;
+}
+
+interface InventoryTableRow {
+    tank_type: string;
+    quantity: number;
+    price: number;
+    status: string;
+    low_stock: string;
+}
+
+interface SupplierChartRow {
+    label: string;
+    ordered: number;
+    paid: number;
+    outstanding: number;
+}
+
+interface SupplierTableRow {
+    period: string;
+    full_date?: string;
+    supplier_name: string;
+    status: string;
+    payment_status: string;
+    total_amount: number;
+    amount_paid: number;
+    outstanding_balance: number;
+}
+
+interface SupplierSummaryRow {
+    supplier_name: string;
+    order_count: number;
+    total_amount: number;
+    amount_paid: number;
+    outstanding_balance: number;
+}
+
+interface DeliveryChartRow {
+    label: string;
+    pending: number;
+    approved: number;
+    preparing: number;
+    in_transit: number;
+    delivered: number;
+    completed: number;
+    rejected: number;
+    canceled: number;
+}
+
+interface DeliveryTableRow {
+    period: string;
+    full_date: string;
+    customer_name: string;
+    tracking_number: string;
+    status: string;
+    status_label: string;
+}
+
+interface DeliveryStatusTotal {
+    status: string;
+    label: string;
+    count: number;
 }
 
 interface Props {
@@ -37,12 +130,49 @@ interface Props {
     comparisonData?: any;
     compareMode: 'none' | 'today' | 'custom' | 'last30';
     comparisonChartData?: ChartData[];
+
+    // Payment Report
+    paymentChartData: PaymentChartRow[];
+    paymentTableData: PaymentTableRow[];
+    totalPaymentsCollected: number;
+    currentPeriodPayments: number;
+    totalCashPayments: number;
+    totalGcashPayments: number;
+
+    // Outstanding Balance Report
+    outstandingTableData: OutstandingTableRow[];
+    outstandingChartData: OutstandingChartRow[];
+    totalOutstandingBalance: number;
+    outstandingCount: number;
+    averageOutstandingBalance: number;
+
+    // Inventory Report
+    inventoryTableData: InventoryTableRow[];
+    lowStockCount: number;
+    totalInventoryValue: number;
+
+    // Supplier / Purchase Report
+    supplierChartData: SupplierChartRow[];
+    supplierTableData: SupplierTableRow[];
+    supplierSummary: SupplierSummaryRow[];
+    totalPurchaseOrders: number;
+    totalPurchaseAmount: number;
+    totalPurchasePaid: number;
+    totalPurchaseOutstanding: number;
+    currentPeriodPurchaseAmount: number;
+
+    // Delivery Report
+    deliveryChartData: DeliveryChartRow[];
+    deliveryTableData: DeliveryTableRow[];
+    deliveryStatusTotals: DeliveryStatusTotal[];
+    totalDeliveries: number;
+    currentPeriodDeliveries: number;
 }
 
-export default function Reports({ 
-    chartData, 
+export default function Reports({
+    chartData,
     tableData,
-    totalRentals, 
+    totalRentals,
     totalSales,
     currentPeriodRentals,
     currentPeriodSales,
@@ -50,7 +180,34 @@ export default function Reports({
     currentPeriod,
     comparisonData,
     compareMode,
-    comparisonChartData
+    comparisonChartData,
+    paymentChartData,
+    paymentTableData,
+    totalPaymentsCollected,
+    currentPeriodPayments,
+    totalCashPayments,
+    totalGcashPayments,
+    outstandingTableData,
+    outstandingChartData,
+    totalOutstandingBalance,
+    outstandingCount,
+    averageOutstandingBalance,
+    inventoryTableData,
+    lowStockCount,
+    totalInventoryValue,
+    supplierChartData,
+    supplierTableData,
+    supplierSummary,
+    totalPurchaseOrders,
+    totalPurchaseAmount,
+    totalPurchasePaid,
+    totalPurchaseOutstanding,
+    currentPeriodPurchaseAmount,
+    deliveryChartData,
+    deliveryTableData,
+    deliveryStatusTotals,
+    totalDeliveries,
+    currentPeriodDeliveries,
 }: Props) {
     const [currentChart, setCurrentChart] = useState(0);
     const [currentPage, setCurrentPage] = useState(1);
@@ -59,13 +216,6 @@ export default function Reports({
     const itemsPerPage = 10;
 
     // Alert modal state
-    const [showAlertModal, setShowAlertModal] = useState(false);
-    const [alertConfig, setAlertConfig] = useState({
-        title: '',
-        message: '',
-        type: 'info' as 'success' | 'error' | 'warning' | 'info'
-    });
-
     // Custom range modal state
     const [isCustomModalOpen, setIsCustomModalOpen] = useState(false);
 
@@ -89,11 +239,6 @@ export default function Reports({
             currency: 'PHP',
             minimumFractionDigits: 2
         }).format(value);
-    };
-
-    const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
-        setAlertConfig({ title, message, type });
-        setShowAlertModal(true);
     };
 
     const exportToCSV = (data: any[], filename: string) => {
@@ -181,6 +326,59 @@ export default function Reports({
     };
 
     const totalCylinders = cylinderDistribution.reduce((sum, item) => sum + item.quantity, 0);
+
+    const exportInventoryData = () => {
+        exportToCSV(inventoryTableData.map(item => ({
+            'Tank Type': item.tank_type,
+            'Quantity': item.quantity,
+            'Price': formatCurrency(item.price),
+            'Status': item.status,
+            'Low Stock': item.low_stock,
+        })), `inventory_report_${new Date().toISOString().split('T')[0]}`);
+    };
+
+    const exportPaymentsData = () => {
+        exportToCSV(paymentTableData.map(item => ({
+            'Period/Date': currentPeriod === 'monthly' ? item.full_date : item.period,
+            'Type': item.type === 'sale_payment' ? 'Sale' : 'Deposit',
+            'Customer Name': item.customer_name,
+            'Method': item.method,
+            'Payment Type': item.payment_type,
+            'Amount': formatCurrency(item.amount),
+        })), `payment_report_${currentPeriod}_${new Date().toISOString().split('T')[0]}`);
+    };
+
+    const exportOutstandingData = () => {
+        exportToCSV(outstandingTableData.map(item => ({
+            'Date': item.full_date,
+            'Customer Name': item.customer_name,
+            'Total Amount': formatCurrency(item.total_amount),
+            'Amount Paid': formatCurrency(item.amount_paid),
+            'Outstanding Balance': formatCurrency(item.outstanding_balance),
+            'Payment Status': item.payment_status,
+        })), `outstanding_balance_report_${new Date().toISOString().split('T')[0]}`);
+    };
+
+    const exportSupplierData = () => {
+        exportToCSV(supplierTableData.map(item => ({
+            'Period/Date': currentPeriod === 'monthly' ? item.full_date : item.period,
+            'Supplier': item.supplier_name,
+            'Status': item.status,
+            'Payment Status': item.payment_status,
+            'Total Amount': formatCurrency(item.total_amount),
+            'Amount Paid': formatCurrency(item.amount_paid),
+            'Outstanding Balance': formatCurrency(item.outstanding_balance),
+        })), `supplier_purchase_report_${currentPeriod}_${new Date().toISOString().split('T')[0]}`);
+    };
+
+    const exportDeliveryData = () => {
+        exportToCSV(deliveryTableData.map(item => ({
+            'Period/Date': currentPeriod === 'monthly' ? item.full_date : item.period,
+            'Customer Name': item.customer_name,
+            'Tracking Number': item.tracking_number,
+            'Status': item.status_label,
+        })), `delivery_report_${currentPeriod}_${new Date().toISOString().split('T')[0]}`);
+    };
 
     const charts = [
         {
@@ -366,8 +564,8 @@ export default function Reports({
             )
         },
         {
-            id: 'cylinders',
-            title: 'Gas Cylinder Distribution',
+            id: 'inventory',
+            title: 'Inventory Report',
             component: (
                 <div className="space-y-6">
                     <div className="grid gap-6 lg:grid-cols-[2fr_3fr]">
@@ -423,18 +621,350 @@ export default function Reports({
                             </div>
                         </div>
                     </div>
-                    <div className="flex flex-col items-start gap-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                        <div>
-                            <h3 className="text-sm font-semibold text-gray-800">Inventory Notes</h3>
-                            <p className="text-xs text-gray-500">Track cylinder mix and spot potential shortages before they impact fulfillment.</p>
+                    <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                        <h3 className="mb-4 text-sm font-semibold text-gray-800">Current Stock by Tank Type</h3>
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm text-center">
+                                <thead>
+                                    <tr className="border-b border-gray-200">
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Tank Type</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Quantity</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Price</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Status</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Low Stock</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {inventoryTableData.map((item, index) => (
+                                        <tr key={index} className="border-b border-gray-100">
+                                            <td className="py-3 px-4 text-gray-800">{item.tank_type}</td>
+                                            <td className="py-3 px-4 text-gray-800">{item.quantity}</td>
+                                            <td className="py-3 px-4 text-gray-800">{formatCurrency(item.price)}</td>
+                                            <td className="py-3 px-4 text-gray-800 capitalize">{item.status}</td>
+                                            <td className="py-3 px-4">
+                                                {item.low_stock === 'Yes' ? (
+                                                    <span className="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">Low Stock</span>
+                                                ) : (
+                                                    <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">OK</span>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    {inventoryTableData.length === 0 && (
+                                        <tr>
+                                            <td colSpan={5} className="py-6 text-center text-gray-500">No inventory records found.</td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
                         </div>
-                        <div className="flex w-full justify-end">
+                        <div className="flex w-full justify-end mt-4">
                             <button
-                                onClick={exportCylindersData}
+                                onClick={exportInventoryData}
                                 className="flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-700"
                             >
                                 <Download className="h-4 w-4" />
-                                Export Cylinders
+                                Export Inventory
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )
+        },
+        {
+            id: 'payments',
+            title: `${currentPeriod === 'daily' ? 'Daily' : currentPeriod === 'weekly' ? 'Weekly' : 'Monthly'} Payment Report`,
+            component: (
+                <div>
+                    <div style={{ height: '400px' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={paymentChartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                                <XAxis dataKey="label" />
+                                <YAxis />
+                                <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                                <Legend />
+                                <Bar dataKey="cash" name="Cash" fill="#22c55e" />
+                                <Bar dataKey="gcash" name="GCash" fill="#3b82f6" />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                    <div className="mt-6 flex flex-col items-center">
+                        <div className="overflow-x-auto w-full max-w-4xl">
+                            <table className="w-full text-sm text-center">
+                                <thead>
+                                    <tr className="border-b border-gray-200">
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">
+                                            {currentPeriod === 'monthly' ? 'Date' : 'Period'}
+                                        </th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Customer Name</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Method</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Payment Type</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {paymentTableData
+                                        .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                        .map((item, index) => (
+                                            <tr key={index} className="border-b border-gray-100">
+                                                <td className="py-3 px-4 text-gray-800">
+                                                    {currentPeriod === 'monthly' ? item.full_date : item.period}
+                                                </td>
+                                                <td className="py-3 px-4 text-gray-800">{item.customer_name}</td>
+                                                <td className="py-3 px-4 text-gray-800 uppercase">{item.method}</td>
+                                                <td className="py-3 px-4 text-gray-800 capitalize">{item.payment_type}</td>
+                                                <td className="py-3 px-4 text-gray-800">{formatCurrency(item.amount)}</td>
+                                            </tr>
+                                        ))}
+                                    {paymentTableData.length === 0 && (
+                                        <tr>
+                                            <td colSpan={5} className="py-6 text-center text-gray-500">No payments recorded for this period.</td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="flex justify-end mt-4 w-full max-w-4xl">
+                            <button
+                                onClick={exportPaymentsData}
+                                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                            >
+                                <Download className="w-4 h-4" />
+                                Export Payments
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )
+        },
+        {
+            id: 'outstanding',
+            title: 'Outstanding Balance Report',
+            component: (
+                <div>
+                    <div style={{ height: '300px' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={outstandingChartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                                <XAxis dataKey="label" />
+                                <YAxis />
+                                <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                                <Legend />
+                                <Bar dataKey="amount" name="Outstanding Amount" fill="#ef4444" />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                    <div className="mt-6 flex flex-col items-center">
+                        <div className="overflow-x-auto w-full max-w-5xl">
+                            <table className="w-full text-sm text-center">
+                                <thead>
+                                    <tr className="border-b border-gray-200">
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Date</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Customer Name</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Total Amount</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Amount Paid</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Outstanding Balance</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {outstandingTableData
+                                        .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                        .map((item, index) => (
+                                            <tr key={index} className="border-b border-gray-100">
+                                                <td className="py-3 px-4 text-gray-800">{item.full_date}</td>
+                                                <td className="py-3 px-4 text-gray-800">{item.customer_name}</td>
+                                                <td className="py-3 px-4 text-gray-800">{formatCurrency(item.total_amount)}</td>
+                                                <td className="py-3 px-4 text-gray-800">{formatCurrency(item.amount_paid)}</td>
+                                                <td className="py-3 px-4 font-semibold text-red-600">{formatCurrency(item.outstanding_balance)}</td>
+                                                <td className="py-3 px-4 text-gray-800 capitalize">{item.payment_status.replace(/_/g, ' ')}</td>
+                                            </tr>
+                                        ))}
+                                    {outstandingTableData.length === 0 && (
+                                        <tr>
+                                            <td colSpan={6} className="py-6 text-center text-gray-500">No outstanding balances — everything is fully paid.</td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="flex justify-end mt-4 w-full max-w-5xl">
+                            <button
+                                onClick={exportOutstandingData}
+                                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                            >
+                                <Download className="w-4 h-4" />
+                                Export Outstanding Balances
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )
+        },
+        {
+            id: 'supplier',
+            title: `${currentPeriod === 'daily' ? 'Daily' : currentPeriod === 'weekly' ? 'Weekly' : 'Monthly'} Supplier / Purchase Report`,
+            component: (
+                <div>
+                    <div style={{ height: '400px' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={supplierChartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                                <XAxis dataKey="label" />
+                                <YAxis />
+                                <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                                <Legend />
+                                <Bar dataKey="ordered" name="Ordered" fill="#3b82f6" />
+                                <Bar dataKey="paid" name="Paid" fill="#22c55e" />
+                                <Bar dataKey="outstanding" name="Outstanding" fill="#ef4444" />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                    <div className="mt-6 grid gap-6 lg:grid-cols-2">
+                        <div className="overflow-x-auto">
+                            <h3 className="mb-2 text-sm font-semibold text-gray-800">By Supplier</h3>
+                            <table className="w-full text-sm text-center">
+                                <thead>
+                                    <tr className="border-b border-gray-200">
+                                        <th className="text-center py-2 px-3 font-semibold text-gray-700">Supplier</th>
+                                        <th className="text-center py-2 px-3 font-semibold text-gray-700">Orders</th>
+                                        <th className="text-center py-2 px-3 font-semibold text-gray-700">Total</th>
+                                        <th className="text-center py-2 px-3 font-semibold text-gray-700">Paid</th>
+                                        <th className="text-center py-2 px-3 font-semibold text-gray-700">Outstanding</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {supplierSummary.map((item, index) => (
+                                        <tr key={index} className="border-b border-gray-100">
+                                            <td className="py-2 px-3 text-gray-800">{item.supplier_name}</td>
+                                            <td className="py-2 px-3 text-gray-800">{item.order_count}</td>
+                                            <td className="py-2 px-3 text-gray-800">{formatCurrency(item.total_amount)}</td>
+                                            <td className="py-2 px-3 text-green-700">{formatCurrency(item.amount_paid)}</td>
+                                            <td className="py-2 px-3 text-red-600">{formatCurrency(item.outstanding_balance)}</td>
+                                        </tr>
+                                    ))}
+                                    {supplierSummary.length === 0 && (
+                                        <tr>
+                                            <td colSpan={5} className="py-6 text-center text-gray-500">No purchase orders found.</td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <h3 className="mb-2 text-sm font-semibold text-gray-800">By {currentPeriod === 'monthly' ? 'Date' : 'Period'}</h3>
+                            <table className="w-full text-sm text-center">
+                                <thead>
+                                    <tr className="border-b border-gray-200">
+                                        <th className="text-center py-2 px-3 font-semibold text-gray-700">
+                                            {currentPeriod === 'monthly' ? 'Date' : 'Period'}
+                                        </th>
+                                        <th className="text-center py-2 px-3 font-semibold text-gray-700">Supplier</th>
+                                        <th className="text-center py-2 px-3 font-semibold text-gray-700">Status</th>
+                                        <th className="text-center py-2 px-3 font-semibold text-gray-700">Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {supplierTableData
+                                        .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                        .map((item, index) => (
+                                            <tr key={index} className="border-b border-gray-100">
+                                                <td className="py-2 px-3 text-gray-800">
+                                                    {currentPeriod === 'monthly' ? item.full_date : item.period}
+                                                </td>
+                                                <td className="py-2 px-3 text-gray-800">{item.supplier_name}</td>
+                                                <td className="py-2 px-3 text-gray-800 capitalize">{item.payment_status.replace(/_/g, ' ')}</td>
+                                                <td className="py-2 px-3 text-gray-800">{formatCurrency(item.total_amount)}</td>
+                                            </tr>
+                                        ))}
+                                    {supplierTableData.length === 0 && (
+                                        <tr>
+                                            <td colSpan={4} className="py-6 text-center text-gray-500">No purchase orders for this period.</td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div className="flex justify-end mt-4">
+                        <button
+                            onClick={exportSupplierData}
+                            className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                        >
+                            <Download className="w-4 h-4" />
+                            Export Supplier / Purchase Data
+                        </button>
+                    </div>
+                </div>
+            )
+        },
+        {
+            id: 'delivery',
+            title: `${currentPeriod === 'daily' ? 'Daily' : currentPeriod === 'weekly' ? 'Weekly' : 'Monthly'} Delivery Report`,
+            component: (
+                <div>
+                    <div style={{ height: '400px' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={deliveryChartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                                <XAxis dataKey="label" />
+                                <YAxis />
+                                <Tooltip />
+                                <Legend />
+                                <Bar dataKey="preparing" name="Preparing" fill="#8b5cf6" />
+                                <Bar dataKey="in_transit" name="Out for Delivery" fill="#f59e0b" />
+                                <Bar dataKey="delivered" name="Delivered" fill="#14b8a6" />
+                                <Bar dataKey="completed" name="Completed" fill="#3b82f6" />
+                                <Bar dataKey="canceled" name="Cancelled" fill="#6b7280" />
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </div>
+                    <div className="mt-6 grid gap-4 sm:grid-cols-4">
+                        {deliveryStatusTotals.map((item) => (
+                            <div key={item.status} className="rounded-lg border border-gray-200 bg-white p-3 text-center">
+                                <p className="text-xs text-gray-500">{item.label}</p>
+                                <p className="text-xl font-bold text-gray-800">{item.count}</p>
+                            </div>
+                        ))}
+                    </div>
+                    <div className="mt-6 flex flex-col items-center">
+                        <div className="overflow-x-auto w-full max-w-4xl">
+                            <table className="w-full text-sm text-center">
+                                <thead>
+                                    <tr className="border-b border-gray-200">
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">
+                                            {currentPeriod === 'monthly' ? 'Date' : 'Period'}
+                                        </th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Customer Name</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Tracking Number</th>
+                                        <th className="text-center py-3 px-4 font-semibold text-gray-700">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {deliveryTableData
+                                        .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
+                                        .map((item, index) => (
+                                            <tr key={index} className="border-b border-gray-100">
+                                                <td className="py-3 px-4 text-gray-800">
+                                                    {currentPeriod === 'monthly' ? item.full_date : item.period}
+                                                </td>
+                                                <td className="py-3 px-4 text-gray-800">{item.customer_name}</td>
+                                                <td className="py-3 px-4 text-gray-800">{item.tracking_number}</td>
+                                                <td className="py-3 px-4 text-gray-800">{item.status_label}</td>
+                                            </tr>
+                                        ))}
+                                    {deliveryTableData.length === 0 && (
+                                        <tr>
+                                            <td colSpan={4} className="py-6 text-center text-gray-500">No delivery records for this period.</td>
+                                        </tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div className="flex justify-end mt-4 w-full max-w-4xl">
+                            <button
+                                onClick={exportDeliveryData}
+                                className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                            >
+                                <Download className="w-4 h-4" />
+                                Export Delivery Data
                             </button>
                         </div>
                     </div>
@@ -751,7 +1281,7 @@ export default function Reports({
                     )}
 
                     {currentChart === 2 && (
-                        // Cylinder Distribution Statistics
+                        // Inventory Report Statistics
                         <>
                             <div className="bg-white rounded-xl shadow-lg p-6">
                                 <p className="text-gray-500 text-sm">Total Tanks</p>
@@ -766,16 +1296,122 @@ export default function Reports({
                             </div>
 
                             <div className="bg-white rounded-xl shadow-lg p-6">
-                                <p className="text-gray-500 text-sm">Most Available</p>
-                                <p className="text-2xl font-bold text-gray-800">
-                                    {cylinderDistribution.length > 0 ? cylinderDistribution[0].name : 'N/A'}
+                                <p className="text-gray-500 text-sm">Low Stock Tank Types</p>
+                                <p className="text-2xl font-bold text-red-600">{lowStockCount}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Total Inventory Value</p>
+                                <p className="text-2xl font-bold text-gray-800">{formatCurrency(totalInventoryValue)}</p>
+                            </div>
+                        </>
+                    )}
+
+                    {currentChart === 3 && (
+                        // Payment Report Statistics
+                        <>
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Total Payments Collected</p>
+                                <p className="text-2xl font-bold text-gray-800">{formatCurrency(totalPaymentsCollected)}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">
+                                    {currentPeriod === 'daily' ? 'Today' : currentPeriod === 'weekly' ? 'This Week' : 'This Month'} Payments
+                                </p>
+                                <p className="text-2xl font-bold text-gray-800">{formatCurrency(currentPeriodPayments)}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Cash Payments</p>
+                                <p className="text-2xl font-bold text-green-700">{formatCurrency(totalCashPayments)}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">GCash Payments</p>
+                                <p className="text-2xl font-bold text-blue-700">{formatCurrency(totalGcashPayments)}</p>
+                            </div>
+                        </>
+                    )}
+
+                    {currentChart === 4 && (
+                        // Outstanding Balance Report Statistics
+                        <>
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Total Outstanding Balance</p>
+                                <p className="text-2xl font-bold text-red-600">{formatCurrency(totalOutstandingBalance)}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Accounts with Balance Due</p>
+                                <p className="text-2xl font-bold text-gray-800">{outstandingCount}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Average Outstanding Balance</p>
+                                <p className="text-2xl font-bold text-gray-800">{formatCurrency(averageOutstandingBalance)}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Fully Paid Accounts</p>
+                                <p className="text-2xl font-bold text-green-700">
+                                    {Math.max(totalRentals - outstandingCount, 0)}
+                                </p>
+                            </div>
+                        </>
+                    )}
+
+                    {currentChart === 5 && (
+                        // Supplier / Purchase Report Statistics
+                        <>
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Total Purchase Orders</p>
+                                <p className="text-2xl font-bold text-gray-800">{totalPurchaseOrders}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Total Purchase Amount</p>
+                                <p className="text-2xl font-bold text-gray-800">{formatCurrency(totalPurchaseAmount)}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Amount Paid to Suppliers</p>
+                                <p className="text-2xl font-bold text-green-700">{formatCurrency(totalPurchasePaid)}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Outstanding to Suppliers</p>
+                                <p className="text-2xl font-bold text-red-600">{formatCurrency(totalPurchaseOutstanding)}</p>
+                            </div>
+                        </>
+                    )}
+
+                    {currentChart === 6 && (
+                        // Delivery Report Statistics
+                        <>
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Total Orders</p>
+                                <p className="text-2xl font-bold text-gray-800">{totalDeliveries}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">
+                                    {currentPeriod === 'daily' ? 'Today' : currentPeriod === 'weekly' ? 'This Week' : 'This Month'} Orders
+                                </p>
+                                <p className="text-2xl font-bold text-gray-800">{currentPeriodDeliveries}</p>
+                            </div>
+
+                            <div className="bg-white rounded-xl shadow-lg p-6">
+                                <p className="text-gray-500 text-sm">Out for Delivery</p>
+                                <p className="text-2xl font-bold text-orange-600">
+                                    {deliveryStatusTotals.find(s => s.status === 'in_transit')?.count ?? 0}
                                 </p>
                             </div>
 
                             <div className="bg-white rounded-xl shadow-lg p-6">
-                                <p className="text-gray-500 text-sm">Least Available</p>
-                                <p className="text-2xl font-bold text-gray-800">
-                                    {cylinderDistribution.length > 0 ? cylinderDistribution[cylinderDistribution.length - 1].name : 'N/A'}
+                                <p className="text-gray-500 text-sm">Completed</p>
+                                <p className="text-2xl font-bold text-blue-700">
+                                    {deliveryStatusTotals.find(s => s.status === 'completed')?.count ?? 0}
                                 </p>
                             </div>
                         </>
@@ -822,13 +1458,6 @@ export default function Reports({
             </div>
 
             {/* Alert Modal */}
-            <AlertModal
-                isOpen={showAlertModal}
-                onClose={() => setShowAlertModal(false)}
-                title={alertConfig.title}
-                message={alertConfig.message}
-                type={alertConfig.type}
-            />
         </AppLayout>
     );
 }

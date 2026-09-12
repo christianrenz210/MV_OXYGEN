@@ -7,7 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Search, Plus, Eye, Edit, Package, CheckCircle, Clock, AlertCircle, Truck, Building2, Calendar, DollarSign, Download, Filter, XCircle, ClipboardList, X } from 'lucide-react';
+import { Search, Plus, Eye, Edit, Package, CheckCircle, Clock, AlertCircle, Truck, Building2, Calendar, DollarSign, Download, Filter, XCircle, ClipboardList, X, Info } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useState, useEffect } from 'react';
 import AddPurchaseOrderDialog from '@/components/add-purchase-order-dialog';
 import ViewPurchaseOrderDialog from '@/components/view-purchase-order-dialog';
@@ -477,7 +478,41 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                 <TableBody>
                                     {currentPurchaseOrders.map((po) => (
                                         <TableRow key={po.id} className="hover:bg-muted/50">
-                                            <TableCell className="font-medium">{po.po_number}</TableCell>
+                                            <TableCell className="font-medium">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span>{po.po_number}</span>
+                                                    <Popover>
+                                                        <PopoverTrigger asChild>
+                                                            <button type="button" className="text-gray-400 hover:text-blue-600 transition-colors" title="Quick preview">
+                                                                <Info className="h-3.5 w-3.5" />
+                                                            </button>
+                                                        </PopoverTrigger>
+                                                        <PopoverContent align="start">
+                                                            <div className="space-y-2 text-sm">
+                                                                <p className="font-semibold text-gray-800">Items</p>
+                                                                {(po.items ?? []).length > 0 ? (
+                                                                    <ul className="space-y-1">
+                                                                        {(po.items ?? []).map((item) => (
+                                                                            <li key={item.id} className="flex justify-between text-gray-600">
+                                                                                <span>{item.product_name} &times; {item.quantity}</span>
+                                                                                <span>{formatCurrency(item.total)}</span>
+                                                                            </li>
+                                                                        ))}
+                                                                    </ul>
+                                                                ) : (
+                                                                    <p className="text-gray-500">No items on this order.</p>
+                                                                )}
+                                                                <div className="border-t pt-2 flex justify-between font-medium">
+                                                                    <span>Outstanding</span>
+                                                                    <span className={(po.outstanding_balance ?? 0) > 0 ? 'text-red-600' : 'text-green-600'}>
+                                                                        {formatCurrency(po.outstanding_balance ?? 0)}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        </PopoverContent>
+                                                    </Popover>
+                                                </div>
+                                            </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
                                                     <Building2 className="h-4 w-4 text-muted-foreground" />

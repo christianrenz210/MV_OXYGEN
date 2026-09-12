@@ -5,6 +5,7 @@ import { Package, Calendar, MapPin, Phone, ArrowLeft, CheckCircle } from 'lucide
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useState, useEffect } from 'react';
+import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode, isValidPhilippinePhone } from '@/utils/phone';
 
 interface RentalRequest {
     id: number;
@@ -113,45 +114,18 @@ export default function RentalRequestEdit() {
         });
     };
 
-    const validateContactNumber = (number: string): { isValid: boolean; formatted: string; error?: string } => {
-        // Remove all non-digit characters
-        const digitsOnly = number.replace(/\D/g, '');
-        
-        // Check if it has exactly 10 digits
-        if (digitsOnly.length === 0) {
-            return { isValid: false, formatted: '', error: '' };
-        }
-        
-        if (digitsOnly.length < 10) {
-            return { isValid: false, formatted: number, error: 'Contact number must be exactly 10 digits' };
-        }
-        
-        if (digitsOnly.length > 10) {
-            return { isValid: false, formatted: number, error: 'Contact number must be exactly 10 digits' };
-        }
-        
-        if (!digitsOnly.startsWith('9')) {
-            return { isValid: false, formatted: number, error: 'Contact number must start with 9' };
-        }
-        
-        // Format as 9XX-XXX-XXXX
-        const formatted = `${digitsOnly.slice(0, 3)}-${digitsOnly.slice(3, 6)}-${digitsOnly.slice(6)}`;
-        return { isValid: true, formatted };
-    };
-
     const handleChange = (field: string, value: string | number) => {
         if (field === 'contact_number') {
-            const contactNumber = value as string;
-            const validation = validateContactNumber(contactNumber);
-            
-            setFormData(prev => ({ ...prev, [field]: validation.formatted }));
-            
-            if (contactNumber.length > 0) {
-                if (validation.isValid) {
-                    setErrors(prev => ({ ...prev, contact_number: '' }));
-                } else {
-                    setErrors(prev => ({ ...prev, contact_number: validation.error || 'Invalid contact number format' }));
-                }
+            const rawInput = value as string;
+            const formatted = formatPhoneNumber(sanitizePhoneDigits(rawInput));
+
+            setFormData(prev => ({ ...prev, [field]: formatted }));
+
+            if (formatted.length > 3) {
+                setErrors(prev => ({
+                    ...prev,
+                    contact_number: isValidPhilippinePhone(formatted) ? '' : 'Enter a valid 10-digit mobile number starting with 9'
+                }));
             } else {
                 setErrors(prev => ({ ...prev, contact_number: '' }));
             }
@@ -527,20 +501,21 @@ export default function RentalRequestEdit() {
                                 <Phone className="absolute left-16 top-3 w-4 h-4 text-gray-400" />
                                 <input
                                     type="tel"
-                                    value={formData.contact_number}
+                                    inputMode="numeric"
+                                    value={stripCountryCode(formData.contact_number)}
                                     onChange={(e) => handleChange('contact_number', e.target.value)}
                                     className={`w-full p-3 pl-20 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
                                         errors.contact_number ? 'border-red-500' : 'border-gray-300'
                                     }`}
-                                    placeholder="9XX-XXX-XXXX"
-                                    maxLength={12}
+                                    placeholder="9XXXXXXXXX"
+                                    maxLength={10}
                                     required
                                 />
                             </div>
                             {errors.contact_number && (
                                 <p className="mt-1 text-sm text-red-600">{errors.contact_number}</p>
                             )}
-                            <p className="mt-1 text-xs text-gray-500">Format: 9XX-XXX-XXXX (without 0)</p>
+                            <p className="mt-1 text-xs text-gray-500">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
                         </div>
 
                         {/* Delivery Address - Only show when delivery is selected */}

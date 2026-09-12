@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 
 interface Supplier {
     id: number;
@@ -146,15 +147,18 @@ export default function SupplierEdit({ supplier }: Props) {
 
                                 <div>
                                     <Label htmlFor="contact_number">Contact Number *</Label>
-                                    <div className="relative">
-                                        <Phone className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                                    <div className="relative flex items-center">
+                                        <Phone className="absolute left-3 w-4 h-4 text-gray-400 pointer-events-none" />
+                                        <span className="absolute left-9 text-gray-600 text-sm font-medium">+63</span>
                                         <Input
                                             id="contact_number"
                                             type="tel"
-                                            className="pl-10"
-                                            value={data.contact_number}
-                                            onChange={(e) => setData('contact_number', e.target.value)}
-                                            placeholder="Enter contact number"
+                                            inputMode="numeric"
+                                            maxLength={10}
+                                            className="pl-16"
+                                            value={stripCountryCode(data.contact_number)}
+                                            onChange={(e) => setData('contact_number', formatPhoneNumber(sanitizePhoneDigits(e.target.value)))}
+                                            placeholder="9XXXXXXXXX"
                                             required
                                         />
                                     </div>

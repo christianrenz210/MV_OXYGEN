@@ -86,6 +86,8 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
+                'new_request_id' => $request->session()->get('new_request_id'),
+                'new_tracking_number' => $request->session()->get('new_tracking_number'),
             ],
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,

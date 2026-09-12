@@ -14,6 +14,7 @@ use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
 use App\Http\Controllers\Auth\OtpController;
+use App\Rules\PhilippineMobileNumber;
 
 class RegisteredUserController extends Controller
 {
@@ -37,7 +38,7 @@ class RegisteredUserController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
-            'phone' => 'nullable|string|max:20',
+            'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'recaptcha_token' => app()->environment('local', 'testing') ? 'nullable|string' : 'required|string',
         ]);

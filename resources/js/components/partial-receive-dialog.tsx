@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Package, AlertCircle, Banknote, Smartphone } from 'lucide-react';
+import { sanitizePhoneDigits, formatPhoneNumber } from '@/utils/phone';
 
 interface PurchaseOrderItem {
     id: number;
@@ -157,7 +158,7 @@ export default function PartialReceiveDialog({ purchaseOrder, open, onOpenChange
                 payment_method: paymentStatus !== 'unpaid' ? paymentMethod : null,
                 partial_amount: paymentStatus !== 'unpaid' ? parseFloat(partialAmount) || 0 : null,
                 gcash_reference: paymentMethod === 'gcash' ? gcashReferenceNumber : null,
-                gcash_phone: paymentMethod === 'gcash' ? gcashPhoneNumber : null,
+                gcash_phone: paymentMethod === 'gcash' ? formatPhoneNumber(gcashPhoneNumber) : null,
                 gcash_time: paymentMethod === 'gcash' ? gcashPaymentTime : null,
             },
             {
@@ -395,16 +396,20 @@ export default function PartialReceiveDialog({ purchaseOrder, open, onOpenChange
 
                                             <div>
                                                 <label className="text-xs font-semibold text-red-700 bg-red-50 px-2 py-1 rounded">Supplier Phone Number *</label>
-                                                <Input
-                                                    type="text"
-                                                    maxLength={11}
-                                                    placeholder="09XXXXXXXXX"
-                                                    value={gcashPhoneNumber}
-                                                    onChange={(e) => setGcashPhoneNumber(e.target.value.replace(/\D/g, ''))}
-                                                    className={`mt-1 bg-red-50 ${gcashPhoneNumber && !/^09\d{9}$/.test(gcashPhoneNumber) ? 'border-red-500 ring-1 ring-red-500' : 'border-red-300 focus:border-red-500 focus:ring-red-500'}`}
-                                                />
-                                                {gcashPhoneNumber && !/^09\d{9}$/.test(gcashPhoneNumber) && (
-                                                    <p className="text-xs text-red-600 mt-1 font-medium">Must be 11 digits starting with 09</p>
+                                                <div className="mt-1 flex items-center gap-2">
+                                                    <span className="text-gray-600 text-sm font-medium">+63</span>
+                                                    <Input
+                                                        type="tel"
+                                                        inputMode="numeric"
+                                                        maxLength={10}
+                                                        placeholder="9XXXXXXXXX"
+                                                        value={gcashPhoneNumber}
+                                                        onChange={(e) => setGcashPhoneNumber(sanitizePhoneDigits(e.target.value).replace(/^0+/, '').slice(0, 10))}
+                                                        className={`bg-red-50 ${gcashPhoneNumber && !/^9\d{9}$/.test(gcashPhoneNumber) ? 'border-red-500 ring-1 ring-red-500' : 'border-red-300 focus:border-red-500 focus:ring-red-500'}`}
+                                                    />
+                                                </div>
+                                                {gcashPhoneNumber && !/^9\d{9}$/.test(gcashPhoneNumber) && (
+                                                    <p className="text-xs text-red-600 mt-1 font-medium">Must be 10 digits starting with 9</p>
                                                 )}
                                             </div>
 
@@ -600,7 +605,7 @@ export default function PartialReceiveDialog({ purchaseOrder, open, onOpenChange
                             (paymentStatus === 'paid' && (parseFloat(partialAmount) || 0) < totalReceivingValue) ||
                             (paymentMethod === 'gcash' && paymentStatus !== 'unpaid' && (
                                 !/^\d{13}$/.test(gcashReferenceNumber) ||
-                                !/^09\d{9}$/.test(gcashPhoneNumber) ||
+                                !/^9\d{9}$/.test(gcashPhoneNumber) ||
                                 !gcashPaymentTime.trim() ||
                                 !gcashPaymentConfirmed
                             ))

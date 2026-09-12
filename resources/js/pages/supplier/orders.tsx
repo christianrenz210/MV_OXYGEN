@@ -6,7 +6,7 @@ import { Package, Truck, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import ConfirmModal from '@/components/confirm-modal';
-import AlertModal from '@/components/alert-modal';
+import { showAlert } from '@/lib/toast';
 
 interface SupplierOrder {
     id: number;
@@ -44,24 +44,13 @@ export default function SupplierOrders({ orders, supplier }: Props) {
     const [validationError, setValidationError] = useState<string>('');
 
     // Modal states
-    const [showAlertModal, setShowAlertModal] = useState(false);
     const [showConfirmModal, setShowConfirmModal] = useState(false);
-    const [alertConfig, setAlertConfig] = useState({
-        title: '',
-        message: '',
-        type: 'info' as 'success' | 'error' | 'warning' | 'info'
-    });
     const [confirmConfig, setConfirmConfig] = useState({
         title: '',
         message: '',
         onConfirm: () => {},
         type: 'warning' as 'warning' | 'danger' | 'info'
     });
-
-    const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
-        setAlertConfig({ title, message, type });
-        setShowAlertModal(true);
-    };
 
     const showConfirm = (title: string, message: string, onConfirm: () => void, type: 'warning' | 'danger' | 'info' = 'warning') => {
         setConfirmConfig({ title, message, onConfirm, type });
@@ -558,14 +547,6 @@ export default function SupplierOrders({ orders, supplier }: Props) {
                 )}
 
                 {/* Alert Modal */}
-                <AlertModal
-                    isOpen={showAlertModal}
-                    onClose={() => setShowAlertModal(false)}
-                    title={alertConfig.title}
-                    message={alertConfig.message}
-                    type={alertConfig.type}
-                />
-
                 {/* Confirm Modal */}
                 <ConfirmModal
                     isOpen={showConfirmModal}

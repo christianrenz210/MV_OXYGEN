@@ -1,10 +1,11 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { Package, FileText, Plus, AlertTriangle, Phone, X } from 'lucide-react';
+import { Package, FileText, Plus, AlertTriangle, Phone, X, Info } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useState, useEffect, useMemo } from 'react';
-import AlertModal from '@/components/alert-modal';
+import { showAlert } from '@/lib/toast';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 interface Product {
     id: number;
@@ -97,13 +98,6 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
     const [purchaseRequestSubmitting, setPurchaseRequestSubmitting] = useState<Record<number, boolean>>({});
 
     // Alert modal state
-    const [showAlertModal, setShowAlertModal] = useState(false);
-    const [alertConfig, setAlertConfig] = useState({
-        title: '',
-        message: '',
-        type: 'info' as 'success' | 'error' | 'warning' | 'info'
-    });
-
     const existingTankTypes = useMemo(() => new Set(products.map(product => product.tank_type)), [products]);
 
     const filteredProducts = useMemo(() => {
@@ -258,11 +252,6 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
             setShowLowStockModal(true);
         }
     }, [hasLowStock]);
-
-    const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
-        setAlertConfig({ title, message, type });
-        setShowAlertModal(true);
-    };
 
     const handleCreatePurchaseRequest = (item: Product) => {
         const quantityValue = purchaseRequestQuantities[item.id] ?? '10';
@@ -491,7 +480,45 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                                 <Package className="w-6 h-6 text-gray-400" />
                                             </div>
                                         </td>
-                                        <td className="py-3 px-4 font-medium text-gray-800">{product.tank_type}</td>
+                                        <td className="py-3 px-4 font-medium text-gray-800">
+                                            <div className="flex items-center gap-1.5">
+                                                <span>{product.tank_type}</span>
+                                                <Popover>
+                                                    <PopoverTrigger asChild>
+                                                        <button type="button" className="text-gray-400 hover:text-blue-600 transition-colors" title="Quick preview">
+                                                            <Info className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    </PopoverTrigger>
+                                                    <PopoverContent align="start">
+                                                        <div className="space-y-2 text-sm">
+                                                            <p className="font-semibold text-gray-800">{product.tank_type}</p>
+                                                            <div className="flex justify-between text-gray-600">
+                                                                <span>Quantity in stock</span>
+                                                                <span className={product.quantity <= 5 ? 'text-red-600 font-medium' : ''}>{product.quantity}</span>
+                                                            </div>
+                                                            <div className="flex justify-between text-gray-600">
+                                                                <span>Unit price</span>
+                                                                <span>₱{Number(product.price ?? 0).toFixed(2)}</span>
+                                                            </div>
+                                                            <div className="flex justify-between text-gray-600">
+                                                                <span>Status</span>
+                                                                <span className="capitalize">{product.status}</span>
+                                                            </div>
+                                                            <div className="flex justify-between text-gray-600">
+                                                                <span>Last refilled</span>
+                                                                <span>{product.last_refilled ? new Date(product.last_refilled).toLocaleDateString() : 'N/A'}</span>
+                                                            </div>
+                                                            {typeof product.active_rental_count === 'number' && (
+                                                                <div className="flex justify-between text-gray-600">
+                                                                    <span>Currently rented out</span>
+                                                                    <span>{product.active_rental_count}</span>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </PopoverContent>
+                                                </Popover>
+                                            </div>
+                                        </td>
                                         {!isActiveRentalView && (
                                             <td className="py-3 px-4">
                                                 <div className="flex items-center gap-2">
@@ -1342,13 +1369,6 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
             </div>
 
             {/* Alert Modal */}
-            <AlertModal
-                isOpen={showAlertModal}
-                onClose={() => setShowAlertModal(false)}
-                title={alertConfig.title}
-                message={alertConfig.message}
-                type={alertConfig.type}
-            />
         </AppLayout>
     );
 }

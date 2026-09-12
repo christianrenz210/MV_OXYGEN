@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Supplier;
+use App\Rules\PhilippineMobileNumber;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,7 +50,7 @@ class SupplierController extends Controller
             'plant_name' => 'nullable|string|max:255',
             'address' => 'required|string|max:255',
             'contact_person' => 'required|string|max:255',
-            'contact_number' => 'required|string|max:20',
+            'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
             'email' => 'required|email|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
             'notes' => 'nullable|string',
@@ -118,7 +119,7 @@ class SupplierController extends Controller
             'plant_name' => 'nullable|string|max:255',
             'address' => 'required|string|max:255',
             'contact_person' => 'required|string|max:255',
-            'contact_number' => 'required|string|max:20',
+            'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
             'email' => 'nullable|email|max:255',
             'notes' => 'nullable|string',
             'is_active' => 'boolean',

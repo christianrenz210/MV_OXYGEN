@@ -10,9 +10,10 @@ const toSubscriberDigits = (value: string | undefined | null): string => {
         digits = digits.slice(2);
     }
 
-    if (digits.startsWith('0')) {
-        digits = digits.slice(1);
-    }
+    // Strip ALL leading zeros (not just one) — a Philippine mobile subscriber
+    // number can never start with 0, so '0' must never be allowed to persist
+    // as the first digit after the +63 country code.
+    digits = digits.replace(/^0+/, '');
 
     if (digits.length > MAX_SUBSCRIBER_DIGITS) {
         digits = digits.slice(0, MAX_SUBSCRIBER_DIGITS);
@@ -30,4 +31,14 @@ export const stripCountryCode = (phone: string | undefined | null): string =>
 export const formatPhoneNumber = (phone: string | undefined | null): string => {
     const subscriber = toSubscriberDigits(phone);
     return subscriber ? `+63${subscriber}` : '';
+};
+
+/**
+ * True when `phone` is a complete, valid Philippine mobile number in +63
+ * format: +63 followed by 10 digits, the first of which is 9 (e.g.
+ * +639171234567). Used to gate form submission.
+ */
+export const isValidPhilippinePhone = (phone: string | undefined | null): boolean => {
+    const subscriber = toSubscriberDigits(phone);
+    return /^9\d{9}$/.test(subscriber);
 };

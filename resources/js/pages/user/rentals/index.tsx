@@ -81,6 +81,10 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
         router.visit('/user/rentals/create');
     };
 
+    // Once an order is delivered (or fully completed), it moves to History —
+    // "My Rentals" only tracks work still in progress.
+    const activeRequests = rentalRequests.filter((r) => !['delivered', 'completed'].includes(r.status));
+
     const breadcrumbsWithIndex: BreadcrumbItem[] = [
         ...breadcrumbs,
         { title: 'My Rentals', href: '/user/rentals' }
@@ -97,19 +101,8 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
 
                 {/* Header */}
                 <div className="mb-8">
-                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                        <div>
-                            <h1 className="text-3xl font-bold text-gray-800 mb-2">My Rentals</h1>
-                            <p className="text-gray-600">View and manage your rental requests</p>
-                        </div>
-                        <button
-                            onClick={handleCreateNew}
-                            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center"
-                        >
-                            <PlusCircle className="w-4 h-4 mr-2" />
-                            New Request
-                        </button>
-                    </div>
+                    <h1 className="text-3xl font-bold text-gray-800 mb-2">My Rentals</h1>
+                    <p className="text-gray-600">View and manage your rental requests</p>
                 </div>
 
                 {/* Stats Cards */}
@@ -187,9 +180,10 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
 
                 {/* Rental Requests Table */}
                 <div className="bg-white rounded-xl shadow-lg p-6">
-                    <h2 className="text-xl font-bold text-gray-800 mb-4">All Rental Requests</h2>
-                    
+                    <h2 className="text-xl font-bold text-gray-800 mb-4">Active Rental Requests</h2>
+
                     <div className="overflow-x-auto">
+                        {activeRequests.length > 0 && (
                         <table className="min-w-max w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200">
@@ -203,7 +197,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                 </tr>
                             </thead>
                             <tbody>
-                                {rentalRequests.map((request) => {
+                                {activeRequests.map((request) => {
                                     const StatusIcon = getStatusIcon(request.status);
                                     const isTrackable = ['approved', 'preparing', 'in_transit', 'delivered'].includes(request.status);
                                     const pickupType = request.delivery_address ? 'Delivery' : 'Pickup';
@@ -260,16 +254,19 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                 })}
                             </tbody>
                         </table>
-                        
-                        {rentalRequests.length === 0 && (
-                            <div className="text-center py-8 text-gray-500">
+                        )}
+
+                        {activeRequests.length === 0 && (
+                            <div className="text-center py-12 text-gray-500">
                                 <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                                <p>No rental requests found.</p>
+                                <p className="font-medium text-gray-700">No active rentals yet</p>
+                                <p className="text-sm text-gray-500 mt-1">Your rental requests will appear here once you place one.</p>
                                 <button
                                     onClick={handleCreateNew}
-                                    className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                                    className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors inline-flex items-center"
                                 >
-                                    Create Your First Request
+                                    <PlusCircle className="w-4 h-4 mr-2" />
+                                    New Request
                                 </button>
                             </div>
                         )}

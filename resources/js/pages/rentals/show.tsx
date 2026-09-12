@@ -5,7 +5,7 @@ import { Users, Package, Calendar, Phone, MapPin, CheckCircle, AlertCircle, Arro
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useState } from 'react';
 import ConfirmModal from '@/components/confirm-modal';
-import AlertModal from '@/components/alert-modal';
+import { showAlert } from '@/lib/toast';
 import PromptModal from '@/components/prompt-modal';
 
 interface Customer {
@@ -136,7 +136,6 @@ export default function RentalShow({ rentalRequest }: Props) {
             : null;
 
     // Modal states
-    const [showAlertModal, setShowAlertModal] = useState(false);
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [showPromptModal, setShowPromptModal] = useState(false);
     const [promptConfig, setPromptConfig] = useState({
@@ -146,22 +145,12 @@ export default function RentalShow({ rentalRequest }: Props) {
         onConfirm: (value: string) => {},
         type: 'info' as 'info' | 'warning' | 'danger'
     });
-    const [alertConfig, setAlertConfig] = useState({
-        title: '',
-        message: '',
-        type: 'info' as 'success' | 'error' | 'warning' | 'info'
-    });
     const [confirmConfig, setConfirmConfig] = useState({
         title: '',
         message: '',
         onConfirm: () => {},
         type: 'warning' as 'warning' | 'danger' | 'info'
     });
-
-    const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning' | 'info' = 'info') => {
-        setAlertConfig({ title, message, type });
-        setShowAlertModal(true);
-    };
 
     const showConfirm = (title: string, message: string, onConfirm: () => void, type: 'warning' | 'danger' | 'info' = 'warning') => {
         setConfirmConfig({ title, message, onConfirm, type });
@@ -1317,14 +1306,6 @@ export default function RentalShow({ rentalRequest }: Props) {
             )}
 
             {/* Alert Modal */}
-            <AlertModal
-                isOpen={showAlertModal}
-                onClose={() => setShowAlertModal(false)}
-                title={alertConfig.title}
-                message={alertConfig.message}
-                type={alertConfig.type}
-            />
-
             {/* Confirm Modal */}
             <ConfirmModal
                 isOpen={showConfirmModal}

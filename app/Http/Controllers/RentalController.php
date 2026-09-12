@@ -14,7 +14,7 @@ class RentalController extends Controller
 {
     public function index()
     {
-        $rentalRequests = RentalRequest::with(['customer', 'product'])
+        $rentalRequests = RentalRequest::with(['customer', 'product', 'rental'])
             ->orderBy('created_at', 'desc')
             ->get();
 

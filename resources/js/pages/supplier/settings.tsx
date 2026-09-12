@@ -10,6 +10,7 @@ import { User, Mail, Phone, MapPin, Building2 } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import { router } from '@inertiajs/react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 
 interface Supplier {
     id: number;
@@ -180,14 +181,19 @@ export default function SupplierSettings() {
                                 </div>
                                 <div>
                                     <Label htmlFor="contact_number">Contact Number</Label>
-                                    <Input
-                                        id="contact_number"
-                                        name="contact_number"
-                                        type="tel"
-                                        value={formData.contact_number}
-                                        onChange={handleInputChange}
-                                        className="mt-1"
-                                    />
+                                    <div className="mt-1 flex items-center gap-2">
+                                        <span className="text-gray-600 text-sm font-medium">+63</span>
+                                        <Input
+                                            id="contact_number"
+                                            name="contact_number"
+                                            type="tel"
+                                            inputMode="numeric"
+                                            maxLength={10}
+                                            value={stripCountryCode(formData.contact_number)}
+                                            onChange={(e) => setFormData(prev => ({ ...prev, contact_number: formatPhoneNumber(sanitizePhoneDigits(e.target.value)) }))}
+                                            placeholder="9XXXXXXXXX"
+                                        />
+                                    </div>
                                 </div>
                                 <div>
                                     <Label htmlFor="address">Address</Label>

@@ -4,6 +4,7 @@ import { Head, router, Link } from '@inertiajs/react';
 import { Package, Calendar, CheckCircle, AlertCircle, Clock, PlusCircle, History, TrendingUp, X, DollarSign, Truck, MapPin } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useState, useEffect, useRef } from 'react';
+import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode, isValidPhilippinePhone } from '@/utils/phone';
 import { createPortal } from 'react-dom';
 
 const useScrollAnimation = () => {
@@ -150,38 +151,11 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
         });
     };
 
-    const validateContactNumber = (number: string): { isValid: boolean; formatted: string; error?: string } => {
-        // Remove all non-digit characters
-        const digitsOnly = number.replace(/\D/g, '');
-        
-        // Check if it starts with 09 and has exactly 10 digits
-        if (digitsOnly.length === 0) {
-            return { isValid: false, formatted: '', error: '' };
-        }
-        
-        if (digitsOnly.length < 10) {
-            return { isValid: false, formatted: number, error: 'Contact number must be 10 digits' };
-        }
-        
-        if (digitsOnly.length > 10) {
-            return { isValid: false, formatted: number, error: 'Contact number must be exactly 10 digits' };
-        }
-        
-        if (!digitsOnly.startsWith('09')) {
-            return { isValid: false, formatted: number, error: 'Contact number must start with 09' };
-        }
-        
-        // Format as 09XX-XXX-XXXX
-        const formatted = `${digitsOnly.slice(0, 4)}-${digitsOnly.slice(4, 7)}-${digitsOnly.slice(7)}`;
-        return { isValid: true, formatted };
-    };
-
     const handleFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target;
-        
+
         if (name === 'contact_number') {
-            const validation = validateContactNumber(value);
-            setFormData(prev => ({ ...prev, [name]: validation.formatted }));
+            setFormData(prev => ({ ...prev, [name]: formatPhoneNumber(sanitizePhoneDigits(value)) }));
         } else {
             setFormData(prev => ({ ...prev, [name]: value }));
         }
@@ -636,16 +610,17 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                                     <div className="absolute left-3 top-2 text-gray-600 font-medium">+63</div>
                                     <input
                                         type="tel"
+                                        inputMode="numeric"
                                         name="contact_number"
-                                        value={formData.contact_number}
+                                        value={stripCountryCode(formData.contact_number)}
                                         onChange={handleFormChange}
-                                        placeholder="9XX-XXX-XXXX"
+                                        placeholder="9XXXXXXXXX"
                                         className="w-full px-3 py-2 pl-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                        maxLength={12}
+                                        maxLength={10}
                                         required
                                     />
                                 </div>
-                                <p className="mt-1 text-xs text-gray-500">Format: 09XX-XXX-XXXX (Philippines mobile number)</p>
+                                <p className="mt-1 text-xs text-gray-500">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
                             </div>
 
                             <div>

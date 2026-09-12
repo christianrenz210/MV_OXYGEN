@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\RentalRequest;
 use App\Models\Rental;
 use App\Models\User;
+use App\Rules\PhilippineMobileNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -164,7 +165,7 @@ class UserRentalController extends Controller
             'recipient_name' => 'required|string|max:255',
             'tank_type' => 'required|string|max:255',
             'purpose' => 'required|string|max:1000',
-            'contact_number' => 'required|string|max:20',
+            'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
             'address' => 'required_if:pickup_type,delivery|string|max:500',
             'pickup_type' => 'required|in:delivery,pickup',
             'priority' => 'required|in:low,normal,high,urgent',
@@ -258,7 +259,9 @@ class UserRentalController extends Controller
         }
 
         return redirect()->back()
-            ->with('success', 'Rental request submitted successfully!');
+            ->with('success', 'Rental request submitted successfully!')
+            ->with('new_request_id', $rentalRequest->id)
+            ->with('new_tracking_number', $rentalRequest->tracking_number);
     }
 
     public function history()
@@ -411,7 +414,7 @@ class UserRentalController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'contact_number' => 'nullable|string|max:20',
+            'contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
             'address' => 'nullable|string|max:500',
             'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:10240',
         ]);
@@ -726,7 +729,7 @@ class UserRentalController extends Controller
             'request_type' => 'required|in:rental',
             'tank_type' => 'required|string|max:255',
             'purpose' => 'required|string|max:1000',
-            'contact_number' => 'required|string|max:20',
+            'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
             'address' => 'required_if:pickup_type,delivery|string|max:500',
             'pickup_type' => 'required|in:delivery,pickup'
         ]);

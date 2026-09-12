@@ -10,6 +10,7 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use App\Rules\PhilippineMobileNumber;
 use Inertia\Response;
 
 class SupplierOrderController extends Controller
@@ -371,7 +372,7 @@ class SupplierOrderController extends Controller
             'name' => 'required|string|max:255',
             'plant_name' => 'nullable|string|max:255',
             'contact_person' => 'required|string|max:255',
-            'contact_number' => 'required|string|max:255',
+            'contact_number' => ['required', 'string', 'max:255', new PhilippineMobileNumber()],
             'address' => 'required|string',
         ]);
 
