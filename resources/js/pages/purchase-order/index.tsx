@@ -192,14 +192,14 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
 
     // Handle case where purchaseOrders might be undefined or null
     const purchaseOrders = Array.isArray(initialPurchaseOrders) ? initialPurchaseOrders : [];
-    
+
     const filteredPurchaseOrders = purchaseOrders.filter(po => {
         const matchesSearch = po.po_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
             po.supplier_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             po.notes?.toLowerCase().includes(searchTerm.toLowerCase());
-        
+
         const matchesStatus = statusFilter === 'all' || po.status === statusFilter;
-        
+
         return matchesSearch && matchesStatus;
     });
 
@@ -237,15 +237,15 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'pending':
-                return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+                return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300">Pending</Badge>;
             case 'partial_received':
-                return <Badge className="bg-blue-100 text-blue-800">Partial Received</Badge>;
+                return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">Partial Received</Badge>;
             case 'received':
-                return <Badge className="bg-green-100 text-green-800">Received</Badge>;
+                return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">Received</Badge>;
             case 'cancelled':
-                return <Badge className="bg-red-100 text-red-800">Cancelled</Badge>;
+                return <Badge className="bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300">Cancelled</Badge>;
             default:
-                return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>;
+                return <Badge className="bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300">{status}</Badge>;
         }
     };
 
@@ -261,7 +261,7 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
         <AppLayout>
             <Head title="Purchase Order Management" />
             <style>{fadeInUpStyle}</style>
-            
+
             <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground" style={fadeInSectionDelay(0.05)}>
@@ -270,14 +270,14 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
 
                 {/* Success Alert */}
                 {showSuccess && success && (
-                    <Alert className="bg-green-50 border-green-200 text-green-800" style={fadeInSectionDelay(0.1)}>
+                    <Alert className="bg-green-50 border-green-200 text-green-800 dark:bg-green-900/20 dark:border-green-800 dark:text-green-300" style={fadeInSectionDelay(0.1)}>
                         <CheckCircle className="h-4 w-4" />
                         <AlertDescription>
                             {success}
                         </AlertDescription>
                     </Alert>
                 )}
-                
+
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" style={fadeInSectionDelay(0.15)}>
                     <div>
@@ -286,7 +286,7 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                             Manage supplier orders and track delivery status
                         </p>
                     </div>
-                    <Button 
+                    <Button
                         onClick={() => setShowAddDialog(true)}
                         className="gap-2"
                     >
@@ -338,7 +338,7 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleDismissPurchaseRequest(request)}
-                                                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                                            className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/20"
                                                             title="Dismiss"
                                                         >
                                                             <X className="h-4 w-4" />
@@ -357,65 +357,65 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                 {/* Stats Cards */}
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                     {/* Total Orders Card */}
-                    <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-indigo-500 transition-all hover:shadow-xl" style={fadeInSectionDelay(0.1)}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-indigo-500 transition-all hover:shadow-xl" style={fadeInSectionDelay(0.1)}>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Total Orders</p>
-                                <p className="text-2xl font-bold text-gray-800">{purchaseOrders.length}</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Total Orders</p>
+                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">{purchaseOrders.length}</p>
                                 <p className="text-xs text-muted-foreground">
                                     All purchase orders
                                 </p>
                             </div>
-                            <div className="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center">
-                                <Package className="w-6 h-6 text-indigo-600" />
+                            <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/40 rounded-full flex items-center justify-center">
+                                <Package className="w-6 h-6 text-indigo-600 dark:text-indigo-300" />
                             </div>
                         </div>
                     </div>
 
                     {/* Pending Card */}
-                    <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-yellow-500 transition-all hover:shadow-xl" style={fadeInSectionDelay(0.2)}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-yellow-500 transition-all hover:shadow-xl" style={fadeInSectionDelay(0.2)}>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Pending</p>
-                                <p className="text-2xl font-bold text-yellow-600">{pendingOrders}</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Pending</p>
+                                <p className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">{pendingOrders}</p>
                                 <p className="text-xs text-muted-foreground">
                                     Awaiting delivery
                                 </p>
                             </div>
-                            <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
-                                <Clock className="w-6 h-6 text-yellow-600" />
+                            <div className="w-12 h-12 bg-yellow-100 dark:bg-yellow-900/40 rounded-full flex items-center justify-center">
+                                <Clock className="w-6 h-6 text-yellow-600 dark:text-yellow-300" />
                             </div>
                         </div>
                     </div>
 
                     {/* Partial Received Card */}
-                    <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-blue-500 transition-all hover:shadow-xl" style={fadeInSectionDelay(0.3)}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-blue-500 transition-all hover:shadow-xl" style={fadeInSectionDelay(0.3)}>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Partial Received</p>
-                                <p className="text-2xl font-bold text-blue-600">{partialReceivedOrders}</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Partial Received</p>
+                                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">{partialReceivedOrders}</p>
                                 <p className="text-xs text-muted-foreground">
                                     Partially delivered
                                 </p>
                             </div>
-                            <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
-                                <AlertCircle className="w-6 h-6 text-blue-600" />
+                            <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/40 rounded-full flex items-center justify-center">
+                                <AlertCircle className="w-6 h-6 text-blue-600 dark:text-blue-300" />
                             </div>
                         </div>
                     </div>
 
                     {/* Received Card */}
-                    <div className="bg-white rounded-xl shadow-lg p-6 border-l-4 border-green-500 transition-all hover:shadow-xl" style={fadeInSectionDelay(0.4)}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-green-500 transition-all hover:shadow-xl" style={fadeInSectionDelay(0.4)}>
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Received</p>
-                                <p className="text-2xl font-bold text-green-600">{receivedOrders}</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Received</p>
+                                <p className="text-2xl font-bold text-green-600 dark:text-green-400">{receivedOrders}</p>
                                 <p className="text-xs text-muted-foreground">
                                     Fully delivered
                                 </p>
                             </div>
-                            <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                                <CheckCircle className="w-6 h-6 text-green-600" />
+                            <div className="w-12 h-12 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center">
+                                <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-300" />
                             </div>
                         </div>
                     </div>
@@ -447,7 +447,7 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                     </DropdownMenu>
                                 </div>
                             </div>
-                            
+
                             <div className="relative w-full sm:w-64 mt-4">
                                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                                 <Input
@@ -483,28 +483,28 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                                     <span>{po.po_number}</span>
                                                     <Popover>
                                                         <PopoverTrigger asChild>
-                                                            <button type="button" className="text-gray-400 hover:text-blue-600 transition-colors" title="Quick preview">
+                                                            <button type="button" className="text-gray-400 hover:text-blue-600 transition-colors dark:text-gray-500 dark:hover:text-blue-400" title="Quick preview">
                                                                 <Info className="h-3.5 w-3.5" />
                                                             </button>
                                                         </PopoverTrigger>
-                                                        <PopoverContent align="start">
+                                                        <PopoverContent align="start" className="dark:bg-gray-800 dark:border-gray-700">
                                                             <div className="space-y-2 text-sm">
-                                                                <p className="font-semibold text-gray-800">Items</p>
+                                                                <p className="font-semibold text-gray-800 dark:text-gray-100">Items</p>
                                                                 {(po.items ?? []).length > 0 ? (
                                                                     <ul className="space-y-1">
                                                                         {(po.items ?? []).map((item) => (
-                                                                            <li key={item.id} className="flex justify-between text-gray-600">
+                                                                            <li key={item.id} className="flex justify-between text-gray-600 dark:text-gray-400">
                                                                                 <span>{item.product_name} &times; {item.quantity}</span>
                                                                                 <span>{formatCurrency(item.total)}</span>
                                                                             </li>
                                                                         ))}
                                                                     </ul>
                                                                 ) : (
-                                                                    <p className="text-gray-500">No items on this order.</p>
+                                                                    <p className="text-gray-500 dark:text-gray-400">No items on this order.</p>
                                                                 )}
-                                                                <div className="border-t pt-2 flex justify-between font-medium">
+                                                                <div className="border-t dark:border-gray-700 pt-2 flex justify-between font-medium">
                                                                     <span>Outstanding</span>
-                                                                    <span className={(po.outstanding_balance ?? 0) > 0 ? 'text-red-600' : 'text-green-600'}>
+                                                                    <span className={(po.outstanding_balance ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}>
                                                                         {formatCurrency(po.outstanding_balance ?? 0)}
                                                                     </span>
                                                                 </div>
@@ -532,10 +532,10 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                                 </div>
                                             </TableCell>
                                             <TableCell>
-                                                <span className="font-medium text-green-700">{formatCurrency(po.amount_paid ?? 0)}</span>
+                                                <span className="font-medium text-green-700 dark:text-green-400">{formatCurrency(po.amount_paid ?? 0)}</span>
                                             </TableCell>
                                             <TableCell>
-                                                <span className={`font-medium ${(po.outstanding_balance ?? 0) > 0 ? 'text-red-600' : 'text-gray-600'}`}>
+                                                <span className={`font-medium ${(po.outstanding_balance ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-600 dark:text-gray-400'}`}>
                                                     {formatCurrency(po.outstanding_balance ?? 0)}
                                                 </span>
                                             </TableCell>
@@ -544,9 +544,9 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                             </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
-                                                    <div className="flex-1 bg-gray-200 rounded-full h-2">
-                                                        <div 
-                                                            className="bg-blue-600 h-2 rounded-full" 
+                                                    <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                                                        <div
+                                                            className="bg-blue-600 h-2 rounded-full"
                                                             style={{ width: `${(po.received_count / po.items_count) * 100}%` }}
                                                         ></div>
                                                     </div>
@@ -557,8 +557,8 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex items-center gap-1 justify-end">
-                                                    <Button 
-                                                        variant="ghost" 
+                                                    <Button
+                                                        variant="ghost"
                                                         size="sm"
                                                         onClick={() => {
                                                             setSelectedPurchaseOrder(po);
@@ -568,9 +568,9 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                                     >
                                                         <Eye className="h-4 w-4" />
                                                     </Button>
-                                                    <EditPurchaseOrderDialog 
-                                                        purchaseOrder={po} 
-                                                        onSuccess={() => router.visit('/purchase-order')} 
+                                                    <EditPurchaseOrderDialog
+                                                        purchaseOrder={po}
+                                                        onSuccess={() => router.visit('/purchase-order')}
                                                     />
                                                     {(po.status === 'pending' || po.status === 'partial_received') && (po.items_count - po.received_count) > 1 && (
                                                         <Button
@@ -580,7 +580,7 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                                                 setPartialReceiveOrder(po);
                                                                 setShowPartialReceiveDialog(true);
                                                             }}
-                                                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:text-blue-300 dark:hover:bg-blue-900/20"
                                                             title="Partial Receive"
                                                         >
                                                             <Package className="h-4 w-4" />
@@ -591,7 +591,7 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleMarkReceived(po)}
-                                                            className="text-green-600 hover:text-green-700 hover:bg-green-50"
+                                                            className="text-green-600 hover:text-green-700 hover:bg-green-50 dark:text-green-400 dark:hover:text-green-300 dark:hover:bg-green-900/20"
                                                             title="Mark as Fully Received"
                                                         >
                                                             <CheckCircle className="h-4 w-4" />
@@ -602,7 +602,7 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => handleCancelOrder(po)}
-                                                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                                            className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-red-900/20"
                                                             title="Cancel Order"
                                                         >
                                                             <XCircle className="h-4 w-4" />
@@ -615,11 +615,11 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                 </TableBody>
                             </Table>
                         </div>
-                        
+
                         {currentPurchaseOrders.length === 0 && (
                             <div className="text-center py-8 text-muted-foreground">
-                                {purchaseOrders.length === 0 
-                                    ? "No purchase orders found. Click 'New Purchase Order' to get started." 
+                                {purchaseOrders.length === 0
+                                    ? "No purchase orders found. Click 'New Purchase Order' to get started."
                                     : "No purchase orders found matching your search."
                                 }
                             </div>

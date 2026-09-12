@@ -126,11 +126,11 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
                         </div>
                         <div className="flex justify-between border-t pt-2">
                             <span className="text-sm font-semibold">Total Amount:</span>
-                            <span className="text-base font-bold text-green-700">{formatCurrency(purchaseOrder.total_amount)}</span>
+                            <span className="text-base font-bold text-green-700 dark:text-green-400">{formatCurrency(purchaseOrder.total_amount)}</span>
                         </div>
                         <div className="flex justify-between">
                             <span className="text-sm text-muted-foreground">Outstanding Balance:</span>
-                            <span className="text-sm font-semibold text-red-600">{formatCurrency(outstanding)}</span>
+                            <span className="text-sm font-semibold text-red-600 dark:text-red-400">{formatCurrency(outstanding)}</span>
                         </div>
                     </div>
 
@@ -190,7 +190,7 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
                                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors ${
                                             paymentMethod === 'cash'
                                                 ? 'bg-blue-600 text-white border-blue-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400'
+                                                : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:border-blue-500'
                                         }`}
                                     >
                                         <Banknote className="h-4 w-4" />
@@ -202,7 +202,7 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
                                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md border text-sm font-medium transition-colors ${
                                             paymentMethod === 'gcash'
                                                 ? 'bg-blue-600 text-white border-blue-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400'
+                                                : 'bg-white text-gray-700 border-gray-300 hover:border-blue-400 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:border-blue-500'
                                         }`}
                                     >
                                         <Smartphone className="h-4 w-4" />
@@ -226,9 +226,9 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
                     )}
 
                     {error && (
-                        <div className="rounded-md border border-red-200 bg-red-50 p-3 flex gap-2 items-start">
-                            <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 flex-shrink-0" />
-                            <p className="text-sm text-red-700">{error}</p>
+                        <div className="rounded-md border border-red-200 bg-red-50 p-3 flex gap-2 items-start dark:bg-red-900/20 dark:border-red-800">
+                            <AlertCircle className="h-4 w-4 text-red-600 mt-0.5 flex-shrink-0 dark:text-red-400" />
+                            <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
                         </div>
                     )}
                 </div>

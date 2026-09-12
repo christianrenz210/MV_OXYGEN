@@ -210,7 +210,7 @@ export default function RentalRequestEdit() {
     return (
         <AppLayout>
             <Head title={`Edit Rental Request #${rentalRequest.id}`} />
-            <div className="min-h-screen bg-gray-50 p-4 sm:p-6 w-full">
+            <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 w-full">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -220,12 +220,12 @@ export default function RentalRequestEdit() {
                 <div className="mb-8">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                         <div>
-                            <h1 className="text-3xl font-bold text-gray-800 mb-2">Edit Rental Request</h1>
-                            <p className="text-gray-600">Update your rental request details</p>
+                            <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Edit Rental Request</h1>
+                            <p className="text-gray-600 dark:text-gray-400">Update your rental request details</p>
                         </div>
                         <a
                             href={`/user/rentals/${rentalRequest.id}`}
-                            className="flex items-center text-gray-600 hover:text-gray-800"
+                            className="flex items-center text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
                         >
                             <ArrowLeft className="w-4 h-4 mr-2" />
                             Back to Request
@@ -234,7 +234,7 @@ export default function RentalRequestEdit() {
                 </div>
 
                 {/* Form */}
-                <div className="bg-white rounded-xl shadow-lg p-6">
+                <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
                     <form onSubmit={handleSubmit} className="space-y-6">
                         {/* Request Type */}
                         <div>
@@ -265,9 +265,9 @@ export default function RentalRequestEdit() {
                                 type="text"
                                 value={rentalRequest.recipient_name || ''}
                                 readOnly
-                                className="w-full p-3 border border-gray-300 rounded-lg bg-gray-100 text-gray-700"
+                                className="w-full p-3 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300"
                             />
-                            <p className="mt-1 text-xs text-gray-500">
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                 Recipient name cannot be changed here. Contact support if this needs to be updated.
                             </p>
                         </div>
@@ -298,13 +298,13 @@ export default function RentalRequestEdit() {
                         {/* Tank Type */}
                         <div>
                             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
-                                <label className="block text-sm font-medium text-gray-700">
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                                     Tank Type *
                                 </label>
                                 <button
                                     type="button"
                                     onClick={addTank}
-                                    className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                                    className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-1"
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -316,14 +316,14 @@ export default function RentalRequestEdit() {
                             {/* Multiple Tank Selections */}
                             <div className="space-y-6">
                                 {formData.tank_types.map((selectedTank, index) => (
-                                    <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                                    <div key={index} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 bg-gray-50 dark:bg-gray-900/50">
                                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
-                                            <span className="text-sm font-medium text-gray-700">Tank #{index + 1}</span>
+                                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Tank #{index + 1}</span>
                                             {formData.tank_types.length > 1 && (
                                                 <button
                                                     type="button"
                                                     onClick={() => removeTank(index)}
-                                                    className="text-sm text-red-600 hover:text-red-800 flex items-center gap-1"
+                                                    className="text-sm text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 flex items-center gap-1"
                                                 >
                                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -339,13 +339,13 @@ export default function RentalRequestEdit() {
                                                     onClick={() => handleTankTypeChange(index, tank.type)}
                                                     className={`relative cursor-pointer rounded-lg border-2 transition-all ${
                                                         selectedTank === tank.type
-                                                            ? 'border-blue-500 bg-blue-50'
-                                                            : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 bg-white'
+                                                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                                            : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50 bg-white dark:border-gray-700 dark:hover:border-gray-600 dark:hover:bg-gray-700 dark:bg-gray-800'
                                                     }`}
                                                 >
                                                     <div className="p-4">
                                                         {tank.image ? (
-                                                            <div className="w-full h-32 bg-gray-100 rounded-md mb-3 overflow-hidden flex items-center justify-center">
+                                                            <div className="w-full h-32 bg-gray-100 dark:bg-gray-700 rounded-md mb-3 overflow-hidden flex items-center justify-center">
                                                                 <img
                                                                     src={tank.image}
                                                                     alt={tank.type}
@@ -358,12 +358,12 @@ export default function RentalRequestEdit() {
                                                                 />
                                                             </div>
                                                         ) : null}
-                                                        <div className={`w-full h-32 bg-gray-200 rounded-md mb-3 flex items-center justify-center ${tank.image ? 'hidden' : ''}`}>
-                                                            <Package className="w-10 h-10 text-gray-400" />
+                                                        <div className={`w-full h-32 bg-gray-200 dark:bg-gray-700 rounded-md mb-3 flex items-center justify-center ${tank.image ? 'hidden' : ''}`}>
+                                                            <Package className="w-10 h-10 text-gray-400 dark:text-gray-500" />
                                                         </div>
-                                                        <h3 className="font-semibold text-gray-800 mb-1 text-sm">{tank.type}</h3>
-                                                        <p className="text-sm text-gray-600 mb-1">₱{tank.price.toFixed(2)}</p>
-                                                        <p className="text-xs text-gray-500">Stock: {tank.quantity}</p>
+                                                        <h3 className="font-semibold text-gray-800 dark:text-gray-100 mb-1 text-sm">{tank.type}</h3>
+                                                        <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">₱{tank.price.toFixed(2)}</p>
+                                                        <p className="text-xs text-gray-500 dark:text-gray-400">Stock: {tank.quantity}</p>
                                                     </div>
                                                     {selectedTank === tank.type && (
                                                         <div className="absolute top-2 right-2 w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center">
@@ -376,7 +376,7 @@ export default function RentalRequestEdit() {
                                             ))}
                                         </div>
                                         {selectedTank === '' && (
-                                            <p className="text-sm text-gray-500 mt-2">Please select a tank type</p>
+                                            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Please select a tank type</p>
                                         )}
                                     </div>
                                 ))}
@@ -388,21 +388,21 @@ export default function RentalRequestEdit() {
 
                         {/* Total Price */}
                         {totalPrice > 0 && (
-                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 dark:bg-blue-900/20 dark:border-blue-800">
                                 <div className="space-y-2">
                                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                                        <span className="text-lg font-medium text-gray-700">Subtotal:</span>
-                                        <span className="text-xl font-semibold text-gray-800">₱{totalPrice.toFixed(2)}</span>
+                                        <span className="text-lg font-medium text-gray-700 dark:text-gray-300">Subtotal:</span>
+                                        <span className="text-xl font-semibold text-gray-800 dark:text-gray-100">₱{totalPrice.toFixed(2)}</span>
                                     </div>
                                     {formData.pickup_type === 'delivery' && (
                                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                                            <span className="text-lg font-medium text-gray-700">Delivery Fee (10%):</span>
-                                            <span className="text-xl font-semibold text-gray-800">₱{deliveryFee.toFixed(2)}</span>
+                                            <span className="text-lg font-medium text-gray-700 dark:text-gray-300">Delivery Fee (10%):</span>
+                                            <span className="text-xl font-semibold text-gray-800 dark:text-gray-100">₱{deliveryFee.toFixed(2)}</span>
                                         </div>
                                     )}
-                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t border-blue-300">
-                                        <span className="text-xl font-bold text-gray-800">Total:</span>
-                                        <span className="text-2xl font-bold text-blue-600">₱{totalWithDelivery.toFixed(2)}</span>
+                                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t border-blue-300 dark:border-blue-800">
+                                        <span className="text-xl font-bold text-gray-800 dark:text-gray-100">Total:</span>
+                                        <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">₱{totalWithDelivery.toFixed(2)}</span>
                                     </div>
                                 </div>
                             </div>
@@ -497,8 +497,8 @@ export default function RentalRequestEdit() {
                                 Contact Number *
                             </label>
                             <div className="relative">
-                                <div className="absolute left-3 top-3 text-gray-600 font-medium">+63</div>
-                                <Phone className="absolute left-16 top-3 w-4 h-4 text-gray-400" />
+                                <div className="absolute left-3 top-3 text-gray-600 dark:text-gray-400 font-medium">+63</div>
+                                <Phone className="absolute left-16 top-3 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                 <input
                                     type="tel"
                                     inputMode="numeric"
@@ -515,15 +515,15 @@ export default function RentalRequestEdit() {
                             {errors.contact_number && (
                                 <p className="mt-1 text-sm text-red-600">{errors.contact_number}</p>
                             )}
-                            <p className="mt-1 text-xs text-gray-500">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Format: +63 9XXXXXXXXX (starts with 9, not 0)</p>
                         </div>
 
                         {/* Delivery Address - Only show when delivery is selected */}
                         {formData.pickup_type === 'delivery' && (
                             <div>
                                 <div className="flex items-center mb-3">
-                                    <MapPin className="w-4 h-4 text-gray-600 mr-2" />
-                                    <label className="text-sm font-medium text-gray-700">
+                                    <MapPin className="w-4 h-4 text-gray-600 dark:text-gray-400 mr-2" />
+                                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                         Delivery Address *
                                     </label>
                                 </div>
@@ -538,13 +538,13 @@ export default function RentalRequestEdit() {
                                             type="text"
                                             value={formData.location}
                                             readOnly
-                                            className={`w-full p-3 border rounded-lg bg-gray-100 text-gray-700 ${
+                                            className={`w-full p-3 border rounded-lg bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 ${
                                                 errors.location ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="General Tinio, Nueva Ecija"
                                             required={formData.pickup_type === 'delivery'}
                                         />
-                                        <p className="text-xs text-gray-500 mt-1">Fixed to General Tinio, Nueva Ecija</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Fixed to General Tinio, Nueva Ecija</p>
                                         {errors.location && (
                                             <p className="mt-1 text-sm text-red-600">{errors.location}</p>
                                         )}
@@ -640,7 +640,7 @@ export default function RentalRequestEdit() {
                                         {errors.landmark && (
                                             <p className="mt-1 text-sm text-red-600">{errors.landmark}</p>
                                         )}
-                                        <p className="text-xs text-gray-500 mt-1">Helps our delivery team find your location easily</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Helps our delivery team find your location easily</p>
                                     </div>
                                 </div>
                             </div>
@@ -650,7 +650,7 @@ export default function RentalRequestEdit() {
                         <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                             <a
                                 href={`/user/rentals/${rentalRequest.id}`}
-                                className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                                className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
                             >
                                 Cancel
                             </a>

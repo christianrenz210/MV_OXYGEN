@@ -46,10 +46,10 @@ export default function RentalTracking({
     return (
       <AppLayout>
         <Head title="Rental Not Found" />
-       <div className="min-h-screen bg-gray-50 p-4 sm:p-6 w-full">
+       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 w-full">
           <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-800 mb-4">Rental Not Found</h1>
-            <a href="/user/dashboard" className="text-blue-600 hover:text-blue-800">
+            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-4">Rental Not Found</h1>
+            <a href="/user/dashboard" className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
               Return to Dashboard
             </a>
           </div>
@@ -61,7 +61,7 @@ export default function RentalTracking({
   return (
     <AppLayout>
       <Head title={`Track Delivery - ${rental.tank_type}`} />
-      <div className="min-h-screen bg-gray-50 p-6 w-full">
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-6 w-full">
         {/* Breadcrumbs */}
         <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
           <Breadcrumbs breadcrumbs={breadcrumbsWithTrack} />
@@ -71,14 +71,14 @@ export default function RentalTracking({
         <div className="mb-8">
            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-3xl font-bold text-gray-800 mb-2">Track Delivery</h1>
-              <p className="text-gray-600">
+              <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Track Delivery</h1>
+              <p className="text-gray-600 dark:text-gray-400">
                 {rental.tank_type} - {rental.pickup_type === 'delivery' ? 'Delivery' : 'Pickup'}
               </p>
             </div>
             <a
               href="/user/dashboard"
-              className="flex items-center text-gray-600 hover:text-gray-800"
+              className="flex items-center text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200"
             >
               <ArrowLeft className="w-4 h-4 mr-2" />
               Back to Dashboard
@@ -87,10 +87,10 @@ export default function RentalTracking({
         </div>
 
         {/* Tracking Timeline */}
-        <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
+        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6">
            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">
-            <h2 className="text-xl font-semibold text-gray-800">Tracking Status</h2>
-            <p className="text-sm text-gray-500">Request #{rental.id} &middot; {new Date(rental.created_at).toLocaleDateString()}</p>
+            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Tracking Status</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Request #{rental.id} &middot; {new Date(rental.created_at).toLocaleDateString()}</p>
           </div>
 
           {/* Horizontal Steps */}
@@ -120,12 +120,12 @@ export default function RentalTracking({
                       <div className={`flex items-center justify-center w-12 h-12 rounded-full shrink-0 ${
                         isCompleted ? 'bg-green-500 text-white' :
                         isActive ? 'bg-orange-500 text-white' :
-                        'bg-gray-200 text-gray-400'
+                        'bg-gray-200 text-gray-400 dark:bg-gray-700 dark:text-gray-500'
                       }`}>
                          <step.icon className="w-6 h-6" />
                        </div>
                       <span className={`mt-2 text-sm font-semibold text-center ${
-                        isCompleted || isActive ? 'text-gray-900' : 'text-gray-400'
+                        isCompleted || isActive ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-500'
                       }`}>
                         {step.label}
                       </span>
@@ -142,7 +142,7 @@ export default function RentalTracking({
                     {/* Connector line */}
                     {index < lastIndex && (
                       <div className={`w-16 h-1 mx-1.5 rounded ${
-                        currentIndex !== -1 && currentIndex > index ? 'bg-green-500' : 'bg-gray-300'
+                        currentIndex !== -1 && currentIndex > index ? 'bg-green-500' : 'bg-gray-300 dark:bg-gray-700'
                       }`} />
                     )}
                   </div>
@@ -169,32 +169,32 @@ export default function RentalTracking({
         {/* Delivery Status Details */}
          <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-6">
           {rental.pickup_type === 'delivery' && rental.delivery_location && (
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+              <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 flex items-center">
                 <MapPin className="w-5 h-5 mr-2 text-green-500" />
                 Delivery Address
               </h3>
-              <p className="text-gray-600">{rental.delivery_location.address}</p>
+              <p className="text-gray-600 dark:text-gray-400">{rental.delivery_location.address}</p>
             </div>
           )}
 
           {rental.pickup_type === 'pickup' && rental.pickup_location && (
-            <div className="bg-white rounded-xl shadow-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+              <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 flex items-center">
                 <Package className="w-5 h-5 mr-2 text-red-500" />
                 Pickup Location
               </h3>
-              <p className="text-gray-600">{rental.pickup_location.address}</p>
+              <p className="text-gray-600 dark:text-gray-400">{rental.pickup_location.address}</p>
             </div>
           )}
 
-          <div className="bg-white rounded-xl shadow-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-800 mb-3 flex items-center">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+            <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 flex items-center">
               <Package className="w-5 h-5 mr-2 text-blue-500" />
               Tank Details
             </h3>
-            <p className="text-gray-600">{rental.tank_type}</p>
-            <p className="text-sm text-gray-500 mt-1">
+            <p className="text-gray-600 dark:text-gray-400">{rental.tank_type}</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
               Type: {rental.pickup_type === 'delivery' ? 'Delivery' : 'Pickup'}
             </p>
           </div>
@@ -202,8 +202,8 @@ export default function RentalTracking({
 
         {/* Activity Log */}
         {rental.activities && rental.activities.length > 0 && (
-          <div className="bg-white rounded-xl shadow-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-800 mb-6 flex items-center">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+            <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-6 flex items-center">
               <Clock className="w-5 h-5 mr-2 text-blue-500" />
               Activity Timeline
             </h3>
@@ -234,14 +234,14 @@ export default function RentalTracking({
                 return (
                    <div key={index} className="flex items-start mb-6 last:mb-0 min-w-0">
                     {index < rental.activities.length - 1 && (
-                      <div className="absolute left-[19px] ml-0.5 w-0.5 h-14 bg-gray-300" style={{ marginTop: '44px' }} />
+                      <div className="absolute left-[19px] ml-0.5 w-0.5 h-14 bg-gray-300 dark:bg-gray-700" style={{ marginTop: '44px' }} />
                     )}
                     <div className={`relative z-10 flex items-center justify-center w-10 h-10 rounded-full shrink-0 ${getColor()} text-white`}>
                       <Icon className="w-5 h-5" />
                     </div>
                      <div className="ml-4 min-w-0 flex-1">
-                       <p className="text-sm text-gray-900 font-medium break-words">{activity.description}</p>
-                       <p className="text-xs text-gray-500 mt-0.5 break-words">
+                       <p className="text-sm text-gray-900 dark:text-gray-100 font-medium break-words">{activity.description}</p>
+                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 break-words">
                         {new Date(activity.created_at).toLocaleDateString('en-PH', {
                           year: 'numeric', month: 'long', day: 'numeric',
                           hour: '2-digit', minute: '2-digit'

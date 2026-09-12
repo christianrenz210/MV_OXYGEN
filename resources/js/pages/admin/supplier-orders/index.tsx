@@ -103,22 +103,22 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'order_placed':
-                return <span className="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">Order Placed</span>;
+                return <span className="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300">Order Placed</span>;
             case 'shipped':
-                return <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">Shipped</span>;
+                return <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">Shipped</span>;
             case 'received':
-                return <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Received</span>;
+                return <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">Received</span>;
             case 'cancelled':
-                return <span className="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">Cancelled</span>;
+                return <span className="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300">Cancelled</span>;
             default:
-                return <span className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">{status}</span>;
+                return <span className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300">{status}</span>;
         }
     };
 
     const getPaymentBadge = (status: string) => {
-        return status === 'paid' 
-            ? <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Paid</span>
-            : <span className="px-2 py-1 text-xs rounded-full bg-orange-100 text-orange-800">Unpaid</span>;
+        return status === 'paid'
+            ? <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">Paid</span>
+            : <span className="px-2 py-1 text-xs rounded-full bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300">Unpaid</span>;
     };
 
     const stats = {
@@ -149,7 +149,7 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
         e.preventDefault();
         const products = getSelectedSupplierProducts();
         const product = products.find(p => p.id.toString() === selectedProduct);
-        
+
         if (!product || !selectedSupplier) return;
 
         router.post('/admin/supplier-orders', {
@@ -182,8 +182,8 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                 {/* Header */}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900">Supplier Orders</h1>
-                        <p className="mt-2 text-gray-600">Manage orders from suppliers</p>
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Supplier Orders</h1>
+                        <p className="mt-2 text-gray-600 dark:text-gray-400">Manage orders from suppliers</p>
                     </div>
                     <Button onClick={() => setShowAddDialog(true)} className="gap-2">
                         <Plus className="h-4 w-4" />
@@ -193,47 +193,47 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
 
                 {/* Stats Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                    <div className="bg-white rounded-lg shadow p-6">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm text-gray-600">Total Orders</p>
-                                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">Total Orders</p>
+                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{stats.total}</p>
                             </div>
                             <Package className="w-8 h-8 text-blue-600" />
                         </div>
                     </div>
-                    <div className="bg-white rounded-lg shadow p-6">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm text-gray-600">Order Placed</p>
-                                <p className="text-2xl font-bold text-gray-900">{stats.orderPlaced}</p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">Order Placed</p>
+                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{stats.orderPlaced}</p>
                             </div>
                             <Clock className="w-8 h-8 text-yellow-600" />
                         </div>
                     </div>
-                    <div className="bg-white rounded-lg shadow p-6">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm text-gray-600">Shipped</p>
-                                <p className="text-2xl font-bold text-gray-900">{stats.shipped}</p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">Shipped</p>
+                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{stats.shipped}</p>
                             </div>
                             <Truck className="w-8 h-8 text-blue-600" />
                         </div>
                     </div>
-                    <div className="bg-white rounded-lg shadow p-6">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm text-gray-600">Received</p>
-                                <p className="text-2xl font-bold text-gray-900">{stats.received}</p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">Received</p>
+                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{stats.received}</p>
                             </div>
                             <CheckCircle className="w-8 h-8 text-green-600" />
                         </div>
                     </div>
-                    <div className="bg-white rounded-lg shadow p-6">
+                    <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm text-gray-600">Unpaid</p>
-                                <p className="text-2xl font-bold text-gray-900">{stats.unpaid}</p>
+                                <p className="text-sm text-gray-600 dark:text-gray-400">Unpaid</p>
+                                <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{stats.unpaid}</p>
                             </div>
                             <span className="text-orange-600 font-bold text-3xl">₱</span>
                         </div>
@@ -241,45 +241,45 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                 </div>
 
                 {/* Orders Table */}
-                <div className="bg-white rounded-lg shadow">
-                    <div className="p-6 border-b">
-                        <h2 className="text-xl font-semibold text-gray-900">All Supplier Orders</h2>
+                <div className="bg-white dark:bg-gray-800 rounded-lg shadow">
+                    <div className="p-6 border-b dark:border-gray-700">
+                        <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">All Supplier Orders</h2>
                     </div>
                     {orders.length === 0 ? (
                         <div className="p-12 text-center">
-                            <Package className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-                            <h3 className="text-lg font-medium text-gray-900 mb-2">No orders found</h3>
-                            <p className="text-gray-500">No supplier orders have been placed yet.</p>
+                            <Package className="w-16 h-16 mx-auto text-gray-300 dark:text-gray-500 mb-4" />
+                            <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">No orders found</h3>
+                            <p className="text-gray-500 dark:text-gray-400">No supplier orders have been placed yet.</p>
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
                             <table className="min-w-max w-full">
                                 <thead>
-                                    <tr className="border-b bg-gray-50">
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Order ID</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Supplier</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Tank Type</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Quantity</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Price</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Total</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Status</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Payment</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Date</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Actions</th>
+                                    <tr className="border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-900">
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Order ID</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Supplier</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Tank Type</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Quantity</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Price</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Total</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Status</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Payment</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Date</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {orders.map((order) => (
-                                        <tr key={order.id} className="border-b hover:bg-gray-50">
-                                            <td className="py-3 px-4 text-gray-800">#{order.id}</td>
-                                            <td className="py-3 px-4 text-gray-800">
+                                        <tr key={order.id} className="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">#{order.id}</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {order.supplier.name}
-                                                {order.supplier.plant_name && <span className="text-gray-500 text-sm ml-1">({order.supplier.plant_name})</span>}
+                                                {order.supplier.plant_name && <span className="text-gray-500 dark:text-gray-400 text-sm ml-1">({order.supplier.plant_name})</span>}
                                             </td>
-                                            <td className="py-3 px-4 text-gray-800">{order.tank_type}</td>
-                                            <td className="py-3 px-4 text-gray-800">{order.quantity}</td>
-                                            <td className="py-3 px-4 text-gray-800">₱{order.price.toFixed(2)}</td>
-                                            <td className="py-3 px-4 text-gray-800 font-medium">₱{order.total_amount.toFixed(2)}</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{order.tank_type}</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{order.quantity}</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">₱{order.price.toFixed(2)}</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100 font-medium">₱{order.total_amount.toFixed(2)}</td>
                                             <td className="py-3 px-4">{getStatusBadge(order.status)}</td>
                                             <td className="py-3 px-4">
                                                 <button
@@ -289,7 +289,7 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                                                     {getPaymentBadge(order.payment_status)}
                                                 </button>
                                             </td>
-                                            <td className="py-3 px-4 text-gray-600 text-sm">
+                                            <td className="py-3 px-4 text-gray-600 dark:text-gray-400 text-sm">
                                                 {new Date(order.created_at).toLocaleDateString()}
                                             </td>
                                             <td className="py-3 px-4">
@@ -312,10 +312,10 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                                                     </Button>
                                                 )}
                                                 {order.status === 'received' && (
-                                                    <span className="text-sm text-green-600">Added to inventory</span>
+                                                    <span className="text-sm text-green-600 dark:text-green-400">Added to inventory</span>
                                                 )}
                                                 {order.status === 'cancelled' && (
-                                                    <span className="text-sm text-red-600">Cancelled</span>
+                                                    <span className="text-sm text-red-600 dark:text-red-400">Cancelled</span>
                                                 )}
                                             </td>
                                         </tr>
@@ -359,17 +359,17 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
 
                         <div className="space-y-2">
                             <Label htmlFor="product">Product</Label>
-                            <Select 
-                                value={selectedProduct} 
+                            <Select
+                                value={selectedProduct}
                                 onValueChange={setSelectedProduct}
                                 disabled={!selectedSupplier || getSelectedSupplierProducts().length === 0}
                             >
                                 <SelectTrigger>
                                     <SelectValue placeholder={
-                                        !selectedSupplier 
-                                            ? "Select supplier first" 
-                                            : getSelectedSupplierProducts().length === 0 
-                                                ? "No products available" 
+                                        !selectedSupplier
+                                            ? "Select supplier first"
+                                            : getSelectedSupplierProducts().length === 0
+                                                ? "No products available"
                                                 : "Select product"
                                     } />
                                 </SelectTrigger>
@@ -385,7 +385,7 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                         </div>
 
                         {selectedProduct && (
-                            <div className="bg-blue-50 border border-blue-200 rounded-md p-3 text-sm">
+                            <div className="bg-blue-50 border border-blue-200 rounded-md p-3 text-sm dark:bg-blue-900/20 dark:border-blue-800">
                                 <p><strong>Price:</strong> ₱{getSelectedProductPrice().toFixed(2)} per unit</p>
                                 <p><strong>Available Stock:</strong> {getSelectedSupplierProducts().find(p => p.id.toString() === selectedProduct)?.stock_quantity || 0} units</p>
                             </div>
@@ -404,7 +404,7 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                         </div>
 
                         {selectedProduct && quantity && (
-                            <div className="bg-gray-50 border border-gray-200 rounded-md p-3">
+                            <div className="bg-gray-50 border border-gray-200 rounded-md p-3 dark:bg-gray-900 dark:border-gray-700">
                                 <p className="font-medium">
                                     Total: ₱{(getSelectedProductPrice() * parseInt(quantity || '0')).toFixed(2)}
                                 </p>
@@ -425,8 +425,8 @@ export default function AdminSupplierOrders({ orders, suppliers }: Props) {
                             <Button type="button" variant="outline" onClick={() => setShowAddDialog(false)}>
                                 Cancel
                             </Button>
-                            <Button 
-                                type="submit" 
+                            <Button
+                                type="submit"
                                 disabled={!selectedSupplier || !selectedProduct}
                             >
                                 <Plus className="h-4 w-4 mr-2" />

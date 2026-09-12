@@ -76,11 +76,11 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
     const [activeFilter, setActiveFilter] = useState<StatusFilter>('all');
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
-    
+
     // New filter states
     const [customerNameSort, setCustomerNameSort] = useState<'asc' | 'desc' | null>(null);
     const [selectedTankType, setSelectedTankType] = useState<string>('all');
-    
+
     // Deposit modal state
     const [showDepositModal, setShowDepositModal] = useState(false);
     const [selectedRequest, setSelectedRequest] = useState<number | null>(null);
@@ -212,7 +212,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
     const handleCloseModal = () => {
         const numAmount = parseFloat(depositAmount);
         console.log('Attempting to close modal. Deposit amount:', depositAmount, 'Parsed:', numAmount);
-        
+
         // Always validate if there's any deposit amount entered
         if (depositAmount !== '') {
             if (isNaN(numAmount) || numAmount < 1000) {
@@ -222,7 +222,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                 return;
             }
         }
-        
+
         setShowDepositModal(false);
         setSelectedRequest(null);
         setDepositAmount('');
@@ -316,16 +316,16 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
     const getStatusBadge = (status: string) => {
         const badges = {
-            pending: 'bg-yellow-100 text-yellow-800',
-            approved: 'bg-green-100 text-green-800',
-            preparing: 'bg-indigo-100 text-indigo-800',
-            in_transit: 'bg-orange-100 text-orange-800',
-            delivered: 'bg-teal-100 text-teal-800',
-            rejected: 'bg-red-100 text-red-800',
-            completed: 'bg-blue-100 text-blue-800',
-            canceled: 'bg-gray-100 text-gray-800'
+            pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',
+            approved: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
+            preparing: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300',
+            in_transit: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
+            delivered: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300',
+            rejected: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+            completed: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
+            canceled: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
         };
-        return badges[status as keyof typeof badges] || 'bg-gray-100 text-gray-800';
+        return badges[status as keyof typeof badges] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300';
     };
 
     const breadcrumbs: BreadcrumbItem[] = [
@@ -342,7 +342,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
     return (
         <AppLayout>
             <Head title="Rental Requests - Admin" />
-            <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
+            <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -350,141 +350,141 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
                 {/* Header */}
                 <div className="mb-8 animate-fadeInUp">
-                    <h1 className="text-3xl font-bold text-gray-800 mb-2">Rental Requests</h1>
-                    <p className="text-gray-600">Manage oxygen tank rental requests and approvals</p>
+                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Rental Requests</h1>
+                    <p className="text-gray-600 dark:text-gray-400">Manage oxygen tank rental requests and approvals</p>
                 </div>
 
                 {/* Stats Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
                     {/* All Requests Card */}
-                    <div 
+                    <div
                         onClick={() => handleFilterChange('all')}
-                        className={`bg-white rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'all' ? 'border-blue-600 ring-2 ring-blue-200' : 'border-blue-500'
+                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
+                            activeFilter === 'all' ? 'border-blue-600 ring-2 ring-blue-200 dark:ring-blue-900/40' : 'border-blue-500'
                         }`}
                         style={{ animationDelay: '0.1s' }}
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">All Requests</p>
-                                <p className="text-2xl font-bold text-gray-800">{rentalRequests.length}</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">All Requests</p>
+                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">{rentalRequests.length}</p>
                             </div>
-                            <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                            <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/40 rounded-full flex items-center justify-center">
                                 <span className="font-bold text-muted-foreground">₱</span>
                             </div>
                         </div>
                     </div>
 
                     {/* Pending Card */}
-                    <div 
+                    <div
                         onClick={() => handleFilterChange('pending')}
-                        className={`bg-white rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'pending' ? 'border-yellow-600 ring-2 ring-yellow-200' : 'border-yellow-500'
+                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
+                            activeFilter === 'pending' ? 'border-yellow-600 ring-2 ring-yellow-200 dark:ring-yellow-900/40' : 'border-yellow-500'
                         }`}
                         style={{ animationDelay: '0.2s' }}
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Order Placed</p>
-                                <p className="text-2xl font-bold text-gray-800">
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Order Placed</p>
+                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
                                     {rentalRequests.filter(r => r.status === 'pending').length}
                                 </p>
                             </div>
-                            <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center">
-                                <Calendar className="w-6 h-6 text-yellow-600" />
+                            <div className="w-12 h-12 bg-yellow-100 dark:bg-yellow-900/40 rounded-full flex items-center justify-center">
+                                <Calendar className="w-6 h-6 text-yellow-600 dark:text-yellow-300" />
                             </div>
                         </div>
                     </div>
 
                     {/* Approved Card */}
-                    <div 
+                    <div
                         onClick={() => handleFilterChange('approved')}
-                        className={`bg-white rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'approved' ? 'border-green-600 ring-2 ring-green-200' : 'border-green-500'
+                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
+                            activeFilter === 'approved' ? 'border-green-600 ring-2 ring-green-200 dark:ring-green-900/40' : 'border-green-500'
                         }`}
                         style={{ animationDelay: '0.3s' }}
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Confirmed</p>
-                                <p className="text-2xl font-bold text-gray-800">
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Confirmed</p>
+                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
                                     {rentalRequests.filter(r => r.status === 'approved').length}
                                 </p>
                             </div>
-                            <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                                <CheckCircle className="w-6 h-6 text-green-600" />
+                            <div className="w-12 h-12 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center">
+                                <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-300" />
                             </div>
                         </div>
                     </div>
 
                     {/* Rejected Card */}
-                    <div 
+                    <div
                         onClick={() => handleFilterChange('rejected')}
-                        className={`bg-white rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'rejected' ? 'border-red-600 ring-2 ring-red-200' : 'border-red-500'
+                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
+                            activeFilter === 'rejected' ? 'border-red-600 ring-2 ring-red-200 dark:ring-red-900/40' : 'border-red-500'
                         }`}
                         style={{ animationDelay: '0.4s' }}
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Rejected</p>
-                                <p className="text-2xl font-bold text-gray-800">
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Rejected</p>
+                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
                                     {rentalRequests.filter(r => r.status === 'rejected').length}
                                 </p>
                             </div>
-                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                                <AlertCircle className="w-6 h-6 text-red-600" />
+                            <div className="w-12 h-12 bg-red-100 dark:bg-red-900/40 rounded-full flex items-center justify-center">
+                                <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-300" />
                             </div>
                         </div>
                     </div>
 
                     {/* Completed Card */}
-                    <div 
+                    <div
                         onClick={() => handleFilterChange('completed')}
-                        className={`bg-white rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'completed' ? 'border-purple-600 ring-2 ring-purple-200' : 'border-purple-500'
+                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
+                            activeFilter === 'completed' ? 'border-purple-600 ring-2 ring-purple-200 dark:ring-purple-900/40' : 'border-purple-500'
                         }`}
                         style={{ animationDelay: '0.5s' }}
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Completed</p>
-                                <p className="text-2xl font-bold text-gray-800">
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Completed</p>
+                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
                                     {rentalRequests.filter(r => r.status === 'completed').length}
                                 </p>
                             </div>
-                            <div className="w-12 h-12 bg-purple-100 rounded-full flex items-center justify-center">
-                                <CheckCircle className="w-6 h-6 text-purple-600" />
+                            <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900/40 rounded-full flex items-center justify-center">
+                                <CheckCircle className="w-6 h-6 text-purple-600 dark:text-purple-300" />
                             </div>
                         </div>
                     </div>
 
                     {/* Canceled Card */}
-                    <div 
+                    <div
                         onClick={() => handleFilterChange('canceled')}
-                        className={`bg-white rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'canceled' ? 'border-gray-600 ring-2 ring-gray-200' : 'border-gray-500'
+                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
+                            activeFilter === 'canceled' ? 'border-gray-600 ring-2 ring-gray-200 dark:ring-gray-700' : 'border-gray-500'
                         }`}
                         style={{ animationDelay: '0.6s' }}
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 text-sm">Cancelled</p>
-                                <p className="text-2xl font-bold text-gray-800">
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Cancelled</p>
+                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
                                     {rentalRequests.filter(r => r.status === 'canceled').length}
                                 </p>
                             </div>
-                            <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center">
-                                <XCircle className="w-6 h-6 text-gray-600" />
+                            <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center">
+                                <XCircle className="w-6 h-6 text-gray-600 dark:text-gray-300" />
                             </div>
                         </div>
                     </div>
                 </div>
 
                 {/* Rental Requests Table */}
-                <div className="bg-white rounded-xl shadow-lg p-6 animate-fadeInUp" style={{ animationDelay: '0.7s' }}>
+                <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 animate-fadeInUp" style={{ animationDelay: '0.7s' }}>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                        <h2 className="text-xl font-bold text-gray-800">
+                        <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">
                             {activeFilter === 'all' ? 'All Rental Requests' :
                              activeFilter === 'pending' ? 'Order Placed Requests' :
                              activeFilter === 'approved' ? 'Confirmed Requests' :
@@ -496,18 +496,18 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                     </div>
 
                     {/* Filter Controls */}
-                    <div className="bg-gray-50 rounded-lg p-4 mb-4">
+                    <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4 mb-4">
                         <div className="flex flex-col sm:flex-row sm:flex-wrap gap-4">
                             {/* Customer Name Sort */}
                             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                                <label className="text-sm font-medium text-gray-700">Customer Name:</label>
+                                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Customer Name:</label>
                                 <select
                                     value={customerNameSort || ''}
                                     onChange={(e) => {
                                         setCustomerNameSort(e.target.value as 'asc' | 'desc' | null);
                                         setCurrentPage(1);
                                     }}
-                                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                 >
                                     <option value="">Default</option>
                                     <option value="asc">A-Z</option>
@@ -517,14 +517,14 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
                             {/* Tank Type Filter */}
                             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                                <label className="text-sm font-medium text-gray-700">Tank Type:</label>
+                                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Tank Type:</label>
                                 <select
                                     value={selectedTankType}
                                     onChange={(e) => {
                                         setSelectedTankType(e.target.value);
                                         setCurrentPage(1);
                                     }}
-                                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                 >
                                     <option value="all">All Tank Types</option>
                                     {uniqueTankTypes.map(tankType => (
@@ -535,13 +535,13 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
                             {/* Status Filter */}
                             <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                                <label className="text-sm font-medium text-gray-700">Status:</label>
+                                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Status:</label>
                                 <select
                                     value={activeFilter}
                                     onChange={(e) => {
                                         handleFilterChange(e.target.value as StatusFilter);
                                     }}
-                                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                    className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                 >
                                     <option value="all">All Statuses</option>
                                     <option value="pending">Order Placed</option>
@@ -554,84 +554,84 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                             </div>
                         </div>
                     </div>
-                    
+
                     <div className="overflow-x-auto">
                         <table className="min-w-max w-full text-sm">
                             <thead>
-                                <tr className="border-b border-gray-200">
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Customer</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Tank Type</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Quantity</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Rental Period</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Contact</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Status</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Actions</th>
-                                    {activeFilter !== 'canceled' && activeFilter !== 'rejected' && <th className="text-left py-3 px-4 font-semibold text-gray-700">Return</th>}
+                                <tr className="border-b border-gray-200 dark:border-gray-700">
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Customer</th>
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Tank Type</th>
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Quantity</th>
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Rental Period</th>
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Contact</th>
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Status</th>
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Actions</th>
+                                    {activeFilter !== 'canceled' && activeFilter !== 'rejected' && <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Return</th>}
                                 </tr>
                             </thead>
                             <tbody>
                                 {paginatedRequests.map((request) => (
-                                    <tr key={request.id} className="border-b border-gray-100 hover:bg-gray-50">
+                                    <tr key={request.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
                                         <td className="py-3 px-4">
                                             <div className="flex items-start gap-1.5">
                                                 <div>
-                                                    <div className="font-medium text-gray-800">{request.customer.name}</div>
-                                                    <div className="text-xs text-gray-500">{request.customer.email}</div>
+                                                    <div className="font-medium text-gray-800 dark:text-gray-100">{request.customer.name}</div>
+                                                    <div className="text-xs text-gray-500 dark:text-gray-400">{request.customer.email}</div>
                                                 </div>
                                                 <Popover>
                                                     <PopoverTrigger asChild>
                                                         <button
                                                             type="button"
-                                                            className="mt-0.5 text-gray-400 hover:text-blue-600 transition-colors"
+                                                            className="mt-0.5 text-gray-400 hover:text-blue-600 transition-colors dark:text-gray-500 dark:hover:text-blue-400"
                                                             title="Quick preview"
                                                         >
                                                             <Info className="w-3.5 h-3.5" />
                                                         </button>
                                                     </PopoverTrigger>
-                                                    <PopoverContent align="start">
+                                                    <PopoverContent align="start" className="dark:bg-gray-800 dark:border-gray-700">
                                                         <div className="space-y-2 text-sm">
-                                                            <p className="font-semibold text-gray-800">{request.tank_type} &times; {request.quantity}</p>
-                                                            <div className="flex justify-between text-gray-600">
+                                                            <p className="font-semibold text-gray-800 dark:text-gray-100">{request.tank_type} &times; {request.quantity}</p>
+                                                            <div className="flex justify-between text-gray-600 dark:text-gray-400">
                                                                 <span>Rental period</span>
                                                                 <span>{new Date(request.start_date).toLocaleDateString()} – {new Date(request.end_date).toLocaleDateString()}</span>
                                                             </div>
                                                             {request.rental ? (
                                                                 <>
-                                                                    <div className="flex justify-between text-gray-600">
+                                                                    <div className="flex justify-between text-gray-600 dark:text-gray-400">
                                                                         <span>Total amount</span>
                                                                         <span>{formatCurrency(request.rental.total_amount)}</span>
                                                                     </div>
-                                                                    <div className="flex justify-between text-gray-600">
+                                                                    <div className="flex justify-between text-gray-600 dark:text-gray-400">
                                                                         <span>Amount paid</span>
                                                                         <span>{formatCurrency(request.rental.amount_paid)}</span>
                                                                     </div>
                                                                     <div className="flex justify-between font-medium">
                                                                         <span>Outstanding</span>
-                                                                        <span className={(request.rental.outstanding_balance ?? 0) > 0 ? 'text-red-600' : 'text-green-600'}>
+                                                                        <span className={(request.rental.outstanding_balance ?? 0) > 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}>
                                                                             {formatCurrency(request.rental.outstanding_balance)}
                                                                         </span>
                                                                     </div>
                                                                 </>
                                                             ) : (
-                                                                <p className="text-gray-500">No payment recorded yet.</p>
+                                                                <p className="text-gray-500 dark:text-gray-400">No payment recorded yet.</p>
                                                             )}
                                                         </div>
                                                     </PopoverContent>
                                                 </Popover>
                                             </div>
                                         </td>
-                                        <td className="py-3 px-4 text-gray-800">{request.tank_type}</td>
-                                        <td className="py-3 px-4 text-gray-800">{request.quantity}</td>
+                                        <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{request.tank_type}</td>
+                                        <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{request.quantity}</td>
                                         <td className="py-3 px-4">
-                                            <div className="text-gray-800">
+                                            <div className="text-gray-800 dark:text-gray-100">
                                                 <div>{new Date(request.start_date).toLocaleDateString()}</div>
-                                                <div className="text-xs text-gray-500">to {new Date(request.end_date).toLocaleDateString()}</div>
+                                                <div className="text-xs text-gray-500 dark:text-gray-400">to {new Date(request.end_date).toLocaleDateString()}</div>
                                             </div>
                                         </td>
                                         <td className="py-3 px-4">
-                                            <div className="text-gray-800">
+                                            <div className="text-gray-800 dark:text-gray-100">
                                                 <div className="flex items-center">
-                                                    <Phone className="w-3 h-3 mr-1 text-gray-400" />
+                                                    <Phone className="w-3 h-3 mr-1 text-gray-400 dark:text-gray-500" />
                                                     {formatPhoneNumber(request.contact_number)}
                                                 </div>
                                             </div>
@@ -645,7 +645,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                             <div className="flex flex-wrap gap-2">
                                                 <a
                                                     href={`/rentals/${request.id}`}
-                                                    className="text-blue-600 hover:text-blue-800"
+                                                    className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
                                                     title="View Details"
                                                 >
                                                     <Eye className="w-4 h-4" />
@@ -654,21 +654,21 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                     <>
                                                         <button
                                                             onClick={() => handleApprove(request.id)}
-                                                            className="text-green-600 hover:text-green-800"
+                                                            className="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
                                                             title="Approve"
                                                         >
                                                             <CheckCircle className="w-4 h-4" />
                                                         </button>
                                                         <button
                                                             onClick={() => handleReject(request.id)}
-                                                            className="text-red-600 hover:text-red-800"
+                                                            className="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
                                                             title="Reject"
                                                         >
                                                             <AlertCircle className="w-4 h-4" />
                                                         </button>
                                                         <button
                                                             onClick={() => handleCancel(request.id)}
-                                                            className="text-gray-500 hover:text-gray-700"
+                                                            className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                                                             title="Cancel Request"
                                                         >
                                                             <XCircle className="w-4 h-4" />
@@ -695,7 +695,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                                     [request.id]: e.target.value ? Number(e.target.value) : '',
                                                                 }))
                                                             }
-                                                            className="border rounded px-2 py-1 text-xs text-gray-700"
+                                                            className="border rounded px-2 py-1 text-xs text-gray-700 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-300"
                                                             title="Assign Rider"
                                                         >
                                                             <option value="">Assign rider...</option>
@@ -705,7 +705,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                         </select>
                                                         <button
                                                             onClick={() => handleDispatch(request.id)}
-                                                            className="text-orange-600 hover:text-orange-800"
+                                                            className="text-orange-600 hover:text-orange-800 dark:text-orange-400 dark:hover:text-orange-300"
                                                             title="Dispatch Delivery"
                                                         >
                                                             <Truck className="w-4 h-4" />
@@ -727,7 +727,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                 </button>
                                             )}
                                             {request.status === 'completed' && (
-                                                <span className="text-xs text-gray-500">Returned</span>
+                                                <span className="text-xs text-gray-500 dark:text-gray-400">Returned</span>
                                             )}
                                         </td>
                                         )}
@@ -737,8 +737,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                         </table>
 
                         {filteredRequests.length === 0 && (
-                            <div className="text-center py-8 text-gray-500">
-                                <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                            <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                                <Package className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
                                 <p>
                                     {activeFilter === 'all' ? 'No rental requests found.' :
                                      activeFilter === 'pending' ? 'No order placed requests found.' :
@@ -752,15 +752,15 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
                         {/* Pagination Controls */}
                         {filteredRequests.length > itemsPerPage && (
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-6 pt-4 border-t border-gray-200">
-                                <div className="text-sm text-gray-600">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
+                                <div className="text-sm text-gray-600 dark:text-gray-400">
                                     Showing {startIndex + 1} to {Math.min(startIndex + itemsPerPage, filteredRequests.length)} of {filteredRequests.length} results
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2">
                                     <button
                                         onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                                         disabled={currentPage === 1}
-                                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                                     >
                                         Previous
                                     </button>
@@ -772,7 +772,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                 className={`w-10 h-10 rounded-lg transition-colors ${
                                                     currentPage === page
                                                         ? 'bg-blue-600 text-white'
-                                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
                                                 }`}
                                             >
                                                 {page}
@@ -782,7 +782,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                     <button
                                         onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
                                         disabled={currentPage === totalPages}
-                                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                                     >
                                         Next
                                     </button>
@@ -790,18 +790,17 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                             </div>
                         )}
 
-                        
 
                     </div>
                 </div>
 
                 {/* Deposit Information Table */}
                 {rentalRequests.some(r => r.rental) && (
-                    <div className="bg-white rounded-xl shadow-lg p-6 mt-6 animate-fadeInUp" style={{ animationDelay: '0.8s' }}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mt-6 animate-fadeInUp" style={{ animationDelay: '0.8s' }}>
                         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                            <h2 className="text-xl font-bold text-gray-800">Deposit Information</h2>
-                            <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2">
-                                <p className="text-xs text-yellow-800 font-medium">
+                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Deposit Information</h2>
+                            <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 dark:bg-yellow-900/20 dark:border-yellow-800">
+                                <p className="text-xs text-yellow-800 font-medium dark:text-yellow-300">
                                     Minimum deposit: ₱1,000
                                 </p>
                             </div>
@@ -810,36 +809,36 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                         <div className="overflow-x-auto">
                             <table className="min-w-max w-full text-sm">
                                 <thead>
-                                    <tr className="border-b border-gray-200">
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Type</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Deposit Amount</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Date</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700">Status</th>
+                                    <tr className="border-b border-gray-200 dark:border-gray-700">
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Type</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Deposit Amount</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Date</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {rentalRequests.filter(r => r.rental).map((request) => (
-                                        <tr key={request.id} className="border-b border-gray-100 hover:bg-gray-50">
-                                            <td className="py-3 px-4 text-gray-800">
+                                        <tr key={request.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {request.rental?.deposit_type || 'Security Deposit'}
                                             </td>
-                                            <td className="py-3 px-4 text-gray-800">
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {request.rental?.deposit_amount !== null && request.rental?.deposit_amount !== undefined ? (
                                                     <div>
-                                                        <span className={request.rental.deposit_amount < 1000 ? "text-red-600 font-semibold" : ""}>
+                                                        <span className={request.rental.deposit_amount < 1000 ? "text-red-600 font-semibold dark:text-red-400" : ""}>
                                                             ₱{request.rental.deposit_amount.toFixed(2)}
                                                         </span>
                                                         {request.rental.deposit_amount < 1000 && (
-                                                            <div className="text-xs text-red-500 mt-1">
+                                                            <div className="text-xs text-red-500 mt-1 dark:text-red-400">
                                                                 Below minimum (₱1,000)
                                                             </div>
                                                         )}
                                                     </div>
                                                 ) : (
-                                                    <span className="text-red-600 font-semibold">₱0.00</span>
+                                                    <span className="text-red-600 font-semibold dark:text-red-400">₱0.00</span>
                                                 )}
                                             </td>
-                                            <td className="py-3 px-4 text-gray-800">
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {request.rental?.deposit_payment_date ?
                                                     new Date(request.rental.deposit_payment_date).toLocaleDateString('en-US', {
                                                         month: '2-digit',
@@ -855,9 +854,9 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                             </td>
                                             <td className="py-3 px-4">
                                                 <span className={`px-2 py-1 text-xs rounded-full ${
-                                                    request.rental?.deposit_status === 'paid' ? 'bg-green-100 text-green-800' :
-                                                    request.rental?.deposit_status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                                                    'bg-gray-100 text-gray-800'
+                                                    request.rental?.deposit_status === 'paid' ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' :
+                                                    request.rental?.deposit_status === 'pending' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300' :
+                                                    'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
                                                 }`}>
                                                     {request.rental?.deposit_status || 'pending'}
                                                 </span>
@@ -868,8 +867,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                             </table>
 
                             {rentalRequests.filter(r => r.rental).length === 0 && (
-                                <div className="text-center py-8 text-gray-500">
-                                    <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                                    <Package className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
                                     <p>No deposit information found.</p>
                                 </div>
                             )}
@@ -887,12 +886,12 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                             setDepositError('Please enter a valid deposit amount (minimum ₱1,000) before closing.');
                         }
                     }}>
-                        <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
                             <div className="flex items-start justify-between gap-3 mb-4">
-                                <h3 className="text-xl font-bold text-gray-800">Deposit Information</h3>
+                                <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Deposit Information</h3>
                                 <button
                                     onClick={handleCloseModal}
-                                    className="text-gray-400 hover:text-gray-600"
+                                    className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                                 >
                                     <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -901,14 +900,14 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                             </div>
 
                             <div className="mb-4">
-                                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4">
-                                    <p className="text-sm text-yellow-800 font-medium">
+                                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4 dark:bg-yellow-900/20 dark:border-yellow-800">
+                                    <p className="text-sm text-yellow-800 font-medium dark:text-yellow-300">
                                         Minimum deposit: ₱1,000
                                     </p>
                                 </div>
 
                                 <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Type</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Type</label>
                                     <div className="flex gap-2">
                                         <button
                                             type="button"
@@ -916,7 +915,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                             className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
                                                 depositPaymentType === 'partial'
                                                     ? 'bg-blue-600 text-white border-blue-600'
-                                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
                                             }`}
                                         >
                                             Partial Payment
@@ -927,7 +926,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                             className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
                                                 depositPaymentType === 'full'
                                                     ? 'bg-blue-600 text-white border-blue-600'
-                                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
                                             }`}
                                         >
                                             Full Payment
@@ -936,34 +935,34 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                 </div>
 
                                 <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Deposit Amount (₱)</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deposit Amount (₱)</label>
                                     <input
                                         type="number"
                                         value={depositAmount}
                                         onChange={(e) => handleDepositAmountChange(e.target.value)}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                                            depositError ? 'border-red-500' : 'border-gray-300'
+                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                            depositError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                         }`}
                                         placeholder="Enter deposit amount"
                                         min="1000"
                                         step="0.01"
                                     />
                                     {depositError && (
-                                        <p className="text-red-500 text-sm mt-1">{depositError}</p>
+                                        <p className="text-red-500 text-sm mt-1 dark:text-red-400">{depositError}</p>
                                     )}
                                     {depositPaymentType === 'full' && (
-                                        <p className="text-xs text-gray-500 mt-1">
+                                        <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">
                                             Total rental cost isn't calculated until after approval — enter the full amount the customer is paying now.
                                         </p>
                                     )}
                                 </div>
 
                                 <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Method</label>
                                     <select
                                         value={depositPaymentMethod}
                                         onChange={(e) => setDepositPaymentMethod(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     >
                                         <option value="cash">Cash</option>
                                         <option value="gcash">GCash</option>
@@ -973,24 +972,24 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                 {depositPaymentMethod === 'cash' && (
                                     <div className="mb-4 grid grid-cols-2 gap-3">
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">Cash Amount (₱)</label>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cash Amount (₱)</label>
                                             <input
                                                 type="number"
                                                 value={depositCashAmount}
                                                 onChange={(e) => setDepositCashAmount(e.target.value)}
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                                 placeholder="Amount tendered"
                                                 min="0"
                                                 step="0.01"
                                             />
                                         </div>
                                         <div>
-                                            <label className="block text-sm font-medium text-gray-700 mb-1">Change (₱)</label>
+                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Change (₱)</label>
                                             <input
                                                 type="text"
                                                 value={depositChange.toFixed(2)}
                                                 disabled
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600"
+                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400"
                                             />
                                         </div>
                                     </div>
@@ -998,26 +997,26 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
                                 {depositPaymentMethod === 'gcash' && (
                                     <div className="mb-4">
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                             Reference Number <span className="text-red-500">*</span>
                                         </label>
                                         <input
                                             type="text"
                                             value={depositReferenceNumber}
                                             onChange={(e) => setDepositReferenceNumber(e.target.value)}
-                                            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                                                depositGcashMissingReference ? 'border-red-500' : 'border-gray-300'
+                                            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+                                                depositGcashMissingReference ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                             }`}
                                             placeholder="Enter GCash reference number"
                                             required
                                         />
                                         {depositGcashMissingReference && (
-                                            <p className="text-red-500 text-sm mt-1">Reference number is required for GCash payments.</p>
+                                            <p className="text-red-500 text-sm mt-1 dark:text-red-400">Reference number is required for GCash payments.</p>
                                         )}
                                     </div>
                                 )}
 
-                                <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                                <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300">
                                     <div className="flex justify-between">
                                         <span>Amount Paying Now:</span>
                                         <span className="font-semibold">₱{depositAmountNum.toFixed(2)}</span>
@@ -1032,7 +1031,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                             <div className="flex flex-col-reverse sm:flex-row gap-3">
                                 <button
                                     onClick={handleCloseModal}
-                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors"
+                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
                                 >
                                     Cancel
                                 </button>

@@ -43,15 +43,15 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
     const getStatusBadge = (status: string) => {
         switch (status) {
             case 'pending':
-                return <Badge className="bg-yellow-100 text-yellow-800">Pending</Badge>;
+                return <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300">Pending</Badge>;
             case 'partial_received':
-                return <Badge className="bg-blue-100 text-blue-800">Partial Received</Badge>;
+                return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">Partial Received</Badge>;
             case 'received':
-                return <Badge className="bg-green-100 text-green-800">Received</Badge>;
+                return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">Received</Badge>;
             case 'cancelled':
-                return <Badge className="bg-red-100 text-red-800">Cancelled</Badge>;
+                return <Badge className="bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300">Cancelled</Badge>;
             default:
-                return <Badge className="bg-gray-100 text-gray-800">{status}</Badge>;
+                return <Badge className="bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300">{status}</Badge>;
         }
     };
 
@@ -66,11 +66,11 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
     const getPaymentStatusBadge = (paymentStatus?: string) => {
         switch (paymentStatus) {
             case 'paid':
-                return <Badge className="bg-green-100 text-green-800">Paid</Badge>;
+                return <Badge className="bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300">Paid</Badge>;
             case 'partial_paid':
-                return <Badge className="bg-blue-100 text-blue-800">Partially Paid</Badge>;
+                return <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300">Partially Paid</Badge>;
             case 'unpaid':
-                return <Badge className="bg-red-100 text-red-800">Unpaid</Badge>;
+                return <Badge className="bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300">Unpaid</Badge>;
             default:
                 return null;
         }
@@ -88,7 +88,7 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                         View detailed information about this purchase order.
                     </DialogDescription>
                 </DialogHeader>
-                
+
                 <div className="space-y-6">
                     {/* PO Information */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -106,9 +106,9 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                                  <div className="flex flex-col sm:flex-row sm:items-center gap-1">
                                     <span className="text-sm text-muted-foreground">Progress:</span>
                                     <div className="flex items-center gap-2">
-                                        <div className="flex-1 bg-gray-200 rounded-full h-2 max-w-[100px]">
-                                            <div 
-                                                className="bg-blue-600 h-2 rounded-full" 
+                                        <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-2 max-w-[100px]">
+                                            <div
+                                                className="bg-blue-600 h-2 rounded-full"
                                                 style={{ width: `${(purchaseOrder.received_count / purchaseOrder.items_count) * 100}%` }}
                                             ></div>
                                         </div>
@@ -119,7 +119,7 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                                 </div>
                             </div>
                         </div>
-                        
+
                         <div className="space-y-2">
                             <h4 className="text-sm font-medium text-muted-foreground">Dates</h4>
                             <div className="space-y-1">
@@ -174,14 +174,14 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                             <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
                                 <span className="h-5 w-5 text-green-600 font-bold">₱</span>
                                 <div>
-                                    <div className="font-medium text-green-700">{formatCurrency(purchaseOrder.amount_paid ?? 0)}</div>
+                                    <div className="font-medium text-green-700 dark:text-green-400">{formatCurrency(purchaseOrder.amount_paid ?? 0)}</div>
                                     <div className="text-sm text-muted-foreground">Amount Paid</div>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
                                 <span className="h-5 w-5 text-red-600 font-bold">₱</span>
                                 <div>
-                                    <div className="font-medium text-red-700">{formatCurrency(purchaseOrder.outstanding_balance ?? 0)}</div>
+                                    <div className="font-medium text-red-700 dark:text-red-400">{formatCurrency(purchaseOrder.outstanding_balance ?? 0)}</div>
                                     <div className="text-sm text-muted-foreground">Outstanding Balance</div>
                                 </div>
                             </div>
@@ -196,7 +196,7 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                                 {purchaseOrder.payments.map((payment) => (
                                     <div key={payment.id} className="p-3 bg-muted rounded-lg text-sm border">
                                          <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-1 mb-1">
-                                            <div className="font-medium text-green-700">
+                                            <div className="font-medium text-green-700 dark:text-green-400">
                                                 ₱{formatCurrency(payment.amount).replace('₱', '')}
                                             </div>
                                             <div className="text-xs text-muted-foreground">
@@ -209,7 +209,7 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                                             </Badge>
                                         </div>
                                         {payment.payment_method === 'gcash' && (
-                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-2 text-xs bg-white p-2 rounded border border-blue-100">
+                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-2 text-xs bg-white p-2 rounded border border-blue-100 dark:bg-gray-900 dark:border-blue-900/40">
                                                 <div><span className="text-muted-foreground">Ref No:</span> {payment.gcash_reference}</div>
                                                 <div><span className="text-muted-foreground">Phone:</span> {payment.gcash_phone}</div>
                                                 <div><span className="text-muted-foreground">Time:</span> {payment.gcash_time}</div>
@@ -235,7 +235,7 @@ export default function ViewPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
                         </div>
                     )}
                 </div>
-                
+
                 <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
                         Close

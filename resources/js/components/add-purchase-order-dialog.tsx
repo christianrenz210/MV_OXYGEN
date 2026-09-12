@@ -58,7 +58,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
     // Alert modal state
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        
+
         if (orderItems.length === 0) {
             showAlert('Error', 'Please add at least one item to the order.', 'warning');
             return;
@@ -228,11 +228,11 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                                 id="po_number"
                                 value={formData.po_number}
                                 readOnly
-                                className="bg-gray-100"
+                                className="bg-gray-100 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600"
                             />
                         </div>
                     </div>
-                    
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <Label htmlFor="order_date">Order Date</Label>
@@ -263,7 +263,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                             </div>
                         </div>
                     </div>
-                    
+
                     <div className="space-y-2">
                         <Label htmlFor="payment_method">Payment Method</Label>
                         <Select value={formData.payment_method} onValueChange={(value) => handleInputChange('payment_method', value)}>
@@ -276,11 +276,11 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                             </SelectContent>
                         </Select>
                     </div>
-                    
+
                     {/* Items Section */}
                     <div className="space-y-3 border rounded-md p-4">
                         <Label className="font-semibold">Order Items</Label>
-                        
+
                         {/* Product Selection */}
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                             <div className="sm:col-span-6">
@@ -310,7 +310,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                                         <SelectItem key={product.id} value={product.id.toString()} disabled={product.stock_quantity === 0}>
                                             <div className="flex flex-col">
                                                 <span>{product.product_name} - ₱{Number(product.price).toFixed(2)} / {product.unit}</span>
-                                                <span className={`text-xs ${product.stock_quantity === 0 ? 'text-red-600' : 'text-gray-500'}`}>
+                                                <span className={`text-xs ${product.stock_quantity === 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
                                                     Stock: {product.stock_quantity} {product.unit}
                                                     {product.stock_quantity === 0 && ' (Out of Stock)'}
                                                 </span>
@@ -331,8 +331,8 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                                 />
                             </div>
                             <div className="sm:col-span-3">
-                                <Button 
-                                    type="button" 
+                                <Button
+                                    type="button"
                                     onClick={handleAddItem}
                                     disabled={!selectedProduct || !quantity}
                                     className="w-full"
@@ -347,10 +347,10 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                         {orderItems.length > 0 && (
                             <div className="space-y-2 mt-3">
                                 {orderItems.map((item, index) => (
-                                    <div key={index} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gray-50 p-2 rounded">
+                                    <div key={index} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-gray-50 dark:bg-gray-700 p-2 rounded">
                                         <div className="flex-1">
                                             <span className="font-medium">{item.product_name}</span>
-                                            <span className="text-sm text-gray-600 ml-2">
+                                            <span className="text-sm text-gray-600 dark:text-gray-400 ml-2">
                                                 {item.quantity} {item.unit} × ₱{Number(item.price).toFixed(2)}
                                             </span>
                                         </div>
@@ -361,21 +361,21 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                                                 variant="ghost"
                                                 size="sm"
                                                 onClick={() => handleRemoveItem(index)}
-                                                className="text-red-600 hover:text-red-700"
+                                                className="text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </div>
                                     </div>
                                 ))}
-                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t">
+                                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 pt-2 border-t dark:border-gray-700">
                                     <span className="font-semibold">Total Amount:</span>
                                     <span className="font-bold text-lg">₱{calculateTotal().toFixed(2)}</span>
                                 </div>
                             </div>
                         )}
                     </div>
-                    
+
                     <div className="space-y-2">
                         <Label htmlFor="notes">Notes</Label>
                         <Textarea
@@ -386,7 +386,7 @@ export default function AddPurchaseOrderDialog({ open, onOpenChange, onSuccess, 
                             rows={2}
                         />
                     </div>
-                    
+
                     <DialogFooter className="flex-col-reverse sm:flex-row gap-2">
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                             Cancel

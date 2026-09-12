@@ -215,25 +215,25 @@ export default function Welcome() {
 
                                 {/* Feature Cards */}
                                 <section className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 lg:mt-5">
-                                    <article className="bg-white border-0 shadow-sm rounded-lg p-3 text-center animate-fadeInUp hover:shadow-lg transition-all duration-300" style={{ animationDelay: '0.4s' }}>
-                                        <div className="mx-auto mb-2 flex items-center justify-center rounded-full" style={{ width: '48px', height: '48px', backgroundColor: '#E3F2FD' }}>
-                                            <svg className="w-6 h-6" style={{ color: '#2563EB' }} fill="currentColor" viewBox="0 0 20 20">
+                                    <article className="bg-white dark:bg-gray-800 border-0 shadow-sm rounded-lg p-3 text-center animate-fadeInUp hover:shadow-lg transition-all duration-300" style={{ animationDelay: '0.4s' }}>
+                                        <div className="mx-auto mb-2 flex items-center justify-center rounded-full dark:!bg-blue-900/40" style={{ width: '48px', height: '48px', backgroundColor: '#E3F2FD' }}>
+                                            <svg className="w-6 h-6 dark:!text-blue-400" style={{ color: '#2563EB' }} fill="currentColor" viewBox="0 0 20 20">
                                                 <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
                                             </svg>
                                         </div>
-                                        <h6 className="font-semibold mb-1" style={{ color: '#2563EB' }}>Tank Rental</h6>
-                                        <small className="text-[#706f6c]" style={{ fontSize: '0.75rem' }}>Manage and track oxygen tank rentals easily.</small>
+                                        <h6 className="font-semibold mb-1 dark:!text-blue-400" style={{ color: '#2563EB' }}>Tank Rental</h6>
+                                        <small className="text-[#706f6c] dark:text-gray-400" style={{ fontSize: '0.75rem' }}>Manage and track oxygen tank rentals easily.</small>
                                     </article>
-                                    <article className="bg-white border-0 shadow-sm rounded-lg p-3 text-center animate-fadeInUp hover:shadow-lg transition-all duration-300" style={{ animationDelay: '0.6s' }}>
-                                        <div className="mx-auto mb-2 flex items-center justify-center rounded-full" style={{ width: '48px', height: '48px', backgroundColor: '#E8F5E9' }}>
-                                            <svg className="w-6 h-6 text-green-600" fill="currentColor" viewBox="0 0 20 20">
+                                    <article className="bg-white dark:bg-gray-800 border-0 shadow-sm rounded-lg p-3 text-center animate-fadeInUp hover:shadow-lg transition-all duration-300" style={{ animationDelay: '0.6s' }}>
+                                        <div className="mx-auto mb-2 flex items-center justify-center rounded-full dark:!bg-green-900/40" style={{ width: '48px', height: '48px', backgroundColor: '#E8F5E9' }}>
+                                            <svg className="w-6 h-6 text-green-600 dark:text-green-400" fill="currentColor" viewBox="0 0 20 20">
                                                 <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                                             </svg>
                                         </div>
-                                        <h6 className="font-semibold mb-1" style={{ color: '#2563EB' }}>
+                                        <h6 className="font-semibold mb-1 dark:!text-blue-400" style={{ color: '#2563EB' }}>
                                             Inventory<br className="hidden sm:inline" />Management
                                         </h6>
-                                        <small className="text-[#706f6c]" style={{ fontSize: '0.75rem' }}>Keep accurate records of all oxygen tank inventory.</small>
+                                        <small className="text-[#706f6c] dark:text-gray-400" style={{ fontSize: '0.75rem' }}>Keep accurate records of all oxygen tank inventory.</small>
                                     </article>
                                 </section>
                             </section>
@@ -253,10 +253,10 @@ export default function Welcome() {
             </div>
 
             {/* How It Works Section */}
-            <section className="w-full bg-white py-16 px-6 lg:px-8">
+            <section className="w-full bg-white dark:bg-gray-900 py-16 px-6 lg:px-8">
                 <div className="max-w-5xl mx-auto text-center">
-                    <h2 className="text-3xl font-bold text-gray-900 mb-2">How It Works</h2>
-                    <p className="text-gray-500 mb-12 max-w-2xl mx-auto">Get your oxygen tank in four simple steps</p>
+                    <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">How It Works</h2>
+                    <p className="text-gray-500 dark:text-gray-400 mb-12 max-w-2xl mx-auto">Get your oxygen tank in four simple steps</p>
 
                     <div className="flex flex-col md:flex-row items-center justify-center gap-0">
                         {[
@@ -287,16 +287,16 @@ export default function Welcome() {
                         ].map((item, idx) => (
                             <div key={idx} className="flex flex-col md:flex-row items-center w-full md:w-auto">
                                 <div className="flex flex-col items-center">
-                                    <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center relative">
-                                        <svg className="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center relative">
+                                        <svg className="w-8 h-8 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
                                         </svg>
                                         <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center">
                                             {item.step}
                                         </span>
                                     </div>
-                                    <h3 className="mt-4 text-lg font-semibold text-gray-900">{item.title}</h3>
-                                    <p className="mt-2 text-sm text-gray-500 max-w-[200px] text-center">{item.desc}</p>
+                                    <h3 className="mt-4 text-lg font-semibold text-gray-900 dark:text-gray-100">{item.title}</h3>
+                                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-[200px] text-center">{item.desc}</p>
                                 </div>
                                 {idx < 3 && (
                                     <div className="hidden md:flex items-center justify-center w-28 lg:w-36">

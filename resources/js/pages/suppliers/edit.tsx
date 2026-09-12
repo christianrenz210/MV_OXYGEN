@@ -53,13 +53,13 @@ export default function SupplierEdit({ supplier }: Props) {
     return (
         <AppLayout>
             <Head title="Edit Supplier - MV Oxygen Trading" />
-            
+
             <div className="p-4 sm:p-6 space-y-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
-                
+
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
                     <Link href={route('suppliers.index')}>
                         <Button variant="outline" size="icon">
@@ -67,21 +67,21 @@ export default function SupplierEdit({ supplier }: Props) {
                         </Button>
                     </Link>
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900">Edit Supplier</h1>
-                        <p className="text-gray-600">Update supplier information</p>
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Edit Supplier</h1>
+                        <p className="text-gray-600 dark:text-gray-400">Update supplier information</p>
                     </div>
                 </div>
 
-                <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                <div className="bg-white dark:bg-gray-800 rounded-lg shadow-sm border border-gray-200 dark:border-gray-700 p-6">
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                             {/* Basic Information */}
                             <div className="space-y-4">
-                                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                                     <Building2 className="w-5 h-5" />
                                     Basic Information
                                 </h2>
-                                
+
                                 <div>
                                     <Label htmlFor="name">Supplier Name *</Label>
                                     <Input
@@ -110,7 +110,7 @@ export default function SupplierEdit({ supplier }: Props) {
                                 <div>
                                     <Label htmlFor="address">Address *</Label>
                                     <div className="relative">
-                                        <MapPin className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                                        <MapPin className="absolute left-3 top-3 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                         <Input
                                             id="address"
                                             type="text"
@@ -127,7 +127,7 @@ export default function SupplierEdit({ supplier }: Props) {
 
                             {/* Contact Information */}
                             <div className="space-y-4">
-                                <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
                                     <Phone className="w-5 h-5" />
                                     Contact Information
                                 </h2>
@@ -148,8 +148,8 @@ export default function SupplierEdit({ supplier }: Props) {
                                 <div>
                                     <Label htmlFor="contact_number">Contact Number *</Label>
                                     <div className="relative flex items-center">
-                                        <Phone className="absolute left-3 w-4 h-4 text-gray-400 pointer-events-none" />
-                                        <span className="absolute left-9 text-gray-600 text-sm font-medium">+63</span>
+                                        <Phone className="absolute left-3 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none" />
+                                        <span className="absolute left-9 text-gray-600 dark:text-gray-400 text-sm font-medium">+63</span>
                                         <Input
                                             id="contact_number"
                                             type="tel"
@@ -168,7 +168,7 @@ export default function SupplierEdit({ supplier }: Props) {
                                 <div>
                                     <Label htmlFor="email">Email Address</Label>
                                     <div className="relative">
-                                        <Mail className="absolute left-3 top-3 w-4 h-4 text-gray-400" />
+                                        <Mail className="absolute left-3 top-3 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                         <Input
                                             id="email"
                                             type="email"
@@ -185,14 +185,14 @@ export default function SupplierEdit({ supplier }: Props) {
 
                         {/* Additional Information */}
                         <div className="space-y-4">
-                            <h2 className="text-lg font-semibold text-gray-900">Additional Information</h2>
-                            
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Additional Information</h2>
+
                             <div>
                                 <Label htmlFor="notes">Notes</Label>
                                 <textarea
                                     id="notes"
                                     rows={3}
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     value={data.notes}
                                     onChange={(e) => setData('notes', e.target.value)}
                                     placeholder="Enter any additional notes (optional)"
@@ -206,16 +206,16 @@ export default function SupplierEdit({ supplier }: Props) {
                                     id="is_active"
                                     checked={data.is_active}
                                     onChange={(e) => setData('is_active', e.target.checked)}
-                                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900"
                                 />
-                                <Label htmlFor="is_active" className="text-sm font-medium text-gray-700">
+                                <Label htmlFor="is_active" className="text-sm font-medium text-gray-700 dark:text-gray-300">
                                     Active Supplier
                                 </Label>
                             </div>
                         </div>
 
                         {/* Form Actions */}
-                        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-6 border-t border-gray-200">
+                        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-6 border-t border-gray-200 dark:border-gray-700">
                             <Link href={route('suppliers.index')} className="w-full sm:w-auto">
                                 <Button type="button" variant="outline" className="w-full sm:w-auto">
                                     Cancel
