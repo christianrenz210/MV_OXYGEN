@@ -208,7 +208,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                                 {request.assigned_tank_id ? (
                                                     <span className="text-blue-600 dark:text-blue-400 font-medium">{request.assigned_tank_id}</span>
                                                 ) : (
-                                                    <span className="text-gray-400 dark:text-gray-500">TBD</span>
+                                                    <span className="text-gray-400 dark:text-gray-500">Pending Assignment</span>
                                                 )}
                                             </td>
                                             <td className="py-3 px-4">

@@ -394,7 +394,7 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                                                         <div>
                                                             <div className="font-medium text-foreground/90">Tank ID</div>
                                                             <div className="text-xs text-foreground/80 truncate">
-                                                                {rental.tank_id || rental.rental_request?.assigned_tank_id || 'TBD'}
+                                                                {rental.tank_id || rental.rental_request?.assigned_tank_id || 'Pending Assignment'}
                                                             </div>
                                                         </div>
                                                     </div>

@@ -197,7 +197,9 @@ class UserRentalController extends Controller
         );
 
         // Resolve unit price to validate the claimed amount paid against the order total
-        $tank = \App\Models\Tank::where('tank_type', $request->tank_type)->first();
+        // tank_type may be a comma-separated list when multiple tanks were selected; use the primary (first) type.
+        $primaryTankType = trim(explode(',', (string) $request->tank_type)[0] ?? '');
+        $tank = \App\Models\Tank::where('tank_type', $primaryTankType)->first();
         $totalAmount = (float) ($tank->price ?? 0);
 
         if ($totalAmount > 0 && (float) $request->amount_paid > $totalAmount) {
@@ -646,7 +648,7 @@ class UserRentalController extends Controller
 
         // Also load tank by tank_type if assigned_tank is not set
         if (!$rentalRequest->assignedTank && $rentalRequest->tank_type) {
-            $tank = \App\Models\Tank::where('tank_type', $rentalRequest->tank_type)->first();
+            $tank = \App\Models\Tank::where('tank_type', $rentalRequest->primary_tank_type)->first();
             if ($tank) {
                 $rentalRequest->assigned_tank = $tank;
             }

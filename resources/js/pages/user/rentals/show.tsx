@@ -313,7 +313,7 @@ export default function RentalShow() {
                                             {rentalRequest.assigned_tank_id ? (
                                                 <span className="text-blue-600">{rentalRequest.assigned_tank_id}</span>
                                             ) : (
-                                                <span className="text-gray-400 dark:text-gray-500">TBD</span>
+                                                <span className="text-gray-400 dark:text-gray-500">Pending Assignment</span>
                                             )}
                                         </p>
                                     </div>

@@ -87,6 +87,11 @@ class RentalRequest extends Model
         return $this->hasOne(Maintenance::class, 'tank_type', 'tank_type');
     }
 
+    public function getPrimaryTankTypeAttribute(): string
+    {
+        return trim(explode(',', (string) $this->tank_type)[0] ?? '');
+    }
+
     public function getStatusBadgeAttribute(): string
     {
         return match($this->status) {

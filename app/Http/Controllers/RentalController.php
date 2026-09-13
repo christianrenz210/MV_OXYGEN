@@ -34,7 +34,11 @@ class RentalController extends Controller
         \Log::info('Approving rental request: ' . $rentalRequest->id . ' with status: ' . $rentalRequest->status);
 
         // Find an available tank of the requested type
-        $tank = \App\Models\Tank::where('tank_type', $rentalRequest->tank_type)
+        // tank_type may be a comma-separated list when multiple tanks were selected;
+        // the rentals table only supports one tank_id per rental, so assign the primary (first) type.
+        $primaryTankType = $rentalRequest->primary_tank_type;
+
+        $tank = \App\Models\Tank::where('tank_type', $primaryTankType)
             ->where('status', 'available')
             ->where('quantity', '>', 0)
             ->first();
@@ -92,7 +96,7 @@ class RentalController extends Controller
             $tankPrice = $tank->price ?? 0;
         } else {
             // Get tank price from tank type if no specific tank assigned
-            $tankByType = \App\Models\Tank::where('tank_type', $rentalRequest->tank_type)->first();
+            $tankByType = \App\Models\Tank::where('tank_type', $primaryTankType)->first();
             if ($tankByType) {
                 $tankPrice = $tankByType->price ?? 0;
             }

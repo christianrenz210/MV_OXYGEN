@@ -704,12 +704,12 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {/* Add Maintenance Modal */}
                 {showMaintenanceModal && (
                     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                             <div className="flex items-start justify-between gap-3 mb-4">
-                                <h3 className="text-xl font-bold text-gray-800">Add Maintenance</h3>
+                                <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Add Maintenance</h3>
                                 <button
                                     onClick={() => setShowMaintenanceModal(false)}
-                                    className="text-gray-400 hover:text-gray-600"
+                                    className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                                 >
                                     <Package className="w-5 h-5" />
                                 </button>
@@ -717,7 +717,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
 
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Tank Type</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tank Type</label>
                                     <select
                                         value={maintenanceFormData.tank_type}
                                         onChange={(e) => {
@@ -727,7 +727,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                             const tank = products.find(p => p.tank_type === selectedType);
                                             setSelectedTankImage(tank?.image || null);
                                         }}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     >
                                         <option value="">Select Tank Type</option>
                                         {availableTankOptions.map((option) => (
@@ -735,28 +735,28 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                         ))}
                                     </select>
                                     {availableTankOptions.length === 0 && (
-                                        <p className="text-xs text-red-600 mt-1">No tank types available. Please create and receive purchase orders first.</p>
+                                        <p className="text-xs text-red-600 dark:text-red-400 mt-1">No tank types available. Please create and receive purchase orders first.</p>
                                     )}
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Quantity</label>
                                     <input
                                         type="number"
                                         value={maintenanceFormData.quantity}
                                         onChange={(e) => setMaintenanceFormData({ ...maintenanceFormData, quantity: e.target.value })}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                         placeholder="1"
                                         min="1"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Condition</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Condition</label>
                                     <select
                                         value={maintenanceFormData.condition}
                                         onChange={(e) => setMaintenanceFormData({ ...maintenanceFormData, condition: e.target.value })}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     >
                                         <option value="">Select Condition</option>
                                         <option value="Good">Good</option>
@@ -772,7 +772,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                 <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                     <button
                                         onClick={() => setShowMaintenanceModal(false)}
-                                        className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                                        className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 transition-colors"
                                     >
                                         Cancel
                                     </button>
@@ -809,15 +809,15 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {/* View Maintenance Modal */}
                 {showViewModal && selectedMaintenance && (
                     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                             <div className="flex items-start justify-between gap-3 mb-4">
-                                <h3 className="text-xl font-bold text-gray-800">Maintenance Details</h3>
+                                <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Maintenance Details</h3>
                                 <button
                                     onClick={() => {
                                         setShowViewModal(false);
                                         setSelectedMaintenance(null);
                                     }}
-                                    className="text-gray-400 hover:text-gray-600"
+                                    className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                                 >
                                     <Package className="w-5 h-5" />
                                 </button>
@@ -825,18 +825,18 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
 
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-500 mb-1">Tank Type</label>
-                                    <p className="text-lg font-semibold text-gray-800">{selectedMaintenance.tank_type}</p>
+                                    <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Tank Type</label>
+                                    <p className="text-lg font-semibold text-gray-800 dark:text-gray-100">{selectedMaintenance.tank_type}</p>
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-500 mb-1">Quantity</label>
-                                    <p className="text-lg font-semibold text-gray-800">{selectedMaintenance.quantity}</p>
+                                    <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Quantity</label>
+                                    <p className="text-lg font-semibold text-gray-800 dark:text-gray-100">{selectedMaintenance.quantity}</p>
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-500 mb-1">Condition</label>
-                                    <p className="text-lg font-semibold text-gray-800">{selectedMaintenance.condition}</p>
+                                    <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Condition</label>
+                                    <p className="text-lg font-semibold text-gray-800 dark:text-gray-100">{selectedMaintenance.condition}</p>
                                 </div>
 
                                 <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
@@ -858,12 +858,12 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {/* Add Tanks Modal */}
                 {showAddModal && (
                     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                             <div className="flex items-start justify-between gap-3 mb-4">
-                                <h3 className="text-xl font-bold text-gray-800">Add Products</h3>
+                                <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Add Products</h3>
                                 <button
                                     onClick={() => setShowAddModal(false)}
-                                    className="text-gray-400 hover:text-gray-600"
+                                    className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                                 >
                                     <Package className="w-5 h-5" />
                                 </button>
@@ -879,14 +879,14 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                         const autoLastRefilled = matchingOption?.orderDate ?? '';
 
                                         return (
-                                        <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                                        <div key={index} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 bg-gray-50 dark:bg-gray-900">
                                             <div className="flex items-start justify-between gap-3 mb-3">
-                                                <span className="text-sm font-medium text-gray-700">Tank #{index + 1}</span>
+                                                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Tank #{index + 1}</span>
                                                 {formData.tanks.length > 1 && (
                                                     <button
                                                         type="button"
                                                         onClick={() => removeTank(index)}
-                                                        className="text-sm text-red-600 hover:text-red-800 flex items-center gap-1"
+                                                        className="text-sm text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 flex items-center gap-1"
                                                     >
                                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -898,11 +898,11 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
 
                                             <div className="space-y-4">
                                                 <div>
-                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Tank Type</label>
+                                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tank Type</label>
                                                     <select
                                                         value={tank.tank_type}
                                                         onChange={(e) => handleTankChange(index, 'tank_type', e.target.value)}
-                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                                     >
                                                         <option value="">Select Tank Type</option>
                                                         {availableTankOptions.map((option) => {
@@ -916,56 +916,56 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                                         })}
                                                     </select>
                                                     {availableTankOptions.length === 0 && (
-                                                        <p className="text-xs text-red-600 mt-1">No tank types available. Please create and receive purchase orders first.</p>
+                                                        <p className="text-xs text-red-600 dark:text-red-400 mt-1">No tank types available. Please create and receive purchase orders first.</p>
                                                     )}
                                                 </div>
 
                                                 <div>
-                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+                                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Quantity</label>
                                                     <input
                                                         type="number"
                                                         value={tank.quantity}
                                                         onChange={(e) => handleTankChange(index, 'quantity', e.target.value)}
-                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                                         placeholder="1"
                                                         min="1"
                                                     />
                                                     {tank.tank_type && matchingOption && tank.quantity === autoQuantity && (
-                                                        <p className="text-xs text-blue-600 mt-1">Quantity auto-filled from latest purchase order. Adjust if needed.</p>
+                                                        <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">Quantity auto-filled from latest purchase order. Adjust if needed.</p>
                                                     )}
                                                 </div>
 
                                                 <div>
-                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Price (₱)</label>
+                                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Price (₱)</label>
                                                     <input
                                                         type="number"
                                                         step="0.01"
                                                         value={tank.price}
                                                         onChange={(e) => handleTankChange(index, 'price', e.target.value)}
-                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                                         placeholder="0.00"
                                                         min="0"
                                                     />
                                                     {tank.tank_type && matchingOption && tank.price === autoPrice && (
-                                                        <p className="text-xs text-blue-600 mt-1">Price auto-filled from latest purchase order. Adjust if needed.</p>
+                                                        <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">Price auto-filled from latest purchase order. Adjust if needed.</p>
                                                     )}
                                                 </div>
 
                                                 <div>
-                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Last Refilled</label>
+                                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Refilled</label>
                                                     <input
                                                         type="date"
                                                         value={tank.last_refilled}
                                                         onChange={(e) => handleTankChange(index, 'last_refilled', e.target.value)}
-                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                                     />
                                                     {tank.tank_type && matchingOption?.orderDate && tank.last_refilled === autoLastRefilled && (
-                                                        <p className="text-xs text-blue-600 mt-1">Last refilled date auto-filled from purchase order date. Adjust if needed.</p>
+                                                        <p className="text-xs text-blue-600 dark:text-blue-400 mt-1">Last refilled date auto-filled from purchase order date. Adjust if needed.</p>
                                                     )}
                                                 </div>
 
                                                 <div>
-                                                    <label className="block text-sm font-medium text-gray-700 mb-1">Tank Image</label>
+                                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tank Image</label>
                                                     <input
                                                         type="file"
                                                         accept="image/*"
@@ -975,9 +975,9 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                                                 handleTankChange(index, 'image', file);
                                                             }
                                                         }}
-                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                                     />
-                                                    <p className="text-xs text-gray-500 mt-1">JPG, PNG or GIF. Max size 10MB.</p>
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">JPG, PNG or GIF. Max size 10MB.</p>
                                                 </div>
                                             </div>
                                         </div>
@@ -987,7 +987,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                 <button
                                     type="button"
                                     onClick={addTank}
-                                    className="text-sm text-blue-600 hover:text-blue-800 flex items-center gap-1"
+                                    className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-1"
                                 >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
@@ -998,7 +998,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                 <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                                     <button
                                         onClick={() => setShowAddModal(false)}
-                                        className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                                        className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 transition-colors"
                                     >
                                         Cancel
                                     </button>
@@ -1075,14 +1075,14 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {/* Edit Tank Modal */}
                 {showEditModal && selectedProduct && (
                     <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
                             <div className="flex items-start justify-between gap-3 mb-4">
-                                <h3 className="text-xl font-bold text-gray-800">Edit Tank</h3>
+                                <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Edit Tank</h3>
                                 <button
                                     onClick={() => {
                                         closeEditModal();
                                     }}
-                                    className="text-gray-400 hover:text-gray-600"
+                                    className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                                 >
                                     <Package className="w-5 h-5" />
                                 </button>
@@ -1090,11 +1090,11 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
 
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Tank Type</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tank Type</label>
                                     <select
                                         value={formData.tanks[0].tank_type}
                                         onChange={(e) => handleTankChange(0, 'tank_type', e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-100 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                         disabled
                                     >
                                         <option value="">Select Tank Type</option>
@@ -1102,37 +1102,37 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                             <option key={option.name} value={option.name}>{option.name}</option>
                                         ))}
                                     </select>
-                                    <p className="text-xs text-gray-500 mt-1">Tank type cannot be changed after creation</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Tank type cannot be changed after creation</p>
                                 </div>
 
                                 <div>
                                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                                             {`Quantity${isQuantityEditEnabled ? ' *' : ''}`}
                                         </label>
-                                        <label className="flex items-center gap-2 text-sm text-gray-600">
+                                        <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
                                             <input
                                                 type="checkbox"
                                                 checked={isQuantityEditEnabled}
                                                 onChange={(e) => handleQuantityEditToggle(e.target.checked)}
-                                                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900"
                                             />
                                             <span>Edit quantity</span>
                                         </label>
                                     </div>
                                     {!isQuantityEditEnabled ? (
                                         <>
-                                            <p className="text-base font-medium text-gray-800">
+                                            <p className="text-base font-medium text-gray-800 dark:text-gray-100">
                                                 {formData.tanks[0].quantity || (selectedProduct ? selectedProduct.quantity.toString() : '0')}
                                             </p>
-                                            <p className="text-xs text-gray-500 mt-1">Enable editing to adjust the quantity.</p>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Enable editing to adjust the quantity.</p>
                                         </>
                                     ) : (
                                         <input
                                             type="number"
                                             value={formData.tanks[0].quantity}
                                             onChange={(e) => handleTankChange(0, 'quantity', e.target.value)}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                             placeholder="0"
                                             min="0"
                                             required
@@ -1142,48 +1142,48 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
 
                                 {isQuantityEditEnabled && (
                                     <div>
-                                        <label className="block text-sm font-medium text-gray-700 mb-1">Reason for Quantity Change *</label>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Reason for Quantity Change *</label>
                                         <textarea
                                             value={formData.quantity_change_reason}
                                             onChange={(e) => setFormData({ ...formData, quantity_change_reason: e.target.value })}
-                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                             placeholder="Please explain why you are changing the quantity..."
                                             rows={3}
                                             required
                                         />
-                                        <p className="text-xs text-gray-500 mt-1">Required when quantity is changed</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Required when quantity is changed</p>
                                     </div>
                                 )}
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Price (₱)</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Price (₱)</label>
                                     <input
                                         type="number"
                                         step="0.01"
                                         value={formData.tanks[0].price}
                                         onChange={(e) => handleTankChange(0, 'price', e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                         placeholder="0.00"
                                         min="0"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Last Refilled</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Last Refilled</label>
                                     <input
                                         type="date"
                                         value={formData.tanks[0].last_refilled}
                                         onChange={(e) => handleTankChange(0, 'last_refilled', e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     />
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Status</label>
                                     <select
                                         value={formData.tanks[0].status}
                                         onChange={(e) => handleTankChange(0, 'status', e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     >
                                         <option value="available">Available</option>
                                         <option value="rented_out">Rented Out</option>
@@ -1192,7 +1192,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                 </div>
 
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Tank Image</label>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tank Image</label>
                                     <input
                                         type="file"
                                         accept="image/*"
@@ -1204,9 +1204,9 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                                 updateEditPreview(previewUrl);
                                             }
                                         }}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                     />
-                                    <p className="text-xs text-gray-500 mt-1">JPG, PNG or GIF. Max size 10MB.</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">JPG, PNG or GIF. Max size 10MB.</p>
                                     {editImagePreview && (
                                         <img
                                             src={editImagePreview}
@@ -1221,7 +1221,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                         onClick={() => {
                                             closeEditModal();
                                         }}
-                                        className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                                        className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 transition-colors"
                                     >
                                         Cancel
                                     </button>
@@ -1288,32 +1288,32 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                 {/* Low Stock Alert Modal */}
                 {showLowStockModal && hasLowStock && (
                     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                        <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
                             <div className="flex items-start justify-between gap-3 mb-4">
                                 <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-                                        <AlertTriangle className="w-6 h-6 text-red-600" />
+                                    <div className="w-10 h-10 bg-red-100 dark:bg-red-900/40 rounded-full flex items-center justify-center">
+                                        <AlertTriangle className="w-6 h-6 text-red-600 dark:text-red-400" />
                                     </div>
-                                    <h3 className="text-xl font-bold text-red-700">Low Stock Alert!</h3>
+                                    <h3 className="text-xl font-bold text-red-700 dark:text-red-400">Low Stock Alert!</h3>
                                 </div>
                                 <button
                                     onClick={() => setShowLowStockModal(false)}
-                                    className="text-gray-400 hover:text-gray-600"
+                                    className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
                                 >
                                     <X className="w-5 h-5" />
                                 </button>
                             </div>
 
-                            <p className="text-gray-600 mb-4">
+                            <p className="text-gray-600 dark:text-gray-400 mb-4">
                                 The following items are running low on stock. Please contact your supplier to restock:
                             </p>
 
                             <div className="space-y-2 max-h-48 overflow-y-auto mb-4">
                                 {lowStockItems.map((item) => (
-                                    <div key={item.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-red-50 rounded-lg p-3">
+                                    <div key={item.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-red-50 dark:bg-red-900/20 rounded-lg p-3">
                                         <div>
-                                            <p className="font-semibold text-gray-800">{item.tank_type}</p>
-                                            <p className="text-sm text-red-600">Only {item.quantity} remaining</p>
+                                            <p className="font-semibold text-gray-800 dark:text-gray-100">{item.tank_type}</p>
+                                            <p className="text-sm text-red-600 dark:text-red-400">Only {item.quantity} remaining</p>
                                         </div>
                                         <div className="flex items-center gap-2 w-full sm:w-auto">
                                             <input
@@ -1321,7 +1321,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                                 min="1"
                                                 value={purchaseRequestQuantities[item.id] ?? '10'}
                                                 onChange={(e) => setPurchaseRequestQuantities(prev => ({ ...prev, [item.id]: e.target.value }))}
-                                                className="w-16 px-2 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400"
+                                                className="w-16 px-2 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                                 aria-label={`Quantity to request for ${item.tank_type}`}
                                             />
                                             <button
@@ -1335,16 +1335,16 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                     </div>
                                 ))}
                             </div>
-                            <p className="text-xs text-gray-500 mb-4 -mt-2">
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4 -mt-2">
                                 Click "Action" to create a purchase request for a tank type. An admin can convert it into a purchase order from the Purchase Order page.
                             </p>
 
-                            <div className="bg-yellow-50 rounded-lg p-4 mb-4">
+                            <div className="bg-yellow-50 dark:bg-yellow-900/20 rounded-lg p-4 mb-4">
                                 <div className="flex items-center gap-2 mb-2">
-                                    <Phone className="w-5 h-5 text-yellow-600" />
-                                    <p className="font-semibold text-yellow-800">Action Required</p>
+                                    <Phone className="w-5 h-5 text-yellow-600 dark:text-yellow-400" />
+                                    <p className="font-semibold text-yellow-800 dark:text-yellow-300">Action Required</p>
                                 </div>
-                                <p className="text-sm text-yellow-700">
+                                <p className="text-sm text-yellow-700 dark:text-yellow-400">
                                     Contact your supplier immediately to restock these items to avoid running out of inventory.
                                 </p>
                             </div>
@@ -1352,7 +1352,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                             <div className="flex flex-col-reverse sm:flex-row gap-3">
                                 <button
                                     onClick={() => setShowLowStockModal(false)}
-                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
+                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600 transition-colors"
                                 >
                                     Dismiss
                                 </button>

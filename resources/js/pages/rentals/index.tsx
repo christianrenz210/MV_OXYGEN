@@ -825,10 +825,10 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                             <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {request.rental?.deposit_amount !== null && request.rental?.deposit_amount !== undefined ? (
                                                     <div>
-                                                        <span className={request.rental.deposit_amount < 1000 ? "text-red-600 font-semibold dark:text-red-400" : ""}>
-                                                            ₱{request.rental.deposit_amount.toFixed(2)}
+                                                        <span className={Number(request.rental.deposit_amount) < 1000 ? "text-red-600 font-semibold dark:text-red-400" : ""}>
+                                                            ₱{Number(request.rental.deposit_amount).toFixed(2)}
                                                         </span>
-                                                        {request.rental.deposit_amount < 1000 && (
+                                                        {Number(request.rental.deposit_amount) < 1000 && (
                                                             <div className="text-xs text-red-500 mt-1 dark:text-red-400">
                                                                 Below minimum (₱1,000)
                                                             </div>

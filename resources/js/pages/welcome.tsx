@@ -107,12 +107,6 @@ export default function Welcome() {
                         {auth.user ? null : (
                             <div className="hidden lg:flex items-center gap-3">
                                 <Link
-                                    href={route('login')}
-                                    className="inline-block rounded-sm bg-blue-600 px-5 py-2 text-sm leading-normal text-white hover:bg-blue-700 transition-colors"
-                                >
-                                    Log in
-                                </Link>
-                                <Link
                                     href={route('register')}
                                     className="inline-block rounded-sm border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-5 py-2 text-sm leading-normal text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-colors"
                                 >
@@ -170,20 +164,12 @@ export default function Welcome() {
                                         Dashboard
                                     </Link>
                                 ) : (
-                                    <>
-                                        <Link
-                                            href={route('login')}
-                                            className="inline-block rounded-sm bg-blue-600 px-5 py-2 text-sm leading-normal text-white hover:bg-blue-700 transition-all duration-200 ease-in-out transform hover:scale-105 active:scale-95"
-                                        >
-                                            Log in
-                                        </Link>
-                                        <Link
-                                            href={route('register')}
-                                            className="inline-block rounded-sm border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-5 py-2 text-sm leading-normal text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-all duration-200 ease-in-out transform hover:scale-105 active:scale-95"
-                                        >
-                                            Register
-                                        </Link>
-                                    </>
+                                    <Link
+                                        href={route('register')}
+                                        className="inline-block rounded-sm border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-5 py-2 text-sm leading-normal text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-all duration-200 ease-in-out transform hover:scale-105 active:scale-95"
+                                    >
+                                        Register
+                                    </Link>
                                 )}
                             </div>
                         </div>
@@ -211,6 +197,14 @@ export default function Welcome() {
                                     >
                                         Get Started
                                     </Link>
+                                    {!auth.user && (
+                                        <Link
+                                            href={route('login')}
+                                            className="inline-block rounded border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-4 py-3 font-medium text-center whitespace-nowrap text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-all duration-300 hover:scale-105"
+                                        >
+                                            Log in
+                                        </Link>
+                                    )}
                                 </div>
 
                                 {/* Feature Cards */}
