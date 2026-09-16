@@ -1,16 +1,22 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { Package, Calendar, MapPin, Phone, ArrowLeft, CheckCircle, User } from 'lucide-react';
+import { Package, Calendar, MapPin, Phone, ArrowLeft, CheckCircle, User, QrCode, AlertTriangle } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useState, useEffect } from 'react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode, isValidPhilippinePhone } from '@/utils/phone';
+import { GcashScanToPay } from '@/components/gcash-scan-to-pay';
+import { GcashReceiptUpload } from '@/components/gcash-receipt-upload';
+import { AirwallexGcashPayment } from '@/components/airwallex-gcash-payment';
 
 interface Props {
     breadcrumbs?: BreadcrumbItem[];
     approved_rental_requests?: string[];
     tankTypes?: { type: string; price: number; quantity: number; image?: string | null }[];
+    tankSizes?: string[];
+    gcashMerchantKeywords?: string[];
+    gcashEnforceMerchant?: boolean;
     flash?: {
         success?: string;
         error?: string;
@@ -19,11 +25,13 @@ interface Props {
     };
 }
 
-export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }], approved_rental_requests = [], tankTypes = [], flash }: Props) {
+export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }], approved_rental_requests = [], tankTypes = [], tankSizes = [], gcashMerchantKeywords = [], gcashEnforceMerchant = false, flash }: Props) {
     const [formData, setFormData] = useState({
         request_type: 'rental',
         recipient_name: '',
         tank_types: [''],
+        tank_sizes: [''],
+        quantity: '1',
         purpose: '',
         purpose_other: '',
         contact_number: '',
@@ -43,6 +51,10 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [showSuccessModal, setShowSuccessModal] = useState(false);
+    const [showGcashQrModal, setShowGcashQrModal] = useState(false);
+    // Falls back to the manual receipt flow when the gateway isn't configured.
+    const [onlineGcashAvailable, setOnlineGcashAvailable] = useState(true);
+    const [onlinePaymentDone, setOnlinePaymentDone] = useState(false);
     const [processing, setProcessing] = useState(false);
     const [submitError, setSubmitError] = useState('');
 
@@ -55,6 +67,26 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (hasInsufficientStock) {
+            setErrors(prev => ({
+                ...prev,
+                quantity: `Only ${availableStock} of this tank are available.`,
+            }));
+            setSubmitError('There is not enough stock for the quantity you selected.');
+            return;
+        }
+
+        // No reference number means the GCash payment was never verified, so the
+        // request must not go through.
+        if (formData.payment_method === 'gcash' && !formData.reference_number) {
+            setErrors(prev => ({
+                ...prev,
+                reference_number: 'Upload a GCash receipt screenshot showing the reference number before submitting.',
+            }));
+            setSubmitError('Your GCash payment cannot be processed without a reference number.');
+            return;
+        }
 
         // Remove address fields if pickup type is selected
         const submitData: any = { ...formData };
@@ -85,9 +117,15 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
         // Combine purpose and purpose_other if "Others" is selected
         submitData.purpose = submitData.purpose === 'Others' ? submitData.purpose_other : submitData.purpose;
 
-        // Convert tank_types array to comma-separated string for submission
-        submitData.tank_type = submitData.tank_types.filter((t: string) => t !== '').join(', ');
+        // Convert tank_types/tank_sizes arrays to comma-separated strings, keeping
+        // them index-aligned so each size stays paired with its tank.
+        const selectedTankIndexes = submitData.tank_types
+            .map((t: string, i: number) => (t !== '' ? i : -1))
+            .filter((i: number) => i !== -1);
+        submitData.tank_type = selectedTankIndexes.map((i: number) => submitData.tank_types[i]).join(', ');
+        submitData.tank_size = selectedTankIndexes.map((i: number) => submitData.tank_sizes[i] ?? '').join(', ');
         delete submitData.tank_types;
+        delete submitData.tank_sizes;
 
         // Remove the payment field that doesn't apply to the selected payment method
         if (submitData.payment_method === 'cash') {
@@ -117,6 +155,8 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                     request_type: 'rental',
                     recipient_name: '',
                     tank_types: [''],
+                    tank_sizes: [''],
+                    quantity: '1',
                     purpose: '',
                     purpose_other: '',
                     contact_number: '',
@@ -156,14 +196,23 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                 setErrors(prev => ({ ...prev, contact_number: '' }));
             }
         } else if (field === 'payment_method') {
-            // Clear the field that doesn't apply to the newly selected payment method
+            const payingWithGcash = value === 'gcash';
+
             setFormData(prev => ({
                 ...prev,
                 payment_method: value as string,
-                cash_amount: value === 'cash' ? prev.cash_amount : '',
-                reference_number: value === 'gcash' ? prev.reference_number : ''
+                // Clear the field that doesn't apply to the newly selected method.
+                cash_amount: payingWithGcash ? '' : prev.cash_amount,
+                reference_number: payingWithGcash ? prev.reference_number : '',
+                // GCash settles the whole balance in one scan, so charge the full total.
+                payment_type: payingWithGcash ? 'full' : prev.payment_type,
+                amount_paid: payingWithGcash && totalPrice > 0 ? totalPrice.toFixed(2) : prev.amount_paid,
             }));
             setErrors(prev => ({ ...prev, payment_method: '', cash_amount: '', reference_number: '' }));
+
+            if (payingWithGcash && totalPrice > 0) {
+                setShowGcashQrModal(true);
+            }
         } else {
             setFormData(prev => ({ ...prev, [field]: value }));
             if (errors[field]) {
@@ -173,7 +222,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
         // Clear tank types when switching request type
         if (field === 'request_type') {
-            setFormData(prev => ({ ...prev, tank_types: [''] }));
+            setFormData(prev => ({ ...prev, tank_types: [''], tank_sizes: [''] }));
         }
     };
 
@@ -192,14 +241,12 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
         }
     };
 
-    const addTank = () => {
-        setFormData(prev => ({ ...prev, tank_types: [...prev.tank_types, ''] }));
-    };
-
-    const removeTank = (index: number) => {
-        if (formData.tank_types.length > 1) {
-            const newTankTypes = formData.tank_types.filter((_, i) => i !== index);
-            setFormData(prev => ({ ...prev, tank_types: newTankTypes }));
+    const handleTankSizeChange = (index: number, value: string) => {
+        const newTankSizes = [...formData.tank_sizes];
+        newTankSizes[index] = value;
+        setFormData(prev => ({ ...prev, tank_sizes: newTankSizes }));
+        if (errors.tank_size) {
+            setErrors(prev => ({ ...prev, tank_size: '' }));
         }
     };
 
@@ -220,12 +267,15 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
         ? tankTypes.filter(tank => approved_rental_requests.includes(tank.type))
         : tankTypes;
 
-    // Calculate total price
-    const totalPrice = formData.tank_types.reduce((sum, tankType) => {
-        if (!tankType) return sum;
-        const tank = availableTankTypes.find(t => t.type === tankType);
-        return sum + (tank ? tank.price : 0);
-    }, 0);
+    // Calculate total price: unit price x quantity
+    const quantityNum = Math.max(parseInt(formData.quantity, 10) || 0, 0);
+    const selectedTankStock = availableTankTypes.find(t => t.type === formData.tank_types[0]);
+    const unitPrice = selectedTankStock?.price ?? 0;
+    const totalPrice = unitPrice * quantityNum;
+
+    // Ordering more than the shelf holds can't be fulfilled, so block it early.
+    const availableStock = selectedTankStock?.quantity ?? 0;
+    const hasInsufficientStock = Boolean(formData.tank_types[0]) && quantityNum > availableStock;
 
     // Calculate delivery fee (10% of total price for delivery)
     const deliveryFee = formData.pickup_type === 'delivery' ? totalPrice * 0.10 : 0;
@@ -361,41 +411,14 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
                         {/* Tank Type */}
                         <div>
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Tank Type *
-                                </label>
-                                <button
-                                    type="button"
-                                    onClick={addTank}
-                                    className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-1"
-                                >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                    </svg>
-                                    Add Another Tank
-                                </button>
-                            </div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                                Tank Type *
+                            </label>
 
                             {/* Multiple Tank Selections */}
                             <div className="space-y-6">
                                 {formData.tank_types.map((selectedTank, index) => (
                                     <div key={index} className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 bg-gray-50 dark:bg-gray-900/50">
-                                    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
-                                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Tank #{index + 1}</span>
-                                            {formData.tank_types.length > 1 && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => removeTank(index)}
-                                                    className="text-sm text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 flex items-center gap-1"
-                                                >
-                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                                    </svg>
-                                                    Remove
-                                                </button>
-                                            )}
-                                        </div>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                                             {availableTankTypes.map(tank => (
                                                 <div
@@ -442,11 +465,75 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                         {selectedTank === '' && (
                                             <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Please select a tank type</p>
                                         )}
+
+                                        {selectedTank !== '' && (
+                                            <div className="mt-4">
+                                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                                    Tank Size / Capacity <span className="text-red-500">*</span>
+                                                </label>
+                                                <select
+                                                    value={formData.tank_sizes[index] ?? ''}
+                                                    onChange={(e) => handleTankSizeChange(index, e.target.value)}
+                                                    required
+                                                    className="w-full sm:w-64 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                >
+                                                    <option value="">Select size</option>
+                                                    {tankSizes.map(size => (
+                                                        <option key={size} value={size}>{size}</option>
+                                                    ))}
+                                                </select>
+                                                {formData.tank_sizes[index] === '' && (
+                                                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Please select a tank size</p>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {selectedTank !== '' && (
+                                            <div className="mt-4">
+                                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                                    Quantity <span className="text-red-500">*</span>
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min="1"
+                                                    max={availableTankTypes.find(t => t.type === selectedTank)?.quantity ?? 99}
+                                                    step="1"
+                                                    value={formData.quantity}
+                                                    onChange={(e) => handleChange('quantity', e.target.value)}
+                                                    required
+                                                    className="w-full sm:w-40 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                />
+                                                {hasInsufficientStock ? (
+                                                    <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-900/25 px-3 py-2">
+                                                        <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 flex-none mt-0.5" />
+                                                        <div>
+                                                            <p className="text-sm font-semibold text-red-700 dark:text-red-300">
+                                                                Not enough stock
+                                                            </p>
+                                                            <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">
+                                                                You asked for {quantityNum}, but only {availableStock} {availableStock === 1 ? 'tank is' : 'tanks are'} available.
+                                                                Lower the quantity or choose another tank type.
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                                        {availableStock} available in stock
+                                                    </p>
+                                                )}
+                                                {errors.quantity && (
+                                                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.quantity}</p>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>
                             {errors.tank_type && (
                                 <p className="mt-2 text-sm text-red-600">{errors.tank_type}</p>
+                            )}
+                            {errors.tank_size && (
+                                <p className="mt-2 text-sm text-red-600">{errors.tank_size}</p>
                             )}
                         </div>
 
@@ -483,13 +570,14 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                         Payment Type *
                                     </label>
                                     <div className="space-y-2">
-                                        <label className="flex items-center">
+                                        <label className={`flex items-center ${formData.payment_method === 'gcash' ? 'opacity-50 cursor-not-allowed' : ''}`}>
                                             <input
                                                 type="radio"
                                                 name="payment_type"
                                                 value="partial"
                                                 checked={formData.payment_type === 'partial'}
                                                 onChange={(e) => handleChange('payment_type', e.target.value)}
+                                                disabled={formData.payment_method === 'gcash'}
                                                 className="mr-2"
                                             />
                                             <span>Partial Payment</span>
@@ -506,6 +594,11 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                             <span>Full Payment</span>
                                         </label>
                                     </div>
+                                    {formData.payment_method === 'gcash' && (
+                                        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                                            GCash settles the full balance in one scan, so the amount is set to the order total.
+                                        </p>
+                                    )}
                                     {errors.payment_type && (
                                         <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.payment_type}</p>
                                     )}
@@ -599,24 +692,53 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                     </div>
                                 )}
 
+                                {/* Scan-to-pay QR opens in a modal when GCash is chosen */}
+                                {formData.payment_method === 'gcash' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowGcashQrModal(true)}
+                                        className="mb-4 w-full flex items-center justify-center gap-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 px-4 py-3 text-sm font-semibold text-[#0b57c6] dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+                                    >
+                                        <QrCode className="w-4 h-4" />
+                                        Show GCash QR to pay
+                                    </button>
+                                )}
+
                                 {/* Reference Number - only when paying with GCash */}
                                 {formData.payment_method === 'gcash' && (
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            GCash Reference Number *
+                                            {onlinePaymentDone ? 'GCash Payment' : 'GCash Reference Number *'}
                                         </label>
-                                        <input
-                                            type="text"
-                                            value={formData.reference_number}
-                                            onChange={(e) => handleChange('reference_number', e.target.value)}
-                                            className={`w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
-                                                errors.reference_number ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                                            }`}
-                                            placeholder="Enter your GCash transaction reference number"
-                                            required
-                                        />
+
+                                        {onlinePaymentDone ? (
+                                            <div className="flex items-start gap-2 rounded-lg border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-900/25 px-3 py-3">
+                                                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 flex-none mt-0.5" />
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-semibold text-green-800 dark:text-green-300">
+                                                        Payment confirmed by GCash
+                                                    </p>
+                                                    <p className="font-mono text-xs text-gray-600 dark:text-gray-400 break-all mt-0.5">
+                                                        {formData.reference_number}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        ) : !onlineGcashAvailable ? (
+                                            <GcashReceiptUpload
+                                                onReferenceDetected={(ref) => handleChange('reference_number', ref)}
+                                                merchantKeywords={gcashMerchantKeywords}
+                                                enforceMerchant={gcashEnforceMerchant}
+                                                expectedAmount={parseFloat(formData.amount_paid) || 0}
+                                            />
+                                        ) : (
+                                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                                                Open the GCash QR above and complete your payment — this fills in
+                                                automatically once GCash confirms it.
+                                            </p>
+                                        )}
+
                                         {errors.reference_number && (
-                                            <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.reference_number}</p>
+                                            <p className="mt-2 text-sm text-red-600 dark:text-red-400">{errors.reference_number}</p>
                                         )}
                                     </div>
                                 )}
@@ -914,6 +1036,48 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                 </div>
 
                 {/* Success Modal — confirms the order and points to the next step */}
+                <Dialog open={showGcashQrModal} onOpenChange={setShowGcashQrModal}>
+                    <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto p-0 gap-0">
+                        <DialogHeader className="sr-only">
+                            <DialogTitle>Pay with GCash</DialogTitle>
+                            <DialogDescription>Scan the QR code with your GCash app, then enter the reference number.</DialogDescription>
+                        </DialogHeader>
+                        <AirwallexGcashPayment
+                            amount={parseFloat(formData.amount_paid) || 0}
+                            onUnavailable={() => setOnlineGcashAvailable(false)}
+                            onPaid={(intentId) => {
+                                setOnlinePaymentDone(true);
+                                handleChange('reference_number', intentId);
+                            }}
+                            fallback={
+                                <GcashScanToPay
+                                    amount={parseFloat(formData.amount_paid) || 0}
+                                    footer={
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowGcashQrModal(false)}
+                                            className="w-full rounded-lg bg-[#0b57c6] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0a4aa0] transition-colors"
+                                        >
+                                            I've paid — upload my receipt
+                                        </button>
+                                    }
+                                />
+                            }
+                        />
+                        {onlinePaymentDone && (
+                            <div className="p-4 pt-0">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowGcashQrModal(false)}
+                                    className="w-full rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition-colors"
+                                >
+                                    Continue
+                                </button>
+                            </div>
+                        )}
+                    </DialogContent>
+                </Dialog>
+
                 <Dialog open={showSuccessModal} onOpenChange={setShowSuccessModal}>
                     <DialogContent>
                         <DialogHeader>

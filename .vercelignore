@@ -1,0 +1,11 @@
+/vendor
+/node_modules
+/public/hot
+/public/build
+/public/index.php
+/storage/logs
+/storage/framework/cache
+/storage/framework/sessions
+/storage/framework/views
+/storage/app/public
+/tests

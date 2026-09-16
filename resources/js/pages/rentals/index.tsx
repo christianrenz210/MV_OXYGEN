@@ -53,6 +53,7 @@ interface RentalRequest {
         name: string;
     };
     tank_type: string;
+    tank_size?: string;
     quantity: number;
     start_date: string;
     end_date: string;
@@ -591,6 +592,9 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                     <PopoverContent align="start" className="dark:bg-gray-800 dark:border-gray-700">
                                                         <div className="space-y-2 text-sm">
                                                             <p className="font-semibold text-gray-800 dark:text-gray-100">{request.tank_type} &times; {request.quantity}</p>
+                                                            {request.tank_size && (
+                                                                <p className="text-xs text-gray-500 dark:text-gray-400">Size: {request.tank_size}</p>
+                                                            )}
                                                             <div className="flex justify-between text-gray-600 dark:text-gray-400">
                                                                 <span>Rental period</span>
                                                                 <span>{new Date(request.start_date).toLocaleDateString()} – {new Date(request.end_date).toLocaleDateString()}</span>
@@ -620,7 +624,12 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                 </Popover>
                                             </div>
                                         </td>
-                                        <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{request.tank_type}</td>
+                                        <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
+                                            <div>{request.tank_type}</div>
+                                            {request.tank_size && (
+                                                <div className="text-xs text-gray-500 dark:text-gray-400">{request.tank_size}</div>
+                                            )}
+                                        </td>
                                         <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{request.quantity}</td>
                                         <td className="py-3 px-4">
                                             <div className="text-gray-800 dark:text-gray-100">

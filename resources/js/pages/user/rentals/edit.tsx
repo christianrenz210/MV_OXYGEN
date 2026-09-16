@@ -11,6 +11,7 @@ interface RentalRequest {
     id: number;
     recipient_name?: string;
     tank_type: string;
+    tank_size?: string;
     quantity: number;
     start_date: string;
     end_date: string;
@@ -43,7 +44,7 @@ interface PageProps {
 
 export default function RentalRequestEdit() {
     const { props } = usePage<PageProps>();
-    const { rentalRequest, breadcrumbs, tankTypes = [] } = props;
+    const { rentalRequest, breadcrumbs, tankTypes = [], tankSizes = [] } = props;
 
     // Debug: Check if assigned_tank and image are received
     console.log('Edit page rentalRequest:', rentalRequest);
@@ -53,6 +54,7 @@ export default function RentalRequestEdit() {
     const [formData, setFormData] = useState({
         request_type: rentalRequest.request_type || 'rental',
         tank_types: rentalRequest.tank_type ? rentalRequest.tank_type.split(', ') : [''],
+        tank_sizes: rentalRequest.tank_size ? rentalRequest.tank_size.split(', ') : [''],
         purpose: rentalRequest.purpose || '',
         purpose_other: '',
         contact_number: rentalRequest.contact_number || '',
@@ -100,9 +102,15 @@ export default function RentalRequestEdit() {
         // Combine purpose and purpose_other if "Others" is selected
         submitData.purpose = submitData.purpose === 'Others' ? submitData.purpose_other : submitData.purpose;
 
-        // Convert tank_types array to comma-separated string for submission
-        submitData.tank_type = submitData.tank_types.filter((t: string) => t !== '').join(', ');
+        // Convert tank_types/tank_sizes arrays to comma-separated strings, keeping
+        // them index-aligned so each size stays paired with its tank.
+        const selectedTankIndexes = submitData.tank_types
+            .map((t: string, i: number) => (t !== '' ? i : -1))
+            .filter((i: number) => i !== -1);
+        submitData.tank_type = selectedTankIndexes.map((i: number) => submitData.tank_types[i]).join(', ');
+        submitData.tank_size = selectedTankIndexes.map((i: number) => submitData.tank_sizes[i] ?? '').join(', ');
         delete submitData.tank_types;
+        delete submitData.tank_sizes;
 
         router.put(`/user/rentals/${rentalRequest.id}`, submitData, {
             onError: (errors) => {
@@ -138,7 +146,7 @@ export default function RentalRequestEdit() {
 
         // Clear tank types when switching request type
         if (field === 'request_type') {
-            setFormData(prev => ({ ...prev, tank_types: [''] }));
+            setFormData(prev => ({ ...prev, tank_types: [''], tank_sizes: [''] }));
         }
     };
 
@@ -157,14 +165,20 @@ export default function RentalRequestEdit() {
         }
     };
 
-    const addTank = () => {
-        setFormData(prev => ({ ...prev, tank_types: [...prev.tank_types, ''] }));
+    const handleTankSizeChange = (index: number, value: string) => {
+        const newTankSizes = [...formData.tank_sizes];
+        newTankSizes[index] = value;
+        setFormData(prev => ({ ...prev, tank_sizes: newTankSizes }));
+        if (errors.tank_size) {
+            setErrors(prev => ({ ...prev, tank_size: '' }));
+        }
     };
 
     const removeTank = (index: number) => {
         if (formData.tank_types.length > 1) {
             const newTankTypes = formData.tank_types.filter((_, i) => i !== index);
-            setFormData(prev => ({ ...prev, tank_types: newTankTypes }));
+            const newTankSizes = formData.tank_sizes.filter((_, i) => i !== index);
+            setFormData(prev => ({ ...prev, tank_types: newTankTypes, tank_sizes: newTankSizes }));
         }
     };
 
@@ -297,21 +311,9 @@ export default function RentalRequestEdit() {
 
                         {/* Tank Type */}
                         <div>
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-3">
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Tank Type *
-                                </label>
-                                <button
-                                    type="button"
-                                    onClick={addTank}
-                                    className="text-sm text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 flex items-center gap-1"
-                                >
-                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                                    </svg>
-                                    Add Another Tank
-                                </button>
-                            </div>
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">
+                                Tank Type *
+                            </label>
 
                             {/* Multiple Tank Selections */}
                             <div className="space-y-6">
@@ -378,9 +380,34 @@ export default function RentalRequestEdit() {
                                         {selectedTank === '' && (
                                             <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">Please select a tank type</p>
                                         )}
+
+                                        {selectedTank !== '' && (
+                                            <div className="mt-4">
+                                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                                                    Tank Size / Capacity <span className="text-red-500">*</span>
+                                                </label>
+                                                <select
+                                                    value={formData.tank_sizes[index] ?? ''}
+                                                    onChange={(e) => handleTankSizeChange(index, e.target.value)}
+                                                    required
+                                                    className="w-full sm:w-64 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                >
+                                                    <option value="">Select size</option>
+                                                    {tankSizes.map((size: string) => (
+                                                        <option key={size} value={size}>{size}</option>
+                                                    ))}
+                                                </select>
+                                                {formData.tank_sizes[index] === '' && (
+                                                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Please select a tank size</p>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                             </div>
+                            {errors.tank_size && (
+                                <p className="mt-2 text-sm text-red-600">{errors.tank_size}</p>
+                            )}
                             {errors.tank_type && (
                                 <p className="mt-2 text-sm text-red-600">{errors.tank_type}</p>
                             )}

@@ -37,6 +37,15 @@ return [
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),
     ],
 
+    'airwallex' => [
+        // Sandbox: https://api.sandbox.airwallex.com  ·  Live: https://api.airwallex.com
+        'base_url' => env('AIRWALLEX_BASE_URL', 'https://api.sandbox.airwallex.com'),
+        'client_id' => env('AIRWALLEX_CLIENT_ID'),
+        'api_key' => env('AIRWALLEX_API_KEY'),
+        // Per-endpoint secret shown when you register the webhook URL in Airwallex.
+        'webhook_secret' => env('AIRWALLEX_WEBHOOK_SECRET'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

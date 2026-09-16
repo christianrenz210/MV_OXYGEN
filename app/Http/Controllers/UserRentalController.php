@@ -150,6 +150,9 @@ class UserRentalController extends Controller
                 ['title' => 'New Request', 'href' => '/user/rentals/create']
             ],
             'tankTypes' => $tankTypes,
+            'tankSizes' => config('tanks.sizes'),
+            'gcashMerchantKeywords' => config('gcash.merchant_keywords'),
+            'gcashEnforceMerchant' => config('gcash.enforce_merchant'),
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
             'auth' => [
@@ -164,6 +167,8 @@ class UserRentalController extends Controller
             'request_type' => 'required|in:rental',
             'recipient_name' => 'required|string|max:255',
             'tank_type' => 'required|string|max:255',
+            'tank_size' => 'required|string|max:255',
+            'quantity' => 'required|integer|min:1',
             'purpose' => 'required|string|max:1000',
             'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
             'address' => 'required_if:pickup_type,delivery|string|max:500',
@@ -173,7 +178,16 @@ class UserRentalController extends Controller
             'payment_method' => 'required|in:cash,gcash',
             'amount_paid' => 'required|numeric|min:0',
             'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
-            'reference_number' => 'required_if:payment_method,gcash|nullable|string|max:255',
+            'reference_number' => [
+                'required_if:payment_method,gcash',
+                'nullable',
+                'string',
+                'max:255',
+                // A GCash reference identifies one transfer, so it can back only one order.
+                \Illuminate\Validation\Rule::unique('rental_requests', 'reference_number'),
+            ],
+        ], [
+            'reference_number.unique' => 'This GCash reference number has already been used for another order. Upload the receipt for a new payment.',
         ]);
 
         if ($validator->fails()) {
@@ -196,11 +210,18 @@ class UserRentalController extends Controller
             ]
         );
 
-        // Resolve unit price to validate the claimed amount paid against the order total
-        // tank_type may be a comma-separated list when multiple tanks were selected; use the primary (first) type.
+        // Resolve unit price to validate the claimed amount paid against the order total.
         $primaryTankType = trim(explode(',', (string) $request->tank_type)[0] ?? '');
         $tank = \App\Models\Tank::where('tank_type', $primaryTankType)->first();
-        $totalAmount = (float) ($tank->price ?? 0);
+        $quantity = max((int) $request->quantity, 1);
+
+        if ($tank && $quantity > (int) $tank->quantity) {
+            return redirect()->back()
+                ->withErrors(['quantity' => "Only {$tank->quantity} of this tank are in stock."])
+                ->withInput();
+        }
+
+        $totalAmount = (float) ($tank->price ?? 0) * $quantity;
 
         if ($totalAmount > 0 && (float) $request->amount_paid > $totalAmount) {
             return redirect()->back()
@@ -215,7 +236,8 @@ class UserRentalController extends Controller
             'request_type' => $request->request_type,
             'product_id' => null,
             'tank_type' => $request->tank_type,
-            'quantity' => 1, // Default quantity since we removed it from form
+            'tank_size' => $request->tank_size,
+            'quantity' => $quantity,
             'start_date' => now()->format('Y-m-d'),
             'end_date' => now()->addDays(7)->format('Y-m-d'),
             'purpose' => $request->purpose,
@@ -701,6 +723,9 @@ class UserRentalController extends Controller
             ],
             'rentalRequest' => $rentalRequest,
             'tankTypes' => $tankTypes,
+            'tankSizes' => config('tanks.sizes'),
+            'gcashMerchantKeywords' => config('gcash.merchant_keywords'),
+            'gcashEnforceMerchant' => config('gcash.enforce_merchant'),
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
             'auth' => [
@@ -730,6 +755,8 @@ class UserRentalController extends Controller
         $validator = Validator::make($request->all(), [
             'request_type' => 'required|in:rental',
             'tank_type' => 'required|string|max:255',
+            'tank_size' => 'required|string|max:255',
+            'quantity' => 'required|integer|min:1',
             'purpose' => 'required|string|max:1000',
             'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
             'address' => 'required_if:pickup_type,delivery|string|max:500',
@@ -746,6 +773,7 @@ class UserRentalController extends Controller
         $rentalData = [
             'request_type' => $request->request_type,
             'tank_type' => $request->tank_type,
+            'tank_size' => $request->tank_size,
             'purpose' => $request->purpose,
             'contact_number' => $request->contact_number,
             'address' => $request->address ?? 'Pickup at Store',

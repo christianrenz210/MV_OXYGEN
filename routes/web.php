@@ -450,7 +450,17 @@ Route::middleware(['auth'])->group(function () {
 
     // Reports Route
     Route::get('reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports');
+
+    // Airwallex GCash — customer-facing endpoints
+    Route::post('payments/gcash/qr', [\App\Http\Controllers\AirwallexPaymentController::class, 'createQr'])
+        ->name('payments.gcash.qr');
+    Route::get('payments/gcash/{paymentIntentId}/status', [\App\Http\Controllers\AirwallexPaymentController::class, 'status'])
+        ->name('payments.gcash.status');
 });
+
+// Airwallex calls this server-to-server, so it sits outside auth and CSRF.
+Route::post('webhooks/airwallex', [\App\Http\Controllers\AirwallexWebhookController::class, 'handle'])
+    ->name('webhooks.airwallex');
 
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';

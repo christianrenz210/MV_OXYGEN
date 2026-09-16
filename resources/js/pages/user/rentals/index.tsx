@@ -7,6 +7,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs';
 interface RentalRequest {
     id: number;
     tank_type: string;
+    tank_size?: string;
     assigned_tank_id?: string;
     quantity?: number;
     start_date?: string;
@@ -203,7 +204,12 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                     const pickupType = request.delivery_address ? 'Delivery' : 'Pickup';
                                     return (
                                         <tr key={request.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{request.tank_type}</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
+                                                <div>{request.tank_type}</div>
+                                                {request.tank_size && (
+                                                    <div className="text-xs text-gray-500 dark:text-gray-400">{request.tank_size}</div>
+                                                )}
+                                            </td>
                                             <td className="py-3 px-4">
                                                 {request.assigned_tank_id ? (
                                                     <span className="text-blue-600 dark:text-blue-400 font-medium">{request.assigned_tank_id}</span>

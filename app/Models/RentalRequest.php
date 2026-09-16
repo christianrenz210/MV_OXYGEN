@@ -14,6 +14,7 @@ class RentalRequest extends Model
         'request_type',
         'product_id',
         'tank_type',
+        'tank_size',
         'assigned_tank_id',
         'rider_id',
         'quantity',
@@ -30,6 +31,9 @@ class RentalRequest extends Model
         'amount_paid',
         'cash_amount',
         'reference_number',
+        'payment_intent_id',
+        'payment_intent_status',
+        'paid_at',
         'admin_notes',
         'rejected_reason',
         'tracking_number',
@@ -51,6 +55,7 @@ class RentalRequest extends Model
         'amount_paid' => 'decimal:2',
         'cash_amount' => 'decimal:2',
         'delivery_fee' => 'decimal:2',
+        'paid_at' => 'datetime',
     ];
 
     protected $appends = [

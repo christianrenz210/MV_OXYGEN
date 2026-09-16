@@ -42,6 +42,7 @@ interface RentalRequest {
     customer: Customer;
     product?: Product;
     tank_type: string;
+    tank_size?: string;
     quantity: number;
     start_date: string;
     end_date: string;
@@ -519,6 +520,9 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 <div>
                                     <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Tank Type</label>
                                     <p className="text-gray-800 dark:text-gray-100">{rentalRequest.tank_type}</p>
+                                    {rentalRequest.tank_size && (
+                                        <p className="text-sm text-gray-500 dark:text-gray-400">Size: {rentalRequest.tank_size}</p>
+                                    )}
                                 </div>
                                 <div>
                                     <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Quantity</label>
