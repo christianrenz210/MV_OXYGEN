@@ -5,13 +5,32 @@ import { type SharedData } from '@/types';
 export default function FAQ() {
     const { url, props: { auth } } = usePage<SharedData>();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [openFaq, setOpenFaq] = useState<number | null>(null);
+    // A link may point at one question (/faq?open=3), so it opens on arrival
+    // instead of landing the reader on a wall of collapsed rows.
+    const requestedFaq = (() => {
+        if (typeof window === 'undefined') return null;
+        const raw = new URLSearchParams(window.location.search).get('open');
+        const n = raw ? parseInt(raw, 10) : NaN;
+        return Number.isFinite(n) ? n : null;
+    })();
+    const [openFaq, setOpenFaq] = useState<number | null>(requestedFaq);
     const [visibleFaqItems, setVisibleFaqItems] = useState<Set<number>>(new Set());
     const [footerVisible, setFooterVisible] = useState(false);
     const faqRefs = useRef<(HTMLElement | null)[]>([]);
     const footerRef = useRef<HTMLElement | null>(null);
 
     const currentPath = url || '';
+
+    useEffect(() => {
+        if (requestedFaq === null) return;
+        const timer = setTimeout(() => {
+            // The items carry a 0-based data-faq-index, while ?open= is 1-based.
+            document
+                .querySelector(`[data-faq-index="${requestedFaq - 1}"]`)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 200);
+        return () => clearTimeout(timer);
+    }, [requestedFaq]);
 
     useEffect(() => {
         const observer = new IntersectionObserver(

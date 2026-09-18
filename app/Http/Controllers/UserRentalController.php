@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
+use App\Rules\UnusedGcashReference;
 
 class UserRentalController extends Controller
 {
@@ -183,8 +184,8 @@ class UserRentalController extends Controller
                 'nullable',
                 'string',
                 'max:255',
-                // A GCash reference identifies one transfer, so it can back only one order.
-                \Illuminate\Validation\Rule::unique('rental_requests', 'reference_number'),
+                // A GCash reference identifies one transfer, so it can back only one payment.
+                new UnusedGcashReference(),
             ],
         ], [
             'reference_number.unique' => 'This GCash reference number has already been used for another order. Upload the receipt for a new payment.',
@@ -901,7 +902,10 @@ class UserRentalController extends Controller
         $request->validate([
             'amount' => 'required|numeric|min:0.01',
             'payment_method' => 'required|string|in:cash,gcash',
-            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
+            'reference_number' => [
+                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
+                new UnusedGcashReference(),
+            ],
             'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
             'notes' => 'nullable|string|max:500'
         ]);

@@ -1,6 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
+import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, Phone, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck, Info } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { showAlert } from '@/lib/toast';
@@ -187,7 +188,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         }
 
         if (depositPaymentMethod === 'gcash' && !depositReferenceNumber.trim()) {
-            setDepositError('Reference number is required for GCash payments.');
+            setDepositError('Upload the GCash receipt so the reference number can be verified.');
             return;
         }
 
@@ -1006,22 +1007,13 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
                                 {depositPaymentMethod === 'gcash' && (
                                     <div className="mb-4">
-                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                            Reference Number <span className="text-red-500">*</span>
-                                        </label>
-                                        <input
-                                            type="text"
+                                        <GcashPaymentField
+                                            audience="staff"
+                                            amount={depositAmountNum}
                                             value={depositReferenceNumber}
-                                            onChange={(e) => setDepositReferenceNumber(e.target.value)}
-                                            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
-                                                depositGcashMissingReference ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                                            }`}
-                                            placeholder="Enter GCash reference number"
-                                            required
+                                            onChange={setDepositReferenceNumber}
+                                            error={depositGcashMissingReference ? 'Scan the QR or upload the GCash receipt to verify this payment.' : undefined}
                                         />
-                                        {depositGcashMissingReference && (
-                                            <p className="text-red-500 text-sm mt-1 dark:text-red-400">Reference number is required for GCash payments.</p>
-                                        )}
                                     </div>
                                 )}
 

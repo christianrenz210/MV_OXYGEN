@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { router } from '@inertiajs/react';
+import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,6 +22,9 @@ interface PurchaseOrder {
     id: number;
     po_number: string;
     supplier_name: string;
+    supplier_gcash_name?: string | null;
+    supplier_gcash_number?: string | null;
+    supplier_gcash_qr?: string | null;
     status: string;
     payment_status?: string;
     total_amount: number;
@@ -362,16 +366,16 @@ export default function PartialReceiveDialog({ purchaseOrder, open, onOpenChange
                                                 🔒 SECURITY VERIFICATION REQUIRED
                                             </p>
                                             <p className="text-sm text-yellow-800 text-center dark:text-yellow-300">
-                                                <strong>Step 1:</strong> Supplier scans QR code with GCash app
+                                                <strong>Step 1:</strong> Send the payment to the supplier from your GCash app
                                             </p>
                                             <p className="text-sm text-yellow-800 text-center mt-1 dark:text-yellow-300">
                                                 <strong>Step 2:</strong> Verify payment details match (Amount: ₱{(parseFloat(partialAmount) || 0).toFixed(2)})
                                             </p>
                                             <p className="text-sm text-yellow-800 text-center mt-1 dark:text-yellow-300">
-                                                <strong>Step 3:</strong> Check supplier's GCash app for "Payment Successful"
+                                                <strong>Step 3:</strong> Upload your GCash receipt — the reference is read from it
                                             </p>
                                             <p className="text-sm text-yellow-800 text-center mt-1 dark:text-yellow-300">
-                                                <strong>Step 4:</strong> Record payment details below for audit trail
+                                                <strong>Step 4:</strong> Record the remaining details below for the audit trail
                                             </p>
                                         </div>
 
@@ -379,20 +383,20 @@ export default function PartialReceiveDialog({ purchaseOrder, open, onOpenChange
                                         <div className="bg-red-50 border border-red-200 rounded-lg p-4 space-y-3 dark:bg-red-900/20 dark:border-red-800">
                                             <h5 className="text-sm font-semibold text-red-800 dark:text-red-300">📋 PAYMENT VERIFICATION DETAILS</h5>
 
-                                            <div>
-                                                <label className="text-xs font-semibold text-red-700 bg-red-50 px-2 py-1 rounded dark:text-red-300 dark:bg-red-900/20">GCash Reference Number *</label>
-                                                <Input
-                                                    type="text"
-                                                    maxLength={13}
-                                                    placeholder="13-digit reference number"
-                                                    value={gcashReferenceNumber}
-                                                    onChange={(e) => setGcashReferenceNumber(e.target.value.replace(/\D/g, ''))}
-                                                    className={`mt-1 bg-red-50 dark:bg-red-900/20 dark:text-gray-100 ${gcashReferenceNumber && !/^\d{13}$/.test(gcashReferenceNumber) ? 'border-red-500 ring-1 ring-red-500' : 'border-red-300 focus:border-red-500 focus:ring-red-500 dark:border-red-800'}`}
-                                                />
-                                                {gcashReferenceNumber && !/^\d{13}$/.test(gcashReferenceNumber) && (
-                                                    <p className="text-xs text-red-600 mt-1 font-medium dark:text-red-400">Must be exactly 13 digits</p>
-                                                )}
-                                            </div>
+                                            <GcashPaymentField
+                                                mode="record"
+                                                audience="staff"
+                                                amount={parseFloat(partialAmount) || 0}
+                                                value={gcashReferenceNumber}
+                                                onChange={setGcashReferenceNumber}
+                                                merchantKeywords={[purchaseOrder.supplier_gcash_name, purchaseOrder.supplier_name].filter((n): n is string => Boolean(n))}
+                                                enforceMerchant={false}
+                                                payee={{
+                                                    name: purchaseOrder.supplier_gcash_name || purchaseOrder.supplier_name,
+                                                    qrDataUrl: purchaseOrder.supplier_gcash_qr,
+                                                    gcashNumber: purchaseOrder.supplier_gcash_number,
+                                                }}
+                                            />
 
                                             <div>
                                                 <label className="text-xs font-semibold text-red-700 bg-red-50 px-2 py-1 rounded dark:text-red-300 dark:bg-red-900/20">Supplier Phone Number *</label>
@@ -604,7 +608,7 @@ export default function PartialReceiveDialog({ purchaseOrder, open, onOpenChange
                             (paymentStatus === 'partial_paid' && (parseFloat(partialAmount) || 0) <= 0) ||
                             (paymentStatus === 'paid' && (parseFloat(partialAmount) || 0) < totalReceivingValue) ||
                             (paymentMethod === 'gcash' && paymentStatus !== 'unpaid' && (
-                                !/^\d{13}$/.test(gcashReferenceNumber) ||
+                                !gcashReferenceNumber.trim() ||
                                 !/^9\d{9}$/.test(gcashPhoneNumber) ||
                                 !gcashPaymentTime.trim() ||
                                 !gcashPaymentConfirmed

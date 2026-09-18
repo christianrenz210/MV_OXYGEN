@@ -12,6 +12,7 @@ import { sanitizePhoneDigits, formatPhoneNumber } from '@/utils/phone';
 import ReceiptPrint from '@/components/receipt-print';
 import { showAlert } from '@/lib/toast';
 import EndShiftReport from '@/components/end-shift-report';
+import { GcashPaymentField } from '@/components/gcash-payment-field';
 
 interface Tank {
     id: number;
@@ -1234,7 +1235,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
             <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                 <div className="bg-white rounded-lg p-4 max-w-md w-full shadow-xl animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
                         <div className="flex items-start justify-between gap-3 mb-4">
-                        <h3 className="text-lg font-semibold text-gray-900">GCash QR Code</h3>
+                        <h3 className="text-lg font-semibold text-gray-900">GCash Payment</h3>
                         <Button
                             variant="ghost"
                             size="sm"
@@ -1248,7 +1249,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                     
                     <div className="flex flex-col items-center space-y-4">
                         <p className="text-center text-gray-600 mb-4">
-                            Scan this QR code with your GCash app to complete the payment of ₱{getAmountPaidValue().toFixed(2)}
+                            Show the customer the GCash QR below, then upload their receipt screenshot to verify the ₱{getAmountPaidValue().toFixed(2)} payment.
                         </p>
 
                         {paymentType === 'partial' && (
@@ -1261,20 +1262,6 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                 </p>
                             </div>
                         )}
-
-                        {/* QR Code Display */}
-                        <div className="bg-white p-3 rounded-lg border-2 border-gray-200">
-                            <div className="w-48 h-48 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden">
-                                <img 
-                                    src="/gcash-qr-code.jpg" 
-                                    alt="GCash QR Code"
-                                    className="w-full h-full object-contain"
-                                />
-                            </div>
-                            <p className="text-xs text-gray-500 mt-2 text-center">
-                                Scan this QR code with your GCash app
-                            </p>
-                        </div>
 
                         {/* Payment Confirmation Section */}
                         <div className="w-full space-y-4">
@@ -1289,10 +1276,10 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                     <strong>Step 2:</strong> Verify payment details match (Amount: ₱{getAmountPaidValue().toFixed(2)})
                                 </p>
                                 <p className="text-sm text-yellow-800 text-center mt-1">
-                                    <strong>Step 3:</strong> Check customer's GCash app for "Payment Successful"
+                                    <strong>Step 3:</strong> Upload the customer's receipt screenshot — the reference is read from it
                                 </p>
                                 <p className="text-sm text-yellow-800 text-center mt-1">
-                                    <strong>Step 4:</strong> Record payment details below for audit trail
+                                    <strong>Step 4:</strong> Record the remaining details below for the audit trail
                                 </p>
                             </div>
 
@@ -1300,20 +1287,13 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                             <div className="bg-red-50 border border-red-200 rounded-lg p-4 space-y-3">
                                 <h5 className="text-sm font-semibold text-red-800">📋 PAYMENT VERIFICATION DETAILS</h5>
                                 
-                                <div>
-                                    <label className="text-xs font-semibold text-red-700 bg-red-50 px-2 py-1 rounded">GCash Reference Number *</label>
-                                    <Input
-                                        type="text"
-                                        maxLength={13}
-                                        placeholder="13-digit reference number"
-                                        value={gcashReferenceNumber}
-                                        onChange={(e) => setGcashReferenceNumber(e.target.value.replace(/\D/g, ''))}
-                                        className={`mt-1 bg-red-50 ${gcashReferenceNumber && !/^\d{13}$/.test(gcashReferenceNumber) ? 'border-red-500 ring-1 ring-red-500' : 'border-red-300 focus:border-red-500 focus:ring-red-500'}`}
-                                    />
-                                    {gcashReferenceNumber && !/^\d{13}$/.test(gcashReferenceNumber) && (
-                                        <p className="text-xs text-red-600 mt-1 font-medium">Must be exactly 13 digits</p>
-                                    )}
-                                </div>
+                                <GcashPaymentField
+                                    audience="staff"
+                                    autoOpen={false}
+                                    amount={getAmountPaidValue()}
+                                    value={gcashReferenceNumber}
+                                    onChange={setGcashReferenceNumber}
+                                />
 
                                 <div>
                                     <label className="text-xs font-semibold text-red-700 bg-red-50 px-2 py-1 rounded">Customer Phone Number *</label>
@@ -1394,7 +1374,7 @@ export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
                                 }}
                                 disabled={
                                     !gcashPaymentConfirmed ||
-                                    !/^\d{13}$/.test(gcashReferenceNumber) ||
+                                    !gcashReferenceNumber.trim() ||
                                     !/^9\d{9}$/.test(customerPhoneNumber) ||
                                     !paymentTimestamp.trim() ||
                                     (paymentType === 'partial' && (!amountPaid || parseFloat(amountPaid) <= 0 || parseFloat(amountPaid) >= getTotalAmount()))

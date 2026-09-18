@@ -44,6 +44,14 @@ class SupplierController extends Controller
      */
     public function store(Request $request)
     {
+        // The forms post '' for untouched optional fields, and 'nullable' only
+        // skips real nulls — so blank them out before the rules run.
+        foreach (['gcash_name', 'gcash_number', 'gcash_qr'] as $optional) {
+            if ($request->input($optional) === '') {
+                $request->merge([$optional => null]);
+            }
+        }
+
         // Validate the request data
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -51,6 +59,10 @@ class SupplierController extends Controller
             'address' => 'required|string|max:255',
             'contact_person' => 'required|string|max:255',
             'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
+            'gcash_name' => 'nullable|string|max:255',
+            'gcash_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
+            // The QR is a data URI, not a path; cap it so a huge image cannot be stored.
+            'gcash_qr' => 'nullable|string|max:600000',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|string|min:8|confirmed',
             'notes' => 'nullable|string',
@@ -82,6 +94,9 @@ class SupplierController extends Controller
                     'address' => $validated['address'],
                     'contact_person' => $validated['contact_person'],
                     'contact_number' => $validated['contact_number'],
+                    'gcash_name' => $validated['gcash_name'] ?? null,
+                    'gcash_number' => $validated['gcash_number'] ?? null,
+                    'gcash_qr' => $validated['gcash_qr'] ?? null,
                     'email' => $validated['email'],
                     'notes' => $validated['notes'] ?? null,
                     'is_active' => $validated['is_active'] ?? true,
@@ -114,12 +129,24 @@ class SupplierController extends Controller
      */
     public function update(Request $request, Supplier $supplier)
     {
+        // The forms post '' for untouched optional fields, and 'nullable' only
+        // skips real nulls — so blank them out before the rules run.
+        foreach (['gcash_name', 'gcash_number', 'gcash_qr'] as $optional) {
+            if ($request->input($optional) === '') {
+                $request->merge([$optional => null]);
+            }
+        }
+
         $request->validate([
             'name' => 'required|string|max:255',
             'plant_name' => 'nullable|string|max:255',
             'address' => 'required|string|max:255',
             'contact_person' => 'required|string|max:255',
             'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
+            'gcash_name' => 'nullable|string|max:255',
+            'gcash_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
+            // The QR is a data URI, not a path; cap it so a huge image cannot be stored.
+            'gcash_qr' => 'nullable|string|max:600000',
             'email' => 'nullable|email|max:255',
             'notes' => 'nullable|string',
             'is_active' => 'boolean',

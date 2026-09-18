@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { router } from '@inertiajs/react';
+import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,6 +12,9 @@ interface PurchaseOrder {
     id: number;
     po_number: string;
     supplier_name: string;
+    supplier_gcash_name?: string | null;
+    supplier_gcash_number?: string | null;
+    supplier_gcash_qr?: string | null;
     total_amount: number;
     status: string;
     payment_method?: string;
@@ -72,7 +76,7 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
         }
 
         if (paymentMethod === 'gcash' && paymentStatus !== 'unpaid' && !gcashReference.trim()) {
-            setError('Please enter the GCash reference number.');
+            setError('Upload the GCash receipt so the reference number can be verified.');
             return;
         }
 
@@ -212,15 +216,20 @@ export default function MarkReceivedDialog({ purchaseOrder, open, onOpenChange }
                             </div>
 
                             {paymentMethod === 'gcash' && (
-                                <div className="space-y-1">
-                                    <Label>GCash Reference Number *</Label>
-                                    <Input
-                                        type="text"
-                                        placeholder="Reference number"
-                                        value={gcashReference}
-                                        onChange={(e) => setGcashReference(e.target.value)}
-                                    />
-                                </div>
+                                <GcashPaymentField
+                                    mode="record"
+                                    audience="staff"
+                                    amount={parseFloat(amount) || 0}
+                                    value={gcashReference}
+                                    onChange={setGcashReference}
+                                    merchantKeywords={[purchaseOrder.supplier_gcash_name, purchaseOrder.supplier_name].filter((n): n is string => Boolean(n))}
+                                    enforceMerchant={false}
+                                    payee={{
+                                        name: purchaseOrder.supplier_gcash_name || purchaseOrder.supplier_name,
+                                        qrDataUrl: purchaseOrder.supplier_gcash_qr,
+                                        gcashNumber: purchaseOrder.supplier_gcash_number,
+                                    }}
+                                />
                             )}
                         </div>
                     )}

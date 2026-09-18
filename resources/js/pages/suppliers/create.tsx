@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
+import { SupplierGcashFields } from '@/components/supplier-gcash-fields';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useState, useEffect } from 'react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
@@ -27,6 +28,9 @@ export default function SupplierCreate() {
         password: '',
         password_confirmation: '',
         notes: '',
+        gcash_name: '',
+        gcash_number: '',
+        gcash_qr: '',
         is_active: true,
     });
 
@@ -207,6 +211,15 @@ export default function SupplierCreate() {
                                 </div>
                                 <InputError message={errors.contact_number} />
                             </div>
+
+                            <SupplierGcashFields
+                                gcashName={data.gcash_name}
+                                gcashNumber={data.gcash_number}
+                                gcashQr={data.gcash_qr}
+                                onChange={(field, value) => setData(field as never, value as never)}
+                                errors={errors}
+                            />
+
                         </div>
 
                         <div>

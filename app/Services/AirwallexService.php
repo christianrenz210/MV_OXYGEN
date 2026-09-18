@@ -53,7 +53,7 @@ class AirwallexService
           ->post($this->baseUrl().'/api/v1/authentication/login');
 
         if (! $response->successful()) {
-            throw new RuntimeException('Airwallex login failed: '.$response->body());
+            throw AirwallexException::fromResponse('Airwallex login failed', $response);
         }
 
         $token = (string) $response->json('token');
@@ -89,7 +89,7 @@ class AirwallexService
         ]);
 
         if (! $response->successful()) {
-            throw new RuntimeException('Airwallex create intent failed: '.$response->body());
+            throw AirwallexException::fromResponse('Airwallex create intent failed', $response);
         }
 
         return $response->json();
@@ -113,7 +113,7 @@ class AirwallexService
         );
 
         if (! $response->successful()) {
-            throw new RuntimeException('Airwallex confirm failed: '.$response->body());
+            throw AirwallexException::fromResponse('Airwallex confirm failed', $response);
         }
 
         return $response->json();
@@ -127,7 +127,7 @@ class AirwallexService
         $response = $this->request()->get($this->baseUrl()."/api/v1/pa/payment_intents/{$paymentIntentId}");
 
         if (! $response->successful()) {
-            throw new RuntimeException('Airwallex retrieve failed: '.$response->body());
+            throw AirwallexException::fromResponse('Airwallex retrieve failed', $response);
         }
 
         return $response->json();

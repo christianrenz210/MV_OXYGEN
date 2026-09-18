@@ -1,10 +1,20 @@
 import { type SharedData } from '@/types';
+import { TankArt } from '@/components/tank-art';
+import { AllTanksModal } from '@/components/all-tanks-modal';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
 
-export default function Welcome() {
+interface TankOption {
+    tank_type: string;
+    price: number;
+    quantity: number;
+    image?: string | null;
+}
+
+export default function Welcome({ tanks = [], tankSizes = [] }: { tanks?: TankOption[]; tankSizes?: string[] }) {
     const { url, props: { auth } } = usePage<SharedData>();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [showAllTanks, setShowAllTanks] = useState(false);
     const [footerVisible, setFooterVisible] = useState(false);
     const footerRef = useRef<HTMLElement | null>(null);
 
@@ -177,110 +187,265 @@ export default function Welcome() {
                 </header>
                 <section id="home" className="w-full flex justify-center">
                     <div className="py-2 lg:py-3 w-full max-w-7xl">
-                        <div className="flex flex-col lg:flex-row items-center gap-6 lg:gap-8">
+                        <div className="flex flex-col lg:flex-row items-center gap-8 lg:gap-10">
                             {/* Left Content */}
                             <section className="flex-1 order-2 lg:order-1 animate-fadeInUp">
                                 <header>
-                                    <h1 className="font-bold mb-3 text-[#1b1b18] dark:text-[#EDEDEC]" style={{ fontSize: 'clamp(1.75rem, 5vw, 2.5rem)' }}>
-                                        <span>Oxygen Tank Rental &</span><br />
-                                        <span className="text-blue-600 italic" style={{ color: '#2563EB' }}>management system</span>
+                                    <h1
+                                        className="font-bold mb-4 leading-[1.15] text-[#1b1b18] dark:text-[#EDEDEC]"
+                                        style={{ fontSize: 'clamp(2rem, 5vw, 3rem)' }}
+                                    >
+                                        Oxygen Tank Rental Services
                                     </h1>
-                                    <p className="text-[#706f6c] dark:text-[#A1A09A] mb-4" style={{ fontSize: 'clamp(1rem, 2.5vw, 1.25rem)' }}>
-                                        Manage rentals, monitor inventory in real-time
+                                    <p
+                                        className="text-[#706f6c] dark:text-[#A1A09A] mb-6 max-w-xl"
+                                        style={{ fontSize: 'clamp(1rem, 2vw, 1.125rem)' }}
+                                    >
+                                        Check available oxygen tanks, request a rental, and track your rental status
+                                        online.
                                     </p>
                                 </header>
-                                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
-                                    <Link
-                                        href={route('register')}
-                                        className="inline-block rounded px-4 py-3 text-white font-medium text-center whitespace-nowrap transition-all duration-300 hover:scale-105"
+
+                                <div
+                                    className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 animate-fadeInUp"
+                                    style={{ animationDelay: '0.2s' }}
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowAllTanks(true)}
+                                        className="inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-white font-semibold whitespace-nowrap transition-all duration-300 hover:scale-105"
                                         style={{ backgroundColor: '#2563EB' }}
                                     >
-                                        Get Started
-                                    </Link>
+                                        View Available Tanks
+                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                                        </svg>
+                                    </button>
                                     {!auth.user && (
                                         <Link
                                             href={route('login')}
-                                            className="inline-block rounded border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-4 py-3 font-medium text-center whitespace-nowrap text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-all duration-300 hover:scale-105"
+                                            className="inline-flex items-center justify-center rounded-lg border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-6 py-3 font-semibold whitespace-nowrap text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-all duration-300 hover:scale-105"
                                         >
                                             Log in
                                         </Link>
                                     )}
                                 </div>
-
-                                {/* Feature Cards */}
-                                <section className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4 lg:mt-5">
-                                    <article className="bg-white dark:bg-gray-800 border-0 shadow-sm rounded-lg p-3 text-center animate-fadeInUp hover:shadow-lg transition-all duration-300" style={{ animationDelay: '0.4s' }}>
-                                        <div className="mx-auto mb-2 flex items-center justify-center rounded-full dark:!bg-blue-900/40" style={{ width: '48px', height: '48px', backgroundColor: '#E3F2FD' }}>
-                                            <svg className="w-6 h-6 dark:!text-blue-400" style={{ color: '#2563EB' }} fill="currentColor" viewBox="0 0 20 20">
-                                                <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
-                                            </svg>
-                                        </div>
-                                        <h6 className="font-semibold mb-1 dark:!text-blue-400" style={{ color: '#2563EB' }}>Tank Rental</h6>
-                                        <small className="text-[#706f6c] dark:text-gray-400" style={{ fontSize: '0.75rem' }}>Manage and track oxygen tank rentals easily.</small>
-                                    </article>
-                                    <article className="bg-white dark:bg-gray-800 border-0 shadow-sm rounded-lg p-3 text-center animate-fadeInUp hover:shadow-lg transition-all duration-300" style={{ animationDelay: '0.6s' }}>
-                                        <div className="mx-auto mb-2 flex items-center justify-center rounded-full dark:!bg-green-900/40" style={{ width: '48px', height: '48px', backgroundColor: '#E8F5E9' }}>
-                                            <svg className="w-6 h-6 text-green-600 dark:text-green-400" fill="currentColor" viewBox="0 0 20 20">
-                                                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                                            </svg>
-                                        </div>
-                                        <h6 className="font-semibold mb-1 dark:!text-blue-400" style={{ color: '#2563EB' }}>
-                                            Inventory<br className="hidden sm:inline" />Management
-                                        </h6>
-                                        <small className="text-[#706f6c] dark:text-gray-400" style={{ fontSize: '0.75rem' }}>Keep accurate records of all oxygen tank inventory.</small>
-                                    </article>
-                                </section>
                             </section>
 
-                            {/* Right Image */}
-                            <aside className="flex-1 text-center order-1 lg:order-2 flex items-center justify-center animate-fadeInUp" style={{ animationDelay: '0.3s' }}>
-                                <img
-                                    src="images/hero-image.png"
-                                    alt="Oxygen Tanks"
-                                    className="w-full h-auto max-w-md lg:max-w-lg rounded-lg shadow-lg hover:shadow-xl transition-all duration-300"
-                                    style={{ maxWidth: 'min(100%, 500px)' }}
-                                />
+                            {/* Right Image, with the tagline set as text rather than baked into the artwork */}
+                            <aside
+                                className="flex-1 order-1 lg:order-2 flex items-center justify-center animate-fadeInUp"
+                                style={{ animationDelay: '0.3s' }}
+                            >
+                                <div className="relative w-full max-w-md lg:max-w-lg">
+                                    {/* The artwork is portrait; capping the height keeps the hero
+                                        from towering over the short text column beside it. */}
+                                    <img
+                                        src="images/hero-image.png"
+                                        alt="Oxygen tanks"
+                                        className="w-full h-auto max-h-[420px] object-contain rounded-lg"
+                                    />
+                                    <p
+                                        className="absolute right-2 top-6 sm:top-10 max-w-[9rem] text-right leading-tight text-[#1d4ed8] dark:text-blue-300 rotate-[-6deg] pointer-events-none select-none"
+                                        style={{ fontFamily: '"Caveat", cursive', fontSize: 'clamp(1.1rem, 2.6vw, 1.6rem)' }}
+                                    >
+                                        Breathing Support for a Healthier Tomorrow
+                                    </p>
+                                </div>
                             </aside>
                         </div>
+
+                        {/* What the service does, in customer terms. From lg up this row
+                            overlaps the bottom of the hero artwork rather than sitting under it. */}
+                        <section className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-10 lg:-mt-12">
+                            {[
+                                {
+                                    title: 'Flexible Tank Rental',
+                                    desc: 'Choose the tank size and rental period that fits your needs.',
+                                    icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
+                                    delay: '0.4s',
+                                },
+                                {
+                                    title: 'Tank Availability',
+                                    desc: 'Check which oxygen tanks are currently available for rental.',
+                                    icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
+                                    delay: '0.5s',
+                                },
+                                {
+                                    title: 'Rental Tracking',
+                                    desc: 'Monitor your confirmed rental, due date, and return status from your account.',
+                                    icon: 'M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z',
+                                    delay: '0.6s',
+                                },
+                            ].map((card) => (
+                                <article
+                                    key={card.title}
+                                    className="flex items-start gap-4 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 shadow-lg hover:shadow-xl transition-shadow duration-300 animate-fadeInUp"
+                                    style={{ animationDelay: card.delay }}
+                                >
+                                    <span className="flex-none w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/40 flex items-center justify-center">
+                                        <svg
+                                            className="w-6 h-6 text-blue-600 dark:text-blue-400"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth={1.8}
+                                            viewBox="0 0 24 24"
+                                        >
+                                            <path strokeLinecap="round" strokeLinejoin="round" d={card.icon} />
+                                        </svg>
+                                    </span>
+                                    <div className="min-w-0">
+                                        <h2 className="font-semibold text-base text-gray-900 dark:text-gray-100">
+                                            {card.title}
+                                        </h2>
+                                        <p className="mt-1.5 text-sm leading-relaxed text-[#706f6c] dark:text-gray-400">
+                                            {card.desc}
+                                        </p>
+                                    </div>
+                                </article>
+                            ))}
+                        </section>
                     </div>
                 </section>
             </div>
 
+
+            {/* Available Tanks — built from real inventory, so the public page can
+                never advertise stock or a price the system does not actually hold */}
+            {tanks.length > 0 && (
+                <section className="w-full bg-gray-50 dark:bg-gray-800 py-16 px-6 lg:px-8">
+                    <div className="max-w-6xl mx-auto">
+                        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
+                            <div>
+                                <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+                                    Available Tanks / Rental Options
+                                </h2>
+                                <p className="text-gray-500 dark:text-gray-400 max-w-2xl">
+                                    Choose from our available tanks. You pick the size when you send a request
+                                    {tankSizes.length > 0 ? ` (${tankSizes.join(', ')})` : ''} — every size is
+                                    charged at the same rate.
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowAllTanks(true)}
+                                className="flex-none inline-flex items-center justify-center gap-2 rounded-lg border border-[#1b8f5a] px-4 py-3 sm:py-2 text-sm font-semibold text-[#1b8f5a] hover:bg-[#1b8f5a] hover:text-white transition-colors dark:border-green-500 dark:text-green-400 dark:hover:bg-green-600 dark:hover:text-white"
+                            >
+                                View All Tanks
+                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                            {tanks.slice(0, 4).map((tank) => {
+                                const outOfStock = tank.quantity <= 0;
+                                const lowStock = tank.quantity > 0 && tank.quantity <= 5;
+
+                                return (
+                                    <article
+                                        key={tank.tank_type}
+                                        className="flex flex-col rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-5 hover:shadow-lg transition-shadow"
+                                    >
+                                        <div className="h-32 flex items-center justify-center mb-4">
+                                            <TankArt src={tank.image} alt={tank.tank_type + ' tank'} />
+                                        </div>
+
+                                        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                                            {tank.tank_type}
+                                        </h3>
+
+                                        <p className="mt-1 text-xl font-bold text-[#1b8f5a] dark:text-green-400">
+                                            ₱{tank.price.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400">per tank</p>
+
+                                        <div className="mt-3 mb-4">
+                                            {outOfStock ? (
+                                                <span className="inline-block rounded px-2 py-1 text-xs font-semibold bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300">
+                                                    Out of stock
+                                                </span>
+                                            ) : lowStock ? (
+                                                <span className="inline-block rounded px-2 py-1 text-xs font-semibold bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                                                    Limited stock — {tank.quantity} left
+                                                </span>
+                                            ) : (
+                                                <span className="inline-block rounded px-2 py-1 text-xs font-semibold bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                                                    Available — {tank.quantity} in stock
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <Link
+                                            href={auth?.user ? '/user/rentals/create' : '/register'}
+                                            aria-disabled={outOfStock}
+                                            className={`mt-auto block rounded-lg px-4 py-3 sm:py-2.5 text-center text-sm font-semibold transition-colors ${
+                                                outOfStock
+                                                    ? 'bg-gray-200 text-gray-500 pointer-events-none dark:bg-gray-700 dark:text-gray-400'
+                                                    : 'border border-[#1b8f5a] text-[#1b8f5a] hover:bg-[#1b8f5a] hover:text-white dark:border-green-500 dark:text-green-400 dark:hover:bg-green-600 dark:hover:text-white'
+                                            }`}
+                                        >
+                                            {outOfStock ? 'Unavailable' : auth?.user ? 'Request this tank' : 'Sign up to request'}
+                                        </Link>
+                                    </article>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {/* Opened from the hero and from the tanks section, so it sits outside both */}
+            <AllTanksModal
+                open={showAllTanks}
+                onOpenChange={setShowAllTanks}
+                tanks={tanks}
+                tankSizes={tankSizes}
+                isSignedIn={Boolean(auth?.user)}
+            />
+
             {/* How It Works Section */}
             <section className="w-full bg-white dark:bg-gray-900 py-16 px-6 lg:px-8">
-                <div className="max-w-5xl mx-auto text-center">
+                <div className="max-w-6xl mx-auto text-center">
                     <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">How It Works</h2>
-                    <p className="text-gray-500 dark:text-gray-400 mb-12 max-w-2xl mx-auto">Get your oxygen tank in four simple steps</p>
+                    <p className="text-gray-500 dark:text-gray-400 mb-12 max-w-2xl mx-auto">Get your oxygen tank in five simple steps</p>
 
-                    <div className="flex flex-col md:flex-row items-center justify-center gap-0">
+                    <div className="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-10 lg:gap-0">
                         {[
                             {
                                 step: 1,
-                                title: 'Register & Verify Email',
-                                desc: 'Create your account and verify your email via OTP code sent to your inbox.',
-                                icon: 'M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z',
+                                title: 'View Available Tanks',
+                                desc: 'Browse tank types, sizes, and rental rates.',
+                                icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z',
                             },
                             {
                                 step: 2,
-                                title: 'Submit Request',
-                                desc: 'Choose your tank type, fill in details, and submit a rental request.',
-                                icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+                                title: 'Register or Log in',
+                                desc: 'Create an account or log in to your existing account.',
+                                icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
                             },
                             {
                                 step: 3,
-                                title: 'Admin Approves',
-                                desc: 'Wait for admin approval. You\'ll receive an email notification once your order is confirmed.',
-                                icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
+                                title: 'Submit Rental Request',
+                                desc: 'Select your tank, choose the rental period, and submit your request.',
+                                icon: 'M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
                             },
                             {
                                 step: 4,
-                                title: 'Receive & Track',
-                                desc: 'Get your tank delivered or pick it up. Track your order in real-time using your tracking number.',
+                                title: 'Pick up or Delivery',
+                                desc: 'Pick up at our store or have it delivered (if available in your area).',
                                 icon: 'M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0',
                             },
+                            {
+                                step: 5,
+                                title: 'Track & Return',
+                                desc: 'Monitor your rental status and return the tank on or before the due date.',
+                                icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z',
+                            },
                         ].map((item, idx) => (
-                            <div key={idx} className="flex flex-col md:flex-row items-center w-full md:w-auto">
-                                <div className="flex flex-col items-center">
+                            <div key={idx} className="flex flex-col lg:flex-row items-center lg:items-start w-full lg:w-auto">
+                                <div className="flex flex-col items-center lg:w-[150px] xl:w-[170px]">
                                     <div className="w-16 h-16 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center relative">
                                         <svg className="w-8 h-8 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d={item.icon} />
@@ -290,10 +455,10 @@ export default function Welcome() {
                                         </span>
                                     </div>
                                     <h3 className="mt-4 text-lg font-semibold text-gray-900 dark:text-gray-100">{item.title}</h3>
-                                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-[200px] text-center">{item.desc}</p>
+                                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-[180px] text-center">{item.desc}</p>
                                 </div>
-                                {idx < 3 && (
-                                    <div className="hidden md:flex items-center justify-center w-28 lg:w-36">
+                                {idx < 4 && (
+                                    <div className="hidden lg:flex items-center justify-center w-10 xl:w-16 mt-8">
                                         <div className="w-full flex items-center gap-1">
                                             <div className="flex-1 flex items-center">
                                                 <div className="w-full h-0.5 bg-gradient-to-r from-blue-300 via-blue-400 to-blue-300" />
@@ -319,6 +484,116 @@ export default function Welcome() {
                             </svg>
                         </Link>
                     </div>
+                </div>
+            </section>
+
+            {/* Delivery and safety, side by side after How It Works */}
+            <section className="w-full bg-white dark:bg-gray-900 pb-16 px-6 lg:px-8">
+                <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Delivery / Pickup */}
+                    <article className="relative overflow-hidden rounded-2xl bg-blue-50 dark:bg-blue-950/30 p-7">
+                        {/* Oversized watermark, decorative only */}
+                        <svg
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -bottom-6 -right-4 w-48 h-48 text-blue-200/50 dark:text-blue-900/30"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth={1.2}
+                            viewBox="0 0 24 24"
+                        >
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+                        </svg>
+
+                        <div className="relative flex items-start gap-4">
+                            <span className="flex-none w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
+                                <svg className="w-6 h-6 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" strokeWidth={1.7} viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h1m8-1a1 1 0 01-1 1H9m4-1V8a1 1 0 011-1h2.586a1 1 0 01.707.293l3.414 3.414a1 1 0 01.293.707V16a1 1 0 01-1 1h-1m-6-1a1 1 0 001 1h1M5 17a2 2 0 104 0m-4 0a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0" />
+                                </svg>
+                            </span>
+                            <div className="min-w-0">
+                                <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+                                    Delivery / Pickup Information
+                                </h3>
+                                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                                    We offer both pickup and delivery options for your convenience.
+                                </p>
+                            </div>
+                        </div>
+
+                        <ul className="relative mt-5 space-y-2.5">
+                            {[
+                                'Delivery available within selected areas',
+                                'Pickup at our physical store',
+                                'Delivery fees may apply',
+                                'Please check availability during checkout',
+                            ].map((line) => (
+                                <li key={line} className="flex items-start gap-2.5">
+                                    <svg className="flex-none w-[18px] h-[18px] mt-0.5 text-blue-600 dark:text-blue-400" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" clipRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" />
+                                    </svg>
+                                    <span className="text-sm text-gray-700 dark:text-gray-300">{line}</span>
+                                </li>
+                            ))}
+                        </ul>
+
+                        <Link
+                            href="/faq?open=3"
+                            className="relative mt-6 inline-block rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-transparent px-5 py-2.5 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
+                        >
+                            Learn More
+                        </Link>
+                    </article>
+
+                    {/* Safety */}
+                    <article className="relative overflow-hidden rounded-2xl bg-green-50 dark:bg-green-950/30 p-7">
+                        <svg
+                            aria-hidden="true"
+                            className="pointer-events-none absolute -bottom-6 -right-4 w-48 h-48 text-green-200/50 dark:text-green-900/30"
+                            fill="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6L12 2z" />
+                        </svg>
+
+                        <div className="relative flex items-start gap-4">
+                            <span className="flex-none w-12 h-12 rounded-xl bg-green-100 dark:bg-green-900/50 flex items-center justify-center">
+                                <svg className="w-6 h-6 text-green-600 dark:text-green-400" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M12 2l8 3.5v6c0 5-3.4 9.3-8 10.5-4.6-1.2-8-5.5-8-10.5v-6L12 2z" />
+                                </svg>
+                            </span>
+                            <div className="min-w-0">
+                                <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+                                    Safety Guidelines
+                                </h3>
+                                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                                    Your safety is our priority. Please follow these guidelines:
+                                </p>
+                            </div>
+                        </div>
+
+                        <ul className="relative mt-5 space-y-2.5">
+                            {[
+                                'Keep oxygen tanks upright and secured',
+                                'Avoid heat, fire, and smoking near oxygen tanks',
+                                'Use only prescribed equipment',
+                                'Follow handling and storage instructions',
+                            ].map((line) => (
+                                <li key={line} className="flex items-start gap-2.5">
+                                    <svg className="flex-none w-[18px] h-[18px] mt-0.5 text-green-600 dark:text-green-400" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" clipRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" />
+                                    </svg>
+                                    <span className="text-sm text-gray-700 dark:text-gray-300">{line}</span>
+                                </li>
+                            ))}
+                        </ul>
+
+                        <Link
+                            href="/faq?open=4"
+                            className="relative mt-6 inline-block rounded-lg border border-green-300 dark:border-green-700 bg-white dark:bg-transparent px-5 py-2.5 text-sm font-semibold text-green-700 dark:text-green-300 hover:bg-green-100 dark:hover:bg-green-900/40 transition-colors"
+                        >
+                            Read Full Safety Guide
+                        </Link>
+                    </article>
                 </div>
             </section>
 

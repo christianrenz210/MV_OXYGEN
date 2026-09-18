@@ -16,6 +16,7 @@ use App\Models\Notification;
 use App\Models\Tank;
 use Illuminate\Support\Facades\DB;
 use App\Rules\PhilippineMobileNumber;
+use App\Rules\UnusedGcashReference;
 
 class PurchaseOrderController extends Controller
 {
@@ -34,6 +35,10 @@ class PurchaseOrderController extends Controller
                     'po_number' => $po->po_number,
                     'supplier_name' => $po->supplier_name,
                     'supplier_id' => $po->supplier_id,
+                    // How to pay this supplier by GCash, shown when recording payment.
+                    'supplier_gcash_name' => $po->supplier->gcash_name ?? null,
+                    'supplier_gcash_number' => $po->supplier->gcash_number ?? null,
+                    'supplier_gcash_qr' => $po->supplier->gcash_qr ?? null,
                     'order_date' => $po->order_date->format('Y-m-d'),
                     'expected_delivery_date' => $po->expected_delivery_date->format('Y-m-d'),
                     'total_amount' => (float) $po->total_amount,
@@ -247,7 +252,10 @@ class PurchaseOrderController extends Controller
             'payment_status' => 'required|in:unpaid,partial_paid,paid',
             'payment_method' => 'nullable|in:cash,gcash',
             'partial_amount' => 'nullable|numeric|min:0',
-            'gcash_reference' => 'required_if:payment_method,gcash|nullable|string',
+            'gcash_reference' => [
+                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
+                new UnusedGcashReference(),
+            ],
             'gcash_phone' => ['nullable', 'string', new PhilippineMobileNumber()],
         ]);
 
@@ -376,7 +384,10 @@ class PurchaseOrderController extends Controller
             'payment_status' => 'nullable|in:unpaid,partial_paid,paid',
             'amount' => 'required_if:payment_status,partial_paid|nullable|numeric|min:0.01',
             'payment_method' => 'nullable|in:cash,gcash',
-            'gcash_reference' => 'required_if:payment_method,gcash|nullable|string',
+            'gcash_reference' => [
+                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
+                new UnusedGcashReference(),
+            ],
         ]);
 
         DB::beginTransaction();

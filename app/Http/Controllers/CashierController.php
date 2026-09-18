@@ -10,6 +10,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\DB;
 use App\Rules\PhilippineMobileNumber;
+use App\Rules\UnusedGcashReference;
 
 class CashierController extends Controller
 {
@@ -48,7 +49,10 @@ class CashierController extends Controller
             'payment_type' => 'required|in:partial,full',
             'amount_paid' => 'required|numeric|min:0',
             'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
-            'gcash_reference' => 'required_if:payment_method,gcash|nullable|string|max:255',
+            'gcash_reference' => [
+                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
+                new UnusedGcashReference(),
+            ],
             'customer_phone' => ['nullable', 'string', new PhilippineMobileNumber()],
             'items' => 'required|array',
             'items.*.tank_id' => 'required|exists:tanks,id',

@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\RentalApprovedMail;
 use Inertia\Inertia;
+use App\Rules\UnusedGcashReference;
 
 class RentalController extends Controller
 {
@@ -407,7 +408,10 @@ class RentalController extends Controller
         $request->validate([
             'amount' => 'required|numeric|min:0.01',
             'payment_method' => 'required|string|in:cash,gcash',
-            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
+            'reference_number' => [
+                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
+                new UnusedGcashReference(),
+            ],
             'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
             'notes' => 'nullable|string|max:500'
         ]);

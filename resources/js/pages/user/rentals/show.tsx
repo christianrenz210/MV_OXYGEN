@@ -5,11 +5,11 @@ import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, DollarSign, Truck, ClipboardList, QrCode } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, DollarSign, Truck, ClipboardList } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
-import { GcashScanToPay } from '@/components/gcash-scan-to-pay';
+import { GcashPaymentField } from '@/components/gcash-payment-field';
 
 interface RentalRequest {
     id: number;
@@ -56,7 +56,6 @@ export default function RentalShow() {
     const { rentalRequest, breadcrumbs, auth, billingInfo } = props;
 
     const [showPaymentModal, setShowPaymentModal] = React.useState(false);
-    const [showGcashQrModal, setShowGcashQrModal] = React.useState(false);
     const [showReceiptModal, setShowReceiptModal] = React.useState(false);
     const [receiptData, setReceiptData] = React.useState<any>(null);
     const [paymentForm, setPaymentForm] = React.useState({
@@ -125,7 +124,7 @@ export default function RentalShow() {
         }
 
         if (paymentForm.payment_method === 'gcash' && !paymentForm.reference_number.trim()) {
-            setPaymentError('Reference number is required for GCash payments');
+            setPaymentError('Upload your GCash receipt screenshot so the payment can be verified.');
             return;
         }
 
@@ -618,25 +617,6 @@ export default function RentalShow() {
             </div>
 
             {/* Payment Modal */}
-            {showGcashQrModal && (
-                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-[60] p-4" onClick={() => setShowGcashQrModal(false)}>
-                    <div className="max-w-md w-full max-h-[90vh] overflow-y-auto rounded-2xl" onClick={(e) => e.stopPropagation()}>
-                        <GcashScanToPay
-                            amount={parseFloat(paymentForm.amount) || 0}
-                            footer={
-                                <button
-                                    type="button"
-                                    onClick={() => setShowGcashQrModal(false)}
-                                    className="w-full rounded-lg bg-[#0b57c6] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0a4aa0] transition-colors"
-                                >
-                                    I've paid — enter reference number
-                                </button>
-                            }
-                        />
-                    </div>
-                </div>
-            )}
-
             {showPaymentModal && (
                 <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={handleClosePaymentModal}>
                     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -739,26 +719,11 @@ export default function RentalShow() {
                                     )}
                                 </div>
                             ) : (
-                                <div className="space-y-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowGcashQrModal(true)}
-                                        className="w-full flex items-center justify-center gap-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 px-4 py-3 text-sm font-semibold text-[#0b57c6] dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
-                                    >
-                                        <QrCode className="w-4 h-4" />
-                                        Show GCash QR to pay
-                                    </button>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                        Reference Number <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={paymentForm.reference_number}
-                                        onChange={(e) => setPaymentForm({ ...paymentForm, reference_number: e.target.value })}
-                                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                                        placeholder="Enter GCash reference number"
-                                    />
-                                </div>
+                                <GcashPaymentField
+                                    amount={parseFloat(paymentForm.amount) || 0}
+                                    value={paymentForm.reference_number}
+                                    onChange={(ref) => setPaymentForm(prev => ({ ...prev, reference_number: ref }))}
+                                />
                             )}
 
                             <div>

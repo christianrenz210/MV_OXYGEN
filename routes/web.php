@@ -32,7 +32,24 @@ use App\Http\Controllers\TrackingController;
 use Illuminate\Support\Facades\Mail;
 
 Route::get('/', function () {
-    return Inertia::render('welcome');
+    // One row per tank type, built from real inventory so the public page can
+    // never advertise stock or a price the system does not actually hold.
+    $tanks = \App\Models\Tank::query()
+        ->selectRaw('tank_type, MIN(price) as price, SUM(quantity) as quantity, MIN(image) as image')
+        ->groupBy('tank_type')
+        ->orderBy('tank_type')
+        ->get()
+        ->map(fn ($tank) => [
+            'tank_type' => $tank->tank_type,
+            'price' => (float) $tank->price,
+            'quantity' => (int) $tank->quantity,
+            'image' => $tank->image,
+        ]);
+
+    return Inertia::render('welcome', [
+        'tanks' => $tanks,
+        'tankSizes' => config('tanks.sizes'),
+    ]);
 })->name('home');
 
 Route::get('/faq', function () {

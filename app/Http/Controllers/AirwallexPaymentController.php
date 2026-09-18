@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\RentalRequest;
+use App\Services\AirwallexException;
 use App\Services\AirwallexService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,12 +71,34 @@ class AirwallexPaymentController extends Controller
                 // Airwallex expires the QR after 10 minutes.
                 'expires_at' => now()->addMinutes(10)->toIso8601String(),
             ]);
+        } catch (AirwallexException $e) {
+            // Credentials work but the account can't take the payment yet (GCash
+            // not activated). That is not a transient fault, so say it is
+            // unavailable and let checkout fall back to the receipt flow.
+            if ($e->isAccountNotReady()) {
+                Log::warning('Airwallex account not ready for GCash', [
+                    'code' => $e->errorCode,
+                    'error' => $e->getMessage(),
+                ]);
+
+                return response()->json([
+                    'error' => 'online_payment_unavailable',
+                    'message' => 'Automatic GCash confirmation is not active yet. Please pay using the QR shown and upload your receipt.',
+                ], 503);
+            }
+
+            Log::error('Airwallex QR creation failed', ['code' => $e->errorCode, 'error' => $e->getMessage()]);
+
+            return response()->json([
+                'error' => 'gateway_error',
+                'message' => 'Could not reach the payment provider. Please pay using the QR shown and upload your receipt.',
+            ], 502);
         } catch (Throwable $e) {
             Log::error('Airwallex QR creation failed', ['error' => $e->getMessage()]);
 
             return response()->json([
                 'error' => 'gateway_error',
-                'message' => 'Could not reach the payment provider. Please try again.',
+                'message' => 'Could not reach the payment provider. Please pay using the QR shown and upload your receipt.',
             ], 502);
         }
     }

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
+import { SupplierGcashFields } from '@/components/supplier-gcash-fields';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 
@@ -16,6 +17,9 @@ interface Supplier {
     address: string;
     contact_person: string;
     contact_number: string;
+    gcash_name?: string | null;
+    gcash_number?: string | null;
+    gcash_qr?: string | null;
     email?: string;
     notes?: string;
     is_active: boolean;
@@ -34,6 +38,9 @@ export default function SupplierEdit({ supplier }: Props) {
         address: supplier.address,
         contact_person: supplier.contact_person,
         contact_number: supplier.contact_number,
+        gcash_name: supplier.gcash_name || '',
+        gcash_number: supplier.gcash_number || '',
+        gcash_qr: supplier.gcash_qr || '',
         email: supplier.email || '',
         notes: supplier.notes || '',
         is_active: supplier.is_active,
@@ -164,6 +171,15 @@ export default function SupplierEdit({ supplier }: Props) {
                                     </div>
                                     <InputError message={errors.contact_number} />
                                 </div>
+
+                                <SupplierGcashFields
+                                    gcashName={data.gcash_name}
+                                    gcashNumber={data.gcash_number}
+                                    gcashQr={data.gcash_qr}
+                                    onChange={(field, value) => setData(field as never, value as never)}
+                                    errors={errors}
+                                />
+
 
                                 <div>
                                     <Label htmlFor="email">Email Address</Label>

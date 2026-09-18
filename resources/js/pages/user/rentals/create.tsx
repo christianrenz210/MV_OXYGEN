@@ -1,22 +1,18 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { Package, Calendar, MapPin, Phone, ArrowLeft, CheckCircle, User, QrCode, AlertTriangle } from 'lucide-react';
+import { Package, Calendar, MapPin, Phone, ArrowLeft, CheckCircle, User, AlertTriangle } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useState, useEffect } from 'react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode, isValidPhilippinePhone } from '@/utils/phone';
-import { GcashScanToPay } from '@/components/gcash-scan-to-pay';
-import { GcashReceiptUpload } from '@/components/gcash-receipt-upload';
-import { AirwallexGcashPayment } from '@/components/airwallex-gcash-payment';
+import { GcashPaymentField } from '@/components/gcash-payment-field';
 
 interface Props {
     breadcrumbs?: BreadcrumbItem[];
     approved_rental_requests?: string[];
     tankTypes?: { type: string; price: number; quantity: number; image?: string | null }[];
     tankSizes?: string[];
-    gcashMerchantKeywords?: string[];
-    gcashEnforceMerchant?: boolean;
     flash?: {
         success?: string;
         error?: string;
@@ -25,7 +21,7 @@ interface Props {
     };
 }
 
-export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }], approved_rental_requests = [], tankTypes = [], tankSizes = [], gcashMerchantKeywords = [], gcashEnforceMerchant = false, flash }: Props) {
+export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }], approved_rental_requests = [], tankTypes = [], tankSizes = [], flash }: Props) {
     const [formData, setFormData] = useState({
         request_type: 'rental',
         recipient_name: '',
@@ -51,10 +47,6 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [showSuccessModal, setShowSuccessModal] = useState(false);
-    const [showGcashQrModal, setShowGcashQrModal] = useState(false);
-    // Falls back to the manual receipt flow when the gateway isn't configured.
-    const [onlineGcashAvailable, setOnlineGcashAvailable] = useState(true);
-    const [onlinePaymentDone, setOnlinePaymentDone] = useState(false);
     const [processing, setProcessing] = useState(false);
     const [submitError, setSubmitError] = useState('');
 
@@ -210,9 +202,6 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
             }));
             setErrors(prev => ({ ...prev, payment_method: '', cash_amount: '', reference_number: '' }));
 
-            if (payingWithGcash && totalPrice > 0) {
-                setShowGcashQrModal(true);
-            }
         } else {
             setFormData(prev => ({ ...prev, [field]: value }));
             if (errors[field]) {
@@ -692,55 +681,14 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                     </div>
                                 )}
 
-                                {/* Scan-to-pay QR opens in a modal when GCash is chosen */}
+                                {/* Scan-to-pay QR and receipt verification, shared with every other payment point */}
                                 {formData.payment_method === 'gcash' && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowGcashQrModal(true)}
-                                        className="mb-4 w-full flex items-center justify-center gap-2 rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/30 px-4 py-3 text-sm font-semibold text-[#0b57c6] dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
-                                    >
-                                        <QrCode className="w-4 h-4" />
-                                        Show GCash QR to pay
-                                    </button>
-                                )}
-
-                                {/* Reference Number - only when paying with GCash */}
-                                {formData.payment_method === 'gcash' && (
-                                    <div>
-                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                                            {onlinePaymentDone ? 'GCash Payment' : 'GCash Reference Number *'}
-                                        </label>
-
-                                        {onlinePaymentDone ? (
-                                            <div className="flex items-start gap-2 rounded-lg border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-900/25 px-3 py-3">
-                                                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 flex-none mt-0.5" />
-                                                <div className="min-w-0">
-                                                    <p className="text-sm font-semibold text-green-800 dark:text-green-300">
-                                                        Payment confirmed by GCash
-                                                    </p>
-                                                    <p className="font-mono text-xs text-gray-600 dark:text-gray-400 break-all mt-0.5">
-                                                        {formData.reference_number}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        ) : !onlineGcashAvailable ? (
-                                            <GcashReceiptUpload
-                                                onReferenceDetected={(ref) => handleChange('reference_number', ref)}
-                                                merchantKeywords={gcashMerchantKeywords}
-                                                enforceMerchant={gcashEnforceMerchant}
-                                                expectedAmount={parseFloat(formData.amount_paid) || 0}
-                                            />
-                                        ) : (
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                                Open the GCash QR above and complete your payment — this fills in
-                                                automatically once GCash confirms it.
-                                            </p>
-                                        )}
-
-                                        {errors.reference_number && (
-                                            <p className="mt-2 text-sm text-red-600 dark:text-red-400">{errors.reference_number}</p>
-                                        )}
-                                    </div>
+                                    <GcashPaymentField
+                                        amount={parseFloat(formData.amount_paid) || 0}
+                                        value={formData.reference_number}
+                                        onChange={(ref) => handleChange('reference_number', ref)}
+                                        error={errors.reference_number}
+                                    />
                                 )}
 
                                 {/* Outstanding Balance */}
@@ -1036,48 +984,6 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                 </div>
 
                 {/* Success Modal — confirms the order and points to the next step */}
-                <Dialog open={showGcashQrModal} onOpenChange={setShowGcashQrModal}>
-                    <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto p-0 gap-0">
-                        <DialogHeader className="sr-only">
-                            <DialogTitle>Pay with GCash</DialogTitle>
-                            <DialogDescription>Scan the QR code with your GCash app, then enter the reference number.</DialogDescription>
-                        </DialogHeader>
-                        <AirwallexGcashPayment
-                            amount={parseFloat(formData.amount_paid) || 0}
-                            onUnavailable={() => setOnlineGcashAvailable(false)}
-                            onPaid={(intentId) => {
-                                setOnlinePaymentDone(true);
-                                handleChange('reference_number', intentId);
-                            }}
-                            fallback={
-                                <GcashScanToPay
-                                    amount={parseFloat(formData.amount_paid) || 0}
-                                    footer={
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowGcashQrModal(false)}
-                                            className="w-full rounded-lg bg-[#0b57c6] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0a4aa0] transition-colors"
-                                        >
-                                            I've paid — upload my receipt
-                                        </button>
-                                    }
-                                />
-                            }
-                        />
-                        {onlinePaymentDone && (
-                            <div className="p-4 pt-0">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowGcashQrModal(false)}
-                                    className="w-full rounded-lg bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 transition-colors"
-                                >
-                                    Continue
-                                </button>
-                            </div>
-                        )}
-                    </DialogContent>
-                </Dialog>
-
                 <Dialog open={showSuccessModal} onOpenChange={setShowSuccessModal}>
                     <DialogContent>
                         <DialogHeader>

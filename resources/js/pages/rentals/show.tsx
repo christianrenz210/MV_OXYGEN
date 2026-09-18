@@ -1,6 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
+import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { Users, Package, Calendar, Phone, MapPin, CheckCircle, AlertCircle, ArrowLeft, Edit, X, Truck } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useState } from 'react';
@@ -1032,24 +1033,13 @@ export default function RentalShow({ rentalRequest }: Props) {
                             )}
 
                             {depositForm.payment_method === 'gcash' && (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                        Reference Number <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={depositForm.reference_number}
-                                        onChange={(e) => setDepositForm({ ...depositForm, reference_number: e.target.value })}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
-                                            depositFormGcashMissingReference ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                                        }`}
-                                        placeholder="e.g., 1234567890"
-                                        required
-                                    />
-                                    {depositFormGcashMissingReference && (
-                                        <p className="text-red-500 text-sm mt-1 dark:text-red-400">Reference number is required for GCash payments.</p>
-                                    )}
-                                </div>
+                                <GcashPaymentField
+                                    audience="staff"
+                                    amount={depositFormAmountNum}
+                                    value={depositForm.reference_number}
+                                    onChange={(ref) => setDepositForm(prev => ({ ...prev, reference_number: ref }))}
+                                    error={depositFormGcashMissingReference ? 'Scan the QR or upload the GCash receipt to verify this payment.' : undefined}
+                                />
                             )}
 
                             <div>
@@ -1245,24 +1235,13 @@ export default function RentalShow({ rentalRequest }: Props) {
                             )}
 
                             {paymentForm.payment_method === 'gcash' && (
-                                <div>
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                                        Reference Number <span className="text-red-500">*</span>
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={paymentForm.reference_number}
-                                        onChange={(e) => setPaymentForm({ ...paymentForm, reference_number: e.target.value })}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
-                                            paymentFormGcashMissingReference ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                                        }`}
-                                        placeholder="Enter GCash reference number"
-                                        required
-                                    />
-                                    {paymentFormGcashMissingReference && (
-                                        <p className="text-red-500 text-sm mt-1 dark:text-red-400">Reference number is required for GCash payments.</p>
-                                    )}
-                                </div>
+                                <GcashPaymentField
+                                    audience="staff"
+                                    amount={paymentFormAmountNum}
+                                    value={paymentForm.reference_number}
+                                    onChange={(ref) => setPaymentForm(prev => ({ ...prev, reference_number: ref }))}
+                                    error={paymentFormGcashMissingReference ? 'Scan the QR or upload the GCash receipt to verify this payment.' : undefined}
+                                />
                             )}
 
                             <div>

@@ -13,7 +13,7 @@ import {
  * cannot be submitted.
  */
 
-type Status = 'idle' | 'reading' | 'found' | 'found-unverified' | 'not-found' | 'not-receipt' | 'wrong-merchant' | 'wrong-amount' | 'stale' | 'error';
+type Status = 'idle' | 'reading' | 'found' | 'found-unverified' | 'found-unrecognized' | 'not-found' | 'wrong-merchant' | 'wrong-amount' | 'stale' | 'error';
 
 interface Props {
     /** Called with the detected reference, or '' when detection fails. */
@@ -77,12 +77,13 @@ export function GcashReceiptUpload({
 
             const text = result.data.text ?? '';
 
-            if (!looksLikeGcashReceipt(text)) {
-                setStatus('not-receipt');
-                onReferenceDetected('');
-                return;
-            }
+            // Whether OCR could read this well enough to trust what it says. A
+            // genuine receipt often fails here (dark mode, a stylised logo, a
+            // rescaled screenshot), so this decides how much weight the other
+            // checks carry — it no longer rejects the upload on its own.
+            const recognised = looksLikeGcashReceipt(text);
 
+            // Without a reference there is nothing to record, whatever else we read.
             const detected = extractGcashReference(text);
             if (!detected) {
                 setStatus('not-found');
@@ -92,31 +93,42 @@ export function GcashReceiptUpload({
 
             setReference(detected);
 
-            // Amount on the receipt must match what is being paid.
-            const receiptAmount = extractAmount(text);
-            if (expectedAmount > 0 && receiptAmount !== null && !amountsMatch(receiptAmount, expectedAmount)) {
-                setDetail(
-                    `Receipt shows ₱${receiptAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}, ` +
-                    `but this payment is ₱${expectedAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}.`
-                );
-                setStatus('wrong-amount');
-                onReferenceDetected('');
-                return;
-            }
-
-            // An old receipt is almost always one being reused.
-            const receiptDate = extractDate(text);
-            if (receiptDate) {
-                const age = ageInDays(receiptDate);
-                if (age > maxAgeDays) {
-                    setDetail(`This receipt is ${age} days old. Upload the receipt for a payment made for this order.`);
-                    setStatus('stale');
+            // When the text came through clearly, hold the receipt to every check.
+            // When it didn't, the amount and date we read are just as unreliable as
+            // the missing "GCash" marker, so rejecting on them would turn one bad
+            // read into a refusal the customer cannot do anything about.
+            if (recognised) {
+                const receiptAmount = extractAmount(text);
+                if (expectedAmount > 0 && receiptAmount !== null && !amountsMatch(receiptAmount, expectedAmount)) {
+                    setDetail(
+                        `Receipt shows ₱${receiptAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}, ` +
+                        `but this payment is ₱${expectedAmount.toLocaleString('en-PH', { minimumFractionDigits: 2 })}.`
+                    );
+                    setStatus('wrong-amount');
                     onReferenceDetected('');
                     return;
                 }
+
+                // An old receipt is almost always one being reused.
+                const receiptDate = extractDate(text);
+                if (receiptDate) {
+                    const age = ageInDays(receiptDate);
+                    if (age > maxAgeDays) {
+                        setDetail(`This receipt is ${age} days old. Upload the receipt for a payment made for this order.`);
+                        setStatus('stale');
+                        onReferenceDetected('');
+                        return;
+                    }
+                }
             }
 
-            if (mentionsMerchant(text, merchantKeywords)) {
+            const addressedToUs = mentionsMerchant(text, merchantKeywords);
+
+            if (!recognised) {
+                // Accepted, but say plainly that nothing could be confirmed.
+                setStatus('found-unrecognized');
+                onReferenceDetected(detected);
+            } else if (addressedToUs) {
                 setStatus('found');
                 onReferenceDetected(detected);
             } else if (enforceMerchant) {
@@ -210,6 +222,27 @@ export function GcashReceiptUpload({
                                 </div>
                             )}
 
+                            {status === 'found-unrecognized' && (
+                                <div className="flex items-start gap-2">
+                                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 flex-none mt-0.5" />
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                                            Reference found — receipt could not be verified
+                                        </p>
+                                        <p className="font-mono text-base text-gray-800 dark:text-gray-100 break-all">{reference}</p>
+                                        <p className="text-xs text-amber-700 dark:text-amber-400 mt-0.5">
+                                            We could not read this clearly enough to confirm it is a GCash receipt, who it
+                                            was paid to, or the amount. Check the reference above is correct — staff will
+                                            verify this payment before your order is processed.
+                                        </p>
+                                        <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+                                            A clearer screenshot (light mode, uncropped, not forwarded through chat)
+                                            usually reads correctly.
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
+
                             {status === 'wrong-merchant' && (
                                 <div className="flex items-start gap-2">
                                     <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 flex-none mt-0.5" />
@@ -249,21 +282,6 @@ export function GcashReceiptUpload({
                                 </div>
                             )}
 
-                            {status === 'not-receipt' && (
-                                <div className="flex items-start gap-2">
-                                    <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 flex-none mt-0.5" />
-                                    <div>
-                                        <p className="text-sm font-semibold text-red-700 dark:text-red-300">
-                                            This doesn't look like a GCash receipt
-                                        </p>
-                                        <p className="text-xs text-red-600 dark:text-red-400 mt-0.5">
-                                            Upload the confirmation screen from your GCash app showing the amount and
-                                            reference number.
-                                        </p>
-                                    </div>
-                                </div>
-                            )}
-
                             {status === 'not-found' && (
                                 <div className="flex items-start gap-2">
                                     <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 flex-none mt-0.5" />
@@ -297,7 +315,7 @@ export function GcashReceiptUpload({
                         </button>
                     </div>
 
-                    {(status === 'not-found' || status === 'error' || status === 'not-receipt' || status === 'wrong-merchant' || status === 'wrong-amount' || status === 'stale') && (
+                    {(status === 'not-found' || status === 'error' || status === 'found-unrecognized' || status === 'wrong-merchant' || status === 'wrong-amount' || status === 'stale') && (
                         <button
                             type="button"
                             onClick={() => inputRef.current?.click()}

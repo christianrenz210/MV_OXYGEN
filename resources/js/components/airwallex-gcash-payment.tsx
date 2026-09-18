@@ -9,7 +9,7 @@ import { CheckCircle2, Loader2, AlertTriangle, RefreshCw, Clock } from 'lucide-r
  * Airwallex expires each QR after 10 minutes.
  */
 
-type Phase = 'idle' | 'needs-amount' | 'creating' | 'awaiting' | 'paid' | 'expired' | 'unavailable' | 'error';
+type Phase = 'idle' | 'needs-amount' | 'creating' | 'awaiting' | 'paid' | 'expired' | 'unavailable';
 
 interface Props {
     amount: number;
@@ -71,16 +71,12 @@ export function AirwallexGcashPayment({ amount, rentalRequestId, onPaid, fallbac
 
             const data = await response.json();
 
-            if (response.status === 503) {
-                setPhase('unavailable');
-                setMessage(data.message ?? 'Online GCash payment is not available yet.');
-                onUnavailable?.();
-                return;
-            }
-
+            // However the gateway fails, the customer must still be able to pay,
+            // so drop to the static QR and receipt upload rather than dead-end.
             if (!response.ok || !data.qrcode) {
-                setPhase('error');
-                setMessage(data.message ?? 'Could not start the payment. Please try again.');
+                setPhase('unavailable');
+                setMessage(data.message ?? 'Automatic GCash confirmation is unavailable. Pay using the QR below and upload your receipt.');
+                onUnavailable?.();
                 return;
             }
 
@@ -120,8 +116,10 @@ export function AirwallexGcashPayment({ amount, rentalRequestId, onPaid, fallbac
                 }
             }, POLL_INTERVAL_MS);
         } catch {
-            setPhase('error');
-            setMessage('Could not reach the payment service. Please check your connection.');
+            // Unreachable gateway must not block checkout either.
+            setPhase('unavailable');
+            setMessage('Could not reach the payment service. Pay using the QR below and upload your receipt.');
+            onUnavailable?.();
         }
     }, [amount, rentalRequestId, onPaid, onUnavailable, stopTimers]);
 
@@ -263,19 +261,6 @@ export function AirwallexGcashPayment({ amount, rentalRequestId, onPaid, fallbac
                     </div>
                 )}
 
-                {phase === 'error' && (
-                    <div className="w-full flex flex-col items-center gap-3 py-4 text-center">
-                        <AlertTriangle className="w-8 h-8 text-red-500" />
-                        <p className="text-sm text-red-700 dark:text-red-300">{message}</p>
-                        <button
-                            type="button"
-                            onClick={startPayment}
-                            className="rounded-lg border border-blue-300 dark:border-blue-800 px-4 py-2 text-sm font-semibold text-[#0b57c6] dark:text-blue-300"
-                        >
-                            Try again
-                        </button>
-                    </div>
-                )}
             </div>
         </div>
     );

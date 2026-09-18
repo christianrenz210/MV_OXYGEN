@@ -91,6 +91,12 @@ class HandleInertiaRequests extends Middleware
             ],
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
+            // Every GCash payment point uses the same receipt checks, so the
+            // settings are shared with all pages rather than per controller.
+            'gcash' => [
+                'merchantKeywords' => config('gcash.merchant_keywords'),
+                'enforceMerchant' => config('gcash.enforce_merchant'),
+            ],
         ]);
     }
 }

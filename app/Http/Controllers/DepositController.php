@@ -7,6 +7,7 @@ use App\Models\Rental;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use App\Rules\UnusedGcashReference;
 
 class DepositController extends Controller
 {
@@ -19,7 +20,10 @@ class DepositController extends Controller
             'rental_id' => 'required|exists:rentals,id',
             'amount' => 'required|numeric|min:0',
             'payment_method' => 'required|in:cash,gcash',
-            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
+            'reference_number' => [
+                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
+                new UnusedGcashReference(),
+            ],
             'notes' => 'nullable|string',
         ]);
 
@@ -56,7 +60,10 @@ class DepositController extends Controller
         $request->validate([
             'amount' => 'required|numeric|min:0',
             'payment_method' => 'required|in:cash,gcash',
-            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
+            'reference_number' => [
+                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
+                new UnusedGcashReference('deposits', $deposit->id),
+            ],
             'status' => 'required|in:pending,paid,refunded',
             'notes' => 'nullable|string',
         ]);
@@ -106,7 +113,10 @@ class DepositController extends Controller
         $request->validate([
             'amount' => 'required|numeric|min:0',
             'payment_method' => 'required|in:cash,gcash',
-            'reference_number' => 'required_if:payment_method,gcash|nullable|string',
+            'reference_number' => [
+                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
+                new UnusedGcashReference(),
+            ],
             'notes' => 'nullable|string',
         ]);
 
