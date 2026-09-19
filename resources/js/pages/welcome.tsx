@@ -195,13 +195,13 @@ export default function Welcome({ tanks = [], tankSizes = [] }: { tanks?: TankOp
                                         className="font-bold mb-4 leading-[1.15] text-[#1b1b18] dark:text-[#EDEDEC]"
                                         style={{ fontSize: 'clamp(2rem, 5vw, 3rem)' }}
                                     >
-                                        Oxygen Tank Rental Services
+                                        Gas Cylinder Rental Services
                                     </h1>
                                     <p
                                         className="text-[#706f6c] dark:text-[#A1A09A] mb-6 max-w-xl"
                                         style={{ fontSize: 'clamp(1rem, 2vw, 1.125rem)' }}
                                     >
-                                        Check available oxygen tanks, request a rental, and track your rental status
+                                        Check available gas cylinders, request a rental, and track your rental status
                                         online.
                                     </p>
                                 </header>
@@ -267,7 +267,7 @@ export default function Welcome({ tanks = [], tankSizes = [] }: { tanks?: TankOp
                                 },
                                 {
                                     title: 'Tank Availability',
-                                    desc: 'Check which oxygen tanks are currently available for rental.',
+                                    desc: 'Check which gas cylinders are currently available for rental.',
                                     icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
                                     delay: '0.5s',
                                 },
@@ -409,7 +409,7 @@ export default function Welcome({ tanks = [], tankSizes = [] }: { tanks?: TankOp
             <section className="w-full bg-white dark:bg-gray-900 py-16 px-6 lg:px-8">
                 <div className="max-w-6xl mx-auto text-center">
                     <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">How It Works</h2>
-                    <p className="text-gray-500 dark:text-gray-400 mb-12 max-w-2xl mx-auto">Get your oxygen tank in five simple steps</p>
+                    <p className="text-gray-500 dark:text-gray-400 mb-12 max-w-2xl mx-auto">Get your gas cylinder in five simple steps</p>
 
                     <div className="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-10 lg:gap-0">
                         {[
@@ -573,8 +573,8 @@ export default function Welcome({ tanks = [], tankSizes = [] }: { tanks?: TankOp
 
                         <ul className="relative mt-5 space-y-2.5">
                             {[
-                                'Keep oxygen tanks upright and secured',
-                                'Avoid heat, fire, and smoking near oxygen tanks',
+                                'Keep cylinders upright and secured',
+                                'Avoid heat, fire, and smoking near gas cylinders',
                                 'Use only prescribed equipment',
                                 'Follow handling and storage instructions',
                             ].map((line) => (
@@ -617,7 +617,7 @@ export default function Welcome({ tanks = [], tankSizes = [] }: { tanks?: TankOp
                                     <span className="text-lg font-semibold">MV Oxygen Trading</span>
                                 </div>
                                 <p className="text-gray-400 text-sm mb-4">
-                                    Oxygen Tank Rental Management System
+                                    Gas Cylinder Rental Management System
                                 </p>
                                 <div className="flex items-center gap-4 mt-6">
                                     <a href="https://www.facebook.com/mvoxygentrading" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-[#1877F2] transition-colors" aria-label="Facebook">
@@ -645,6 +645,9 @@ export default function Welcome({ tanks = [], tankSizes = [] }: { tanks?: TankOp
                                     </li>
                                     <li>
                                         <Link href="/contact" className="hover:text-white transition-colors">Contact</Link>
+                                    </li>
+                                    <li>
+                                        <Link href="/privacy" className="hover:text-white transition-colors">Privacy Notice</Link>
                                     </li>
                                     {!auth.user ? (
                                         <>

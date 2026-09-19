@@ -93,7 +93,13 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
     const [editImagePreview, setEditImagePreview] = useState<string | null>(null);
     const [showLowStockModal, setShowLowStockModal] = useState(false);
     const [isQuantityEditEnabled, setIsQuantityEditEnabled] = useState(false);
-    const [activeInventoryFilter, setActiveInventoryFilter] = useState<InventoryFilter>('all');
+    // Opened from a dashboard KPI card with the filter already chosen, so the
+    // count on the card and the list here always agree.
+    const [activeInventoryFilter, setActiveInventoryFilter] = useState<InventoryFilter>(() => {
+        if (typeof window === 'undefined') return 'all';
+        const status = new URLSearchParams(window.location.search).get('status');
+        return status === 'available' || status === 'rented_out' || status === 'maintenance' ? status : 'all';
+    });
     const [purchaseRequestQuantities, setPurchaseRequestQuantities] = useState<Record<number, string>>({});
     const [purchaseRequestSubmitting, setPurchaseRequestSubmitting] = useState<Record<number, boolean>>({});
 

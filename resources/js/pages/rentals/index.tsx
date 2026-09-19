@@ -13,6 +13,29 @@ import { formatPhoneNumber } from '@/utils/phone';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
 
+const STATUS_FILTERS: StatusFilter[] = ['all', 'pending', 'approved', 'preparing', 'in_transit', 'delivered', 'rejected', 'completed', 'canceled'];
+
+// A rental that has been approved but not yet returned is still "out".
+const ACTIVE_STATUSES = ['approved', 'preparing', 'in_transit', 'delivered'];
+
+type LifecycleView = 'none' | 'active' | 'due_today' | 'overdue';
+
+const LIFECYCLE_VIEW_LABELS: Record<Exclude<LifecycleView, 'none'>, string> = {
+    active: 'Active rentals — tanks currently released',
+    due_today: 'Due today — return date is today',
+    overdue: 'Overdue — past the return date',
+};
+
+// Compare at local midnight so the clock time never tips the answer by a day.
+const daysUntil = (value?: string | null) => {
+    if (!value) return null;
+    const due = new Date(value);
+    const a = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+    const now = new Date();
+    const b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((a.getTime() - b.getTime()) / 86_400_000);
+};
+
 const STATUS_LABELS: Record<string, string> = {
     pending: 'Order Placed',
     approved: 'Confirmed',
@@ -75,7 +98,21 @@ interface Props {
 }
 
 export default function RentalIndex({ rentalRequests, riders }: Props) {
-    const [activeFilter, setActiveFilter] = useState<StatusFilter>('all');
+    // The dashboard KPI cards link here with a filter already chosen, so the
+    // count on the card and the list that opens cannot disagree.
+    const [activeFilter, setActiveFilter] = useState<StatusFilter>(() => {
+        if (typeof window === 'undefined') return 'all';
+        const status = new URLSearchParams(window.location.search).get('status');
+        return status && STATUS_FILTERS.includes(status as StatusFilter) ? (status as StatusFilter) : 'all';
+    });
+
+    // Due Today and Overdue are not statuses; they are questions about the
+    // return date asked of any rental that is still out.
+    const [activeView, setActiveView] = useState<LifecycleView>(() => {
+        if (typeof window === 'undefined') return 'none';
+        const view = new URLSearchParams(window.location.search).get('view');
+        return view === 'active' || view === 'due_today' || view === 'overdue' ? view : 'none';
+    });
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
 
@@ -129,7 +166,16 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
     // Reset page when filter changes
     const handleFilterChange = (filter: StatusFilter) => {
         setActiveFilter(filter);
+        // Picking a status card is a fresh question; drop the due/overdue lens
+        // so the user is never filtered by two things they can only see one of.
+        setActiveView('none');
         setCurrentPage(1);
+    };
+
+    const clearLifecycleView = () => {
+        setActiveView('none');
+        setCurrentPage(1);
+        window.history.replaceState({}, '', window.location.pathname);
     };
 
     // Get unique tank types
@@ -139,7 +185,17 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
     const filteredRequests = rentalRequests.filter(request => {
         const statusMatch = activeFilter === 'all' || request.status === activeFilter;
         const tankTypeMatch = selectedTankType === 'all' || request.tank_type === selectedTankType;
-        return statusMatch && tankTypeMatch;
+
+        let viewMatch = true;
+        if (activeView !== 'none') {
+            const isOut = ACTIVE_STATUSES.includes(request.status);
+            const remaining = daysUntil(request.end_date);
+            if (activeView === 'active') viewMatch = isOut;
+            else if (activeView === 'due_today') viewMatch = isOut && remaining === 0;
+            else if (activeView === 'overdue') viewMatch = isOut && remaining !== null && remaining < 0;
+        }
+
+        return statusMatch && tankTypeMatch && viewMatch;
     }).sort((a, b) => {
         if (customerNameSort) {
             const comparison = a.customer.name.localeCompare(b.customer.name);
@@ -482,6 +538,24 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                         </div>
                     </div>
                 </div>
+
+                {/* Says why the list is narrowed when the user arrived from a
+                    dashboard KPI card, and offers the way back out. */}
+                {activeView !== 'none' && (
+                    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 px-4 py-3">
+                        <p className="text-sm font-medium text-blue-800 dark:text-blue-300">
+                            Filtered: {LIFECYCLE_VIEW_LABELS[activeView]} · {filteredRequests.length}{' '}
+                            {filteredRequests.length === 1 ? 'rental' : 'rentals'}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={clearLifecycleView}
+                            className="rounded-lg border border-blue-300 dark:border-blue-700 px-3 py-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300 transition-colors hover:bg-blue-100 dark:hover:bg-blue-900/40"
+                        >
+                            Show all rentals
+                        </button>
+                    </div>
+                )}
 
                 {/* Rental Requests Table */}
                 <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 animate-fadeInUp" style={{ animationDelay: '0.7s' }}>

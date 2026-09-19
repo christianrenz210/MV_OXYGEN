@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
@@ -14,6 +16,16 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Backs the resend cooldown on the verification screen. Without this the
+        // countdown is only a disabled button, which a page reload clears.
+        RateLimiter::for('otp-resend', function ($request) {
+            $cooldown = max(1, (int) config('otp.resend_cooldown_seconds'));
+            $perMinute = max(1, (int) floor(60 / $cooldown));
+
+            return Limit::perMinute($perMinute)
+                ->by($request->user()?->id ?: $request->ip());
+        });
+
         // Use native getenv() so this still works when Laravel config is cached.
         $onRender = in_array(strtolower((string) getenv('RENDER')), ['1', 'true', 'yes'], true);
         $sendgridApiKey = getenv('SENDGRID_API_KEY') ?: null;

@@ -20,6 +20,7 @@ interface Notification {
 export function Notifications() {
     const [isOpen, setIsOpen] = useState(false);
     const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [serverUnreadCount, setServerUnreadCount] = useState(0);
     const [loading, setLoading] = useState(false);
     const { auth } = usePage<SharedData>().props;
     const user = auth?.user;
@@ -43,11 +44,21 @@ export function Notifications() {
             }
 
             const data = await response.json();
-            setNotifications(data.notifications || []);
+            const list: Notification[] = data.notifications || [];
+            setNotifications(list);
+            // The endpoint returns only the newest 10, so counting this list
+            // would cap the badge at 10 and hide the rest. The server sends the
+            // true total separately.
+            setServerUnreadCount(
+                typeof data.unread_count === 'number'
+                    ? data.unread_count
+                    : list.filter((n) => !n.read).length,
+            );
         } catch (error) {
             console.error('Failed to fetch notifications:', error);
             // Set empty notifications on error to prevent infinite loading
             setNotifications([]);
+            setServerUnreadCount(0);
         } finally {
             setLoading(false);
         }
@@ -75,10 +86,15 @@ export function Notifications() {
     }, []);
 
     const handleNotificationClick = async (notification: Notification) => {
+        const wasUnread = !notification.read;
+
         // Update local state immediately for better UX
         setNotifications(prev =>
             prev.map(n => n.id === notification.id ? { ...n, read: true } : n)
         );
+        if (wasUnread) {
+            setServerUnreadCount(count => Math.max(0, count - 1));
+        }
 
         try {
             // Mark as read in backend
@@ -102,6 +118,9 @@ export function Notifications() {
             setNotifications(prev =>
                 prev.map(n => n.id === notification.id ? { ...n, read: false } : n)
             );
+            if (wasUnread) {
+                setServerUnreadCount(count => count + 1);
+            }
         }
     };
     
@@ -119,12 +138,13 @@ export function Notifications() {
 
             // Update local state
             setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+            setServerUnreadCount(0);
         } catch (error) {
             console.error('Failed to mark all notifications as read:', error);
         }
     };
 
-    const unreadCount = notifications.filter(n => !n.read).length;
+    const unreadCount = serverUnreadCount;
 
     const getIcon = (type: Notification['type']) => {
         switch (type) {

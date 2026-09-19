@@ -228,7 +228,7 @@ export default function FAQ() {
                         Frequently Asked Questions
                     </h1>
                     <p className="text-[#706f6c] dark:text-[#A1A09A] text-lg">
-                        Everything you need to know about our oxygen tank rental services
+                        Everything you need to know about our gas cylinder rental services
                     </p>
                 </header>
 
@@ -247,7 +247,7 @@ export default function FAQ() {
                             className="w-full text-left flex justify-between items-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 -m-2 transition-colors"
                         >
                             <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">
-                                How do I rent an oxygen tank?
+                                How do I rent a gas cylinder?
                             </h3>
                             <svg
                                 className={`w-5 h-5 text-[#706f6c] dark:text-[#A1A09A] transition-transform duration-200 ${openFaq === 1 ? 'rotate-180' : ''}`}
@@ -278,7 +278,7 @@ export default function FAQ() {
                             className="w-full text-left flex justify-between items-center hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg p-2 -m-2 transition-colors"
                         >
                             <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">
-                                What types of oxygen tanks do you offer?
+                                What types of gas cylinders do you offer?
                             </h3>
                             <svg
                                 className={`w-5 h-5 text-[#706f6c] dark:text-[#A1A09A] transition-transform duration-200 ${openFaq === 2 ? 'rotate-180' : ''}`}
@@ -291,7 +291,7 @@ export default function FAQ() {
                         </button>
                         {openFaq === 2 && (
                             <p className="mt-4 text-[#706f6c] dark:text-[#A1A09A] animate-fadeIn">
-                                We offer various sizes of medical-grade oxygen tanks including portable cylinders (5L, 10L) and larger stationary tanks (20L, 50L) suitable for home and clinical use.
+                                We offer medical and industrial oxygen, acetylene, argon and nitrogen, in sizes from portable cylinders to larger stationary tanks. Availability is shown live on the home page.
                             </p>
                         )}
                     </div>
@@ -504,7 +504,7 @@ export default function FAQ() {
                                     <span className="text-lg font-semibold">MV Oxygen Trading</span>
                                 </div>
                                 <p className="text-gray-400 text-sm mb-4">
-                                    Oxygen Tank Rental Management System
+                                    Gas Cylinder Rental Management System
                                 </p>
                                 <div className="flex items-center gap-4 mt-6">
                                     <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-[#1877F2] transition-colors" aria-label="Facebook">

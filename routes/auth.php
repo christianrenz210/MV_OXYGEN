@@ -10,6 +10,7 @@ use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::middleware('guest')->group(function () {
     Route::get('register', [RegisteredUserController::class, 'create'])
@@ -49,11 +50,18 @@ Route::middleware('guest')->group(function () {
             'user_id' => session('pending_otp_user_id'),
             'status' => session('status'),
             'otp_error' => session('otp_error'),
+            // Shown on screen, so it can never contradict what the server enforces.
+            'expiryMinutes' => (int) config('otp.expiry_minutes'),
+            'resendCooldownSeconds' => (int) config('otp.resend_cooldown_seconds'),
         ]);
     })->name('email.verification.otp');
     
     Route::post('otp/verify', [OtpController::class, 'verify'])->name('otp.verify');
-    Route::post('otp/resend', [OtpController::class, 'resend'])->name('otp.resend');
+    // The on-screen countdown only stops honest mistakes; this is what actually
+    // limits how often new codes can be requested.
+    Route::post('otp/resend', [OtpController::class, 'resend'])
+        ->middleware('throttle:otp-resend')
+        ->name('otp.resend');
 });
 
 Route::middleware('auth')->group(function () {

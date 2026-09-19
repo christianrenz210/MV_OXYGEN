@@ -16,7 +16,7 @@ interface EmailVerificationOtpProps {
     verified?: boolean;
 }
 
-export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_error, test_otp_code, verified }: EmailVerificationOtpProps) {
+export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_error, test_otp_code, verified, expiryMinutes = 15, resendCooldownSeconds = 60 }: EmailVerificationOtpProps & { expiryMinutes?: number; resendCooldownSeconds?: number }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         otp: '',
         user_id: user_id || '',
@@ -59,7 +59,19 @@ export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_er
         });
     };
 
+    // Mirrors the server-side rate limit on otp/resend, so the button cannot be
+    // pressed faster than a new code can actually be issued.
+    const [resendIn, setResendIn] = useState(resendCooldownSeconds);
+
+    useEffect(() => {
+        if (resendIn <= 0) return;
+        const timer = setInterval(() => setResendIn((n) => (n > 0 ? n - 1 : 0)), 1000);
+        return () => clearInterval(timer);
+    }, [resendIn]);
+
     const handleResendOtp = () => {
+        if (resendIn > 0) return;
+        setResendIn(resendCooldownSeconds);
         post(route('otp.resend'), {
             onSuccess: (page) => {
                 if (page.props.otp_code) {
@@ -118,7 +130,7 @@ export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_er
                         </p>
                         <div className="flex items-center justify-center gap-2 text-sm text-gray-500">
                             <Clock className="w-4 h-4" />
-                            <span>Code expires in 10 minutes</span>
+                            <span>Code expires in {expiryMinutes} minutes</span>
                         </div>
                     </div>
 
@@ -249,10 +261,15 @@ export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_er
                         <button
                             type="button"
                             onClick={handleResendOtp}
-                            className="inline-flex items-center gap-2 px-4 py-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all duration-200 font-medium"
+                            disabled={resendIn > 0}
+                            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg transition-all duration-200 font-medium ${
+                                resendIn > 0
+                                    ? 'text-gray-400 cursor-not-allowed'
+                                    : 'text-blue-600 hover:text-blue-700 hover:bg-blue-50'
+                            }`}
                         >
                             <RotateCcw className="w-4 h-4" />
-                            Resend Code
+                            {resendIn > 0 ? `Resend Code in ${resendIn}s` : 'Resend Code'}
                         </button>
                     </div>
                 </div>

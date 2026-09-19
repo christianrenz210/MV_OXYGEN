@@ -14,7 +14,7 @@ const adminNavItems: NavItem[] = [
         icon: LayoutGrid,
     },
     {
-        title: 'Customer',
+        title: 'Customers',
         url: '/customer',
         icon: Users,
     },
@@ -34,7 +34,7 @@ const adminNavItems: NavItem[] = [
         icon: FileText,
     },
     {
-        title: 'Purchase Order',
+        title: 'Purchase Orders',
         url: '/purchase-order',
         icon: Truck,
     },

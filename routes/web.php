@@ -52,6 +52,11 @@ Route::get('/', function () {
     ]);
 })->name('home');
 
+// Linkable Privacy Notice; registration shows the same text in a modal.
+Route::get('/privacy', function () {
+    return Inertia::render('privacy');
+})->name('privacy');
+
 Route::get('/faq', function () {
     return Inertia::render('faq');
 })->name('faq');
@@ -281,7 +286,29 @@ Route::middleware(['auth'])->group(function () {
 
         $totalPending = \App\Models\RentalRequest::where('status', 'pending')->count();
 
-        $salesRangeStart = now()->subDays(6)->startOfDay();
+        // Drives the "oldest waiting N days" line on the pending banner.
+        $oldestPending = \App\Models\RentalRequest::where('status', 'pending')
+            ->orderBy('created_at')
+            ->value('created_at');
+        $oldestPendingDays = $oldestPending
+            ? (int) \Carbon\Carbon::parse($oldestPending)->startOfDay()->diffInDays(now()->startOfDay())
+            : 0;
+
+        // The period selector drives every chart, not just the rental one.
+        switch ($period) {
+            case 'daily':
+                $salesRangeStart = now()->startOfDay();
+                $salesBuckets = 1;
+                break;
+            case 'monthly':
+                $salesRangeStart = now()->startOfMonth();
+                $salesBuckets = (int) now()->startOfMonth()->diffInDays(now()) + 1;
+                break;
+            default: // weekly
+                $salesRangeStart = now()->subDays(6)->startOfDay();
+                $salesBuckets = 7;
+                break;
+        }
         $salesRangeEnd = now()->endOfDay();
 
         $salesAggregates = \App\Models\Sale::selectRaw('DATE(created_at) as sale_date')
@@ -296,7 +323,7 @@ Route::middleware(['auth'])->group(function () {
         $salesChartData = [];
         $transactionsChartData = [];
 
-        for ($i = 6; $i >= 0; $i--) {
+        for ($i = $salesBuckets - 1; $i >= 0; $i--) {
             $day = $referenceDate->copy()->subDays($i);
             $dateKey = $day->toDateString();
             $aggregate = $salesAggregates->get($dateKey);
@@ -311,6 +338,25 @@ Route::middleware(['auth'])->group(function () {
                 'count' => $aggregate ? (int) $aggregate->total_transactions : 0,
             ];
         }
+
+        // Operational figures for the KPI row. These deliberately ignore the
+        // Daily / Weekly / Monthly selector: "how many tanks are overdue right
+        // now" is a standing question, not a question about a reporting window.
+        $activeStatuses = ['approved', 'preparing', 'in_transit', 'delivered'];
+
+        $operationsKpis = [
+            'pendingRequests' => \App\Models\RentalRequest::where('status', 'pending')->count(),
+            'activeRentals' => \App\Models\RentalRequest::whereIn('status', $activeStatuses)->count(),
+            'dueToday' => \App\Models\RentalRequest::whereIn('status', $activeStatuses)
+                ->whereDate('end_date', today())
+                ->count(),
+            'overdue' => \App\Models\RentalRequest::whereIn('status', $activeStatuses)
+                ->whereDate('end_date', '<', today())
+                ->count(),
+            // Cylinders, not rows: a tank row carries a quantity.
+            'availableTanks' => (int) \App\Models\Tank::where('status', 'available')->sum('quantity'),
+            'maintenanceTanks' => (int) \App\Models\Tank::where('status', 'maintenance')->sum('quantity'),
+        ];
 
         return Inertia::render('dashboard', [
             'breadcrumbs' => [
@@ -328,6 +374,8 @@ Route::middleware(['auth'])->group(function () {
                 'count' => $todaySalesCount,
             ],
             'pendingRentalRequests' => $pendingRentalRequests,
+            'oldestPendingDays' => $oldestPendingDays,
+            'statsPeriod' => $period,
             'rentalPagination' => [
                 'currentPage' => $page,
                 'totalPages' => ceil($totalPending / $perPage),
@@ -337,6 +385,7 @@ Route::middleware(['auth'])->group(function () {
             'salesChartData' => $salesChartData,
             'transactionsChartData' => $transactionsChartData,
             'tanks' => \App\Models\Tank::orderBy('tank_type')->get(),
+            'operationsKpis' => $operationsKpis,
             'auth' => [
                 'user' => auth()->user()
             ]

@@ -27,13 +27,14 @@ class OtpService
             'user_id' => $user->id,
             'email' => $user->email,
             'code' => $code,
-            'expires_at' => now()->addMinutes(15), // OTP expires in 15 minutes
+            // Single source of truth, shared with the verification screen.
+            'expires_at' => now()->addMinutes((int) config('otp.expiry_minutes')),
             'used' => false,
         ]);
 
         // Send OTP via email
         try {
-            Mail::raw("Your password reset OTP is: {$code}\n\nThis OTP will expire in 15 minutes.\n\nIf you did not request this, please ignore this email.", function ($message) use ($user) {
+            Mail::raw("Your password reset OTP is: {$code}\n\nThis OTP will expire in ".config('otp.expiry_minutes')." minutes.\n\nIf you did not request this, please ignore this email.", function ($message) use ($user) {
                 $message->to($user->email)
                     ->subject('Password Reset OTP');
             });

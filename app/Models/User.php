@@ -26,7 +26,13 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $fillable = [
+        // `name` stays the assembled full name; customers are matched to users
+        // by that string, so it must always be present.
         'name',
+        'first_name',
+        'middle_name',
+        'last_name',
+        'suffix',
         'email',
         'password',
         'phone',

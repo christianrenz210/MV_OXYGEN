@@ -117,31 +117,28 @@ interface ChartTab {
     description: string;
 }
 
-const DEFAULT_SALES_CHART_DATA: SalesChartDatum[] = [
-    { label: 'Mon', amount: 14250 },
-    { label: 'Tue', amount: 13100 },
-    { label: 'Wed', amount: 16540 },
-    { label: 'Thu', amount: 17220 },
-    { label: 'Fri', amount: 18980 },
-    { label: 'Sat', amount: 20310 },
-    { label: 'Sun', amount: 15890 },
-];
+// A dashboard that invents numbers is worse than one that admits it has none,
+// so these are empty. The chart bodies fall back to a no-data panel instead.
+const DEFAULT_SALES_CHART_DATA: SalesChartDatum[] = [];
 
-const DEFAULT_TRANSACTIONS_CHART_DATA: TransactionsChartDatum[] = [
-    { label: 'Mon', count: 12 },
-    { label: 'Tue', count: 14 },
-    { label: 'Wed', count: 18 },
-    { label: 'Thu', count: 21 },
-    { label: 'Fri', count: 24 },
-    { label: 'Sat', count: 28 },
-    { label: 'Sun', count: 16 },
-];
+const DEFAULT_TRANSACTIONS_CHART_DATA: TransactionsChartDatum[] = [];
+
+function NoChartData({ message, hint }: { message: string; hint: string }) {
+    return (
+        <div className="flex h-[320px] flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 dark:border-gray-600 text-center">
+            <BarChart3 className="mb-3 h-10 w-10 text-gray-300 dark:text-gray-600" />
+            <p className="font-medium text-gray-600 dark:text-gray-300">{message}</p>
+            <p className="mt-1 max-w-xs text-sm text-gray-500 dark:text-gray-400">{hint}</p>
+        </div>
+    );
+}
 
 interface Props {
     breadcrumbs?: BreadcrumbItem[];
     activities?: Activity[];
     rentalStats?: RentalStats;
     dailySales?: DailySales;
+    oldestPendingDays?: number;
     salesChartData?: SalesChartDatum[];
     transactionsChartData?: TransactionsChartDatum[];
     pendingRentalRequests?: any[];
@@ -152,18 +149,39 @@ interface Props {
         hasPrev: boolean;
     };
     tanks?: Tank[];
+    operationsKpis?: OperationsKpis;
 }
+
+interface OperationsKpis {
+    pendingRequests: number;
+    activeRentals: number;
+    dueToday: number;
+    overdue: number;
+    availableTanks: number;
+    maintenanceTanks: number;
+}
+
+const EMPTY_OPERATIONS_KPIS: OperationsKpis = {
+    pendingRequests: 0,
+    activeRentals: 0,
+    dueToday: 0,
+    overdue: 0,
+    availableTanks: 0,
+    maintenanceTanks: 0,
+};
 
 export default function Dashboard({
     breadcrumbs = [{ title: 'Dashboard', href: '/dashboard' }],
     activities: initialActivities = [],
     rentalStats: initialRentalStats = { pending: 0, approved: 0, rejected: 0, completed: 0 },
     dailySales: initialDailySales = { total: 0, count: 0 },
+    oldestPendingDays = 0,
     salesChartData: initialSalesChartData = DEFAULT_SALES_CHART_DATA,
     transactionsChartData: initialTransactionsChartData = DEFAULT_TRANSACTIONS_CHART_DATA,
     pendingRentalRequests = [],
     rentalPagination = { currentPage: 1, totalPages: 1, hasNext: false, hasPrev: false },
-    tanks = []
+    tanks = [],
+    operationsKpis = EMPTY_OPERATIONS_KPIS
 }: Props) {
     const [activeTab, setActiveTab] = useState('inventory');
     const [activityFilter, setActivityFilter] = useState<'latest' | 'recent'>('latest');
@@ -213,6 +231,11 @@ export default function Dashboard({
     const transactionsChart = initialTransactionsChartData.length
         ? initialTransactionsChartData
         : DEFAULT_TRANSACTIONS_CHART_DATA;
+
+    // Seven buckets of zero is not data. Plotting it draws a flat line along the
+    // axis that reads as a broken chart rather than as an empty period.
+    const salesChartHasData = salesChart.some((point) => point.amount > 0);
+    const transactionsChartHasData = transactionsChart.some((point) => point.count > 0);
 
     const formatCurrency = (value: number) =>
         new Intl.NumberFormat('en-PH', {
@@ -269,54 +292,172 @@ export default function Dashboard({
         ? transactionsChart[transactionsChart.length - 1].count
         : 0;
 
+    // Each card carries the destination that answers it. The rentals and
+    // inventory screens read these query strings on load and open already
+    // filtered, so the number and the list that follows it always agree.
+    const operationsCards = [
+        {
+            label: 'Pending Requests',
+            value: operationsKpis.pendingRequests,
+            icon: Clock,
+            tone: 'text-amber-600 dark:text-amber-400',
+            border: 'border-amber-500',
+            href: '/rentals?status=pending',
+            hint: 'Waiting for review',
+        },
+        {
+            label: 'Active Rentals',
+            value: operationsKpis.activeRentals,
+            icon: Package,
+            tone: 'text-blue-600 dark:text-blue-400',
+            border: 'border-blue-500',
+            href: '/rentals?view=active',
+            hint: 'Tanks currently released',
+        },
+        {
+            label: 'Due Today',
+            value: operationsKpis.dueToday,
+            icon: Calendar,
+            tone: 'text-indigo-600 dark:text-indigo-400',
+            border: 'border-indigo-500',
+            href: '/rentals?view=due_today',
+            hint: 'Return date is today',
+        },
+        {
+            label: 'Overdue',
+            value: operationsKpis.overdue,
+            icon: AlertCircle,
+            tone: 'text-red-600 dark:text-red-400',
+            border: 'border-red-500',
+            href: '/rentals?view=overdue',
+            hint: 'Past the return date',
+        },
+        {
+            label: 'Available Tanks',
+            value: operationsKpis.availableTanks,
+            icon: CheckCircle,
+            tone: 'text-green-600 dark:text-green-400',
+            border: 'border-green-500',
+            href: '/inventory?status=available',
+            hint: 'Ready to rent out',
+        },
+        {
+            label: 'Maintenance',
+            value: operationsKpis.maintenanceTanks,
+            icon: Activity,
+            tone: 'text-orange-600 dark:text-orange-400',
+            border: 'border-orange-500',
+            href: '/inventory?status=maintenance',
+            hint: 'Not currently rentable',
+        },
+    ];
+
+    // Aggregated by tank type; the dashboard should not present one physical
+    // Tank ID as if it were the whole stock line.
+    const tankSummary = (() => {
+        const byType = new Map<string, number>();
+        let available = 0;
+        let rented = 0;
+        let maintenance = 0;
+        let total = 0;
+
+        for (const tank of tanks) {
+            const qty = Number(tank.quantity) || 0;
+            total += qty;
+            byType.set(tank.tank_type, (byType.get(tank.tank_type) ?? 0) + qty);
+            if (tank.status === 'available') available += qty;
+            else if (tank.status === 'rented_out') rented += qty;
+            else if (tank.status === 'maintenance') maintenance += qty;
+        }
+
+        return {
+            total,
+            available,
+            rented,
+            maintenance,
+            byType: [...byType.entries()]
+                .map(([type, quantity]) => ({ type, quantity }))
+                .sort((a, b) => a.type.localeCompare(b.type)),
+        };
+    })();
+
+    const formatShortDate = (value?: string | null) =>
+        value ? new Date(value).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) : '—';
+
+    // Whole days between submission and today, compared at local midnight so the
+    // clock time never tips the answer by one.
+    const waitingDays = (value?: string | null) => {
+        if (!value) return 0;
+        const then = new Date(value);
+        const a = new Date(then.getFullYear(), then.getMonth(), then.getDate());
+        const now = new Date();
+        const b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        return Math.max(0, Math.round((b.getTime() - a.getTime()) / 86_400_000));
+    };
+
+    const describeWaiting = (value?: string | null) => {
+        const d = waitingDays(value);
+        return d === 0 ? 'Today' : `${d} day${d === 1 ? '' : 's'}`;
+    };
+
+    // One place decides how the selected period is named, so every title and
+    // caption on the dashboard agrees.
+    const scopeLabel =
+        statsPeriod === 'daily' ? 'Today' : statsPeriod === 'weekly' ? 'This Week' : 'This Month';
+    const scopeCaption =
+        statsPeriod === 'daily' ? 'today' : statsPeriod === 'weekly' ? 'this week' : 'this month';
+
     const chartTabs: ChartTab[] = [
         {
             key: 'rental',
             label: 'Rental Requests',
-            description: `Status distribution by ${statsPeriod.charAt(0).toUpperCase() + statsPeriod.slice(1)}`,
+            description: `Rental requests by status for ${scopeCaption}`,
         },
         {
             key: 'sales',
-            label: 'Sales Performance',
-            description: 'Revenue trend across the past 7 days',
+            label: 'Rental Sales',
+            description: `Rental sales for ${scopeCaption}`,
         },
         {
             key: 'transactions',
-            label: 'Transactions Volume',
-            description: 'Completed transactions for the past 7 days',
+            label: 'Payment Transactions',
+            description: `Recorded payment transactions for ${scopeCaption}`,
         },
     ];
 
     const currentTabIndex = chartTabs.findIndex((tab) => tab.key === chartView);
     const currentTab = chartTabs[currentTabIndex] ?? chartTabs[0];
-    const handlePrevChartView = () =>
-        setChartView(chartTabs[(currentTabIndex - 1 + chartTabs.length) % chartTabs.length].key);
-    const handleNextChartView = () => setChartView(chartTabs[(currentTabIndex + 1) % chartTabs.length].key);
 
     const chartTitle =
         chartView === 'rental'
-            ? 'RENTAL REQUESTS'
+            ? `Rental Requests – ${scopeLabel}`
             : chartView === 'sales'
-            ? 'SALES PERFORMANCE'
-            : 'TRANSACTIONS OVERVIEW';
+            ? `Rental Sales – ${scopeLabel}`
+            : `Payment Transactions – ${scopeLabel}`;
 
     const accentClass =
         chartView === 'rental' ? 'text-blue-600 dark:text-blue-400' : chartView === 'sales' ? 'text-blue-600 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400';
 
     const chartAccent =
         chartView === 'rental'
-            ? `by ${statsPeriod.charAt(0).toUpperCase() + statsPeriod.slice(1)}`
+            ? scopeLabel
             : chartView === 'sales'
-            ? `${formatCurrency(totalSalesInChart)} total (7 days)`
-            : `${formatNumber(totalTransactionsInChart)} transactions (7 days)`;
+            ? `${formatCurrency(totalSalesInChart)} total`
+            : `${formatNumber(totalTransactionsInChart)} transactions`;
 
+    // With nothing recorded there is no best or peak day to name; saying so beats
+    // presenting a ₱0 day as the high point of the period.
     const chartSummary =
         chartView === 'sales'
-            ? `${formatCurrency(bestSalesDay.amount)} best day (${bestSalesDay.label})`
+            ? totalSalesInChart > 0
+                ? `${formatCurrency(bestSalesDay.amount)} best day (${bestSalesDay.label})`
+                : 'No sales recorded for this period.'
             : chartView === 'transactions'
-            ? `${formatNumber(busiestTransactionsDay.count)} peak transactions (${busiestTransactionsDay.label})`
+            ? totalTransactionsInChart > 0
+                ? `${formatNumber(busiestTransactionsDay.count)} peak transactions (${busiestTransactionsDay.label})`
+                : 'No completed transactions for this period.'
             : `${formatNumber(
-                  rentalStats.pending + rentalStats.approved + rentalStats.rejected + rentalStats.completed,
+                  rentalStats.pending + rentalStats.approved + rentalStats.rejected,
               )} total requests`;
 
     // Show all activities (no date filtering)
@@ -330,11 +471,12 @@ export default function Dashboard({
     const paginatedActivities = filteredActivities.slice(startIndex, startIndex + itemsPerPage);
 
     // Prepare chart data using real rental stats only
+    // A request ends at Approved, Declined or Cancelled. "Completed" belongs to
+    // the rental lifecycle, so it is no longer shown as a request status.
     const chartData = [
         { name: 'Pending', value: rentalStats.pending || 0, color: '#38bdf8' },
         { name: 'Approved', value: rentalStats.approved || 0, color: '#22c55e' },
-        { name: 'Rejected', value: rentalStats.rejected || 0, color: '#f97316' },
-        { name: 'Completed', value: rentalStats.completed || 0, color: '#8b5cf6' },
+        { name: 'Declined', value: rentalStats.rejected || 0, color: '#f97316' },
     ];
 
     // Debug: Log chart data to console
@@ -379,36 +521,8 @@ export default function Dashboard({
             }
         });
     }, [statsPeriod, selectedMonth]);
-    const handleApprove = (id: number) => {
-        showConfirm(
-            'Approve Rental Request',
-            'Are you sure you want to approve this rental request?',
-            () => {
-                router.post(`/rentals/${id}/approve`, {}, {
-                    onSuccess: () => {
-                        router.reload();
-                    }
-                });
-            },
-            'warning'
-        );
-    };
-
-    const handleReject = (id: number) => {
-        showPrompt(
-            'Reject Rental Request',
-            'Please provide a reason for rejection:',
-            'Enter rejection reason...',
-            (reason) => {
-                router.post(`/rentals/${id}/reject`, { rejected_reason: reason }, {
-                    onSuccess: () => {
-                        router.reload();
-                    }
-                });
-            },
-            'danger'
-        );
-    };
+    // Approve and decline were removed from the dashboard: those decisions are
+    // made on the request itself, reached through Review Request.
 
     const handlePrevPage = () => {
         const url = new URL(window.location.href);
@@ -436,6 +550,33 @@ export default function Dashboard({
                     <p className="text-gray-600 dark:text-gray-400">Welcome to MV Oxygen Trading Management System</p>
                 </div>
 
+                {/* Operational KPIs. Every card is a link: the number answers
+                    "how many", the click answers "which ones". */}
+                <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+                    {operationsCards.map((card) => (
+                        <button
+                            key={card.label}
+                            type="button"
+                            onClick={() => router.visit(card.href)}
+                            title={card.hint}
+                            className={`group flex flex-col items-start rounded-xl border-l-4 bg-white dark:bg-gray-800 p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${card.border}`}
+                        >
+                            <div className="flex w-full items-start justify-between gap-2">
+                                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                                    {card.label}
+                                </p>
+                                <card.icon className={`h-4 w-4 flex-none ${card.tone}`} />
+                            </div>
+                            <p className={`mt-2 text-3xl font-bold ${card.value > 0 ? card.tone : 'text-gray-400 dark:text-gray-500'}`}>
+                                {formatNumber(card.value)}
+                            </p>
+                            <span className="mt-1 text-xs text-gray-500 dark:text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400">
+                                {card.hint}
+                            </span>
+                        </button>
+                    ))}
+                </div>
+
                 {/* Pending Requests Alert */}
                 {pendingRentalRequests.length > 0 && (
                     <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-6 mb-8 animate-in fade-in slide-in-from-top-4 duration-700">
@@ -446,10 +587,13 @@ export default function Dashboard({
                                 </div>
                                 <div>
                                     <h3 className="text-lg font-semibold text-blue-800 dark:text-blue-300">
-                                        {pendingRentalRequests.length} Pending Request{pendingRentalRequests.length > 1 ? 's' : ''}
+                                        Pending Rental Requests: {pendingRentalRequests.length}
                                     </h3>
                                     <p className="text-blue-700 dark:text-blue-400 text-sm">
-                                        You have pending rental requests that need your attention
+                                        {pendingRentalRequests.length} request{pendingRentalRequests.length === 1 ? '' : 's'}
+                                        {oldestPendingDays > 0
+                                            ? ` • oldest waiting ${oldestPendingDays} day${oldestPendingDays === 1 ? '' : 's'}`
+                                            : ' • oldest submitted today'}
                                     </p>
                                 </div>
                             </div>
@@ -459,7 +603,7 @@ export default function Dashboard({
                                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
                             >
                                 <Clock className="w-4 h-4" />
-                                Review Now
+                                Review Pending Requests
                             </button>
                         </div>
                         
@@ -467,40 +611,43 @@ export default function Dashboard({
                         <div className="space-y-3">
                             {pendingRentalRequests.slice(0, 3).map((request) => (
                                 <div key={request.id} className="bg-white dark:bg-gray-800 rounded-lg p-3 border border-blue-200 dark:border-blue-800 hover:shadow-sm transition-shadow">
-                                    <div className="flex justify-between items-start">
-                                        <div className="flex-1">
-                                            <div className="flex items-center gap-2 mb-1">
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-2 mb-2">
                                                 <User className="w-4 h-4 text-gray-500 dark:text-gray-400" />
                                                 <span className="font-medium text-gray-800 dark:text-gray-100 text-sm">{request.customer.name}</span>
                                                 <span className="px-2 py-0.5 text-xs rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300">Pending</span>
                                             </div>
-                                            <div className="grid grid-cols-2 gap-2 text-xs text-gray-600 dark:text-gray-400">
-                                                <div className="flex items-center gap-1">
-                                                    <Package className="w-3 h-3 text-gray-400 dark:text-gray-500" />
+                                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-1.5 text-xs text-gray-600 dark:text-gray-400">
+                                                <div>
+                                                    <span className="block text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">Tank Type</span>
                                                     {request.tank_type} ({request.quantity})
                                                 </div>
-                                                <div className="flex items-center gap-1">
-                                                    <Calendar className="w-3 h-3 text-gray-400 dark:text-gray-500" />
-                                                    {new Date(request.start_date).toLocaleDateString()}
+                                                <div>
+                                                    <span className="block text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">Rental Period</span>
+                                                    {formatShortDate(request.start_date)} – {formatShortDate(request.end_date)}
+                                                </div>
+                                                <div>
+                                                    <span className="block text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">Submitted</span>
+                                                    {formatShortDate(request.created_at)}
+                                                </div>
+                                                <div>
+                                                    <span className="block text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">Waiting Time</span>
+                                                    <span className={waitingDays(request.created_at) >= 3 ? 'font-semibold text-red-600 dark:text-red-400' : ''}>
+                                                        {describeWaiting(request.created_at)}
+                                                    </span>
                                                 </div>
                                             </div>
                                         </div>
-                                        <div className="flex space-x-1 ml-2">
-                                            <button
-                                                onClick={() => handleApprove(request.id)}
-                                                className="px-2 py-1 bg-green-600 text-white text-xs rounded hover:bg-green-700 transition-colors"
-                                                title="Approve"
-                                            >
-                                                <CheckCircle className="w-3 h-3" />
-                                            </button>
-                                            <button
-                                                onClick={() => handleReject(request.id)}
-                                                className="px-2 py-1 bg-red-600 text-white text-xs rounded hover:bg-red-700 transition-colors"
-                                                title="Reject"
-                                            >
-                                                <AlertCircle className="w-3 h-3" />
-                                            </button>
-                                        </div>
+                                        {/* Approving or declining is a decision made on the request itself,
+                                            not a one-click action from a summary row. */}
+                                        <button
+                                            type="button"
+                                            onClick={() => router.visit(route('rentals.show', request.id))}
+                                            className="flex-none rounded-lg border border-blue-300 dark:border-blue-700 px-3 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors"
+                                        >
+                                            Review Request
+                                        </button>
                                     </div>
                                 </div>
                             ))}
@@ -524,30 +671,13 @@ export default function Dashboard({
                     <div className="mb-8 flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
                         <div>
                             <div className="text-[28px] font-bold text-black uppercase tracking-wide">{chartTitle}</div>
-                            <div className={`text-[24px] font-bold ${accentClass}`}>{chartAccent}</div>
+                            {chartView !== 'rental' && (
+                                <div className={`text-[24px] font-bold ${accentClass}`}>{chartAccent}</div>
+                            )}
                             <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">{currentTab.description}</p>
                             <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{chartSummary}</p>
                         </div>
                         <div className="flex flex-col items-start gap-3 md:items-end">
-                            <div className="flex items-center gap-2">
-                                <button
-                                    type="button"
-                                    onClick={handlePrevChartView}
-                                    className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 transition hover:bg-gray-100 dark:hover:bg-gray-700"
-                                >
-                                    <ArrowLeft className="h-4 w-4" />
-                                </button>
-                                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    {currentTabIndex + 1} / {chartTabs.length}
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={handleNextChartView}
-                                    className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 transition hover:bg-gray-100 dark:hover:bg-gray-700"
-                                >
-                                    <ArrowRight className="h-4 w-4" />
-                                </button>
-                            </div>
                             <div className="flex flex-wrap justify-end gap-2">
                                 {chartTabs.map((tab) => (
                                     <button
@@ -661,8 +791,7 @@ export default function Dashboard({
                                         const gradientMap: Record<string, { top: string; bottom: string }> = {
                                             Pending: { top: '#e0f2fe', bottom: '#38bdf8' },
                                             Approved: { top: '#dcfce7', bottom: '#16a34a' },
-                                            Rejected: { top: '#fee2e2', bottom: '#f97316' },
-                                            Completed: { top: '#ede9fe', bottom: '#8b5cf6' },
+                                            Declined: { top: '#fee2e2', bottom: '#f97316' },
                                         };
 
                                         return chartData.map((entry, index) => {
@@ -677,9 +806,12 @@ export default function Dashboard({
                                                     className="flex flex-col items-center"
                                                     style={{ animation: chartVisible ? `slideUp 0.8s ease-out ${index * 0.15}s both` : 'none' }}
                                                 >
-                                                    {/* Percentage */}
-                                                    <div className="mb-2 text-[40px] font-bold text-black">
-                                                        {percentage}%
+                                                    {/* Count leads; the share is secondary */}
+                                                    <div className="text-[40px] font-bold leading-none text-black">
+                                                        {entry.value}
+                                                    </div>
+                                                    <div className="mb-2 text-[14px] font-medium text-gray-600">
+                                                        {percentage}% of requests
                                                     </div>
 
                                                     {/* Quarter Label */}
@@ -748,11 +880,23 @@ export default function Dashboard({
                         <div className="space-y-6">
                             <div className="rounded-xl border border-blue-100 dark:border-blue-900/50 bg-white dark:bg-gray-800 p-6 shadow-sm">
                                 <div className="h-[320px]">
+                                    {!salesChartHasData ? (
+                                        <NoChartData
+                                            message="No data for the selected period"
+                                            hint={`No rental sales were recorded ${scopeCaption}. Pick a different period, or record a payment to see it here.`}
+                                        />
+                                    ) : (
                                     <ResponsiveContainer width="100%" height="100%">
                                         <LineChart data={salesChart}>
                                             <CartesianGrid strokeDasharray="4 4" stroke="#e5e7eb" />
                                             <XAxis dataKey="label" stroke="#4b5563" tickLine={false} />
-                                            <YAxis stroke="#4b5563" tickFormatter={(value) => `${value / 1000}k`} tickLine={false} />
+                                            <YAxis
+                                            stroke="#4b5563"
+                                            tickLine={false}
+                                            tickFormatter={(value) =>
+                                                `₱${Number(value).toLocaleString('en-PH', { maximumFractionDigits: 0 })}`
+                                            }
+                                        />
                                             <Tooltip formatter={salesTooltipFormatter} labelFormatter={(label) => `Day: ${label}`} />
                                             <Line
                                                 type="monotone"
@@ -764,6 +908,7 @@ export default function Dashboard({
                                             />
                                         </LineChart>
                                     </ResponsiveContainer>
+                                    )}
                                 </div>
                             </div>
 
@@ -795,6 +940,12 @@ export default function Dashboard({
                         <div className="space-y-6">
                             <div className="rounded-xl border border-emerald-100 dark:border-emerald-900/50 bg-white dark:bg-gray-800 p-6 shadow-sm">
                                 <div className="h-[320px]">
+                                    {!transactionsChartHasData ? (
+                                        <NoChartData
+                                            message="No data for the selected period"
+                                            hint={`No payment transactions were completed ${scopeCaption}. Pick a different period to look further back.`}
+                                        />
+                                    ) : (
                                     <ResponsiveContainer width="100%" height="100%">
                                         <BarChart data={transactionsChart}>
                                             <CartesianGrid strokeDasharray="4 4" stroke="#e5e7eb" />
@@ -804,6 +955,7 @@ export default function Dashboard({
                                             <Bar dataKey="count" radius={[6, 6, 0, 0]} fill="#10b981" />
                                         </BarChart>
                                     </ResponsiveContainer>
+                                    )}
                                 </div>
                             </div>
 
@@ -901,50 +1053,62 @@ export default function Dashboard({
                 
                 {/* Tank Inventory */}
                 <div ref={tankRef} className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 ${tankVisible ? 'animate-in fade-in slide-in-from-bottom-4 duration-1000' : 'opacity-0'}`}>
-                    <div className="mb-6">
-                        <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Tank Management</h2>
+                    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Tank Availability</h2>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                                Summary by tank type. The full asset list lives in Inventory.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => router.visit('/inventory')}
+                            className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                        >
+                            Open Inventory
+                        </button>
                     </div>
 
-                    <div className="overflow-x-auto">
-                        <table className="min-w-max w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-gray-200 dark:border-gray-700">
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Tank ID</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Tank Type</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Quantity</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {tanks.length > 0 ? (
-                                    tanks.map((tank) => (
-                                        <tr key={tank.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer">
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{tank.tank_id}</td>
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{tank.tank_type}</td>
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{tank.quantity}</td>
-                                            <td className="py-3 px-4">
-                                                <span className={`px-2 py-1 text-xs rounded-full ${
-                                                    tank.status === 'available' ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300' :
-                                                    tank.status === 'rented_out' ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300' :
-                                                    tank.status === 'maintenance' ? 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300' :
-                                                    'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100'
-                                                }`}>
-                                                    {tank.status.charAt(0).toUpperCase() + tank.status.slice(1).replace('_', ' ')}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td colSpan={5} className="py-8 text-center text-gray-500 dark:text-gray-400">
-                                            <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                                            <p>No tanks found in inventory.</p>
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                    {tanks.length === 0 ? (
+                        <div className="py-10 text-center text-gray-500 dark:text-gray-400">
+                            <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                            <p>No tanks found in inventory.</p>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                                {[
+                                    { label: 'Total Tanks', value: tankSummary.total, tone: 'text-gray-900 dark:text-gray-100' },
+                                    { label: 'Available', value: tankSummary.available, tone: 'text-green-600 dark:text-green-400' },
+                                    { label: 'Rented Out', value: tankSummary.rented, tone: 'text-blue-600 dark:text-blue-400' },
+                                    { label: 'Maintenance', value: tankSummary.maintenance, tone: 'text-red-600 dark:text-red-400' },
+                                ].map((kpi) => (
+                                    <div
+                                        key={kpi.label}
+                                        className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-4"
+                                    >
+                                        <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">{kpi.label}</p>
+                                        <p className={`mt-1 text-3xl font-bold ${kpi.tone}`}>{kpi.value}</p>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Counts belong to a tank type, not to one physical Tank ID. */}
+                            <div className="space-y-2">
+                                {tankSummary.byType.map((row) => (
+                                    <div
+                                        key={row.type}
+                                        className="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3"
+                                    >
+                                        <span className="font-medium text-gray-800 dark:text-gray-100">{row.type}</span>
+                                        <span className="text-sm text-gray-600 dark:text-gray-400">
+                                            {row.quantity} {row.quantity === 1 ? 'cylinder' : 'cylinders'}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </>
+                    )}
                 </div>
             </div>
 

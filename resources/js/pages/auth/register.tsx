@@ -19,7 +19,10 @@ declare global {
 }
 
 interface RegisterForm {
-    name: string;
+    first_name: string;
+    middle_name: string;
+    last_name: string;
+    suffix: string;
     email: string;
     phone?: string;
     password: string;
@@ -42,7 +45,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [passwordStrength, setPasswordStrength] = useState(0);
     const [passwordStrengthText, setPasswordStrengthText] = useState('Enter a password');
-    const [passwordStrengthColor, setPasswordStrengthColor] = useState('text-muted');
+    const [passwordStrengthColor, setPasswordStrengthColor] = useState('text-gray-600');
     const [passwordMatch, setPasswordMatch] = useState<'empty' | 'match' | 'nomatch'>('empty');
     const [showOtpModal, setShowOtpModal] = useState(false);
     const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -57,7 +60,10 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
     // Register form data
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
-        name: '',
+        first_name: '',
+        middle_name: '',
+        last_name: '',
+        suffix: '',
         email: '',
         phone: '',
         password: '',
@@ -67,13 +73,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     });
 
     // Password requirements state
-    const [requirements, setRequirements] = useState({
-        length: false,
-        lowercase: false,
-        uppercase: false,
-        number: false,
-        special: false,
-    });
+    const [requirements, setRequirements] = useState({ length: false, letters: false, number: false, mixedCase: false, special: false });
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -104,39 +104,37 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     };
 
     const checkPasswordStrength = (password: string) => {
-        let strength = 0;
+        // The first two are what the server actually enforces; the rest only
+        // lift the rating, they are not required to register.
         const reqs = {
             length: password.length >= 8,
-            lowercase: /[a-z]/.test(password),
-            uppercase: /[A-Z]/.test(password),
+            letters: /[A-Za-z]/.test(password),
             number: /[0-9]/.test(password),
+            mixedCase: /[a-z]/.test(password) && /[A-Z]/.test(password),
             special: /[^A-Za-z0-9\s]/.test(password),
         };
 
         setRequirements(reqs);
 
-        // Calculate strength based on requirements met (20% per requirement)
-        Object.values(reqs).forEach(met => {
-            if (met) strength += 20;
-        });
-
-        setPasswordStrength(strength);
+        const meetsPolicy = reqs.length && reqs.letters && reqs.number;
+        const bonus = (reqs.mixedCase ? 1 : 0) + (reqs.special ? 1 : 0) + (password.length >= 12 ? 1 : 0);
 
         if (password.length === 0) {
-            setPasswordStrengthText('Enter a password');
-            setPasswordStrengthColor('text-muted');
-        } else if (strength <= 40) {
-            setPasswordStrengthText('🔴 Weak password');
-            setPasswordStrengthColor('text-danger');
-        } else if (strength <= 60) {
-            setPasswordStrengthText('🟠 Fair strength');
-            setPasswordStrengthColor('text-warning');
-        } else if (strength <= 80) {
-            setPasswordStrengthText('🔵 Good strength');
-            setPasswordStrengthColor('text-info');
+            setPasswordStrength(0);
+            setPasswordStrengthText('Password strength: —');
+            setPasswordStrengthColor('text-gray-600');
+        } else if (!meetsPolicy) {
+            setPasswordStrength(33);
+            setPasswordStrengthText('Password strength: Weak');
+            setPasswordStrengthColor('text-red-600');
+        } else if (bonus <= 1) {
+            setPasswordStrength(66);
+            setPasswordStrengthText('Password strength: Fair');
+            setPasswordStrengthColor('text-amber-600');
         } else {
-            setPasswordStrengthText('🟢 Strong password');
-            setPasswordStrengthColor('text-success');
+            setPasswordStrength(100);
+            setPasswordStrengthText('Password strength: Strong');
+            setPasswordStrengthColor('text-green-600');
         }
     };
 
@@ -259,19 +257,22 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                 <div className="bg-white rounded-2xl shadow-xl overflow-hidden animate-fadeInUp" style={{ minHeight: '500px' }}>
                     <div className="flex flex-col lg:flex-row">
                         {/* Left Image Column */}
-                        <div className="lg:w-1/2 relative hidden lg:block animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
-                            <img 
-                                src="/images/hero-image2.png" 
-                                alt="Oxygen Tanks" 
-                                className="w-full h-full object-cover"
-                                style={{ minHeight: '500px' }}
+                        {/* No entrance animation here: .animate-fadeInUp starts at opacity 0, and a
+                            CSS animation does not run while the element is display:none. Below lg this
+                            column is hidden, so crossing the breakpoint could leave it invisible. */}
+                        <div
+                            className="lg:w-1/2 relative hidden lg:flex items-center justify-center"
+                            style={{ background: 'linear-gradient(160deg, #EAF3FF 0%, #F7FBFF 100%)' }}
+                        >
+                            {/* The artwork is an illustration with wide white margins, so it is
+                                contained and centred rather than cropped to fill this tall column
+                                (object-cover lands entirely on the empty area and shows nothing). */}
+                            <img
+                                src="/images/hero-image.png"
+                                alt="Oxygen cylinders"
+                                className="w-full max-w-sm h-auto object-contain p-8"
                             />
-                            <div 
-                                className="absolute inset-0"
-                                style={{
-                                    background: 'linear-gradient(135deg, rgba(30,136,229,0.3) 0%, rgba(30,136,229,0.1) 100%)'
-                                }}
-                            />
+
                         </div>
                         
                         {/* Right Form Column */}
@@ -298,8 +299,11 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             color: '#1E88E5'
                                         }}
                                     >
-                                        Create Account
+                                        Create your account
                                     </h1>
+                                    <p className="text-gray-600 mb-0" style={{ fontSize: '0.95rem' }}>
+                                        Create an account to request and track oxygen tank rentals.
+                                    </p>
                                 </div>
 
                                 {/* Test OTP Code Alert */}
@@ -327,32 +331,87 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                 )}
 
                                 <form onSubmit={submit} className="animate-fadeInUp" style={{ animationDelay: '0.7s' }}>
-                                    {/* Name */}
-                                    <div className="mb-3">
-                                        <Label htmlFor="name" className="form-label fw-semibold text-black">
-                                            Full Name
-                                        </Label>
-                                        <Input
-                                            id="name"
-                                            type="text"
-                                            className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                            style={{
-                                                borderRadius: '8px',
-                                                border: '1px solid #ddd'
-                                            }}
-                                            value={data.name}
-                                            onChange={(e) => setData('name', capitalizeName(e.target.value))}
-                                            required
-                                            autoFocus
-                                            placeholder="Enter your full name"
-                                        />
-                                        <InputError message={errors.name} />
+                                    <p className="mb-3 text-sm text-gray-600">
+                                        Fields marked <span className="text-red-600">*</span> are required.
+                                    </p>
+                                    {/* Name, collected in parts */}
+                                    <div className="mb-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <Label htmlFor="first_name" className="form-label fw-semibold text-black">
+                                                First Name <span className="text-red-600">*</span>
+                                            </Label>
+                                            <Input
+                                                id="first_name"
+                                                type="text"
+                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                value={data.first_name}
+                                                onChange={(e) => setData('first_name', capitalizeName(e.target.value))}
+                                                required
+                                                autoFocus
+                                                autoComplete="given-name"
+                                                placeholder="Juan"
+                                            />
+                                            <InputError message={errors.first_name} />
+                                        </div>
+
+                                        <div>
+                                            <Label htmlFor="middle_name" className="form-label fw-semibold text-black">
+                                                Middle Name <span className="fw-normal text-gray-600">(optional)</span>
+                                            </Label>
+                                            <Input
+                                                id="middle_name"
+                                                type="text"
+                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                value={data.middle_name}
+                                                onChange={(e) => setData('middle_name', capitalizeName(e.target.value))}
+                                                autoComplete="additional-name"
+                                                placeholder="Santos"
+                                            />
+                                            <InputError message={errors.middle_name} />
+                                        </div>
+
+                                        <div>
+                                            <Label htmlFor="last_name" className="form-label fw-semibold text-black">
+                                                Last Name <span className="text-red-600">*</span>
+                                            </Label>
+                                            <Input
+                                                id="last_name"
+                                                type="text"
+                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                value={data.last_name}
+                                                onChange={(e) => setData('last_name', capitalizeName(e.target.value))}
+                                                required
+                                                autoComplete="family-name"
+                                                placeholder="Dela Cruz"
+                                            />
+                                            <InputError message={errors.last_name} />
+                                        </div>
+
+                                        <div>
+                                            <Label htmlFor="suffix" className="form-label fw-semibold text-black">
+                                                Suffix <span className="fw-normal text-gray-600">(optional)</span>
+                                            </Label>
+                                            <Input
+                                                id="suffix"
+                                                type="text"
+                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                value={data.suffix}
+                                                onChange={(e) => setData('suffix', e.target.value)}
+                                                autoComplete="honorific-suffix"
+                                                placeholder="Jr., III"
+                                            />
+                                            <InputError message={errors.suffix} />
+                                        </div>
                                     </div>
 
                                     {/* Email Address */}
                                     <div className="mb-3">
                                         <Label htmlFor="email" className="form-label fw-semibold text-black">
-                                            Email Address
+                                            Email Address <span className="text-red-600">*</span>
                                         </Label>
                                         <Input
                                             id="email"
@@ -381,7 +440,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 id="phone"
                                                 type="tel"
                                                 inputMode="numeric"
-                                                maxLength={11}
+                                                maxLength={10}
                                                 className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                                                 style={{
                                                     borderRadius: '8px',
@@ -401,7 +460,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                     {/* Password */}
                                     <div className="mb-3">
                                         <Label htmlFor="password" className="form-label fw-semibold text-black">
-                                            Password
+                                            Password <span className="text-red-600">*</span>
                                         </Label>
                                         <div className="relative">
                                             <Input
@@ -428,7 +487,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 }}
                                                 autoComplete="new-password"
                                                 required
-                                                placeholder="Create a password (no spaces)"
+                                                placeholder="Create a password"
                                             />
                                             <button
                                                 type="button"
@@ -462,7 +521,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                         width: `${passwordStrength}%`, 
                                                         transition: 'width 0.4s ease, background-color 0.4s ease',
                                                         borderRadius: '6px',
-                                                        backgroundColor: passwordStrength <= 40 ? '#dc3545' : passwordStrength <= 60 ? '#ffc107' : passwordStrength <= 80 ? '#17a2b8' : '#28a745',
+                                                        backgroundColor: passwordStrength <= 33 ? '#dc3545' : passwordStrength <= 66 ? '#ffc107' : '#28a745',
                                                         border: 'none',
                                                         minHeight: '12px'
                                                     }}
@@ -472,36 +531,33 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 {passwordStrengthText}
                                             </small>
                                             
-                                            {/* Password Requirements */}
-                                            {data.password && (
-                                                <div className="mt-2 p-3 bg-light rounded">
-                                                    <h6 className="fw-semibold mb-2 text-black">Password Requirements:</h6>
-                                                    <ul className="mb-0 ps-3 small">
-                                                        <li className={requirements.length ? 'text-success' : 'text-black'}>
-                                                            {requirements.length && '✓ '}At least 8 characters
-                                                        </li>
-                                                        <li className={requirements.lowercase ? 'text-success' : 'text-black'}>
-                                                            {requirements.lowercase && '✓ '}One lowercase letter (a-z)
-                                                        </li>
-                                                        <li className={requirements.uppercase ? 'text-success' : 'text-black'}>
-                                                            {requirements.uppercase && '✓ '}One uppercase letter (A-Z)
-                                                        </li>
-                                                        <li className={requirements.number ? 'text-success' : 'text-black'}>
-                                                            {requirements.number && '✓ '}One number (0-9)
-                                                        </li>
-                                                        <li className={requirements.special ? 'text-success' : 'text-black'}>
-                                                            {requirements.special && '✓ '}One special character (!@#$%^&*)
-                                                        </li>
-                                                    </ul>
-                                                </div>
-                                            )}
+                                            {/* Requirements stay visible, so they can be read before typing */}
+                                            <div className="mt-2 p-3 bg-gray-100 rounded">
+                                                <h6 className="fw-semibold mb-2 text-black small">Your password must have:</h6>
+                                                <ul className="mb-0 ps-3 small">
+                                                    <li className={requirements.length ? 'text-green-600' : 'text-black'}>
+                                                        {requirements.length ? '✓ ' : ''}At least 8 characters
+                                                    </li>
+                                                    <li className={requirements.letters ? 'text-green-600' : 'text-black'}>
+                                                        {requirements.letters ? '✓ ' : ''}At least one letter
+                                                    </li>
+                                                    <li className={requirements.number ? 'text-green-600' : 'text-black'}>
+                                                        {requirements.number ? '✓ ' : ''}At least one number
+                                                    </li>
+                                                    <li className="text-black">No spaces</li>
+                                                </ul>
+                                                <p className="mb-0 mt-2 text-gray-600" style={{ fontSize: '0.75rem' }}>
+                                                    Adding capitals, symbols or more length raises the strength rating,
+                                                    but is not required.
+                                                </p>
+                                            </div>
                                         </div>
                                     </div>
 
                                     {/* Confirm Password */}
                                     <div className="mb-4">
                                         <Label htmlFor="password_confirmation" className="form-label fw-semibold text-black">
-                                            Confirm Password
+                                            Confirm password <span className="text-red-600">*</span>
                                         </Label>
                                         <div className="relative">
                                             <Input
@@ -569,7 +625,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                     }}
                                                 />
                                             </div>
-                                            <small className={`mt-1 d-block ${passwordMatch === 'match' ? 'text-success fw-semibold' : passwordMatch === 'nomatch' ? 'text-danger fw-semibold' : 'text-muted'}`}>
+                                            <small className={`mt-1 d-block ${passwordMatch === 'match' ? 'text-green-600 fw-semibold' : passwordMatch === 'nomatch' ? 'text-red-600 fw-semibold' : 'text-gray-600'}`}>
                                                 {passwordMatch === 'empty' && <><Info className="w-3 h-3 me-1" />Re-enter your password</>}
                                                 {passwordMatch === 'match' && <><CheckCircle className="w-3 h-3 me-1" />Passwords match! ✓</>}
                                                 {passwordMatch === 'nomatch' && <><X className="w-3 h-3 me-1" />Passwords do not match ✗</>}
@@ -609,7 +665,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 required
                                             />
                                             <Label htmlFor="accept_terms" className="text-sm text-gray-600 cursor-pointer">
-                                                I agree to the <button type="button" onClick={() => setShowTermsModal(true)} className="text-blue-600 hover:underline bg-transparent border-0 p-0 cursor-pointer">Terms & Conditions</button> and <button type="button" onClick={() => setShowPrivacyModal(true)} className="text-blue-600 hover:underline bg-transparent border-0 p-0 cursor-pointer">Privacy Policy</button>
+                                                I agree to the <button type="button" onClick={() => setShowTermsModal(true)} className="text-blue-600 hover:underline bg-transparent border-0 p-0 cursor-pointer">Terms &amp; Conditions</button> and acknowledge the <button type="button" onClick={() => setShowPrivacyModal(true)} className="text-blue-600 hover:underline bg-transparent border-0 p-0 cursor-pointer">Privacy Notice</button>.
                                             </Label>
                                         </div>
                                         {errors.accept_terms && (
@@ -645,7 +701,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                 {/* Login Link */}
                                 <div className="text-center mt-4 animate-fadeInUp" style={{ animationDelay: '0.8s' }}>
-                                    <p className="text-muted small mb-0" style={{ color: 'black' }}>
+                                    <p className="text-gray-600 small mb-0" style={{ color: 'black' }}>
                                         Already have an account?{' '}
                                         <a 
                                             href={route('login')} 
@@ -681,13 +737,13 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                             <div className="modal-body">
                                 <div className="text-center mb-4">
                                     <div className="mb-3">
-                                        <Mail className="w-16 h-16 text-info" />
+                                        <Mail className="w-16 h-16 text-blue-600" />
                                     </div>
                                     <h6 className="fw-bold mb-3">Check Your Email</h6>
-                                    <p className="text-muted mb-3">
+                                    <p className="text-gray-600 mb-3">
                                         We've sent a 6-digit verification code to your email address.
                                     </p>
-                                    <p className="text-muted mb-4">
+                                    <p className="text-gray-600 mb-4">
                                         Please enter the code below to verify your account and complete registration.
                                     </p>
                                 </div>
@@ -732,11 +788,11 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                 {/* Resend OTP */}
                                 <div className="text-center mt-3">
-                                    <small className="text-muted">Didn't receive the code?</small><br />
+                                    <small className="text-gray-600">Didn't receive the code?</small><br />
                                     <button
                                         type="button"
                                         onClick={handleResendOtp}
-                                        className="btn btn-link p-0 text-info text-decoration-none"
+                                        className="btn btn-link p-0 text-blue-600 text-decoration-none"
                                     >
                                         <RotateCcw className="w-3 h-3 me-1" />
                                         Resend OTP
@@ -776,16 +832,16 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                             <div className="modal-body">
                                 <div className="text-center mb-4">
                                     <div className="mb-3">
-                                        <Mail className="w-16 h-16 text-success" />
+                                        <Mail className="w-16 h-16 text-green-600" />
                                     </div>
                                     <h6 className="fw-bold mb-3">Please Verify Your Email</h6>
-                                    <p className="text-muted mb-2">
+                                    <p className="text-gray-600 mb-2">
                                         Thank you for registering! We've sent a verification code to your email address.
                                     </p>
-                                    <p className="text-muted mb-3">
+                                    <p className="text-gray-600 mb-3">
                                         Please check your inbox and enter the OTP code to verify your account before logging in.
                                     </p>
-                                    <div className="alert alert-info border-0 bg-light">
+                                    <div className="alert alert-info border-0 bg-gray-100">
                                         <Info className="w-4 h-4 me-2" />
                                         <small>If you don't see the email in your inbox, please check your spam folder.</small>
                                     </div>
