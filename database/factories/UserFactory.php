@@ -19,4 +19,24 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
         ];
     }
+
+    /**
+     * A user who has registered but not yet confirmed their email address.
+     */
+    public function unverified(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'email_verified_at' => null,
+        ]);
+    }
+
+    /**
+     * Staff roles sign in directly; only customers are sent through OTP.
+     */
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => 'admin',
+        ]);
+    }
 }

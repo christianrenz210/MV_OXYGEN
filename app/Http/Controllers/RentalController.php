@@ -163,7 +163,7 @@ class RentalController extends Controller
         // Create transaction record
         \App\Models\Transaction::create([
             'customer_id' => $rentalRequest->customer_id,
-            'tank_id' => $rentalRequest->tank_type,
+            'tank_id' => $rentalRequest->assigned_tank_id ?: $rentalRequest->primary_tank_type,
             'transaction_type' => 'Rent',
             'transaction_date' => now(),
         ]);
@@ -363,7 +363,7 @@ class RentalController extends Controller
         // Create transaction record for return
         \App\Models\Transaction::create([
             'customer_id' => $rentalRequest->customer_id,
-            'tank_id' => $rentalRequest->tank_type,
+            'tank_id' => $rentalRequest->assigned_tank_id ?: $rentalRequest->primary_tank_type,
             'transaction_type' => 'Returned',
             'transaction_date' => now(),
         ]);

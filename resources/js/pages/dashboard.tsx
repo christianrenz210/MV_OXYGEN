@@ -2,9 +2,9 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
-import { Users, Package, DollarSign, TrendingUp, ShoppingCart, AlertCircle, CheckCircle, Clock, User, Calendar, Phone, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Activity, Sparkles, BarChart3, PieChart as PieChartIcon } from 'lucide-react';
+import { Package, AlertCircle, CheckCircle, Clock, User, Calendar, ArrowRight, ArrowUp, ArrowDown, BarChart3 } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, LabelList } from 'recharts';
 import ConfirmModal from '@/components/confirm-modal';
 import PromptModal from '@/components/prompt-modal';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -123,14 +123,14 @@ const DEFAULT_SALES_CHART_DATA: SalesChartDatum[] = [];
 
 const DEFAULT_TRANSACTIONS_CHART_DATA: TransactionsChartDatum[] = [];
 
-function NoChartData({ message, hint }: { message: string; hint: string }) {
-    return (
-        <div className="flex h-[320px] flex-col items-center justify-center rounded-lg border border-dashed border-gray-300 dark:border-gray-600 text-center">
-            <BarChart3 className="mb-3 h-10 w-10 text-gray-300 dark:text-gray-600" />
-            <p className="font-medium text-gray-600 dark:text-gray-300">{message}</p>
-            <p className="mt-1 max-w-xs text-sm text-gray-500 dark:text-gray-400">{hint}</p>
-        </div>
-    );
+interface UpcomingReturn {
+    id: number;
+    customer: string;
+    tankId: string | null;
+    tankType: string;
+    dueDate: string;
+    /** Signed: negative is overdue, 0 is due today. */
+    daysUntilDue: number;
 }
 
 interface Props {
@@ -150,6 +150,13 @@ interface Props {
     };
     tanks?: Tank[];
     operationsKpis?: OperationsKpis;
+    upcomingReturns?: UpcomingReturn[];
+    rentalRequestsChartData?: { label: string; count: number }[];
+    rentalActivityLast7Days?: { label: string; count: number }[];
+    revenueLast7Days?: { label: string; amount: number }[];
+    /** Percent change in rentals started week-on-week; null when there is no prior week. */
+    activeRentalsDelta?: number | null;
+    today?: string;
 }
 
 interface OperationsKpis {
@@ -181,7 +188,13 @@ export default function Dashboard({
     pendingRentalRequests = [],
     rentalPagination = { currentPage: 1, totalPages: 1, hasNext: false, hasPrev: false },
     tanks = [],
-    operationsKpis = EMPTY_OPERATIONS_KPIS
+    operationsKpis = EMPTY_OPERATIONS_KPIS,
+    upcomingReturns = [],
+    rentalRequestsChartData = [],
+    rentalActivityLast7Days = [],
+    revenueLast7Days = [],
+    activeRentalsDelta = null,
+    today = ''
 }: Props) {
     const [activeTab, setActiveTab] = useState('inventory');
     const [activityFilter, setActivityFilter] = useState<'latest' | 'recent'>('latest');
@@ -225,7 +238,6 @@ export default function Dashboard({
     const [headerRef, headerVisible] = useScrollAnimation();
     const [chartRef, chartVisible] = useScrollAnimation();
     const [activityRef, activityVisible] = useScrollAnimation();
-    const [tankRef, tankVisible] = useScrollAnimation();
 
     const salesChart = initialSalesChartData.length ? initialSalesChartData : DEFAULT_SALES_CHART_DATA;
     const transactionsChart = initialTransactionsChartData.length
@@ -260,21 +272,8 @@ export default function Dashboard({
         return typeof value === 'number' ? value : Number(value ?? 0);
     };
 
-    const salesTooltipFormatter = (
-        value: unknown,
-        _name?: string | number,
-        _item?: unknown,
-        _index?: number,
-    ): [string, string] => [formatCurrency(normalizeTooltipValue(value)), 'Sales'];
-
-    const transactionsTooltipFormatter = (
-        value: unknown,
-        _name?: string | number,
-        _item?: unknown,
-        _index?: number,
-    ): [string, string] => [`${formatNumber(normalizeTooltipValue(value))} transactions`, 'Transactions'];
-
     const totalSalesInChart = salesChart.reduce((sum, entry) => sum + entry.amount, 0);
+    const revenueLast7DaysTotal = revenueLast7Days.reduce((sum, entry) => sum + entry.amount, 0);
     const bestSalesDay = salesChart.reduce(
         (best, entry) => (entry.amount > best.amount ? entry : best),
         salesChart[0] ?? { label: 'N/A', amount: 0 },
@@ -295,60 +294,44 @@ export default function Dashboard({
     // Each card carries the destination that answers it. The rentals and
     // inventory screens read these query strings on load and open already
     // filtered, so the number and the list that follows it always agree.
+    // Pending Requests and Maintenance are not repeated here: they lead the
+    // Needs Attention banner above, which is where an admin acts on them.
     const operationsCards = [
-        {
-            label: 'Pending Requests',
-            value: operationsKpis.pendingRequests,
-            icon: Clock,
-            tone: 'text-amber-600 dark:text-amber-400',
-            border: 'border-amber-500',
-            href: '/rentals?status=pending',
-            hint: 'Waiting for review',
-        },
         {
             label: 'Active Rentals',
             value: operationsKpis.activeRentals,
             icon: Package,
-            tone: 'text-blue-600 dark:text-blue-400',
-            border: 'border-blue-500',
+            iconWrap: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
             href: '/rentals?view=active',
             hint: 'Tanks currently released',
+            delta: activeRentalsDelta,
         },
         {
             label: 'Due Today',
             value: operationsKpis.dueToday,
             icon: Calendar,
-            tone: 'text-indigo-600 dark:text-indigo-400',
-            border: 'border-indigo-500',
+            iconWrap: 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
             href: '/rentals?view=due_today',
             hint: 'Return date is today',
+            delta: null,
         },
         {
             label: 'Overdue',
             value: operationsKpis.overdue,
             icon: AlertCircle,
-            tone: 'text-red-600 dark:text-red-400',
-            border: 'border-red-500',
+            iconWrap: 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400',
             href: '/rentals?view=overdue',
             hint: 'Past the return date',
+            delta: null,
         },
         {
             label: 'Available Tanks',
             value: operationsKpis.availableTanks,
             icon: CheckCircle,
-            tone: 'text-green-600 dark:text-green-400',
-            border: 'border-green-500',
+            iconWrap: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
             href: '/inventory?status=available',
             hint: 'Ready to rent out',
-        },
-        {
-            label: 'Maintenance',
-            value: operationsKpis.maintenanceTanks,
-            icon: Activity,
-            tone: 'text-orange-600 dark:text-orange-400',
-            border: 'border-orange-500',
-            href: '/inventory?status=maintenance',
-            hint: 'Not currently rentable',
+            delta: null,
         },
     ];
 
@@ -434,16 +417,6 @@ export default function Dashboard({
             : chartView === 'sales'
             ? `Rental Sales – ${scopeLabel}`
             : `Payment Transactions – ${scopeLabel}`;
-
-    const accentClass =
-        chartView === 'rental' ? 'text-blue-600 dark:text-blue-400' : chartView === 'sales' ? 'text-blue-600 dark:text-blue-400' : 'text-emerald-600 dark:text-emerald-400';
-
-    const chartAccent =
-        chartView === 'rental'
-            ? scopeLabel
-            : chartView === 'sales'
-            ? `${formatCurrency(totalSalesInChart)} total`
-            : `${formatNumber(totalTransactionsInChart)} transactions`;
 
     // With nothing recorded there is no best or peak day to name; saying so beats
     // presenting a ₱0 day as the high point of the period.
@@ -545,571 +518,661 @@ export default function Dashboard({
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
                 {/* Header */}
-                <div ref={headerRef} className={`mb-8 ${headerVisible ? 'animate-in fade-in slide-in-from-bottom-4 duration-1000' : 'opacity-0'}`}>
-                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Admin Dashboard</h1>
-                    <p className="text-gray-600 dark:text-gray-400">Welcome to MV Oxygen Trading Management System</p>
+                <div
+                    ref={headerRef}
+                    className={`mb-6 flex flex-wrap items-start justify-between gap-4 ${headerVisible ? 'animate-in fade-in slide-in-from-bottom-4 duration-1000' : 'opacity-0'}`}
+                >
+                    <div>
+                        <h1 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100">Admin Dashboard</h1>
+                        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Overview of current rental and tank operations</p>
+                    </div>
+                    <div className="flex flex-col items-start gap-1 sm:items-end">
+                        <span className="flex items-center gap-1.5 text-[13px] text-gray-600 dark:text-gray-400">
+                            <Calendar className="h-3.5 w-3.5" />
+                            {today}
+                        </span>
+                        <span className="text-xs text-gray-500 dark:text-gray-500">Keep operations running smoothly.</span>
+                    </div>
                 </div>
 
-                {/* Operational KPIs. Every card is a link: the number answers
-                    "how many", the click answers "which ones". */}
-                <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-                    {operationsCards.map((card) => (
-                        <button
-                            key={card.label}
-                            type="button"
-                            onClick={() => router.visit(card.href)}
-                            title={card.hint}
-                            className={`group flex flex-col items-start rounded-xl border-l-4 bg-white dark:bg-gray-800 p-4 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${card.border}`}
-                        >
-                            <div className="flex w-full items-start justify-between gap-2">
-                                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                                    {card.label}
-                                </p>
-                                <card.icon className={`h-4 w-4 flex-none ${card.tone}`} />
-                            </div>
-                            <p className={`mt-2 text-3xl font-bold ${card.value > 0 ? card.tone : 'text-gray-400 dark:text-gray-500'}`}>
-                                {formatNumber(card.value)}
-                            </p>
-                            <span className="mt-1 text-xs text-gray-500 dark:text-gray-400 group-hover:text-blue-600 dark:group-hover:text-blue-400">
-                                {card.hint}
+                {/* Everything that is actually waiting on someone, gathered in one
+                    place so an urgent item is not buried in the KPI row. */}
+                {(operationsKpis.pendingRequests > 0 || operationsKpis.overdue > 0 || operationsKpis.maintenanceTanks > 0) && (
+                    <div className="mb-8 rounded-xl border border-gray-200 dark:border-gray-700 bg-gradient-to-b from-red-50 to-white dark:from-red-950/25 dark:to-gray-800 p-5 sm:p-6">
+                        <div className="flex flex-wrap items-start gap-3">
+                            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400">
+                                <AlertCircle className="h-[18px] w-[18px]" />
                             </span>
-                        </button>
-                    ))}
-                </div>
-
-                {/* Pending Requests Alert */}
-                {pendingRentalRequests.length > 0 && (
-                    <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-6 mb-8 animate-in fade-in slide-in-from-top-4 duration-700">
-                        <div className="flex items-center justify-between mb-4">
-                            <div className="flex items-center gap-3">
-                                <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/40 rounded-full flex items-center justify-center">
-                                    <AlertCircle className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-                                </div>
-                                <div>
-                                    <h3 className="text-lg font-semibold text-blue-800 dark:text-blue-300">
-                                        Pending Rental Requests: {pendingRentalRequests.length}
-                                    </h3>
-                                    <p className="text-blue-700 dark:text-blue-400 text-sm">
-                                        {pendingRentalRequests.length} request{pendingRentalRequests.length === 1 ? '' : 's'}
-                                        {oldestPendingDays > 0
-                                            ? ` • oldest waiting ${oldestPendingDays} day${oldestPendingDays === 1 ? '' : 's'}`
-                                            : ' • oldest submitted today'}
-                                    </p>
-                                </div>
+                            <div className="min-w-[220px] flex-1">
+                                <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">Needs Attention</h2>
+                                <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">Items that require your action</p>
                             </div>
                             <button
                                 type="button"
-                                onClick={() => router.visit(route('rentals.index', { status: 'pending' }))}
-                                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2"
+                                onClick={() => router.visit('/rentals?status=pending')}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                             >
-                                <Clock className="w-4 h-4" />
                                 Review Pending Requests
+                                <ArrowRight className="h-3.5 w-3.5" />
                             </button>
                         </div>
-                        
-                        {/* Quick Preview of Pending Requests */}
-                        <div className="space-y-3">
-                            {pendingRentalRequests.slice(0, 3).map((request) => (
-                                <div key={request.id} className="bg-white dark:bg-gray-800 rounded-lg p-3 border border-blue-200 dark:border-blue-800 hover:shadow-sm transition-shadow">
-                                    <div className="flex flex-wrap items-start justify-between gap-3">
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex items-center gap-2 mb-2">
-                                                <User className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-                                                <span className="font-medium text-gray-800 dark:text-gray-100 text-sm">{request.customer.name}</span>
-                                                <span className="px-2 py-0.5 text-xs rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300">Pending</span>
-                                            </div>
-                                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-1.5 text-xs text-gray-600 dark:text-gray-400">
-                                                <div>
-                                                    <span className="block text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">Tank Type</span>
-                                                    {request.tank_type} ({request.quantity})
-                                                </div>
-                                                <div>
-                                                    <span className="block text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">Rental Period</span>
-                                                    {formatShortDate(request.start_date)} – {formatShortDate(request.end_date)}
-                                                </div>
-                                                <div>
-                                                    <span className="block text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">Submitted</span>
-                                                    {formatShortDate(request.created_at)}
-                                                </div>
-                                                <div>
-                                                    <span className="block text-[10px] uppercase tracking-wide text-gray-400 dark:text-gray-500">Waiting Time</span>
-                                                    <span className={waitingDays(request.created_at) >= 3 ? 'font-semibold text-red-600 dark:text-red-400' : ''}>
-                                                        {describeWaiting(request.created_at)}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        {/* Approving or declining is a decision made on the request itself,
-                                            not a one-click action from a summary row. */}
-                                        <button
-                                            type="button"
-                                            onClick={() => router.visit(route('rentals.show', request.id))}
-                                            className="flex-none rounded-lg border border-blue-300 dark:border-blue-700 px-3 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors"
-                                        >
-                                            Review Request
-                                        </button>
-                                    </div>
-                                </div>
+
+                        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                            {[
+                                {
+                                    label: 'Pending Rental Requests',
+                                    value: operationsKpis.pendingRequests,
+                                    href: '/rentals?status=pending',
+                                    icon: Clock,
+                                    wrap: 'bg-orange-100/70 dark:bg-orange-900/25',
+                                    iconWrap: 'bg-orange-200/70 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300',
+                                    tone: 'text-orange-700 dark:text-orange-300',
+                                },
+                                {
+                                    label: 'Overdue Rentals',
+                                    value: operationsKpis.overdue,
+                                    href: '/rentals?view=overdue',
+                                    icon: AlertCircle,
+                                    wrap: 'bg-red-100/70 dark:bg-red-900/25',
+                                    iconWrap: 'bg-red-200/70 text-red-700 dark:bg-red-900/50 dark:text-red-300',
+                                    tone: 'text-red-700 dark:text-red-300',
+                                },
+                                {
+                                    label: 'Tanks Under Maintenance',
+                                    value: operationsKpis.maintenanceTanks,
+                                    href: '/inventory?status=maintenance',
+                                    icon: Package,
+                                    wrap: 'bg-amber-100/70 dark:bg-amber-900/25',
+                                    iconWrap: 'bg-amber-200/70 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
+                                    tone: 'text-amber-800 dark:text-amber-300',
+                                },
+                            ].map((chip) => (
+                                <button
+                                    key={chip.label}
+                                    type="button"
+                                    onClick={() => router.visit(chip.href)}
+                                    className={`flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-left transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${chip.wrap}`}
+                                >
+                                    <span className={`flex h-[30px] w-[30px] flex-none items-center justify-center rounded-lg ${chip.iconWrap}`}>
+                                        <chip.icon className="h-[15px] w-[15px]" />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-xs text-gray-600 dark:text-gray-400">{chip.label}</span>
+                                        <span className={`block text-lg font-bold tabular-nums ${chip.tone}`}>
+                                            {formatNumber(chip.value)}
+                                        </span>
+                                    </span>
+                                </button>
                             ))}
-                            {pendingRentalRequests.length > 3 && (
-                                <div className="text-center">
-                                    <button
-                                        onClick={() => setActiveTab('pending')}
-                                        className="text-blue-700 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 text-sm font-medium"
-                                    >
-                                        View all {pendingRentalRequests.length} pending requests →
-                                    </button>
-                                </div>
-                            )}
                         </div>
                     </div>
                 )}
 
-                {/* Chart Section - Exact Design */}
-                <div ref={chartRef} className={`bg-[#f5f5f5] rounded-xl shadow-lg overflow-hidden mb-8 p-4 sm:p-8 ${chartVisible ? 'animate-in fade-in slide-in-from-bottom-4 duration-1000' : 'opacity-0'}`}>
-                    {/* Header */}
-                    <div className="mb-8 flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-                        <div>
-                            <div className="text-[28px] font-bold text-black uppercase tracking-wide">{chartTitle}</div>
-                            {chartView !== 'rental' && (
-                                <div className={`text-[24px] font-bold ${accentClass}`}>{chartAccent}</div>
-                            )}
-                            <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">{currentTab.description}</p>
-                            <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">{chartSummary}</p>
-                        </div>
-                        <div className="flex flex-col items-start gap-3 md:items-end">
-                            <div className="flex flex-wrap justify-end gap-2">
-                                {chartTabs.map((tab) => (
-                                    <button
-                                        key={tab.key}
-                                        type="button"
-                                        onClick={() => setChartView(tab.key)}
-                                        className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
-                                            chartView === tab.key
-                                                ? 'bg-black text-white shadow'
-                                                : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:text-black border border-gray-200 dark:border-gray-700'
-                                        }`}
+                {/* Operational KPIs. Every card is a link: the number answers
+                    "how many", the click answers "which ones". */}
+                <div className="mb-8">
+                    <h2 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Rental Operations</h2>
+                    <p className="mt-0.5 text-[12.5px] text-gray-600 dark:text-gray-400">Key figures for your rental business</p>
+
+                    <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+                        {operationsCards.map((card) => (
+                            <button
+                                key={card.label}
+                                type="button"
+                                onClick={() => router.visit(card.href)}
+                                title={card.hint}
+                                className="flex flex-col items-start gap-2.5 rounded-2xl border border-gray-200 bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-700 dark:bg-gray-800"
+                            >
+                                <span className={`flex h-8 w-8 items-center justify-center rounded-[9px] ${card.iconWrap}`}>
+                                    <card.icon className="h-4 w-4" />
+                                </span>
+                                <span className="text-[13px] text-gray-600 dark:text-gray-400">{card.label}</span>
+                                <span className="text-[28px] font-extrabold leading-none text-gray-900 dark:text-gray-100">
+                                    {formatNumber(card.value)}
+                                </span>
+                                {card.delta !== null && card.delta !== undefined && (
+                                    <span
+                                        className={`inline-flex items-center gap-1 text-xs font-bold ${card.delta >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                                     >
-                                        {tab.label}
-                                    </button>
-                                ))}
+                                        {card.delta >= 0 ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
+                                        {Math.abs(card.delta)}% vs last week
+                                    </span>
+                                )}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Fleet split and what is due back, side by side. */}
+                <div className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+                        <div className="mb-3.5 flex items-start justify-between gap-2.5">
+                            <div>
+                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Tank Availability</h3>
+                                <p className="mt-0.5 text-[12.5px] text-gray-600 dark:text-gray-400">Current status of all tanks</p>
                             </div>
+                            <span className="whitespace-nowrap rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
+                                Total: {tankSummary.total}
+                            </span>
+                        </div>
+
+                        {tankSummary.total === 0 ? (
+                            <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No tanks in inventory yet.</p>
+                        ) : (
+                            <>
+                                <div
+                                    className="flex h-[26px] gap-0.5 overflow-hidden rounded-lg"
+                                    role="img"
+                                    aria-label={`${tankSummary.available} available, ${tankSummary.rented} rented out, ${tankSummary.maintenance} under maintenance, of ${tankSummary.total} total`}
+                                >
+                                    {[
+                                        { key: 'Available', value: tankSummary.available, bg: 'bg-emerald-500' },
+                                        { key: 'Rented', value: tankSummary.rented, bg: 'bg-orange-500' },
+                                        { key: 'Maintenance', value: tankSummary.maintenance, bg: 'bg-red-500' },
+                                    ]
+                                        .filter((segment) => segment.value > 0)
+                                        .map((segment) => (
+                                            <span
+                                                key={segment.key}
+                                                className={segment.bg}
+                                                style={{ width: `${(segment.value / tankSummary.total) * 100}%` }}
+                                            />
+                                        ))}
+                                </div>
+
+                                <div className="mt-4 grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
+                                    {[
+                                        { key: 'Available', value: tankSummary.available, dot: 'bg-emerald-500' },
+                                        { key: 'Rented', value: tankSummary.rented, dot: 'bg-orange-500' },
+                                        { key: 'Maintenance', value: tankSummary.maintenance, dot: 'bg-red-500' },
+                                    ].map((item) => (
+                                        <div key={item.key} className="flex items-center gap-2 text-[13px]">
+                                            <span className={`h-2.5 w-2.5 flex-none rounded-full ${item.dot}`} />
+                                            <span className="flex-1 text-gray-600 dark:text-gray-400">{item.key}</span>
+                                            <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">{item.value}</span>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                {/* Counts belong to a tank type, not to one physical Tank ID. */}
+                                {tankSummary.byType.length > 0 && (
+                                    <div className="mt-4 border-t border-gray-200 pt-3 dark:border-gray-700">
+                                        <p className="mb-2 text-[11.5px] font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                                            By tank type
+                                        </p>
+                                        <div className="space-y-1.5">
+                                            {tankSummary.byType.map((row) => (
+                                                <div key={row.type} className="flex items-center justify-between text-[13px]">
+                                                    <span className="text-gray-700 dark:text-gray-300">{row.type}</span>
+                                                    <span className="tabular-nums text-gray-600 dark:text-gray-400">
+                                                        {row.quantity} {row.quantity === 1 ? 'cylinder' : 'cylinders'}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+                            </>
+                        )}
+                    </div>
+
+                    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+                        <h3 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Rental Activity — Last 7 Days</h3>
+                        <p className="mt-0.5 text-[12.5px] text-gray-600 dark:text-gray-400">New rental requests per day</p>
+
+                        <div className="mt-3 h-[200px]">
+                            {rentalActivityLast7Days.every((entry) => entry.count === 0) ? (
+                                <div className="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+                                    No rental requests in the last 7 days.
+                                </div>
+                            ) : (
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={rentalActivityLast7Days} margin={{ top: 18, right: 4, left: 4, bottom: 0 }}>
+                                        <XAxis
+                                            dataKey="label"
+                                            axisLine={{ stroke: '#d1d5db' }}
+                                            tickLine={false}
+                                            tick={{ fontSize: 10.5, fill: '#9ca3af' }}
+                                        />
+                                        <YAxis hide />
+                                        <Tooltip
+                                            cursor={{ fill: 'rgba(37,99,235,0.06)' }}
+                                            formatter={(value) => `${Number(value)} ${Number(value) === 1 ? 'request' : 'requests'}`}
+                                        />
+                                        <Bar dataKey="count" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={28}>
+                                            <LabelList
+                                                dataKey="count"
+                                                position="top"
+                                                style={{ fontSize: 11, fontWeight: 700, fill: '#6b7280' }}
+                                            />
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            )}
                         </div>
                     </div>
 
-                    {/* Period Selector (Rental only) */}
-                    {chartView === 'rental' && (
-                        <div className="mb-6 flex flex-wrap items-center gap-3">
-                            {statsPeriod === 'monthly' && (
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <button className="flex items-center justify-between w-44 text-sm border border-gray-400 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-400 cursor-pointer">
-                                            <span>
-                                                {new Date(selectedMonth + '-01').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                                            </span>
-                                            <Calendar className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                                        </button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent className="w-44 max-h-[300px] overflow-y-auto bg-white dark:bg-gray-800" align="start">
-                                        {Array.from({ length: 12 }, (_, i) => {
-                                            const d = new Date();
-                                            d.setDate(1); // Fix month calculation edge cases
-                                            d.setMonth(new Date().getMonth() - i);
-                                            const year = d.getFullYear();
-                                            const month = String(d.getMonth() + 1).padStart(2, '0');
-                                            const value = `${year}-${month}`;
-                                            const label = d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-                                            
-                                            return (
-                                                <DropdownMenuItem
-                                                    key={value}
-                                                    onClick={() => setSelectedMonth(value)}
-                                                    className={`cursor-pointer ${selectedMonth === value ? "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-medium" : ""}`}
+                    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+                        <h3 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Rental Revenue — Last 7 Days</h3>
+
+                        <div className="mt-3 flex flex-wrap gap-7">
+                            <div>
+                                <span className="block text-xs text-gray-600 dark:text-gray-400">Total Revenue</span>
+                                <span className="mt-0.5 block text-xl font-extrabold text-gray-900 dark:text-gray-100">
+                                    {formatCurrency(revenueLast7DaysTotal)}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="block text-xs text-gray-600 dark:text-gray-400">Average Daily Revenue</span>
+                                <span className="mt-0.5 block text-xl font-extrabold text-gray-900 dark:text-gray-100">
+                                    {formatCurrency(revenueLast7Days.length ? revenueLast7DaysTotal / revenueLast7Days.length : 0)}
+                                    <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">/day</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div className="mt-3 h-[200px]">
+                            {revenueLast7DaysTotal === 0 ? (
+                                <div className="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+                                    No rental sales recorded in the last 7 days.
+                                </div>
+                            ) : (
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <AreaChart data={revenueLast7Days} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                                        <CartesianGrid vertical={false} stroke="#e5e7eb" />
+                                        <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10.5, fill: '#9ca3af' }} />
+                                        <YAxis
+                                            axisLine={false}
+                                            tickLine={false}
+                                            width={58}
+                                            tick={{ fontSize: 10.5, fill: '#9ca3af' }}
+                                            tickFormatter={(value) => `₱${Number(value).toLocaleString('en-PH', { maximumFractionDigits: 0 })}`}
+                                        />
+                                        <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                                        <Area
+                                            type="monotone"
+                                            dataKey="amount"
+                                            stroke="#2563eb"
+                                            strokeWidth={2}
+                                            fill="#2563eb"
+                                            fillOpacity={0.1}
+                                            dot={false}
+                                            activeDot={{ r: 5 }}
+                                        />
+                                    </AreaChart>
+                                </ResponsiveContainer>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Upcoming Returns — which cylinders are due back, and from whom. */}
+                    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
+                        <div className="mb-3.5 flex items-start justify-between gap-2.5">
+                            <div>
+                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Upcoming Returns</h3>
+                                <p className="mt-0.5 text-[12.5px] text-gray-600 dark:text-gray-400">Rentals due for return soon</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => router.visit('/rentals?view=active')}
+                                className="text-[13px] font-semibold text-blue-600 hover:underline dark:text-blue-400"
+                            >
+                                View All
+                            </button>
+                        </div>
+
+                        {upcomingReturns.length === 0 ? (
+                            <div className="py-8 text-center text-gray-500 dark:text-gray-400">
+                                <CheckCircle className="mx-auto mb-3 h-10 w-10 text-gray-300 dark:text-gray-600" />
+                                <p className="text-sm">Nothing due back in the next 7 days.</p>
+                            </div>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-[13.5px]">
+                                    <thead>
+                                        <tr className="border-b border-gray-200 dark:border-gray-700">
+                                            {['Customer', 'Tank ID', 'Due Date', 'Status'].map((heading) => (
+                                                <th
+                                                    key={heading}
+                                                    className="px-2 pb-2.5 text-left text-[11.5px] font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500"
                                                 >
-                                                    {label}
-                                                </DropdownMenuItem>
+                                                    {heading}
+                                                </th>
+                                            ))}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {upcomingReturns.map((item) => {
+                                            const overdue = item.daysUntilDue < 0;
+                                            const dueToday = item.daysUntilDue === 0;
+                                            const dueTomorrow = item.daysUntilDue === 1;
+
+                                            const label = overdue
+                                                ? `Overdue ${Math.abs(item.daysUntilDue)}d`
+                                                : dueToday
+                                                  ? 'Due Today'
+                                                  : dueTomorrow
+                                                    ? 'Due Tomorrow'
+                                                    : `In ${item.daysUntilDue} days`;
+
+                                            const chipTone = overdue || dueToday
+                                                ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+                                                : dueTomorrow
+                                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                                  : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300';
+
+                                            return (
+                                                <tr
+                                                    key={item.id}
+                                                    onClick={() => router.visit(`/rentals/${item.id}`)}
+                                                    className="cursor-pointer border-b border-gray-200 last:border-0 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/50"
+                                                >
+                                                    <td className="px-2 py-3 font-medium text-gray-800 dark:text-gray-100">{item.customer}</td>
+                                                    <td className="px-2 py-3 text-gray-600 dark:text-gray-400">
+                                                        {/* Falls back to the type when no cylinder is assigned yet. */}
+                                                        {item.tankId ? (
+                                                            <span className="tabular-nums">{item.tankId}</span>
+                                                        ) : (
+                                                            <span className="italic">{item.tankType || 'Unassigned'}</span>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-2 py-3 text-gray-600 dark:text-gray-400">{item.dueDate}</td>
+                                                    <td className="px-2 py-3">
+                                                        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${chipTone}`}>
+                                                            {label}
+                                                        </span>
+                                                    </td>
+                                                </tr>
                                             );
                                         })}
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            )}
-                            <div className="flex flex-wrap space-x-1 bg-white dark:bg-gray-800 rounded-lg p-1 border border-gray-300 dark:border-gray-700">
-                                <button
-                                    onClick={() => setStatsPeriod('daily')}
-                                        className={`px-3 py-2 text-sm rounded-md transition-colors sm:px-4 ${
-                                        statsPeriod === 'daily'
-                                            ? 'bg-black text-white font-semibold'
-                                            : 'text-gray-600 dark:text-gray-400 hover:text-black'
-                                    }`}
-                                >
-                                    Daily
-                                </button>
-                                <button
-                                    onClick={() => setStatsPeriod('weekly')}
-                                        className={`px-3 py-2 text-sm rounded-md transition-colors sm:px-4 ${
-                                        statsPeriod === 'weekly'
-                                            ? 'bg-black text-white font-semibold'
-                                            : 'text-gray-600 dark:text-gray-400 hover:text-black'
-                                    }`}
-                                >
-                                    Weekly
-                                </button>
-                                <button
-                                    onClick={() => setStatsPeriod('monthly')}
-                                        className={`px-3 py-2 text-sm rounded-md transition-colors sm:px-4 ${
-                                        statsPeriod === 'monthly'
-                                            ? 'bg-black text-white font-semibold'
-                                            : 'text-gray-600 dark:text-gray-400 hover:text-black'
-                                    }`}
-                                >
-                                    Monthly
-                                </button>
+                                    </tbody>
+                                </table>
                             </div>
-                        </div>
-                    )}
-
-                    {/* Chart Area */}
-                    <div className="overflow-x-auto pb-2">
-                    {chartView === 'rental' ? (
-                        <div className="flex min-w-[620px] flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
-                            <div className="flex flex-1 items-end gap-8">
-                                {/* Y-Axis */}
-                                <div className="flex h-[360px] flex-col justify-between pr-4">
-                                    <div className="w-[20px] border-l-2 border-b-2 border-black"></div>
-                                    <div className="w-[20px] border-l-2 border-b-2 border-black"></div>
-                                    <div className="w-[20px] border-l-2 border-b-2 border-black"></div>
-                                    <div className="w-[20px] border-l-2 border-b-2 border-black"></div>
-                                    <div className="w-[20px] border-l-2 border-b-2 border-black"></div>
-                                </div>
-
-                                {/* Bars */}
-                                <div className="flex h-[360px] flex-1 items-end justify-around gap-8">
-                                    {(() => {
-                                        const maxValue = Math.max(...chartData.map(d => d.value), 1);
-                                        const totalValue = chartData.reduce((sum, d) => sum + d.value, 0);
-
-                                        const gradientMap: Record<string, { top: string; bottom: string }> = {
-                                            Pending: { top: '#e0f2fe', bottom: '#38bdf8' },
-                                            Approved: { top: '#dcfce7', bottom: '#16a34a' },
-                                            Declined: { top: '#fee2e2', bottom: '#f97316' },
-                                        };
-
-                                        return chartData.map((entry, index) => {
-                                            const percentage = totalValue > 0 ? Math.round((entry.value / totalValue) * 100) : 0;
-                                            const barHeight = (entry.value / maxValue) * 280;
-
-                                            const gradient = gradientMap[entry.name] ?? gradientMap.Pending;
-
-                                            return (
-                                                <div
-                                                    key={index}
-                                                    className="flex flex-col items-center"
-                                                    style={{ animation: chartVisible ? `slideUp 0.8s ease-out ${index * 0.15}s both` : 'none' }}
-                                                >
-                                                    {/* Count leads; the share is secondary */}
-                                                    <div className="text-[40px] font-bold leading-none text-black">
-                                                        {entry.value}
-                                                    </div>
-                                                    <div className="mb-2 text-[14px] font-medium text-gray-600">
-                                                        {percentage}% of requests
-                                                    </div>
-
-                                                    {/* Quarter Label */}
-                                                    <div className="mb-3 text-[18px] font-bold text-black">
-                                                        {entry.name}
-                                                    </div>
-
-                                                    {/* Bar - Flat, no border radius */}
-                                                    <div
-                                                        className="relative flex w-[120px] flex-col justify-end"
-                                                        style={{
-                                                            height: `${barHeight}px`,
-                                                            background: `linear-gradient(to top, ${gradient.bottom}, ${gradient.top})`,
-                                                            borderRadius: '0',
-                                                        }}
-                                                    >
-                                                        {/* Icon at bottom center */}
-                                                        <div className="absolute bottom-4 left-1/2 w-full -translate-x-1/2 transform text-center">
-                                                            {index === 0 && <TrendingUp className="mx-auto h-10 w-10 text-white opacity-80" />}
-                                                            {index === 1 && <BarChart3 className="mx-auto h-10 w-10 text-white opacity-80" />}
-                                                            {index === 2 && <Sparkles className="mx-auto h-10 w-10 text-white opacity-80" />}
-                                                            {index === 3 && <Activity className="mx-auto h-10 w-10 text-white opacity-80" />}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            );
-                                        });
-                                    })()}
-                                </div>
-                            </div>
-
-                            {/* Indicators */}
-                            <div className="flex min-w-[220px] flex-col gap-4">
-                                {chartData.map((entry, index) => {
-                                    const previousValue = index > 0 ? chartData[index - 1].value : 0;
-                                    const isUp = entry.value >= previousValue;
-
-                                    return (
-                                        <div
-                                            key={index}
-                                            className="flex items-center justify-between gap-4 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-3 shadow-sm"
-                                            style={{ borderLeft: `6px solid ${entry.color}` }}
-                                        >
-                                            <div>
-                                                <div className="text-base font-semibold text-gray-800 dark:text-gray-100">{entry.name}</div>
-                                                <div className="text-sm text-gray-500 dark:text-gray-400">
-                                                    {entry.value} {entry.value === 1 ? 'request' : 'requests'}
-                                                </div>
-                                            </div>
-                                            <div
-                                                className="flex h-8 w-8 items-center justify-center rounded-full"
-                                                style={{ backgroundColor: isUp ? '#059669' : '#dc2626' }}
-                                            >
-                                                {isUp ? (
-                                                    <ArrowUp className="h-4 w-4 text-white" />
-                                                ) : (
-                                                    <ArrowDown className="h-4 w-4 text-white" />
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    ) : chartView === 'sales' ? (
-                        <div className="space-y-6">
-                            <div className="rounded-xl border border-blue-100 dark:border-blue-900/50 bg-white dark:bg-gray-800 p-6 shadow-sm">
-                                <div className="h-[320px]">
-                                    {!salesChartHasData ? (
-                                        <NoChartData
-                                            message="No data for the selected period"
-                                            hint={`No rental sales were recorded ${scopeCaption}. Pick a different period, or record a payment to see it here.`}
-                                        />
-                                    ) : (
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <LineChart data={salesChart}>
-                                            <CartesianGrid strokeDasharray="4 4" stroke="#e5e7eb" />
-                                            <XAxis dataKey="label" stroke="#4b5563" tickLine={false} />
-                                            <YAxis
-                                            stroke="#4b5563"
-                                            tickLine={false}
-                                            tickFormatter={(value) =>
-                                                `₱${Number(value).toLocaleString('en-PH', { maximumFractionDigits: 0 })}`
-                                            }
-                                        />
-                                            <Tooltip formatter={salesTooltipFormatter} labelFormatter={(label) => `Day: ${label}`} />
-                                            <Line
-                                                type="monotone"
-                                                dataKey="amount"
-                                                stroke="#2563eb"
-                                                strokeWidth={3}
-                                                dot={{ stroke: '#1d4ed8', strokeWidth: 2, r: 4 }}
-                                                activeDot={{ r: 6 }}
-                                            />
-                                        </LineChart>
-                                    </ResponsiveContainer>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                                <div className="rounded-lg border border-blue-100 dark:border-blue-900/50 bg-blue-50/60 dark:bg-blue-900/20 p-4">
-                                    <p className="text-xs font-medium uppercase tracking-wide text-blue-700 dark:text-blue-400">
-                                        Total 7-Day Revenue
-                                    </p>
-                                    <p className="mt-2 text-2xl font-bold text-blue-900 dark:text-blue-100">{formatCurrency(totalSalesInChart)}</p>
-                                    <p className="text-xs text-blue-600 dark:text-blue-400">All recorded sales across the selected window.</p>
-                                </div>
-                                <div className="rounded-lg border border-blue-100 dark:border-blue-900/50 bg-blue-50/40 dark:bg-blue-900/10 p-4">
-                                    <p className="text-xs font-medium uppercase tracking-wide text-blue-700 dark:text-blue-400">Best Day</p>
-                                    <p className="mt-2 text-2xl font-bold text-blue-900 dark:text-blue-100">{bestSalesDay.label}</p>
-                                    <p className="text-xs text-blue-600 dark:text-blue-400">{formatCurrency(bestSalesDay.amount)} in revenue.</p>
-                                </div>
-                                <div className="rounded-lg border border-blue-100 dark:border-blue-900/50 bg-blue-50/40 dark:bg-blue-900/10 p-4">
-                                    <p className="text-xs font-medium uppercase tracking-wide text-blue-700 dark:text-blue-400">
-                                        Average Daily Sales
-                                    </p>
-                                    <p className="mt-2 text-2xl font-bold text-blue-900 dark:text-blue-100">
-                                        {formatCurrency(salesChart.length ? Math.round(totalSalesInChart / salesChart.length) : 0)}
-                                    </p>
-                                    <p className="text-xs text-blue-600 dark:text-blue-400">Based on the most recent seven days.</p>
-                                </div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="space-y-6">
-                            <div className="rounded-xl border border-emerald-100 dark:border-emerald-900/50 bg-white dark:bg-gray-800 p-6 shadow-sm">
-                                <div className="h-[320px]">
-                                    {!transactionsChartHasData ? (
-                                        <NoChartData
-                                            message="No data for the selected period"
-                                            hint={`No payment transactions were completed ${scopeCaption}. Pick a different period to look further back.`}
-                                        />
-                                    ) : (
-                                    <ResponsiveContainer width="100%" height="100%">
-                                        <BarChart data={transactionsChart}>
-                                            <CartesianGrid strokeDasharray="4 4" stroke="#e5e7eb" />
-                                            <XAxis dataKey="label" stroke="#047857" tickLine={false} />
-                                            <YAxis stroke="#047857" allowDecimals={false} tickLine={false} />
-                                            <Tooltip formatter={transactionsTooltipFormatter} labelFormatter={(label) => `Day: ${label}`} />
-                                            <Bar dataKey="count" radius={[6, 6, 0, 0]} fill="#10b981" />
-                                        </BarChart>
-                                    </ResponsiveContainer>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                                <div className="rounded-lg border border-emerald-100 dark:border-emerald-900/50 bg-emerald-50/60 dark:bg-emerald-900/20 p-4">
-                                    <p className="text-xs font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                                        Total Transactions
-                                    </p>
-                                    <p className="mt-2 text-2xl font-bold text-emerald-900 dark:text-emerald-100">{formatNumber(totalTransactionsInChart)}</p>
-                                    <p className="text-xs text-emerald-600 dark:text-emerald-400">Combined activity across the last seven days.</p>
-                                </div>
-                                <div className="rounded-lg border border-emerald-100 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-900/10 p-4">
-                                    <p className="text-xs font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">Peak Day</p>
-                                    <p className="mt-2 text-2xl font-bold text-emerald-900 dark:text-emerald-100">{busiestTransactionsDay.label}</p>
-                                    <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                                        {formatNumber(busiestTransactionsDay.count)} transactions recorded.
-                                    </p>
-                                </div>
-                                <div className="rounded-lg border border-emerald-100 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-900/10 p-4">
-                                    <p className="text-xs font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                                        Average Daily Volume
-                                    </p>
-                                    <p className="mt-2 text-2xl font-bold text-emerald-900 dark:text-emerald-100">{formatNumber(averageTransactions)}</p>
-                                    <p className="text-xs text-emerald-600 dark:text-emerald-400">Per-day average based on the selected range.</p>
-                                </div>
-                                <div className="rounded-lg border border-emerald-100 dark:border-emerald-900/50 bg-emerald-50/40 dark:bg-emerald-900/10 p-4">
-                                    <p className="text-xs font-medium uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                                        Most Recent Day
-                                    </p>
-                                    <p className="mt-2 text-2xl font-bold text-emerald-900 dark:text-emerald-100">{formatNumber(latestTransactionsCount)}</p>
-                                    <p className="text-xs text-emerald-600 dark:text-emerald-400">The latest day measured in this range.</p>
-                                </div>
-                            </div>
-                        </div>
-                    )}
+                        )}
                     </div>
-
-                    {/* Bottom Line */}
-                    {chartView === 'rental' && <div className="mt-8 border-t-2 border-black"></div>}
-
-                    <style>{`
-                        @keyframes slideUp {
-                            from {
-                                opacity: 0;
-                                transform: translateY(40px);
-                            }
-                            to {
-                                opacity: 1;
-                                transform: translateY(0);
-                            }
-                        }
-                    `}</style>
                 </div>
 
-                {/* Daily Sales */}
-                {/* <div className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 ${chartVisible ? 'animate-in fade-in slide-in-from-bottom-4 duration-1000' : 'opacity-0'}`}>
-                    <div className="mb-6">
-                        <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Daily Sales</h2>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">Today's sales performance</p>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl p-6 border border-green-100">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-green-600">Total Sales</p>
-                                    <p className="text-2xl font-bold text-green-700">
-                                        ₱{dailySales.total.toLocaleString()}
-                                    </p>
-                                </div>
-                                <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
-                                    <span className="text-green-600 font-bold text-xl">₱</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-xl p-6 border border-blue-100">
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Total Transactions</p>
-                                    <p className="text-2xl font-bold text-blue-700 dark:text-blue-400">
-                                        {dailySales.count}
-                                    </p>
-                                </div>
-                                <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
-                                    <svg className="w-6 h-6 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
-                                    </svg>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div> */}
-
-                
-                {/* Tank Inventory */}
-                <div ref={tankRef} className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 ${tankVisible ? 'animate-in fade-in slide-in-from-bottom-4 duration-1000' : 'opacity-0'}`}>
-                    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                {/* Chart Section - Exact Design */}
+                {/* Rental analytics, as tables. The same three views and the
+                    Daily / Weekly / Monthly scope as before, but read as figures
+                    rather than a chart that collapses to nothing when a period
+                    happens to be empty. */}
+                <div
+                    ref={chartRef}
+                    className={`mb-8 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800 ${chartVisible ? 'animate-in fade-in slide-in-from-bottom-4 duration-1000' : 'opacity-0'}`}
+                >
+                    <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                         <div>
-                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Tank Availability</h2>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                Summary by tank type. The full asset list lives in Inventory.
-                            </p>
+                            <h3 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">{chartTitle}</h3>
+                            <p className="mt-0.5 text-[12.5px] text-gray-600 dark:text-gray-400">{currentTab.description}</p>
+                            <p className="mt-0.5 text-[12.5px] text-gray-500 dark:text-gray-500">{chartSummary}</p>
                         </div>
-                        <button
-                            type="button"
-                            onClick={() => router.visit('/inventory')}
-                            className="rounded-lg border border-gray-300 dark:border-gray-600 px-4 py-2 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
-                        >
-                            Open Inventory
-                        </button>
+                        <div className="flex flex-wrap gap-2 md:justify-end">
+                            {chartTabs.map((tab) => (
+                                <button
+                                    key={tab.key}
+                                    type="button"
+                                    onClick={() => setChartView(tab.key)}
+                                    className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
+                                        chartView === tab.key
+                                            ? 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900'
+                                            : 'border border-gray-200 bg-white text-gray-600 hover:text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:text-gray-100'
+                                    }`}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </div>
                     </div>
 
-                    {tanks.length === 0 ? (
-                        <div className="py-10 text-center text-gray-500 dark:text-gray-400">
-                            <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                            <p>No tanks found in inventory.</p>
-                        </div>
-                    ) : (
-                        <>
-                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                                {[
-                                    { label: 'Total Tanks', value: tankSummary.total, tone: 'text-gray-900 dark:text-gray-100' },
-                                    { label: 'Available', value: tankSummary.available, tone: 'text-green-600 dark:text-green-400' },
-                                    { label: 'Rented Out', value: tankSummary.rented, tone: 'text-blue-600 dark:text-blue-400' },
-                                    { label: 'Maintenance', value: tankSummary.maintenance, tone: 'text-red-600 dark:text-red-400' },
-                                ].map((kpi) => (
-                                    <div
-                                        key={kpi.label}
-                                        className="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 p-4"
-                                    >
-                                        <p className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">{kpi.label}</p>
-                                        <p className={`mt-1 text-3xl font-bold ${kpi.tone}`}>{kpi.value}</p>
-                                    </div>
-                                ))}
-                            </div>
+                    {/* Scope applies to every view, not just the rental one. */}
+                    <div className="mb-4 flex flex-wrap items-center gap-2">
+                        {(['daily', 'weekly', 'monthly'] as const).map((period) => (
+                            <button
+                                key={period}
+                                type="button"
+                                onClick={() => setStatsPeriod(period)}
+                                className={`rounded-lg px-3 py-1.5 text-[13px] font-medium capitalize transition ${
+                                    statsPeriod === period
+                                        ? 'bg-blue-600 text-white'
+                                        : 'border border-gray-200 bg-white text-gray-600 hover:text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:text-gray-100'
+                                }`}
+                            >
+                                {period}
+                            </button>
+                        ))}
+                        {statsPeriod === 'monthly' && (
+                            <input
+                                type="month"
+                                value={selectedMonth}
+                                onChange={(event) => setSelectedMonth(event.target.value)}
+                                className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-[13px] text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                            />
+                        )}
+                    </div>
 
-                            {/* Counts belong to a tank type, not to one physical Tank ID. */}
-                            <div className="space-y-2">
-                                {tankSummary.byType.map((row) => (
-                                    <div
-                                        key={row.type}
-                                        className="flex items-center justify-between rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3"
-                                    >
-                                        <span className="font-medium text-gray-800 dark:text-gray-100">{row.type}</span>
-                                        <span className="text-sm text-gray-600 dark:text-gray-400">
-                                            {row.quantity} {row.quantity === 1 ? 'cylinder' : 'cylinders'}
-                                        </span>
-                                    </div>
-                                ))}
+                    {chartView === 'sales' && salesChartHasData && (
+                        <div className="mb-4 flex flex-wrap gap-7">
+                            <div>
+                                <span className="block text-xs text-gray-600 dark:text-gray-400">Total Revenue</span>
+                                <span className="mt-0.5 block text-xl font-extrabold text-gray-900 dark:text-gray-100">
+                                    {formatCurrency(totalSalesInChart)}
+                                </span>
                             </div>
-                        </>
+                            <div>
+                                <span className="block text-xs text-gray-600 dark:text-gray-400">Average Daily Revenue</span>
+                                <span className="mt-0.5 block text-xl font-extrabold text-gray-900 dark:text-gray-100">
+                                    {formatCurrency(salesChart.length ? totalSalesInChart / salesChart.length : 0)}
+                                    <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">/day</span>
+                                </span>
+                            </div>
+                        </div>
                     )}
+
+                    {/* Graph first, then the same figures as a table underneath. */}
+                    <div className="mb-5 h-[240px]">
+                        {chartView === 'rental' ? (
+                            rentalRequestsChartData.every((entry) => entry.count === 0) ? (
+                                <div className="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+                                    No rental requests {scopeCaption}.
+                                </div>
+                            ) : (
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={rentalRequestsChartData} margin={{ top: 18, right: 4, left: 4, bottom: 0 }}>
+                                        <XAxis
+                                            dataKey="label"
+                                            axisLine={{ stroke: '#d1d5db' }}
+                                            tickLine={false}
+                                            tick={{ fontSize: 10.5, fill: '#9ca3af' }}
+                                        />
+                                        <YAxis hide />
+                                        <Tooltip
+                                            cursor={{ fill: 'rgba(37,99,235,0.06)' }}
+                                            formatter={(value) => `${Number(value)} ${Number(value) === 1 ? 'request' : 'requests'}`}
+                                        />
+                                        <Bar dataKey="count" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={44}>
+                                            <LabelList
+                                                dataKey="count"
+                                                position="top"
+                                                style={{ fontSize: 11, fontWeight: 700, fill: '#6b7280' }}
+                                            />
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            )
+                        ) : chartView === 'sales' ? (
+                            !salesChartHasData ? (
+                                <div className="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+                                    No rental sales {scopeCaption}.
+                                </div>
+                            ) : (
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <AreaChart data={salesChart} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                                        <CartesianGrid vertical={false} stroke="#e5e7eb" />
+                                        <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10.5, fill: '#9ca3af' }} />
+                                        <YAxis
+                                            axisLine={false}
+                                            tickLine={false}
+                                            width={64}
+                                            tick={{ fontSize: 10.5, fill: '#9ca3af' }}
+                                            tickFormatter={(value) => `₱${Number(value).toLocaleString('en-PH', { maximumFractionDigits: 0 })}`}
+                                        />
+                                        <Tooltip formatter={(value) => formatCurrency(Number(value))} />
+                                        <Area
+                                            type="monotone"
+                                            dataKey="amount"
+                                            stroke="#2563eb"
+                                            strokeWidth={2}
+                                            fill="#2563eb"
+                                            fillOpacity={0.1}
+                                            dot={false}
+                                            activeDot={{ r: 5 }}
+                                        />
+                                    </AreaChart>
+                                </ResponsiveContainer>
+                            )
+                        ) : !transactionsChartHasData ? (
+                            <div className="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400">
+                                No payment transactions {scopeCaption}.
+                            </div>
+                        ) : (
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={transactionsChart} margin={{ top: 18, right: 4, left: 4, bottom: 0 }}>
+                                    <XAxis
+                                        dataKey="label"
+                                        axisLine={{ stroke: '#d1d5db' }}
+                                        tickLine={false}
+                                        tick={{ fontSize: 10.5, fill: '#9ca3af' }}
+                                    />
+                                    <YAxis hide />
+                                    <Tooltip
+                                        cursor={{ fill: 'rgba(16,185,129,0.06)' }}
+                                        formatter={(value) => `${Number(value)} ${Number(value) === 1 ? 'transaction' : 'transactions'}`}
+                                    />
+                                    <Bar dataKey="count" fill="#059669" radius={[4, 4, 0, 0]} maxBarSize={44}>
+                                        <LabelList
+                                            dataKey="count"
+                                            position="top"
+                                            style={{ fontSize: 11, fontWeight: 700, fill: '#6b7280' }}
+                                        />
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
+                        )}
+                    </div>
+
+                    <div className="overflow-x-auto">
+                        {chartView === 'rental' ? (
+                            (() => {
+                                const total = chartData.reduce((sum, entry) => sum + entry.value, 0);
+
+                                return (
+                                    <table className="w-full text-[13.5px]">
+                                        <thead>
+                                            <tr className="border-b border-gray-200 dark:border-gray-700">
+                                                {['Status', 'Requests', 'Share'].map((heading, index) => (
+                                                    <th
+                                                        key={heading}
+                                                        className={`px-2 pb-2.5 text-[11.5px] font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500 ${index === 0 ? 'text-left' : 'text-right'}`}
+                                                    >
+                                                        {heading}
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {chartData.map((entry) => (
+                                                <tr key={entry.name} className="border-b border-gray-200 last:border-0 dark:border-gray-700">
+                                                    <td className="px-2 py-3">
+                                                        <span className="flex items-center gap-2 font-medium text-gray-800 dark:text-gray-100">
+                                                            <span
+                                                                className="h-2.5 w-2.5 flex-none rounded-full"
+                                                                style={{ backgroundColor: entry.color }}
+                                                            />
+                                                            {entry.name}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-2 py-3 text-right font-bold tabular-nums text-gray-900 dark:text-gray-100">
+                                                        {entry.value}
+                                                    </td>
+                                                    <td className="px-2 py-3 text-right tabular-nums text-gray-600 dark:text-gray-400">
+                                                        {total > 0 ? `${Math.round((entry.value / total) * 100)}%` : '—'}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                            <tr className="border-t-2 border-gray-300 dark:border-gray-600">
+                                                <td className="px-2 py-3 font-bold text-gray-900 dark:text-gray-100">Total</td>
+                                                <td className="px-2 py-3 text-right font-bold tabular-nums text-gray-900 dark:text-gray-100">{total}</td>
+                                                <td className="px-2 py-3 text-right text-gray-400 dark:text-gray-500">—</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                );
+                            })()
+                        ) : chartView === 'sales' ? (
+                            !salesChartHasData ? (
+                                <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    No rental sales were recorded {scopeCaption}.
+                                </p>
+                            ) : (
+                                <table className="w-full text-[13.5px]">
+                                    <thead>
+                                        <tr className="border-b border-gray-200 dark:border-gray-700">
+                                            <th className="px-2 pb-2.5 text-left text-[11.5px] font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500">Day</th>
+                                            <th className="px-2 pb-2.5 text-right text-[11.5px] font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500">Revenue</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {salesChart.map((entry) => (
+                                            <tr key={entry.label} className="border-b border-gray-200 last:border-0 dark:border-gray-700">
+                                                <td className="px-2 py-3 text-gray-700 dark:text-gray-300">{entry.label}</td>
+                                                <td className="px-2 py-3 text-right font-medium tabular-nums text-gray-900 dark:text-gray-100">
+                                                    {formatCurrency(entry.amount)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        <tr className="border-t-2 border-gray-300 dark:border-gray-600">
+                                            <td className="px-2 py-3 font-bold text-gray-900 dark:text-gray-100">Total</td>
+                                            <td className="px-2 py-3 text-right font-bold tabular-nums text-gray-900 dark:text-gray-100">
+                                                {formatCurrency(totalSalesInChart)}
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            )
+                        ) : !transactionsChartHasData ? (
+                            <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                                No payment transactions were recorded {scopeCaption}.
+                            </p>
+                        ) : (
+                            <table className="w-full text-[13.5px]">
+                                <thead>
+                                    <tr className="border-b border-gray-200 dark:border-gray-700">
+                                        <th className="px-2 pb-2.5 text-left text-[11.5px] font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500">Day</th>
+                                        <th className="px-2 pb-2.5 text-right text-[11.5px] font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500">Transactions</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {transactionsChart.map((entry) => (
+                                        <tr key={entry.label} className="border-b border-gray-200 last:border-0 dark:border-gray-700">
+                                            <td className="px-2 py-3 text-gray-700 dark:text-gray-300">{entry.label}</td>
+                                            <td className="px-2 py-3 text-right font-medium tabular-nums text-gray-900 dark:text-gray-100">
+                                                {entry.count}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                    <tr className="border-t-2 border-gray-300 dark:border-gray-600">
+                                        <td className="px-2 py-3 font-bold text-gray-900 dark:text-gray-100">Total</td>
+                                        <td className="px-2 py-3 text-right font-bold tabular-nums text-gray-900 dark:text-gray-100">
+                                            {totalTransactionsInChart}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
                 </div>
+
             </div>
 
             {/* Confirm Modal */}

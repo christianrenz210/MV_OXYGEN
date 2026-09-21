@@ -15,6 +15,14 @@ use Illuminate\Support\Facades\Log;
 class CustomerController extends Controller
 {
     /**
+     * Rental request statuses that count as a real rental for a customer.
+     * Everything except a request that was never granted.
+     */
+    private const RENTAL_STATUSES = [
+        'approved', 'preparing', 'in_transit', 'delivered', 'completed',
+    ];
+
+    /**
      * Get tanks due for return (rented more than 7 days ago without return transaction)
      */
     private function getTanksDueForReturn()
@@ -67,18 +75,60 @@ class CustomerController extends Controller
             ->select('id', 'name', 'contact_number', 'address', 'status', 'total_rentals', 'created_at', 'updated_at', 'profile_image')
             ->with(['user:id,name,email,phone,role,profile_image,status,updated_at', 'rentalRequests' => function ($q) {
                 $q->whereNotNull('address')->orderBy('created_at', 'desc')->limit(1);
-            }]);
+            }])
+            // Counted in SQL rather than a query per row, and over every status
+            // that represents a real rental. Counting only 'approved' undercounts
+            // every customer whose tank has since been delivered or returned.
+            ->withCount([
+                'rentalRequests as total_rentals_count' => function ($q) {
+                    $q->whereIn('status', self::RENTAL_STATUSES);
+                },
+                'rentalRequests as active_rentals_count' => function ($q) {
+                    $q->whereIn('status', \App\Models\RentalRequest::ACTIVE_STATUSES);
+                },
+                'rentalRequests as overdue_rentals_count' => function ($q) {
+                    $q->whereIn('status', \App\Models\RentalRequest::ACTIVE_STATUSES)
+                        ->whereNotNull('end_date')
+                        ->whereDate('end_date', '<', today());
+                },
+            ]);
 
         if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('contact_number', 'like', "%{$search}%")
-                    ->orWhere('address', 'like', "%{$search}%");
+            $term = trim($search);
+            // Customer ID is displayed as #0007, so accept that shape too.
+            $idTerm = ltrim(ltrim($term, '#'), '0');
+
+            $query->where(function ($q) use ($term, $idTerm) {
+                $q->where('name', 'like', "%{$term}%")
+                    ->orWhere('contact_number', 'like', "%{$term}%")
+                    ->orWhere('address', 'like', "%{$term}%")
+                    // Email lives on the linked user account, not on customers.
+                    ->orWhereHas('user', function ($u) use ($term) {
+                        $u->where('email', 'like', "%{$term}%");
+                    });
+
+                if ($idTerm !== '' && ctype_digit($idTerm)) {
+                    $q->orWhere('id', (int) $idTerm);
+                }
             });
         }
 
         if ($status && in_array($status, ['active', 'inactive', 'archived'])) {
             $query->where('status', $status);
+        }
+
+        // Has Active Rental / Overdue / No Active Rental
+        $rental = $request->get('rental');
+        $activeStatuses = \App\Models\RentalRequest::ACTIVE_STATUSES;
+
+        if ($rental === 'active') {
+            $query->whereHas('rentalRequests', fn ($q) => $q->whereIn('status', $activeStatuses));
+        } elseif ($rental === 'overdue') {
+            $query->whereHas('rentalRequests', fn ($q) => $q->whereIn('status', $activeStatuses)
+                ->whereNotNull('end_date')
+                ->whereDate('end_date', '<', today()));
+        } elseif ($rental === 'none') {
+            $query->whereDoesntHave('rentalRequests', fn ($q) => $q->whereIn('status', $activeStatuses));
         }
 
         $customers = $query->orderBy('created_at', 'desc')->paginate($perPage)->withQueryString();
@@ -91,10 +141,10 @@ class CustomerController extends Controller
                 ? $latestRentalRequest->address
                 : $customer->address;
 
-            // Actual total rentals based on approved rental requests
-            $customer->total_rentals = \App\Models\RentalRequest::where('customer_id', $customer->id)
-                ->where('status', 'approved')
-                ->count();
+            // Comes from withCount above; the stored column is not maintained.
+            $customer->total_rentals = (int) ($customer->total_rentals_count ?? 0);
+            $customer->active_rentals = (int) ($customer->active_rentals_count ?? 0);
+            $customer->has_overdue = ((int) ($customer->overdue_rentals_count ?? 0)) > 0;
 
             $recentTransactions = $customer->transactions()
                 ->orderBy('transaction_date', 'desc')
@@ -106,7 +156,10 @@ class CustomerController extends Controller
                     'id' => $transaction->id,
                     'customer_id' => $customer->id,
                     'customer_name' => $customer->name,
-                    'tank_id' => $transaction->tank_id,
+                    // transactions.tank_id historically stored the tank TYPE, so
+                    // the physical cylinder is resolved from the rental request.
+                    'tank_id' => $transaction->physical_tank_id,
+                    'tank_type' => $transaction->tank_id,
                     'transaction_type' => $transaction->transaction_type,
                     'transaction_date' => $transaction->transaction_date,
                     'created_at' => $transaction->created_at,
@@ -118,11 +171,20 @@ class CustomerController extends Controller
             return strcmp($b['transaction_date'], $a['transaction_date']);
         });
 
-        $baseQuery = Customer::where('name', '!=', 'Admin');
+        // Counted in one grouped query, and across the whole directory rather
+        // than the page currently loaded.
+        $byStatus = Customer::where('name', '!=', 'Admin')
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
         $stats = [
-            'total' => $baseQuery->count(),
-            'active' => (clone $baseQuery)->where('status', 'active')->count(),
-            'inactive' => (clone $baseQuery)->where('status', 'inactive')->count(),
+            'total' => (int) $byStatus->sum(),
+            'active' => (int) ($byStatus['active'] ?? 0),
+            // Inactive means a deliberately disabled account, not a quiet one.
+            'inactive' => (int) ($byStatus['inactive'] ?? 0),
+            'archived' => (int) ($byStatus['archived'] ?? 0),
+            'total_rentals' => \App\Models\RentalRequest::whereIn('status', self::RENTAL_STATUSES)->count(),
         ];
 
         return [
@@ -165,8 +227,11 @@ class CustomerController extends Controller
     {
         // Validate the request data
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            // A second account on the same email is blocked at the users table;
+            // the name check stops a duplicate Customer row being created for
+            // someone who already exists, since the two are matched by name.
             'email' => 'required|email|unique:users,email',
+            'name' => 'required|string|max:255|unique:customers,name',
             'contact_number' => [
                 'nullable',
                 'string',
@@ -284,18 +349,64 @@ class CustomerController extends Controller
         }
     }
 
+
+    /**
+     * Write a customer status change to the activity log.
+     *
+     * Records the old and new status, who did it, when, and the reason, so a
+     * deactivation can be accounted for later. Activities already carry a
+     * nullable customer_id, so no schema change is needed.
+     */
+    private function logStatusChange(Customer $customer, string $from, string $to, ?string $reason = null): void
+    {
+        if ($from === $to) {
+            return;
+        }
+
+        $description = "Customer {$customer->name} status changed from {$from} to {$to}";
+        if ($reason) {
+            $description .= " — reason: {$reason}";
+        }
+
+        \App\Models\Activity::create([
+            'user_id' => auth()->id(),
+            'customer_id' => $customer->id,
+            'action' => 'customer_status_changed',
+            'description' => $description,
+            'type' => 'customer',
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+    }
+
     /**
      * Display the specified resource.
      */
     public function show(string $id)
     {
-        $customer = Customer::with('transactions')->findOrFail($id);
-        
-        return Inertia::render('customer-show', [
+        $customer = Customer::with([
+            'user:id,name,email,phone,role,status',
+            'transactions' => fn ($q) => $q->orderByDesc('transaction_date')->limit(25),
+            'rentalRequests' => fn ($q) => $q->orderByDesc('created_at'),
+        ])->findOrFail($id);
+
+        $customer->total_rentals = $customer->rentalRequests
+            ->whereIn('status', self::RENTAL_STATUSES)
+            ->count();
+
+        return Inertia::render('customer/show', [
             'customer' => $customer,
-            'auth' => [
-                'user' => auth()->user()
-            ]
+            'statusHistory' => \App\Models\Activity::where('customer_id', $customer->id)
+                ->where('action', 'customer_status_changed')
+                ->latest()
+                ->limit(20)
+                ->get(),
+            'breadcrumbs' => [
+                ['title' => 'Dashboard', 'href' => '/dashboard'],
+                ['title' => 'Customers', 'href' => '/customer'],
+                ['title' => $customer->name, 'href' => "/customer/{$id}"],
+            ],
+            'auth' => ['user' => auth()->user()],
         ]);
     }
 
@@ -363,14 +474,17 @@ class CustomerController extends Controller
                 new PhilippineMobileNumber(),
             ],
             'address' => 'required|string|max:500',
-            'status' => 'required|in:active,inactive',
+            // The edit dialog offers Archived, so the rule has to accept it.
+            'status' => 'required|in:active,inactive,archived',
         ], [
             'contact_number.required' => 'Contact number is required.',
             'contact_number.min' => 'Contact number must be at least 10 characters.',
         ]);
 
         try {
-            $customer->update($validated);
+            $previousStatus = $customer->status;
+        $customer->update($validated);
+        $this->logStatusChange($customer, $previousStatus, $validated['status'], $request->input('status_reason'));
             
             $page = $this->buildCustomerPage($request);
 
@@ -400,7 +514,9 @@ class CustomerController extends Controller
         $customer = Customer::findOrFail($id);
         
         try {
+            $previousStatus = $customer->status;
             $customer->update(['status' => 'archived']);
+            $this->logStatusChange($customer, $previousStatus, 'archived', request('reason'));
             
             // Archive associated user account
             \App\Models\User::where('name', $customer->name)->update(['status' => 'archived']);
@@ -432,7 +548,9 @@ class CustomerController extends Controller
         $customer = Customer::findOrFail($id);
         
         try {
+            $previousStatus = $customer->status;
             $customer->update(['status' => 'active']);
+            $this->logStatusChange($customer, $previousStatus, 'active', request('reason'));
             
             // Restore associated user account
             \App\Models\User::where('name', $customer->name)->update(['status' => 'active']);
@@ -466,6 +584,16 @@ class CustomerController extends Controller
         // Only allow deleting archived customers
         if ($customer->status !== 'archived') {
             return redirect()->back()->withErrors(['error' => 'Only archived customers can be permanently deleted.']);
+        }
+
+        // A customer with rental history is a business record. Deleting them
+        // would orphan or cascade away rentals that reports and audits rely on,
+        // so archiving is the only way to retire them.
+        $rentalCount = $customer->rentalRequests()->count();
+        if ($rentalCount > 0) {
+            return redirect()->back()->withErrors([
+                'error' => "{$customer->name} has {$rentalCount} rental record(s) and cannot be permanently deleted. The account stays archived so its history is preserved.",
+            ]);
         }
 
         try {

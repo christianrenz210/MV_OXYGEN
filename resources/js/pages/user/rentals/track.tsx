@@ -98,7 +98,7 @@ export default function RentalTracking({
            <div className="flex items-center justify-center min-w-max px-2">
             {(() => {
               const steps = [
-                { key: 'pending', label: 'Order Placed', icon: CheckCircle },
+                { key: 'pending', label: 'Rental Request Placed', icon: CheckCircle },
                 { key: 'approved', label: 'Confirmed', icon: ClipboardList },
                 { key: 'preparing', label: 'Preparing', icon: Package },
                 { key: 'in_transit', label: 'Out for Delivery', icon: Truck },

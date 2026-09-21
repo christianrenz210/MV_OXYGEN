@@ -1,8 +1,12 @@
 <?php
 
+use App\Models\Otp;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Mail;
+
+// This application replaced Laravel's emailed reset link with a one-time code:
+// POST /forgot-password sends an OTP, and the reset token is only issued once
+// that code has been verified.
 
 test('reset password link screen can be rendered', function () {
     $response = $this->get('/forgot-password');
@@ -10,51 +14,55 @@ test('reset password link screen can be rendered', function () {
     $response->assertStatus(200);
 });
 
-test('reset password link can be requested', function () {
-    Notification::fake();
+test('requesting a reset sends a one-time code', function () {
+    Mail::fake();
 
     $user = User::factory()->create();
 
-    $this->post('/forgot-password', ['email' => $user->email]);
+    $response = $this->post('/forgot-password', ['email' => $user->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class);
+    $response->assertStatus(200);
+    expect(Otp::where('email', $user->email)->where('used', false)->exists())->toBeTrue();
 });
 
-test('reset password screen can be rendered', function () {
-    Notification::fake();
+test('an unknown email is rejected', function () {
+    $response = $this->post('/forgot-password', ['email' => 'nobody@example.com']);
 
-    $user = User::factory()->create();
-
-    $this->post('/forgot-password', ['email' => $user->email]);
-
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-        $response = $this->get('/reset-password/'.$notification->token);
-
-        $response->assertStatus(200);
-
-        return true;
-    });
+    $response->assertSessionHasErrors('email');
 });
 
-test('password can be reset with valid token', function () {
-    Notification::fake();
+test('a verified code hands back a usable reset token', function () {
+    Mail::fake();
 
     $user = User::factory()->create();
-
     $this->post('/forgot-password', ['email' => $user->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
-        $response = $this->post('/reset-password', [
-            'token' => $notification->token,
-            'email' => $user->email,
-            'password' => 'password',
-            'password_confirmation' => 'password',
-        ]);
+    $otp = Otp::where('email', $user->email)->latest('id')->first();
 
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('login'));
+    $response = $this->post('/password-otp-verify', [
+        'email' => $user->email,
+        'otp' => $otp->code,
+    ]);
 
-        return true;
-    });
+    $response->assertRedirect();
+    expect($otp->fresh()->used)->toBeTrue();
+
+    $this->get($response->headers->get('Location'))->assertStatus(200);
+});
+
+test('a wrong code issues no token', function () {
+    Mail::fake();
+
+    $user = User::factory()->create();
+    $this->post('/forgot-password', ['email' => $user->email]);
+
+    $otp = Otp::where('email', $user->email)->latest('id')->first();
+
+    $response = $this->post('/password-otp-verify', [
+        'email' => $user->email,
+        'otp' => $otp->code === '000000' ? '111111' : '000000',
+    ]);
+
+    $response->assertSessionHasErrors('otp');
+    expect($otp->fresh()->used)->toBeFalse();
 });

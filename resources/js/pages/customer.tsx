@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Search, Phone, MapPin, Eye, Edit, Archive, RotateCcw, CheckCircle, ChevronLeft, ChevronRight, Filter, Users, AlertCircle, Package, Loader2 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import AddCustomerDialog from '@/components/add-customer-dialog';
@@ -23,13 +23,17 @@ interface Transaction {
     id: number;
     customer_id: number;
     customer_name: string;
-    tank_id: string;
+    /** The physical cylinder, e.g. OXY-0021. Null for rows that predate the fix. */
+    tank_id: string | null;
+    tank_type: string | null;
     transaction_type: 'Rent' | 'Returned';
     transaction_date: string;
     created_at: string;
 }
 
 interface Customer {
+    active_rentals?: number;
+    has_overdue?: boolean;
     id: number;
     name: string;
     contact_number: string;
@@ -69,6 +73,9 @@ interface Stats {
     total: number;
     active: number;
     inactive: number;
+    archived?: number;
+    /** Rentals across the whole directory, not just the loaded page. */
+    total_rentals?: number;
 }
 
 interface CustomerPageProps {
@@ -82,12 +89,14 @@ interface CustomerPageProps {
 export default function Customer({
     customers: customersProp,
     recent_transactions: recentTransactionsProp = [],
-    stats = { total: 0, active: 0, inactive: 0 },
+    stats = { total: 0, active: 0, inactive: 0, archived: 0, total_rentals: 0 },
     breadcrumbs = [],
     success,
 }: CustomerPageProps) {
     const [searchInput, setSearchInput] = useState('');
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'archived'>('all');
+    // Has Active Rental / Overdue / No Active Rental
+    const [rentalFilter, setRentalFilter] = useState<'all' | 'active' | 'overdue' | 'none'>('all');
     const [list, setList] = useState<Customer[]>(customersProp?.data ?? []);
     const [meta, setMeta] = useState(customersProp?.meta);
     const [recentTx, setRecentTx] = useState<Transaction[]>(recentTransactionsProp);
@@ -129,13 +138,27 @@ export default function Customer({
         }
     }, [success]);
 
-    const fetchPage = (page: number, mode: 'replace' | 'append') => {
+    // Filters are passed in rather than read from state: setState is async, so
+    // reading statusFilter here sent the *previous* value and left the filter
+    // one click behind.
+    const fetchPage = (
+        page: number,
+        mode: 'replace' | 'append',
+        overrides: { status?: string; rental?: string } = {},
+    ) => {
         if (loading) return;
         modeRef.current = mode;
         setLoading(true);
+        const status = overrides.status ?? statusFilter;
+        const rental = overrides.rental ?? rentalFilter;
         router.get(
             '/customer',
-            { page, search: searchInput, status: statusFilter === 'all' ? '' : statusFilter },
+            {
+                page,
+                search: searchInput,
+                status: status === 'all' ? '' : status,
+                rental: rental === 'all' ? '' : rental,
+            },
             {
                 preserveState: true,
                 preserveScroll: true,
@@ -160,7 +183,12 @@ export default function Customer({
 
     const handleStatusChange = (value: 'all' | 'active' | 'inactive' | 'archived') => {
         setStatusFilter(value);
-        fetchPage(1, 'replace');
+        fetchPage(1, 'replace', { status: value });
+    };
+
+    const handleRentalFilterChange = (value: 'all' | 'active' | 'overdue' | 'none') => {
+        setRentalFilter(value);
+        fetchPage(1, 'replace', { rental: value });
     };
 
     const handleViewCustomer = async (customer: Customer) => {
@@ -236,7 +264,7 @@ export default function Customer({
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 animate-fadeInUp">
                     <div>
                         <h1 className="text-3xl font-bold tracking-tight">Customer Management</h1>
-                        <p className="text-muted-foreground">Manage and view all customer information</p>
+                        <p className="text-muted-foreground">View and manage customer accounts and rental records.</p>
                     </div>
                     <AddCustomerDialog onSuccess={() => router.visit('/customer')} />
                 </div>
@@ -287,9 +315,9 @@ export default function Customer({
                             <div>
                                 <p className="text-gray-500 dark:text-gray-400 text-sm">Total Rentals</p>
                                 <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                                    {list.reduce((sum, c) => sum + (c.total_rentals ?? 0), 0)}
+                                    {stats.total_rentals ?? 0}
                                 </p>
-                                <p className="text-xs text-muted-foreground">All-time rentals (this page)</p>
+                                <p className="text-xs text-muted-foreground">All-time rentals</p>
                             </div>
                             <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/40 rounded-full flex items-center justify-center">
                                 <Package className="w-6 h-6 text-blue-600 dark:text-blue-400" />
@@ -313,11 +341,24 @@ export default function Customer({
                                             </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
+                                            <DropdownMenuLabel>Account status</DropdownMenuLabel>
                                             <DropdownMenuRadioGroup value={statusFilter} onValueChange={(value) => handleStatusChange(value as 'all' | 'active' | 'inactive' | 'archived')}>
                                                 <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
                                                 <DropdownMenuRadioItem value="active">Active</DropdownMenuRadioItem>
                                                 <DropdownMenuRadioItem value="inactive">Inactive</DropdownMenuRadioItem>
                                                 <DropdownMenuRadioItem value="archived">Archived</DropdownMenuRadioItem>
+                                            </DropdownMenuRadioGroup>
+
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuLabel>Rental status</DropdownMenuLabel>
+                                            <DropdownMenuRadioGroup
+                                                value={rentalFilter}
+                                                onValueChange={(value) => handleRentalFilterChange(value as 'all' | 'active' | 'overdue' | 'none')}
+                                            >
+                                                <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="active">Has Active Rental</DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="overdue">Overdue</DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="none">No Active Rental</DropdownMenuRadioItem>
                                             </DropdownMenuRadioGroup>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
@@ -414,6 +455,16 @@ export default function Customer({
                                             </TableCell>
                                             <TableCell>
                                                 <div className="font-medium">{customer.total_rentals}</div>
+                                                {(customer.active_rentals ?? 0) > 0 && (
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {customer.active_rentals} active
+                                                    </div>
+                                                )}
+                                                {customer.has_overdue && (
+                                                    <span className="mt-1 inline-block rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700 dark:bg-red-900/40 dark:text-red-300">
+                                                        Overdue
+                                                    </span>
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 <div className="text-sm text-muted-foreground">
@@ -422,7 +473,14 @@ export default function Customer({
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <div className="flex items-center gap-2 justify-end">
-                                                    <Button variant="ghost" size="sm" onClick={() => handleViewCustomer(customer)}>
+                                                    {/* Opens the full profile page: rental history and the
+                                                        status audit trail do not fit in a dialog. */}
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        title="View Customer"
+                                                        onClick={() => router.visit(`/customer/${customer.id}`)}
+                                                    >
                                                         <Eye className="h-4 w-4" />
                                                     </Button>
                                                     <EditCustomerDialog customer={customer} onSuccess={() => router.visit('/customer')} />
@@ -483,7 +541,7 @@ export default function Customer({
                     {/* Recent Transactions */}
                     <Card>
                         <CardHeader>
-                            <CardTitle>Recent Transactions</CardTitle>
+                            <CardTitle>Recent Rental Activity</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div className="rounded-md border">
@@ -492,7 +550,8 @@ export default function Customer({
                                         <TableRow>
                                             <TableHead>Customer</TableHead>
                                             <TableHead>Tank ID</TableHead>
-                                            <TableHead>Type</TableHead>
+                                            <TableHead>Tank Type</TableHead>
+                                            <TableHead>Rental Status</TableHead>
                                             <TableHead>Date</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -501,12 +560,18 @@ export default function Customer({
                                             currentTransactions.map((transaction) => (
                                                 <TableRow key={transaction.id}>
                                                     <TableCell className="font-medium">{transaction.customer_name}</TableCell>
+                                                    {/* The physical cylinder. Rows written before 21 Sep 2026
+                                                        stored the tank type here, so those resolve to null and
+                                                        are reported as such rather than shown as an asset id. */}
                                                     <TableCell>
-                                                        {transaction.tank_id && transaction.tank_id !== '-' && transaction.tank_id.trim() !== '' ? (
-                                                            <span className="text-blue-600 dark:text-blue-400 font-medium">{transaction.tank_id}</span>
+                                                        {transaction.tank_id ? (
+                                                            <span className="font-medium text-blue-600 dark:text-blue-400">{transaction.tank_id}</span>
                                                         ) : (
-                                                            <span className="text-gray-400 dark:text-gray-500 italic">Not Assigned</span>
+                                                            <span className="italic text-gray-400 dark:text-gray-500">Not recorded</span>
                                                         )}
+                                                    </TableCell>
+                                                    <TableCell className="text-gray-800 dark:text-gray-100">
+                                                        {transaction.tank_type || <span className="italic text-gray-400">Unknown</span>}
                                                     </TableCell>
                                                     <TableCell>
                                                         <Badge
@@ -527,8 +592,8 @@ export default function Customer({
                                             ))
                                         ) : (
                                             <TableRow>
-                                                <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                                                    No transactions found. Transactions will appear when rental requests are approved or returned.
+                                                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                                                    No rental activity yet. Entries appear when a rental request is confirmed or a tank is returned.
                                                 </TableCell>
                                             </TableRow>
                                         )}

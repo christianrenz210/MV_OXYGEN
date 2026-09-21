@@ -27,12 +27,14 @@ interface Props {
     tankSizes?: string[];
     /** Where the request button should point, based on who is looking. */
     isSignedIn?: boolean;
+    /** At or below this many cylinders a tank reads as low stock. */
+    lowStockThreshold?: number;
 }
 
 const peso = (n: number) =>
     `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSignedIn = false }: Props) {
+export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSignedIn = false, lowStockThreshold = 10 }: Props) {
     const [filter, setFilter] = useState<Filter>('all');
 
     const availableCount = tanks.filter((t) => t.quantity > 0).length;
@@ -71,7 +73,7 @@ export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSig
                             aria-pressed={filter === tab.key}
                             className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
                                 filter === tab.key
-                                    ? 'bg-[#1b8f5a] text-white'
+                                    ? 'bg-blue-600 text-white'
                                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
                             }`}
                         >
@@ -92,7 +94,7 @@ export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSig
                     <ul className="divide-y divide-gray-200 dark:divide-gray-700">
                         {visible.map((tank) => {
                             const outOfStock = tank.quantity <= 0;
-                            const lowStock = tank.quantity > 0 && tank.quantity <= 5;
+                            const lowStock = tank.quantity > 0 && tank.quantity <= lowStockThreshold;
 
                             return (
                                 <li
@@ -107,7 +109,7 @@ export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSig
                                         <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">
                                             {tank.tank_type}
                                         </p>
-                                        <p className="text-sm text-[#1b8f5a] dark:text-green-400 font-bold">
+                                        <p className="text-sm text-gray-900 dark:text-gray-100 font-bold">
                                             {peso(tank.price)}{' '}
                                             <span className="font-normal text-xs text-gray-500 dark:text-gray-400">
                                                 per tank
@@ -125,7 +127,7 @@ export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSig
                                             {outOfStock
                                                 ? 'Out of stock'
                                                 : lowStock
-                                                  ? `Limited stock — ${tank.quantity} left`
+                                                  ? `Low stock — ${tank.quantity} left`
                                                   : `Available — ${tank.quantity} in stock`}
                                         </span>
                                     </div>
@@ -137,7 +139,7 @@ export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSig
                                     ) : (
                                         <Link
                                             href={isSignedIn ? '/user/rentals/create' : '/register'}
-                                            className="flex-none rounded-lg bg-[#1b8f5a] px-4 py-3 sm:py-2 text-xs font-semibold text-white hover:bg-[#157045] transition-colors"
+                                            className="flex-none rounded-lg bg-blue-600 px-4 py-3 sm:py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
                                         >
                                             {isSignedIn ? 'Request' : 'Sign up'}
                                         </Link>

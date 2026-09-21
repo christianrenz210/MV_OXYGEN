@@ -7,6 +7,33 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 
+// Vercel ships the repo to a read-only /var/task, so bootstrap/cache cannot be
+// written to at runtime. Laravel builds the package manifest on the first
+// request when it is missing and throws outright if it cannot write it, which
+// takes down every route. Pointing the caches at /tmp lets it build one that
+// matches the vendor dir actually installed there. This must run before
+// Application::configure(), which is where the paths are resolved.
+//
+// Without this the committed bootstrap/cache/packages.php gets shipped instead,
+// and because it is generated locally it lists dev-only providers (Pail, Sail,
+// Collision, Pest) that composer --no-dev never installs in production.
+if (getenv('VERCEL')) {
+    $bootstrapCache = '/tmp/bootstrap-cache';
+    @mkdir($bootstrapCache, 0775, true);
+
+    foreach ([
+        'APP_PACKAGES_CACHE' => "$bootstrapCache/packages.php",
+        'APP_SERVICES_CACHE' => "$bootstrapCache/services.php",
+        'APP_EVENTS_CACHE' => "$bootstrapCache/events.php",
+        'APP_ROUTES_CACHE' => "$bootstrapCache/routes-v7.php",
+        'APP_CONFIG_CACHE' => "$bootstrapCache/config.php",
+    ] as $key => $path) {
+        putenv("$key=$path");
+        $_ENV[$key] = $path;
+        $_SERVER[$key] = $path;
+    }
+}
+
 $app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',

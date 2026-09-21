@@ -116,7 +116,7 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
                  <div className="overflow-x-auto">
                  <div className="flex items-center justify-center min-w-max px-2">
                   {[
-                    { key: 'ordered', label: 'Ordered', icon: CheckCircle },
+                    { key: 'ordered', label: 'Requested', icon: CheckCircle },
                     { key: 'packed', label: 'Packed', icon: ClipboardList },
                     { key: 'in_transit', label: 'In Transit', icon: Truck },
                     { key: 'delivered', label: 'Delivered', icon: MapPin },
@@ -154,10 +154,10 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
                             {step.label}
                           </span>
                           {step.key === 'packed' && order.status === 'approved' && (
-                            <span className="mt-1 text-xs text-orange-600 font-medium text-center">Preparing your order</span>
+                            <span className="mt-1 text-xs text-orange-600 font-medium text-center">Preparing your rental</span>
                           )}
                           {step.key === 'in_transit' && order.status === 'in_transit' && (
-                            <span className="mt-1 text-xs text-orange-600 font-medium">Your order is on the way!</span>
+                            <span className="mt-1 text-xs text-orange-600 font-medium">Your rental is on the way!</span>
                           )}
                           {step.key === 'delivered' && order.status === 'delivered' && (
                             <span className="mt-1 text-xs text-green-600 font-medium text-center max-w-[120px]">Delivery complete!</span>

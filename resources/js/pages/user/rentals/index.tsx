@@ -66,7 +66,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
 
     const getStatusLabel = (status: string) => {
         const labels: Record<string, string> = {
-            pending: 'Order Placed',
+            pending: 'Rental Request Placed',
             approved: 'Confirmed',
             preparing: 'Preparing',
             in_transit: 'Out for Delivery',

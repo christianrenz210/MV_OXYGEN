@@ -8,9 +8,13 @@ use Inertia\Inertia;
 class ReportController extends Controller
 {
     /**
-     * Low-stock threshold for tanks, matching CashierDashboardController.
+     * Low-stock threshold for tanks. Reads config/tanks.php so the public
+     * badges, inventory alert, cashier dashboard and reports never disagree.
      */
-    private const LOW_STOCK_THRESHOLD = 5;
+    private static function lowStockThreshold(): int
+    {
+        return (int) config('tanks.low_stock_threshold', 10);
+    }
 
     /**
      * Human-readable labels for RentalRequest delivery statuses.
@@ -476,11 +480,11 @@ class ReportController extends Controller
                 'quantity' => (int) $tank->quantity,
                 'price' => (float) ($tank->price ?? 0),
                 'status' => $tank->status,
-                'low_stock' => $tank->quantity <= self::LOW_STOCK_THRESHOLD ? 'Yes' : 'No',
+                'low_stock' => $tank->quantity <= self::lowStockThreshold() ? 'Yes' : 'No',
             ];
         })->values();
 
-        $lowStockCount = $cylinderDistribution->filter(fn ($item) => $item['quantity'] <= self::LOW_STOCK_THRESHOLD)->count();
+        $lowStockCount = $cylinderDistribution->filter(fn ($item) => $item['quantity'] <= self::lowStockThreshold())->count();
         $totalInventoryValue = (float) (\App\Models\Tank::selectRaw('SUM(quantity * price) as total_value')->value('total_value') ?? 0);
 
         // ==================== SUPPLIER / PURCHASE REPORT ====================

@@ -49,6 +49,7 @@ Route::get('/', function () {
     return Inertia::render('welcome', [
         'tanks' => $tanks,
         'tankSizes' => config('tanks.sizes'),
+        'lowStockThreshold' => (int) config('tanks.low_stock_threshold', 10),
     ]);
 })->name('home');
 
@@ -56,6 +57,11 @@ Route::get('/', function () {
 Route::get('/privacy', function () {
     return Inertia::render('privacy');
 })->name('privacy');
+
+// Linkable Rental Terms & Conditions; registration shows the same text in a modal.
+Route::get('/terms', function () {
+    return Inertia::render('terms');
+})->name('terms');
 
 Route::get('/faq', function () {
     return Inertia::render('faq');
@@ -358,6 +364,94 @@ Route::middleware(['auth'])->group(function () {
             'maintenanceTanks' => (int) \App\Models\Tank::where('status', 'maintenance')->sum('quantity'),
         ];
 
+        // Requests per day, bucketed the same way as the sales and transaction
+        // series so all three graphs answer to the Daily/Weekly/Monthly selector.
+        $requestsPerDay = \App\Models\RentalRequest::selectRaw('DATE(created_at) as request_date')
+            ->selectRaw('COUNT(*) as total')
+            ->whereBetween('created_at', [$salesRangeStart, $salesRangeEnd])
+            ->groupBy('request_date')
+            ->pluck('total', 'request_date');
+
+        $rentalRequestsChartData = [];
+
+        for ($i = $salesBuckets - 1; $i >= 0; $i--) {
+            $day = $referenceDate->copy()->subDays($i);
+
+            $rentalRequestsChartData[] = [
+                'label' => $day->format('M d'),
+                'count' => (int) ($requestsPerDay[$day->toDateString()] ?? 0),
+            ];
+        }
+
+        // The two "Last 7 Days" cards are deliberately fixed to a week, whatever
+        // the Daily/Weekly/Monthly selector is set to — they are a standing
+        // at-a-glance read, not part of the analytics panel below.
+        $sevenDayStart = now()->subDays(6)->startOfDay();
+
+        $weekRequestsPerDay = \App\Models\RentalRequest::selectRaw('DATE(created_at) as request_date')
+            ->selectRaw('COUNT(*) as total')
+            ->whereBetween('created_at', [$sevenDayStart, now()->endOfDay()])
+            ->groupBy('request_date')
+            ->pluck('total', 'request_date');
+
+        $weekRevenuePerDay = \App\Models\Sale::selectRaw('DATE(created_at) as sale_date')
+            ->selectRaw('SUM(total_amount) as total')
+            ->whereBetween('created_at', [$sevenDayStart, now()->endOfDay()])
+            ->groupBy('sale_date')
+            ->pluck('total', 'sale_date');
+
+        $rentalActivityLast7Days = [];
+        $revenueLast7Days = [];
+
+        for ($i = 6; $i >= 0; $i--) {
+            $day = now()->copy()->subDays($i);
+            $key = $day->toDateString();
+
+            $rentalActivityLast7Days[] = [
+                'label' => $day->format('M j'),
+                'count' => (int) ($weekRequestsPerDay[$key] ?? 0),
+            ];
+
+            $revenueLast7Days[] = [
+                'label' => $day->format('M j'),
+                'amount' => (float) ($weekRevenuePerDay[$key] ?? 0),
+            ];
+        }
+
+        // Week-on-week movement in rentals going out. Null when there is no
+        // prior week to compare against, so the card shows nothing rather than
+        // a meaningless "+100%".
+        $startsThisWeek = \App\Models\RentalRequest::whereBetween('created_at', [now()->subDays(7), now()])->count();
+        $startsLastWeek = \App\Models\RentalRequest::whereBetween('created_at', [now()->subDays(14), now()->subDays(7)])->count();
+        $activeRentalsDelta = $startsLastWeek > 0
+            ? (int) round((($startsThisWeek - $startsLastWeek) / $startsLastWeek) * 100)
+            : null;
+
+        // The tanks that need chasing soonest: anything already overdue, plus
+        // the next week of returns. Overdue sorts first because end_date ascends.
+        $upcomingReturns = \App\Models\RentalRequest::with(['customer:id,name'])
+            ->whereIn('status', $activeStatuses)
+            ->whereNotNull('end_date')
+            ->whereDate('end_date', '<=', today()->addDays(7))
+            ->orderBy('end_date')
+            ->limit(6)
+            ->get()
+            ->map(function ($rentalRequest) {
+                $due = \Carbon\Carbon::parse($rentalRequest->end_date)->startOfDay();
+
+                return [
+                    'id' => $rentalRequest->id,
+                    'customer' => $rentalRequest->customer->name ?? 'Walk-in customer',
+                    // The physical cylinder, when one has been assigned.
+                    'tankId' => $rentalRequest->assigned_tank_id ?: null,
+                    'tankType' => $rentalRequest->primary_tank_type,
+                    'dueDate' => $due->format('M j'),
+                    // Signed: negative is overdue, 0 is today.
+                    'daysUntilDue' => (int) today()->diffInDays($due, false),
+                ];
+            })
+            ->values();
+
         return Inertia::render('dashboard', [
             'breadcrumbs' => [
                 ['title' => 'Dashboard', 'href' => '/dashboard']
@@ -386,6 +480,12 @@ Route::middleware(['auth'])->group(function () {
             'transactionsChartData' => $transactionsChartData,
             'tanks' => \App\Models\Tank::orderBy('tank_type')->get(),
             'operationsKpis' => $operationsKpis,
+            'upcomingReturns' => $upcomingReturns,
+            'rentalRequestsChartData' => $rentalRequestsChartData,
+            'rentalActivityLast7Days' => $rentalActivityLast7Days,
+            'revenueLast7Days' => $revenueLast7Days,
+            'activeRentalsDelta' => $activeRentalsDelta,
+            'today' => now()->format('l, F j, Y'),
             'auth' => [
                 'user' => auth()->user()
             ]

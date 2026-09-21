@@ -28,7 +28,9 @@ test('email can be verified', function () {
 
     Event::assertDispatched(Verified::class);
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
-    $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
+
+    // Each role lands on its own dashboard; a customer does not go to /dashboard.
+    $response->assertRedirect(route($user->getDashboardRoute(), absolute: false).'?verified=1');
 });
 
 test('email is not verified with invalid hash', function () {

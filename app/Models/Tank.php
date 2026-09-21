@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Str;
 
 class Tank extends Model
 {
@@ -29,23 +28,59 @@ class Tank extends Model
 
         static::creating(function ($tank) {
             if (empty($tank->tank_id)) {
-                // Generate prefix based on tank type
-                $prefix = 'TANK';
-                if (stripos($tank->tank_type, 'oxygen') !== false) {
-                    $prefix = 'OXY';
-                } elseif (stripos($tank->tank_type, 'argon') !== false) {
-                    $prefix = 'ARG';
-                } elseif (stripos($tank->tank_type, 'nitro') !== false) {
-                    $prefix = 'NIT';
-                } elseif (stripos($tank->tank_type, 'acetylene') !== false) {
-                    $prefix = 'ACE';
-                } elseif (stripos($tank->tank_type, 'flask') !== false) {
-                    $prefix = 'FLS';
-                }
-
-                // Generate unique ID
-                $tank->tank_id = $prefix . '-' . str_pad(Tank::count() + 1, 4, '0', STR_PAD_LEFT);
+                $tank->tank_id = static::generateTankId($tank->tank_type);
             }
         });
+    }
+
+    /**
+     * Build a unique asset code for a physical cylinder, e.g. ACE-4821.
+     *
+     * The suffix is random rather than a running count. Counting rows breaks as
+     * soon as one is deleted: the count drops, the next cylinder is handed an id
+     * that already exists, and the unique index rejects the insert. It also gave
+     * every type one shared sequence, so argon started at 0002 simply because
+     * acetylene had taken 0001.
+     */
+    public static function generateTankId(?string $tankType): string
+    {
+        $prefix = static::prefixFor($tankType);
+
+        // Widen the pool if the short one is crowded, so this stays terminating
+        // even for an improbably large fleet.
+        foreach ([4, 4, 5, 6] as $attempt => $digits) {
+            for ($i = 0; $i < 25; $i++) {
+                $candidate = $prefix . '-' . str_pad((string) random_int(1, (10 ** $digits) - 1), $digits, '0', STR_PAD_LEFT);
+
+                if (! static::where('tank_id', $candidate)->exists()) {
+                    return $candidate;
+                }
+            }
+        }
+
+        // Unreachable in practice; better than silently returning a duplicate.
+        return $prefix . '-' . str_pad((string) random_int(1, 999999999), 9, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * The three-letter code that identifies a cylinder's gas at a glance.
+     */
+    private static function prefixFor(?string $tankType): string
+    {
+        $type = (string) $tankType;
+
+        foreach ([
+            'oxygen' => 'OXY',
+            'argon' => 'ARG',
+            'nitro' => 'NIT',
+            'acetylene' => 'ACE',
+            'flask' => 'FLS',
+        ] as $needle => $code) {
+            if (stripos($type, $needle) !== false) {
+                return $code;
+            }
+        }
+
+        return 'TANK';
     }
 }

@@ -983,7 +983,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                     </form>
                 </div>
 
-                {/* Success Modal — confirms the order and points to the next step */}
+                {/* Success Modal — confirms the rental request and points to the next step */}
                 <Dialog open={showSuccessModal} onOpenChange={setShowSuccessModal}>
                     <DialogContent>
                         <DialogHeader>
@@ -991,10 +991,10 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                 <div className="w-16 h-16 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center mb-4">
                                     <CheckCircle className="w-8 h-8 text-green-600 dark:text-green-300" />
                                 </div>
-                                <DialogTitle className="text-2xl">Order Placed!</DialogTitle>
+                                <DialogTitle className="text-2xl">Rental Request Placed!</DialogTitle>
                                 <DialogDescription className="text-base mt-2">
                                     {flash?.new_tracking_number ? (
-                                        <>Your order <span className="font-semibold text-gray-800 dark:text-gray-100">#{flash.new_tracking_number}</span> has been submitted.</>
+                                        <>Your rental request <span className="font-semibold text-gray-800 dark:text-gray-100">#{flash.new_tracking_number}</span> has been submitted.</>
                                     ) : (
                                         'Your rental request has been submitted successfully.'
                                     )}
@@ -1004,7 +1004,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
 
                         <div className="mt-2 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300">
                             <p className="font-semibold">What happens next</p>
-                            <p className="mt-1">Our team will review and confirm your order shortly. You'll be notified as it moves through Confirmed → Preparing → Out for Delivery.</p>
+                            <p className="mt-1">Our team will review and confirm your rental request shortly. You'll be notified as it moves through Confirmed → Preparing → Out for Delivery.</p>
                         </div>
 
                         <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
@@ -1019,7 +1019,7 @@ export default function RentalRequestCreate({ breadcrumbs = [{ title: 'Dashboard
                                     href={`/user/rentals/${flash.new_request_id}`}
                                     className="w-full sm:w-auto text-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                                 >
-                                    Track Order
+                                    Track Rental
                                 </a>
                             ) : (
                                 <button

@@ -76,6 +76,27 @@ class HandleInertiaRequests extends Middleware
             }
         }
 
+        // Low stock is a standing operational warning, so the header carries it
+        // on every page rather than only the inventory screen. Staff only —
+        // a customer has no action to take and no business seeing stock levels.
+        $lowStock = ['count' => 0, 'threshold' => (int) config('tanks.low_stock_threshold', 10), 'tanks' => []];
+
+        if ($request->user() && in_array($request->user()->role, ['admin', 'cashier'], true)) {
+            $lowStockTanks = \App\Models\Tank::query()
+                ->selectRaw('tank_type, SUM(quantity) as quantity')
+                ->groupBy('tank_type')
+                ->havingRaw('SUM(quantity) <= ?', [$lowStock['threshold']])
+                ->orderByRaw('SUM(quantity) ASC')
+                ->get()
+                ->map(fn ($tank) => [
+                    'tank_type' => $tank->tank_type,
+                    'quantity' => (int) $tank->quantity,
+                ]);
+
+            $lowStock['count'] = $lowStockTanks->count();
+            $lowStock['tanks'] = $lowStockTanks->values();
+        }
+
         return array_merge(parent::share($request), [
             ...parent::share($request),
             'name' => config('app.name'),
@@ -97,6 +118,7 @@ class HandleInertiaRequests extends Middleware
                 'merchantKeywords' => config('gcash.merchant_keywords'),
                 'enforceMerchant' => config('gcash.enforce_merchant'),
             ],
+            'lowStock' => $lowStock,
         ]);
     }
 }

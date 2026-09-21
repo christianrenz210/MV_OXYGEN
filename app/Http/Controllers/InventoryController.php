@@ -99,6 +99,7 @@ class InventoryController extends Controller
             'maintenances' => $maintenances,
             'suppliers' => $suppliers,
             'availableTankOptions' => $availableTankOptions,
+            'lowStockThreshold' => (int) config('tanks.low_stock_threshold', 10),
             'auth' => [
                 'user' => auth()->user()
             ]

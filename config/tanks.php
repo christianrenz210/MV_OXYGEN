@@ -20,4 +20,18 @@ return [
         '50 L',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Low Stock Threshold
+    |--------------------------------------------------------------------------
+    |
+    | A tank type is "low stock" at or below this many cylinders. One number
+    | for the whole app: the public availability badges, the inventory alert,
+    | the cashier dashboard and the reports all read it, so the customer and
+    | the admin can never be told different things about the same tank.
+    |
+    */
+
+    'low_stock_threshold' => 10,
+
 ];

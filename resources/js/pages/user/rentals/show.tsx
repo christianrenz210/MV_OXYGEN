@@ -214,7 +214,7 @@ export default function RentalShow() {
 
     const getStatusLabel = (status: string) => {
         const labels: Record<string, string> = {
-            pending: 'Order Placed',
+            pending: 'Rental Request Placed',
             approved: 'Confirmed',
             preparing: 'Preparing',
             in_transit: 'Out for Delivery',
@@ -800,12 +800,12 @@ export default function RentalShow() {
                             </div>
                         </div>
 
-                        {/* Order Status */}
+                        {/* Rental Status */}
                         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 dark:bg-amber-900/20 dark:border-amber-800">
                             <p className="text-sm text-amber-800 mb-2 dark:text-amber-300">
                                 {billingInfo && parseFloat(billingInfo.remaining_balance) > 0
-                                    ? 'Order Not Yet Fully Paid?'
-                                    : 'Order Not Yet Received?'
+                                    ? 'Rental Not Yet Fully Paid?'
+                                    : 'Rental Not Yet Received?'
                                 }
                             </p>
                             <p className="text-xs text-amber-700 mb-3 dark:text-amber-400">

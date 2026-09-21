@@ -47,6 +47,8 @@ interface Props {
     maintenances: Maintenance[];
     suppliers: Supplier[];
     availableTankOptions: TankOption[];
+    /** At or below this many cylinders a tank counts as low stock. */
+    lowStockThreshold?: number;
 }
 
 const createInitialFormState = () => ({
@@ -58,7 +60,7 @@ const createInitialFormState = () => ({
     image: null as File | null,
 });
 
-export default function InventoryIndex({ products, maintenances, suppliers, availableTankOptions }: Props) {
+export default function InventoryIndex({ products, maintenances, suppliers, availableTankOptions, lowStockThreshold = 10 }: Props) {
     const [showAddModal, setShowAddModal] = useState(false);
     const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
     const [showViewModal, setShowViewModal] = useState(false);
@@ -248,8 +250,8 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
         clearFormData();
     };
 
-    // Check for low stock items (quantity <= 5)
-    const lowStockItems = products.filter(product => product.quantity <= 5);
+    // Threshold comes from config/tanks.php so admin and the public site agree.
+    const lowStockItems = products.filter(product => product.quantity <= lowStockThreshold);
     const hasLowStock = lowStockItems.length > 0;
 
     // Show low stock modal on page load if there are low stock items
@@ -500,7 +502,7 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                                             <p className="font-semibold text-gray-800 dark:text-gray-100">{product.tank_type}</p>
                                                             <div className="flex justify-between text-gray-600 dark:text-gray-400">
                                                                 <span>Quantity in stock</span>
-                                                                <span className={product.quantity <= 5 ? 'text-red-600 dark:text-red-400 font-medium' : ''}>{product.quantity}</span>
+                                                                <span className={product.quantity <= lowStockThreshold ? 'text-red-600 dark:text-red-400 font-medium' : ''}>{product.quantity}</span>
                                                             </div>
                                                             <div className="flex justify-between text-gray-600 dark:text-gray-400">
                                                                 <span>Unit price</span>
@@ -528,10 +530,10 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                         {!isActiveRentalView && (
                                             <td className="py-3 px-4">
                                                 <div className="flex items-center gap-2">
-                                                    <span className={`font-semibold ${product.quantity <= 5 ? 'text-red-600 dark:text-red-400' : 'text-gray-800 dark:text-gray-100'}`}>
+                                                    <span className={`font-semibold ${product.quantity <= lowStockThreshold ? 'text-red-600 dark:text-red-400' : 'text-gray-800 dark:text-gray-100'}`}>
                                                         {product.quantity}
                                                     </span>
-                                                    {product.quantity <= 5 && (
+                                                    {product.quantity <= lowStockThreshold && (
                                                         <span className="px-2 py-0.5 text-xs rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 font-medium">
                                                             Low Stock
                                                         </span>

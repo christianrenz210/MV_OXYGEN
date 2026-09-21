@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef, FormEventHandler } from 'react';
+import React, { useState, FormEventHandler } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
+import { SiteFooter } from '@/components/site-footer';
 import AppLayout from '@/layouts/app-layout';
 import { Mail, Phone, MapPin, Send, Clock, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react';
 import { showAlert } from '@/lib/toast';
@@ -8,11 +9,10 @@ import { type SharedData } from '@/types';
 export default function Contact() {
     const { url, props: { auth } } = usePage<SharedData>();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
-    const [footerVisible, setFooterVisible] = useState(false);
-    const footerRef = useRef<HTMLElement | null>(null);
     const [contactForm, setContactForm] = useState({
         name: '',
         email: '',
+        inquiryType: 'General Inquiry',
         message: ''
     });
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -36,7 +36,7 @@ export default function Contact() {
 
             if (response.ok) {
                 showAlert('Success', 'Thank you for your message! We will get back to you soon.', 'success');
-                setContactForm({ name: '', email: '', message: '' });
+                setContactForm({ name: '', email: '', inquiryType: 'General Inquiry', message: '' });
             } else {
                 const data = await response.json();
                 if (Object.hasOwn(data, 'errors')) {
@@ -56,33 +56,6 @@ export default function Contact() {
         setContactForm(prev => ({ ...prev, [field]: value }));
     };
 
-    useEffect(() => {
-        const observer = new IntersectionObserver(
-            (entries) => {
-                entries.forEach((entry) => {
-                    if (entry.target.getAttribute('data-footer')) {
-                        if (entry.isIntersecting) {
-                            setFooterVisible(true);
-                        }
-                    }
-                });
-            },
-            {
-                threshold: 0.1,
-                rootMargin: '0px 0px -50px 0px'
-            }
-        );
-
-        if (footerRef.current) {
-            observer.observe(footerRef.current);
-        }
-
-        return () => {
-            if (footerRef.current) {
-                observer.unobserve(footerRef.current);
-            }
-        };
-    }, []);
 
     return (
         <>
@@ -276,6 +249,24 @@ export default function Contact() {
                                 />
                             </div>
                             <div>
+                                <label className="block text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC] mb-2">Inquiry Type</label>
+                                <select
+                                    name="inquiryType"
+                                    value={contactForm.inquiryType}
+                                    onChange={(e) => handleContactChange('inquiryType', e.target.value)}
+                                    className="w-full px-4 py-3 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-[#1b1b18] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-blue-400 transition-all duration-300"
+                                    required
+                                    disabled={isSubmitting}
+                                >
+                                    <option value="General Inquiry">General Inquiry</option>
+                                    <option value="Rental Request">Rental Request</option>
+                                    <option value="Delivery / Pickup">Delivery / Pickup</option>
+                                    <option value="Billing / Payment">Billing / Payment</option>
+                                    <option value="Safety Concern">Safety Concern</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div>
                                 <label className="block text-sm font-medium text-[#1b1b18] dark:text-[#EDEDEC] mb-2">Your Message</label>
                                 <textarea
                                     name="message"
@@ -320,7 +311,7 @@ export default function Contact() {
                                 />
                                 <div>
                                     <h3 className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">MV Oxygen Trading</h3>
-                                    <p className="text-sm text-[#706f6c] dark:text-[#A1A09A]">Gas Cylinder Rental Services</p>
+                                    <p className="text-sm text-[#706f6c] dark:text-[#A1A09A]">Oxygen Tank Rental Services</p>
                                 </div>
                             </div>
                             <div className="space-y-3 text-sm text-[#706f6c] dark:text-[#A1A09A]">
@@ -335,13 +326,19 @@ export default function Contact() {
                                     <svg className="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                                     </svg>
-                                    <span>michael121617@yahoo.com</span>
+                                    <a href="mailto:michael121617@yahoo.com" className="hover:text-blue-500 dark:hover:text-blue-400 transition-colors">michael121617@yahoo.com</a>
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <svg className="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                                     </svg>
                                     <span>0977-330-5640</span>
+                                </div>
+                                <div className="flex items-start gap-3">
+                                    <svg className="w-5 h-5 mt-0.5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span>Business Hours: Monday–Saturday, 8:00 AM–5:00 PM</span>
                                 </div>
                             </div>
                         </div>
@@ -365,105 +362,7 @@ export default function Contact() {
                 </div>
             </div>
 
-            <footer
-                ref={footerRef}
-                data-footer="true"
-                className={`bg-gray-900 text-white py-12 w-full transition-all duration-700 ${footerVisible ? 'animate-fadeInUp' : 'opacity-0'
-                    }`}
-            >
-                <div className="px-6 lg:px-8">
-                    <div className="max-w-7xl mx-auto">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
-                            {/* Company Info */}
-                            <div>
-                                <div className="flex items-center gap-3 mb-4">
-                                    <img
-                                        src="/images/mv-oxygen-logo.png"
-                                        alt="MV Oxygen Trading Logo"
-                                        className="w-8 h-8"
-                                    />
-                                    <span className="text-lg font-semibold">MV Oxygen Trading</span>
-                                </div>
-                                <p className="text-gray-400 text-sm mb-4">
-                                    Gas Cylinder Rental Management System
-                                </p>
-                                <div className="flex items-center gap-4 mt-6">
-                                    <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-[#1877F2] transition-colors" aria-label="Facebook">
-                                        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                                            <path fillRule="evenodd" d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" clipRule="evenodd" />
-                                        </svg>
-                                    </a>
-                                    <a href="mailto:michael121617@yahoo.com" className="text-gray-400 hover:text-white transition-colors" aria-label="Email">
-                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                                        </svg>
-                                    </a>
-                                </div>
-                            </div>
-
-                            {/* Quick Links */}
-                            <div>
-                                <h4 className="text-lg font-semibold mb-4 text-gray-200">Quick Links</h4>
-                                <ul className="space-y-2 text-sm text-gray-400">
-                                    <li>
-                                        <a href="/" className="hover:text-white transition-colors">Home</a>
-                                    </li>
-                                    <li>
-                                        <Link href="/faq" className="hover:text-white transition-colors">FAQ</Link>
-                                    </li>
-                                    <li>
-                                        <Link href="/contact" className="hover:text-white transition-colors">Contact</Link>
-                                    </li>
-                                    {!auth.user ? (
-                                        <>
-                                            <li>
-                                                <Link href={route('login')} className="hover:text-white transition-colors">Log in</Link>
-                                            </li>
-                                            <li>
-                                                <Link href={route('register')} className="hover:text-white transition-colors">Register</Link>
-                                            </li>
-                                        </>
-                                    ) : (
-                                        <li>
-                                            <Link href={route('dashboard')} className="hover:text-white transition-colors">Dashboard</Link>
-                                        </li>
-                                    )}
-                                </ul>
-                            </div>
-
-                            {/* Contact Info */}
-                            <div>
-                                <h4 className="text-lg font-semibold mb-4 text-gray-200">Contact Info</h4>
-                                <ul className="space-y-3 text-sm text-gray-400">
-                                    <li className="flex items-start gap-3">
-                                        <svg className="w-5 h-5 mt-0.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                        </svg>
-                                        <span>0075 Rizal St. Conception General Tinio, Nueva Ecija</span>
-                                    </li>
-                                    <li className="flex items-center gap-3">
-                                        <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                                        </svg>
-                                        <span>michael121617@yahoo.com</span>
-                                    </li>
-                                    <li className="flex items-center gap-3">
-                                        <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
-                                        </svg>
-                                        <span>0977-330-5640</span>
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-
-                        <div className="pt-8 border-t border-gray-800 text-center text-gray-500 text-sm">
-                            © 2026 MV Oxygen Trading. All rights reserved.
-                        </div>
-                    </div>
-                </div>
-            </footer>
+            <SiteFooter />
 
             {/* Alert Modal */}
         </>

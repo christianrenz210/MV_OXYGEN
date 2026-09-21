@@ -158,7 +158,7 @@ class RentalRequest extends Model
      * Statuses where the tank is confirmed and somewhere in the fulfillment
      * pipeline (not yet returned/completed) — used for return-tracking checks.
      */
-    private const ACTIVE_STATUSES = ['approved', 'preparing', 'in_transit', 'delivered'];
+    public const ACTIVE_STATUSES = ['approved', 'preparing', 'in_transit', 'delivered'];
 
     public function isOverdue(): bool
     {

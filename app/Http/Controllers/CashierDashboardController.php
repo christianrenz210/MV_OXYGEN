@@ -60,7 +60,7 @@ class CashierDashboardController extends Controller
             ->get();
             
         // Get low stock tanks
-        $lowStockTanks = Tank::where('quantity', '<=', 5)
+        $lowStockTanks = Tank::where('quantity', '<=', config('tanks.low_stock_threshold', 10))
             ->where('quantity', '>', 0)
             ->orderBy('quantity', 'asc')
             ->get();
