@@ -17,6 +17,7 @@ import {
 import { useState } from 'react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 import { router, usePage } from '@inertiajs/react';
+import { storageUrl } from '@/utils/storage';
 
 interface ProfileProps {
     auth: {
@@ -128,7 +129,7 @@ export default function CashierProfile({ auth }: ProfileProps) {
                                     <div className="w-20 h-20 bg-gray-200 rounded-full flex items-center justify-center mb-3">
                                         {auth.user.profile_image ? (
                                             <img
-                                                src={`/storage/${auth.user.profile_image}`}
+                                                src={storageUrl(auth.user.profile_image)}
                                                 alt={auth.user.name}
                                                 className="w-full h-full rounded-full object-cover"
                                                 onError={(e) => {

@@ -8,6 +8,7 @@ import { useState } from 'react';
 import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
 import PromptModal from '@/components/prompt-modal';
+import { storageUrl } from '@/utils/storage';
 
 interface Customer {
     id: number;
@@ -825,9 +826,9 @@ export default function RentalShow({ rentalRequest }: Props) {
                                     {rentalRequest.pod_photo && (
                                         <div className="sm:col-span-2">
                                             <label className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2 block">Photo Proof</label>
-                                            <a href={`/storage/${rentalRequest.pod_photo}`} target="_blank" rel="noreferrer">
+                                            <a href={storageUrl(rentalRequest.pod_photo)} target="_blank" rel="noreferrer">
                                                 <img
-                                                    src={`/storage/${rentalRequest.pod_photo}`}
+                                                    src={storageUrl(rentalRequest.pod_photo)}
                                                     alt="Proof of delivery"
                                                     className="w-full max-w-sm rounded-lg border border-gray-200 dark:border-gray-700 object-cover"
                                                 />

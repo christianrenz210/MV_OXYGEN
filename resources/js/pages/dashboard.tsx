@@ -452,15 +452,6 @@ export default function Dashboard({
         { name: 'Declined', value: rentalStats.rejected || 0, color: '#f97316' },
     ];
 
-    // Debug: Log chart data to console
-    console.log('Chart Data:', chartData);
-    console.log('Rental Stats:', rentalStats);
-    console.log('Stats Period:', statsPeriod);
-    console.log('Pending Count:', rentalStats?.pending);
-    console.log('Approved Count:', rentalStats?.approved);
-    console.log('Rejected Count:', rentalStats?.rejected);
-    console.log('Completed Count:', rentalStats?.completed);
-
     const handleActivityPrevPage = () => {
         if (activityPage > 1) {
             setActivityPage(activityPage - 1);

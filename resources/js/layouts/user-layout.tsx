@@ -10,6 +10,7 @@ import { UserMenuContent } from '@/components/user-menu-content';
 import { useInitials } from '@/hooks/use-initials';
 import { usePage } from '@inertiajs/react';
 import { type SharedData } from '@/types';
+import { storageUrl } from '@/utils/storage';
 
 interface UserLayoutProps {
     children?: React.ReactNode;
@@ -51,7 +52,7 @@ export default function UserLayout({ children }: UserLayoutProps) {
                                     <Button variant="ghost" className="size-10 rounded-full p-1">
                                         <Avatar className="size-8 overflow-hidden rounded-full">
                                             <AvatarImage 
-                                                src={auth.user.profile_image ? `/storage/${auth.user.profile_image}` : undefined} 
+                                                src={auth.user.profile_image ? storageUrl(auth.user.profile_image) : undefined} 
                                                 alt={auth.user.name}
                                                 onError={(e) => {
                                                     e.currentTarget.style.display = 'none';

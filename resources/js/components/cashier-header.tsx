@@ -10,6 +10,7 @@ import { usePage, router } from '@inertiajs/react';
 import { type SharedData } from '@/types';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { storageUrl } from '@/utils/storage';
 
 export function CashierHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbItemType[] }) {
     const { auth } = usePage<SharedData>().props;
@@ -52,7 +53,7 @@ export function CashierHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbIt
                             <Button variant="ghost" className="size-10 rounded-full p-1">
                                 <Avatar className="size-8 overflow-hidden rounded-full">
                                     <AvatarImage 
-                                        src={auth.user.profile_image ? `/storage/${auth.user.profile_image}` : undefined} 
+                                        src={auth.user.profile_image ? storageUrl(auth.user.profile_image) : undefined} 
                                         alt={auth.user.name}
                                         onError={(e) => {
                                             e.currentTarget.style.display = 'none';

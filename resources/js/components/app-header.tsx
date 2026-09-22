@@ -16,6 +16,7 @@ import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import AppLogo from './app-logo';
 import AppLogoIcon from './app-logo-icon';
+import { storageUrl } from '@/utils/storage';
 
 const mainNavItems: NavItem[] = [
     {
@@ -171,7 +172,7 @@ export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
                                 <Button variant="ghost" className="size-10 rounded-full p-1">
                                     <Avatar className="size-8 overflow-hidden rounded-full">
                                         <AvatarImage 
-                                            src={auth.user.profile_image ? `/storage/${auth.user.profile_image}` : undefined} 
+                                            src={auth.user.profile_image ? storageUrl(auth.user.profile_image) : undefined} 
                                             alt={auth.user.name}
                                             onError={(e) => {
                                                 e.currentTarget.style.display = 'none';

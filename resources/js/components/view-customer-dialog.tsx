@@ -2,6 +2,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Phone, MapPin, Calendar, Package, X, DollarSign, AlertCircle } from 'lucide-react';
+import { storageUrl } from '@/utils/storage';
 
 interface Customer {
     id: number;
@@ -71,7 +72,7 @@ export default function ViewCustomerDialog({ customer, open, onOpenChange }: Vie
                                 <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center overflow-hidden mb-3">
                                     {(customer.profile_image || customer.user?.profile_image) ? (
                                         <img 
-                                            src={`/storage/${customer.profile_image || customer.user?.profile_image}?v=${Date.now()}`} 
+                                            src={`${storageUrl(customer.profile_image || customer.user?.profile_image)}?v=${Date.now()}`} 
                                             alt={customer.name}
                                             className="w-full h-full object-cover"
                                             onError={(e) => {

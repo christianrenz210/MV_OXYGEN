@@ -12,6 +12,7 @@ import { type BreadcrumbItem } from '@/types';
 import { router } from '@inertiajs/react';
 import { useAppearance } from '@/hooks/use-appearance';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
+import { storageUrl } from '@/utils/storage';
 
 interface UserProfile {
     id: number;
@@ -132,7 +133,7 @@ export default function UserSettings() {
                                 <div className="relative">
                                     {user.profile_image ? (
                                         <img
-                                            src={`/storage/${user.profile_image}`}
+                                            src={storageUrl(user.profile_image)}
                                             alt="Profile"
                                             className="w-24 h-24 rounded-full object-cover border-2 border-gray-200 dark:border-gray-700"
                                             onError={(e) => {

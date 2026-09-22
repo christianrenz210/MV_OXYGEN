@@ -18,6 +18,7 @@ import ViewCustomerDialog from '@/components/view-customer-dialog';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { type BreadcrumbItem } from '@/types';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
+import { storageUrl } from '@/utils/storage';
 
 interface Transaction {
     id: number;
@@ -431,7 +432,7 @@ export default function Customer({
                                                 <div className="flex items-center">
                                                     {customer.profile_image || customer.user?.profile_image ? (
                                                         <img
-                                                            src={`/storage/${customer.profile_image || customer.user?.profile_image}?v=${Date.now()}`}
+                                                            src={`${storageUrl(customer.profile_image || customer.user?.profile_image)}?v=${Date.now()}`}
                                                             alt={customer.name}
                                                             className="w-10 h-10 rounded-full object-cover"
                                                             onError={(e) => {

@@ -12,6 +12,7 @@ import { Database, Download, Upload, AlertCircle, User, Mail, Phone, MapPin, Che
 import { type BreadcrumbItem } from '@/types';
 import { router } from '@inertiajs/react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
+import { storageUrl } from '@/utils/storage';
 
 interface PageProps {
     breadcrumbs: BreadcrumbItem[];
@@ -180,7 +181,7 @@ export default function AdminSettings() {
                                 <div className="relative">
                                     {auth.user.profile_image ? (
                                         <img
-                                            src={`/storage/${auth.user.profile_image}`}
+                                            src={storageUrl(auth.user.profile_image)}
                                             alt="Profile"
                                             className="w-24 h-24 rounded-full object-cover border-2 border-gray-200 dark:border-gray-700"
                                             onError={(e) => {

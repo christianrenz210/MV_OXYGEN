@@ -1,6 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useInitials } from '@/hooks/use-initials';
 import { type User } from '@/types';
+import { storageUrl } from '@/utils/storage';
 
 export function UserInfo({ user, showEmail = false }: { user: User; showEmail?: boolean }) {
     const getInitials = useInitials();
@@ -9,7 +10,7 @@ export function UserInfo({ user, showEmail = false }: { user: User; showEmail?: 
         <>
             <Avatar className="h-8 w-8 overflow-hidden rounded-full">
                 <AvatarImage 
-                    src={user.profile_image ? `/storage/${user.profile_image}` : undefined} 
+                    src={user.profile_image ? storageUrl(user.profile_image) : undefined} 
                     alt={user.name}
                     onError={(e) => {
                         e.currentTarget.style.display = 'none';
