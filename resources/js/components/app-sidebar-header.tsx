@@ -4,6 +4,7 @@ import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
 import { Search } from 'lucide-react';
 import { Notifications } from '@/components/notifications';
 import { LowStockWarning } from '@/components/low-stock-warning';
+import { LowStockModal } from '@/components/low-stock-modal';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -66,6 +67,7 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
                     <ThemeToggle />
                     <Notifications />
                     <LowStockWarning />
+                    <LowStockModal />
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="size-10 rounded-full p-1">
