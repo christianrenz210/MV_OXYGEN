@@ -553,6 +553,15 @@ export default function Dashboard({
                                 {
                                     label: 'Pending Rental Requests',
                                     value: operationsKpis.pendingRequests,
+                                    // How long the oldest one has waited. A count
+                                    // alone does not say whether this is today's
+                                    // work or a week of neglect.
+                                    detail:
+                                        operationsKpis.pendingRequests > 0 && oldestPendingDays > 0
+                                            ? `oldest waiting ${oldestPendingDays} ${oldestPendingDays === 1 ? 'day' : 'days'}`
+                                            : operationsKpis.pendingRequests > 0
+                                              ? 'all submitted today'
+                                              : null,
                                     href: '/rentals?status=pending',
                                     icon: Clock,
                                     wrap: 'bg-orange-100/70 dark:bg-orange-900/25',
@@ -562,6 +571,7 @@ export default function Dashboard({
                                 {
                                     label: 'Overdue Rentals',
                                     value: operationsKpis.overdue,
+                                    detail: null,
                                     href: '/rentals?view=overdue',
                                     icon: AlertCircle,
                                     wrap: 'bg-red-100/70 dark:bg-red-900/25',
@@ -571,6 +581,7 @@ export default function Dashboard({
                                 {
                                     label: 'Tanks Under Maintenance',
                                     value: operationsKpis.maintenanceTanks,
+                                    detail: null,
                                     href: '/inventory?status=maintenance',
                                     icon: Package,
                                     wrap: 'bg-amber-100/70 dark:bg-amber-900/25',
@@ -592,6 +603,11 @@ export default function Dashboard({
                                         <span className={`block text-lg font-bold tabular-nums ${chip.tone}`}>
                                             {formatNumber(chip.value)}
                                         </span>
+                                        {chip.detail && (
+                                            <span className="block truncate text-[11px] text-gray-600 dark:text-gray-400">
+                                                {chip.detail}
+                                            </span>
+                                        )}
                                     </span>
                                 </button>
                             ))}
