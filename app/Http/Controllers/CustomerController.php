@@ -24,46 +24,6 @@ class CustomerController extends Controller
     ];
 
     /**
-     * Get tanks due for return (rented more than 7 days ago without return transaction)
-     */
-    private function getTanksDueForReturn()
-    {
-        $sevenDaysAgo = Carbon::now()->subDays(7);
-        
-        // Get all 'Rent' transactions from the last 30 days that are older than 7 days
-        $rentTransactions = Transaction::with('customer')
-            ->where('transaction_type', 'Rent')
-            ->where('transaction_date', '>=', Carbon::now()->subDays(30))
-            ->where('transaction_date', '<=', $sevenDaysAgo)
-            ->orderBy('transaction_date', 'asc')
-            ->get();
-        
-        $tanksDue = [];
-        foreach ($rentTransactions as $transaction) {
-            // Check if there's a corresponding 'Returned' transaction for this tank and customer
-            $hasReturn = Transaction::where('customer_id', $transaction->customer_id)
-                ->where('tank_id', $transaction->tank_id)
-                ->where('transaction_type', 'Returned')
-                ->where('transaction_date', '>=', $transaction->transaction_date)
-                ->exists();
-            
-            if (!$hasReturn) {
-                $tanksDue[] = [
-                    'id' => $transaction->id,
-                    'customer_id' => $transaction->customer_id,
-                    'customer_name' => $transaction->customer->name,
-                    'tank_id' => $transaction->tank_id,
-                    'days_overdue' => Carbon::parse($transaction->transaction_date)->diffInDays(Carbon::now()),
-                    'rental_date' => $transaction->transaction_date,
-                    'created_at' => $transaction->created_at,
-                ];
-            }
-        }
-        
-        return $tanksDue;
-    }
-
-    /**
      * Build a paginated customer page (chunked load instead of fetching everything).
      */
     private function buildCustomerPage(Request $request): array

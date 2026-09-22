@@ -165,8 +165,6 @@ export default function RentalShow() {
     };
 
     // Debug: Check if breadcrumbs are received
-    console.log('Breadcrumbs:', breadcrumbs);
-    console.log('Props:', props);
 
     const getStatusColor = (status: string) => {
         switch (status) {

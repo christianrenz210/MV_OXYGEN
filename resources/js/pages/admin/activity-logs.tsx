@@ -53,7 +53,6 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
 
     useEffect(() => {
         if (flashSuccess) {
-            console.log('Activity Logs flash success:', flashSuccess);
         }
     }, [flashSuccess]);
 

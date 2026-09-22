@@ -35,6 +35,17 @@ const daysUntil = (value?: string | null) => {
     return Math.round((a.getTime() - b.getTime()) / 86_400_000);
 };
 
+// How long a request has been sitting. The panelists asked for waiting time
+// on the pending row: a submitted date alone makes the reader do the sum.
+const daysWaiting = (submitted?: string | null) => {
+    if (!submitted) return null;
+    const then = new Date(submitted);
+    const a = new Date(then.getFullYear(), then.getMonth(), then.getDate());
+    const now = new Date();
+    const b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.max(Math.round((b.getTime() - a.getTime()) / 86_400_000), 0);
+};
+
 const STATUS_LABELS: Record<string, string> = {
     pending: 'Pending Review',
     approved: 'Approved',
@@ -291,14 +302,12 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
     const handleCloseModal = () => {
         const numAmount = parseFloat(depositAmount);
-        console.log('Attempting to close modal. Deposit amount:', depositAmount, 'Parsed:', numAmount);
 
         // Always validate if there's any deposit amount entered
         if (depositAmount !== '') {
             if (isNaN(numAmount) || numAmount < 1000) {
                 // Don't close modal if deposit amount is below minimum
                 setDepositError('Please enter a valid deposit amount (minimum ₱1,000) before closing.');
-                console.log('Modal close blocked - invalid deposit amount');
                 return;
             }
         }
@@ -310,7 +319,6 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         setDepositReferenceNumber('');
         setDepositPaymentType('full');
         setDepositCashAmount('');
-        console.log('Modal closed successfully');
     };
 
     const handleReject = (id: number) => {
@@ -667,6 +675,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Tank Type</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Quantity</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Rental Period</th>
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Submitted</th>
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Waiting</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Status</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Actions</th>
                                     {activeFilter !== 'canceled' && activeFilter !== 'rejected' && <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Return</th>}
@@ -738,6 +748,33 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                 <div>{new Date(request.start_date).toLocaleDateString()}</div>
                                                 <div className="text-xs text-gray-500 dark:text-gray-400">to {new Date(request.end_date).toLocaleDateString()}</div>
                                             </div>
+                                        </td>
+                                        <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
+                                            {request.created_at ? new Date(request.created_at).toLocaleDateString() : '—'}
+                                        </td>
+                                        <td className="py-3 px-4">
+                                            {(() => {
+                                                // Only a request still awaiting a decision is "waiting";
+                                                // once it is approved or declined the clock has stopped.
+                                                if (request.status !== 'pending') {
+                                                    return <span className="text-xs text-gray-400 dark:text-gray-500">—</span>;
+                                                }
+                                                const waited = daysWaiting(request.created_at);
+                                                if (waited === null) {
+                                                    return <span className="text-xs text-gray-400 dark:text-gray-500">—</span>;
+                                                }
+                                                return (
+                                                    <span className={`px-2 py-1 text-xs rounded-full font-medium ${
+                                                        waited >= 3
+                                                            ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300'
+                                                            : waited >= 1
+                                                              ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300'
+                                                              : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
+                                                    }`}>
+                                                        {waited === 0 ? 'Today' : `${waited} ${waited === 1 ? 'day' : 'days'}`}
+                                                    </span>
+                                                );
+                                            })()}
                                         </td>
                                         <td className="py-3 px-4">
                                             <span className={`px-2 py-1 text-xs rounded-full ${getStatusBadge(request.status)}`}>

@@ -126,6 +126,7 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
     const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'partial_received' | 'received' | 'cancelled'>('all');
     const [selectedPurchaseOrder, setSelectedPurchaseOrder] = useState<PurchaseOrder | null>(null);
     const [showViewDialog, setShowViewDialog] = useState(false);
+    const [showEditDialog, setShowEditDialog] = useState(false);
     const [showAddDialog, setShowAddDialog] = useState(false);
     const [showPartialReceiveDialog, setShowPartialReceiveDialog] = useState(false);
     const [partialReceiveOrder, setPartialReceiveOrder] = useState<PurchaseOrder | null>(null);
@@ -568,10 +569,17 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                                                     >
                                                         <Eye className="h-4 w-4" />
                                                     </Button>
-                                                    <EditPurchaseOrderDialog
-                                                        purchaseOrder={po}
-                                                        onSuccess={() => router.visit('/purchase-order')}
-                                                    />
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={() => {
+                                                            setSelectedPurchaseOrder(po);
+                                                            setShowEditDialog(true);
+                                                        }}
+                                                        title="Edit"
+                                                    >
+                                                        <Edit className="h-4 w-4" />
+                                                    </Button>
                                                     {(po.status === 'pending' || po.status === 'partial_received') && (po.items_count - po.received_count) > 1 && (
                                                         <Button
                                                             variant="ghost"
@@ -679,6 +687,21 @@ export default function PurchaseOrder({ purchaseOrders: initialPurchaseOrders = 
                             setSelectedPurchaseOrder(null);
                         }
                     }}
+                />
+            )}
+
+            {/* Edit Purchase Order Dialog */}
+            {selectedPurchaseOrder && (
+                <EditPurchaseOrderDialog
+                    purchaseOrder={selectedPurchaseOrder}
+                    open={showEditDialog}
+                    onOpenChange={(open) => {
+                        setShowEditDialog(open);
+                        if (!open) {
+                            setSelectedPurchaseOrder(null);
+                        }
+                    }}
+                    onSuccess={() => router.visit('/purchase-order')}
                 />
             )}
 

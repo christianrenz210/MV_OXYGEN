@@ -72,7 +72,6 @@ export default function UserHistory() {
     const [showClearConfirm, setShowClearConfirm] = useState(false);
     
     // Debug: Check if breadcrumbs are received
-    console.log('History page breadcrumbs:', breadcrumbs);
 
     const getStatusColor = (status: string) => {
         switch (status) {

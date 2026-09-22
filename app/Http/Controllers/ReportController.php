@@ -41,27 +41,34 @@ class ReportController extends Controller
         $tableData = collect();
 
         if ($period === 'daily') {
-            // Last 7 days
+            // Last 7 days, fetched once rather than four queries per day.
+            $windowRentals = \App\Models\Rental::whereBetween('created_at', [
+                now()->subDays(6)->startOfDay(), now()->endOfDay(),
+            ])->with(['customer', 'tank', 'rentalRequest'])->get();
+
+            $windowSales = \App\Models\Sale::whereBetween('created_at', [
+                now()->subDays(6)->startOfDay(), now()->endOfDay(),
+            ])->with('user')->get();
+
             for ($i = 6; $i >= 0; $i--) {
                 $date = now()->subDays($i);
                 $dayName = $date->format('D'); // Mon, Tue, etc.
 
-                $rentalCount = \App\Models\Rental::whereDate('created_at', $date->toDateString())
-                    ->count();
+                $rentals = $windowRentals->filter(
+                    fn ($r) => $r->created_at->toDateString() === $date->toDateString(),
+                );
+                $sales = $windowSales->filter(
+                    fn ($sale) => $sale->created_at->toDateString() === $date->toDateString(),
+                );
 
-                $salesTotal = \App\Models\Sale::whereDate('created_at', $date->toDateString())
-                    ->sum('total_amount') ?? 0;
+                $rentalCount = $rentals->count();
+                $salesTotal = $sales->sum('total_amount') ?? 0;
 
                 $chartData->push([
                     'label' => $dayName,
                     'rentals' => $rentalCount,
                     'sales' => (float) $salesTotal
                 ]);
-
-                // Get detailed data for tables
-                $rentals = \App\Models\Rental::whereDate('created_at', $date->toDateString())
-                    ->with(['customer', 'tank', 'rentalRequest'])
-                    ->get();
 
                 foreach ($rentals as $rental) {
                     $tankType = 'N/A';
@@ -79,10 +86,6 @@ class ReportController extends Controller
                         'tank_type' => $tankType
                     ]);
                 }
-
-                $sales = \App\Models\Sale::whereDate('created_at', $date->toDateString())
-                    ->with('user')
-                    ->get();
 
                 foreach ($sales as $sale) {
                     $tankType = 'N/A';
@@ -101,28 +104,35 @@ class ReportController extends Controller
                 }
             }
         } elseif ($period === 'weekly') {
-            // Last 4 weeks
+            // Last 4 weeks, fetched once.
+            $windowRentals = \App\Models\Rental::whereBetween('created_at', [
+                now()->subWeeks(3)->startOfWeek(), now()->endOfWeek(),
+            ])->with(['customer', 'tank', 'rentalRequest'])->get();
+
+            $windowSales = \App\Models\Sale::whereBetween('created_at', [
+                now()->subWeeks(3)->startOfWeek(), now()->endOfWeek(),
+            ])->with('user')->get();
+
             for ($i = 3; $i >= 0; $i--) {
                 $startOfWeek = now()->subWeeks($i)->startOfWeek();
                 $endOfWeek = now()->subWeeks($i)->endOfWeek();
                 $weekLabel = 'Week ' . now()->subWeeks($i)->weekOfYear;
 
-                $rentalCount = \App\Models\Rental::whereBetween('created_at', [$startOfWeek, $endOfWeek])
-                    ->count();
+                $rentals = $windowRentals->filter(
+                    fn ($r) => $r->created_at >= $startOfWeek && $r->created_at <= $endOfWeek,
+                );
+                $sales = $windowSales->filter(
+                    fn ($sale) => $sale->created_at >= $startOfWeek && $sale->created_at <= $endOfWeek,
+                );
 
-                $salesTotal = \App\Models\Sale::whereBetween('created_at', [$startOfWeek, $endOfWeek])
-                    ->sum('total_amount') ?? 0;
+                $rentalCount = $rentals->count();
+                $salesTotal = $sales->sum('total_amount') ?? 0;
 
                 $chartData->push([
                     'label' => $weekLabel,
                     'rentals' => $rentalCount,
                     'sales' => (float) $salesTotal
                 ]);
-
-                // Get detailed data for tables
-                $rentals = \App\Models\Rental::whereBetween('created_at', [$startOfWeek, $endOfWeek])
-                    ->with(['customer', 'tank', 'rentalRequest'])
-                    ->get();
 
                 foreach ($rentals as $rental) {
                     $tankType = 'N/A';
@@ -140,10 +150,6 @@ class ReportController extends Controller
                         'tank_type' => $tankType
                     ]);
                 }
-
-                $sales = \App\Models\Sale::whereBetween('created_at', [$startOfWeek, $endOfWeek])
-                    ->with('user')
-                    ->get();
 
                 foreach ($sales as $sale) {
                     $tankType = 'N/A';
@@ -162,30 +168,34 @@ class ReportController extends Controller
                 }
             }
         } else {
-            // Monthly - Last 6 months (default)
+            // Monthly - Last 6 months (default), fetched once.
+            $windowRentals = \App\Models\Rental::whereBetween('created_at', [
+                now()->subMonths(5)->startOfMonth(), now()->endOfMonth(),
+            ])->with(['customer', 'tank', 'rentalRequest'])->get();
+
+            $windowSales = \App\Models\Sale::whereBetween('created_at', [
+                now()->subMonths(5)->startOfMonth(), now()->endOfMonth(),
+            ])->with('user')->get();
+
             for ($i = 5; $i >= 0; $i--) {
                 $date = now()->subMonths($i);
                 $monthName = $date->format('M');
 
-                $rentalCount = \App\Models\Rental::whereYear('created_at', $date->year)
-                    ->whereMonth('created_at', $date->month)
-                    ->count();
+                $rentals = $windowRentals->filter(
+                    fn ($r) => $r->created_at->year === $date->year && $r->created_at->month === $date->month,
+                );
+                $sales = $windowSales->filter(
+                    fn ($sale) => $sale->created_at->year === $date->year && $sale->created_at->month === $date->month,
+                );
 
-                $salesTotal = \App\Models\Sale::whereYear('created_at', $date->year)
-                    ->whereMonth('created_at', $date->month)
-                    ->sum('total_amount') ?? 0;
+                $rentalCount = $rentals->count();
+                $salesTotal = $sales->sum('total_amount') ?? 0;
 
                 $chartData->push([
                     'label' => $monthName,
                     'rentals' => $rentalCount,
                     'sales' => (float) $salesTotal
                 ]);
-
-                // Get detailed data for tables
-                $rentals = \App\Models\Rental::whereYear('created_at', $date->year)
-                    ->whereMonth('created_at', $date->month)
-                    ->with(['customer', 'tank', 'rentalRequest'])
-                    ->get();
 
                 foreach ($rentals as $rental) {
                     $tankType = 'N/A';
@@ -204,11 +214,6 @@ class ReportController extends Controller
                         'tank_type' => $tankType
                     ]);
                 }
-
-                $sales = \App\Models\Sale::whereYear('created_at', $date->year)
-                    ->whereMonth('created_at', $date->month)
-                    ->with('user')
-                    ->get();
 
                 foreach ($sales as $sale) {
                     $tankType = 'N/A';
@@ -372,12 +377,27 @@ class ReportController extends Controller
         $paymentChartData = collect();
         $paymentTableData = collect();
 
+        // Fetched once over the whole reporting window and grouped in memory.
+        // Querying inside the loop meant two round trips per bucket — sixty of
+        // them for a month — to assemble one page.
+        $windowStart = collect($paymentBuckets)->min('start');
+        $windowEnd = collect($paymentBuckets)->max('end');
+
+        $allSales = \App\Models\Sale::whereBetween('created_at', [$windowStart, $windowEnd])->get();
+        $allDeposits = \App\Models\Deposit::with('customer')
+            ->where('status', 'paid')
+            ->whereBetween('payment_date', [$windowStart, $windowEnd])
+            ->get();
+
         foreach ($paymentBuckets as $bucket) {
-            $salesInBucket = \App\Models\Sale::whereBetween('created_at', [$bucket['start'], $bucket['end']])->get();
-            $depositsInBucket = \App\Models\Deposit::with('customer')
-                ->where('status', 'paid')
-                ->whereBetween('payment_date', [$bucket['start'], $bucket['end']])
-                ->get();
+            $salesInBucket = $allSales->filter(
+                fn ($sale) => $sale->created_at >= $bucket['start'] && $sale->created_at <= $bucket['end'],
+            );
+            $depositsInBucket = $allDeposits->filter(
+                fn ($deposit) => $deposit->payment_date
+                    && $deposit->payment_date >= $bucket['start']
+                    && $deposit->payment_date <= $bucket['end'],
+            );
 
             $cashTotal = (float) $salesInBucket->where('payment_method', 'cash')->sum('amount_paid')
                 + (float) $depositsInBucket->where('payment_method', 'cash')->sum('amount');
@@ -492,10 +512,20 @@ class ReportController extends Controller
         $supplierChartData = collect();
         $supplierTableData = collect();
 
+        // One query for the window, grouped below, rather than one per bucket.
+        $allPos = \App\Models\PurchaseOrder::with(['supplier', 'payments'])
+            ->whereBetween('order_date', [
+                collect($purchaseBuckets)->min('start'),
+                collect($purchaseBuckets)->max('end'),
+            ])
+            ->get();
+
         foreach ($purchaseBuckets as $bucket) {
-            $posInBucket = \App\Models\PurchaseOrder::with(['supplier', 'payments'])
-                ->whereBetween('order_date', [$bucket['start'], $bucket['end']])
-                ->get();
+            $posInBucket = $allPos->filter(
+                fn ($po) => $po->order_date
+                    && $po->order_date >= $bucket['start']
+                    && $po->order_date <= $bucket['end'],
+            );
 
             $orderedTotal = (float) $posInBucket->sum('total_amount');
             $paidTotal = (float) $posInBucket->sum(fn ($po) => $po->amount_paid);
@@ -559,10 +589,19 @@ class ReportController extends Controller
         $deliveryChartData = collect();
         $deliveryTableData = collect();
 
+        // Same again: fetch the window once, bucket it in memory.
+        $allDeliveryRequests = \App\Models\RentalRequest::with('customer')
+            ->whereBetween('created_at', [
+                collect($deliveryBuckets)->min('start'),
+                collect($deliveryBuckets)->max('end'),
+            ])
+            ->get();
+
         foreach ($deliveryBuckets as $bucket) {
-            $requestsInBucket = \App\Models\RentalRequest::with('customer')
-                ->whereBetween('created_at', [$bucket['start'], $bucket['end']])
-                ->get();
+            $requestsInBucket = $allDeliveryRequests->filter(
+                fn ($request) => $request->created_at >= $bucket['start']
+                    && $request->created_at <= $bucket['end'],
+            );
 
             $statusCounts = [
                 'pending' => 0,

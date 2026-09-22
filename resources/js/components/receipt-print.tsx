@@ -25,12 +25,8 @@ interface ReceiptPrintProps {
 }
 
 export default function ReceiptPrint({ isOpen, onClose, saleData }: ReceiptPrintProps) {
-    console.log('=== ReceiptPrint component rendered ===');
-    console.log('isOpen:', isOpen);
-    console.log('saleData:', saleData);
 
     const handlePrint = () => {
-        console.log('=== Print triggered ===');
         
         // Create a hidden iframe for reliable printing
         const iframe = document.createElement('iframe');
@@ -105,7 +101,6 @@ export default function ReceiptPrint({ isOpen, onClose, saleData }: ReceiptPrint
         
         // Wait for iframe to load then print
         setTimeout(() => {
-            console.log('=== Triggering print from iframe ===');
             try {
                 iframe.contentWindow?.focus();
                 iframe.contentWindow?.print();
@@ -116,7 +111,6 @@ export default function ReceiptPrint({ isOpen, onClose, saleData }: ReceiptPrint
             // Clean up after printing
             setTimeout(() => {
                 document.body.removeChild(iframe);
-                console.log('=== Print iframe cleaned up ===');
             }, 1000);
         }, 300);
     };
@@ -124,7 +118,6 @@ export default function ReceiptPrint({ isOpen, onClose, saleData }: ReceiptPrint
     // Auto-print on mount when modal opens
     React.useEffect(() => {
         if (isOpen) {
-            console.log('=== ReceiptPrint mounted, auto-printing ===');
             const timer = setTimeout(() => {
                 handlePrint();
             }, 300);

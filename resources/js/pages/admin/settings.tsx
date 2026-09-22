@@ -35,8 +35,6 @@ export default function AdminSettings() {
     const { breadcrumbs, auth } = props;
     
     // Log for debugging
-    console.log('Page props:', props);
-    console.log('Flash:', (props as any).flash);
     
     const [isBackingUp, setIsBackingUp] = React.useState(false);
     const [isRestoring, setIsRestoring] = React.useState(false);
@@ -57,7 +55,6 @@ export default function AdminSettings() {
         setIsBackingUp(true);
         router.post('/admin/backup', {}, {
             onSuccess: (page) => {
-                console.log('Backup successful');
                 // Try to get the filename from the URL or page props
                 const filename = (page as any).props?.download_file || `backup_${new Date().toISOString().slice(0, 10)}_${new Date().toTimeString().slice(0, 8).replace(/:/g, '-')}.sql`;
                 setDownloadFile(filename);
@@ -79,7 +76,6 @@ export default function AdminSettings() {
 
         router.post('/admin/settings/profile', submissionData, {
             onSuccess: () => {
-                console.log('Profile updated successfully');
             },
         });
     };

@@ -83,7 +83,6 @@ export default function UserSettings() {
         router.post('/user/settings/profile', data, {
             onSuccess: () => {
                 // Show success message (handled by flash session)
-                console.log('Profile updated successfully');
                 router.reload();
             },
             onError: (errors) => {

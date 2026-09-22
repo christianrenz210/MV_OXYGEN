@@ -45,7 +45,6 @@ export default function EditPurchaseOrderDialog({ purchaseOrder, open, onOpenCha
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         // TODO: Implement purchase order update
-        console.log('Updated purchase order data:', formData);
         onSuccess?.();
         onOpenChange(false);
     };

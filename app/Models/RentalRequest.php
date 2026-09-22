@@ -171,32 +171,6 @@ class RentalRequest extends Model
         return $daysUntil >= 0 && $daysUntil <= 3 && in_array($this->status, self::ACTIVE_STATUSES, true);
     }
 
-    public static function getTanksDueForReturn(int $days = 365)
-    {
-        $query = self::with(['customer', 'rental'])
-            ->where(function($query) {
-                $query->whereIn('status', self::ACTIVE_STATUSES)
-                      ->orWhereHas('rental', function($q) {
-                          $q->where('status', 'active');
-                      });
-            })
-            ->where('end_date', '<=', now()->addDays($days))
-            ->orderBy('end_date', 'asc');
-            
-        \Log::info('getTanksDueForReturn SQL: ' . $query->toSql());
-        \Log::info('getTanksDueForReturn bindings: ', $query->getBindings());
-        
-        $results = $query->get();
-        \Log::info('getTanksDueForReturn results count: ' . $results->count());
-        
-        // Log each result with status
-        foreach ($results as $result) {
-            \Log::info('Tank result - ID: ' . $result->id . ', Status: ' . $result->status . ', Customer: ' . ($result->customer ? $result->customer->name : 'No customer') . ', End Date: ' . $result->end_date);
-        }
-        
-        return $results;
-    }
-
     public static function getOverdueTanks()
     {
         return self::with(['customer', 'rental'])

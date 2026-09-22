@@ -181,13 +181,11 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
         // Set up global callbacks
         (window as any).onRecaptchaSuccess = (token: string) => {
-            console.log('reCAPTCHA verified:', token);
             setRecaptchaToken(token);
             setData('recaptcha_token', token);
         };
 
         (window as any).onRecaptchaExpired = () => {
-            console.log('reCAPTCHA expired');
             setRecaptchaToken('');
             setData('recaptcha_token', '');
         };

@@ -47,9 +47,6 @@ export default function RentalRequestEdit() {
     const { rentalRequest, breadcrumbs, tankTypes = [], tankSizes = [] } = props;
 
     // Debug: Check if assigned_tank and image are received
-    console.log('Edit page rentalRequest:', rentalRequest);
-    console.log('Assigned tank:', rentalRequest.assigned_tank);
-    console.log('Assigned tank image:', rentalRequest.assigned_tank?.image);
     
     const [formData, setFormData] = useState({
         request_type: rentalRequest.request_type || 'rental',

@@ -18,6 +18,8 @@ interface SupplierOrder {
     total_amount: number;
     status: 'order_placed' | 'shipped' | 'received' | 'cancelled' | 'pending' | 'partial_received' | 'preparing' | 'ready_to_ship';
     payment_status: 'paid' | 'unpaid';
+    /** Only sent for purchase orders; supplier orders carry no payment method. */
+    payment_method?: string | null;
     notes: string | null;
     created_at: string;
 }
@@ -105,13 +107,6 @@ export default function SupplierOrders({ orders, supplier }: Props) {
             received_quantity: quantity
         }));
 
-        console.log('Sending receive request:', {
-            url: `/purchase-order/${selectedOrder.id}/receive`,
-            items,
-            payment_status: paymentStatus,
-            orderId: selectedOrder.id,
-            orderType: selectedOrder.type
-        });
 
         router.post(`/purchase-order/${selectedOrder.id}/receive`, {
             items,
@@ -175,7 +170,7 @@ export default function SupplierOrders({ orders, supplier }: Props) {
         }
     };
 
-    const getPaymentBadge = (status: string, method?: string) => {
+    const getPaymentBadge = (status: string, method?: string | null) => {
         const statusColor = status === 'paid' 
             ? 'bg-green-100 text-green-800' 
             : status === 'partial_paid'

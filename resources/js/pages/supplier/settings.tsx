@@ -72,7 +72,6 @@ export default function SupplierSettings() {
 
         router.post('/supplier/settings/profile', formData, {
             onSuccess: () => {
-                console.log('Profile updated successfully');
                 router.reload();
             },
             onError: (errors) => {

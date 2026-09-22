@@ -37,12 +37,6 @@ interface ViewCustomerDialogProps {
 }
 
 export default function ViewCustomerDialog({ customer, open, onOpenChange }: ViewCustomerDialogProps) {
-    console.log('ViewCustomerDialog - customer:', customer);
-    console.log('Profile image check:', {
-        'customer.profile_image': customer.profile_image,
-        'customer.user?.profile_image': customer.user?.profile_image,
-        'customer.updated_at': customer.updated_at
-    });
 
     const getStatusBadge = (status: string) => {
         const badges = {
@@ -53,7 +47,10 @@ export default function ViewCustomerDialog({ customer, open, onOpenChange }: Vie
         return badges[status as keyof typeof badges] || 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100';
     };
 
-    return (
+        const outstandingBalance = Number(customer.total_outstanding_balance ?? 0);
+    const hasOutstandingBalance = outstandingBalance > 0;
+
+return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
@@ -82,7 +79,6 @@ export default function ViewCustomerDialog({ customer, open, onOpenChange }: Vie
                                                 e.currentTarget.nextElementSibling?.classList.remove('hidden');
                                             }}
                                             onLoad={() => {
-                                                console.log('Image loaded successfully');
                                             }}
                                         />
                                     ) : null}
@@ -167,7 +163,7 @@ export default function ViewCustomerDialog({ customer, open, onOpenChange }: Vie
                     {/* Payment Billing / Outstanding Balances */}
                     {customer.billing_info && customer.billing_info.length > 0 && (
                         <div className={`rounded-lg p-4 ${
-                            customer.total_outstanding_balance && parseFloat(customer.total_outstanding_balance) > 0
+                            hasOutstandingBalance
                                 ? 'bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800'
                                 : 'bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800'
                         }`}>
@@ -177,27 +173,27 @@ export default function ViewCustomerDialog({ customer, open, onOpenChange }: Vie
                             </h3>
                             
                             <div className={`mb-4 p-3 rounded-lg ${
-                                customer.total_outstanding_balance && parseFloat(customer.total_outstanding_balance) > 0
+                                hasOutstandingBalance
                                     ? 'bg-amber-100 dark:bg-amber-900/40'
                                     : 'bg-emerald-100 dark:bg-emerald-900/40'
                             }`}>
                                 <div className="flex items-center justify-between">
                                     <span className={`font-medium ${
-                                        customer.total_outstanding_balance && parseFloat(customer.total_outstanding_balance) > 0
+                                        hasOutstandingBalance
                                             ? 'text-amber-800 dark:text-amber-300'
                                             : 'text-emerald-800 dark:text-emerald-300'
                                     }`}>
-                                        {customer.total_outstanding_balance && parseFloat(customer.total_outstanding_balance) > 0
+                                        {hasOutstandingBalance
                                             ? 'Total Outstanding Balance'
                                             : 'All Payments Settled'
                                         }
                                     </span>
                                     <span className={`font-bold text-lg ${
-                                        customer.total_outstanding_balance && parseFloat(customer.total_outstanding_balance) > 0
+                                        hasOutstandingBalance
                                             ? 'text-amber-900 dark:text-amber-100'
                                             : 'text-emerald-900 dark:text-emerald-100'
                                     }`}>
-                                        ₱{(parseFloat(customer.total_outstanding_balance) || 0).toFixed(2)}
+                                        ₱{outstandingBalance.toFixed(2)}
                                     </span>
                                 </div>
                             </div>
