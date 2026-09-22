@@ -371,6 +371,75 @@ class RentalController extends Controller
         return redirect()->back()->with('success', 'Rental request canceled successfully.');
     }
 
+    /**
+     * Write a completed rental into the sales ledger.
+     *
+     * Until now only the walk-in till created Sale rows, so an online rental
+     * could run its whole course and never appear in revenue — Reports showed
+     * counter takings and called it total sales. A rental is recognised when
+     * the tank comes back, which is the point its charge is final.
+     *
+     * Deliberately records the amount actually collected rather than the
+     * amount billed, so an unpaid balance does not inflate revenue.
+     */
+    private function recordSaleForCompletedRental(RentalRequest $rentalRequest): void
+    {
+        $rental = $rentalRequest->rental;
+
+        // Nothing to recognise without a rental record holding the charge.
+        if (! $rental) {
+            return;
+        }
+
+        // Completing twice must not book the sale twice.
+        $reference = 'RNT-' . str_pad((string) $rentalRequest->id, 4, '0', STR_PAD_LEFT);
+
+        if (\App\Models\Sale::where('tracking_number', $reference)->exists()) {
+            return;
+        }
+
+        $totalAmount = (float) ($rental->total_amount ?? 0);
+        $amountPaid = (float) ($rental->deposit_amount ?? $rentalRequest->amount_paid ?? 0);
+
+        if ($totalAmount <= 0 && $amountPaid <= 0) {
+            return;
+        }
+
+        // sales.payment_status is its own enum — unpaid / partially_paid /
+        // fully_paid. Deliberately not the purchase-order spelling
+        // ('partial_paid'), which is a different column on a different table.
+        $paymentStatus = $amountPaid <= 0
+            ? 'unpaid'
+            : ($amountPaid >= $totalAmount ? 'fully_paid' : 'partially_paid');
+
+        try {
+            \App\Models\Sale::create([
+                'tracking_number' => $reference,
+                'customer_name' => $rentalRequest->customer->name ?? 'Walk-in customer',
+                'payment_method' => $rentalRequest->payment_method ?: 'cash',
+                'payment_type' => $rentalRequest->payment_type ?: 'full',
+                'total_amount' => $totalAmount,
+                'amount_paid' => $amountPaid,
+                'payment_status' => $paymentStatus,
+                'items' => json_encode([[
+                    'tank_type' => $rentalRequest->tank_type,
+                    'tank_size' => $rentalRequest->tank_size,
+                    'tank_id' => $rentalRequest->assigned_tank_id,
+                    'quantity' => (int) ($rentalRequest->quantity ?? 1),
+                    'price' => $totalAmount,
+                ]]),
+                'status' => 'completed',
+                'user_id' => auth()->id(),
+            ]);
+        } catch (\Throwable $e) {
+            // A bookkeeping failure must not block the tank being returned.
+            \Log::error('Failed to record sale for completed rental', [
+                'rental_request_id' => $rentalRequest->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
     public function markAsReturned(RentalRequest $rentalRequest)
     {
         // Update rental request status to completed
@@ -383,6 +452,8 @@ class RentalController extends Controller
             'transaction_type' => 'Returned',
             'transaction_date' => now(),
         ]);
+
+        $this->recordSaleForCompletedRental($rentalRequest);
 
         // Log activity
         $admin = auth()->user();

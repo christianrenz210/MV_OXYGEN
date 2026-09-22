@@ -8,16 +8,24 @@ return [
     |--------------------------------------------------------------------------
     |
     | Selectable sizes shown when a customer picks a tank on a rental request.
-    | These are placeholders until the business confirms its actual sizes —
-    | edit this list and the whole app follows.
+    | Stated in millilitres, as the panelists asked, with the litre figure
+    | alongside because that is how cylinders are labelled and ordered.
+    |
+    | THESE CAPACITIES ARE STILL PLACEHOLDERS. The millilitre conversion is
+    | exact, but the underlying 10/20/40/50 L figures were invented before the
+    | business confirmed what it actually stocks. Replace them with the real
+    | cylinder capacities — edit this list and the whole app follows.
+    |
+    | Existing rental requests keep whatever string they were saved with, so
+    | changing this list never rewrites history.
     |
     */
 
     'sizes' => [
-        '10 L',
-        '20 L',
-        '40 L',
-        '50 L',
+        '10,000 mL (10 L)',
+        '20,000 mL (20 L)',
+        '40,000 mL (40 L)',
+        '50,000 mL (50 L)',
     ],
 
     /*
