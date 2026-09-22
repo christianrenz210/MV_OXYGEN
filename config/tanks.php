@@ -34,4 +34,20 @@ return [
 
     'low_stock_threshold' => 10,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Minimum Security Deposit
+    |--------------------------------------------------------------------------
+    |
+    | A tank is not released until at least this much deposit has been taken.
+    | The rentals list already flagged anything under ₱1,000 as "below
+    | minimum" without stopping it; this is the number that flag was written
+    | against, now enforced at dispatch as well as displayed.
+    |
+    | Set to 0 to release without requiring a deposit.
+    |
+    */
+
+    'minimum_deposit' => 1000,
+
 ];

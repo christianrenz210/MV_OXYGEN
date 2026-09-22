@@ -237,6 +237,22 @@ class RentalController extends Controller
             return redirect()->back()->with('error', 'Only orders that are preparing can be dispatched.');
         }
 
+        // A tank does not leave until the deposit is covered. The list already
+        // flagged anything under the minimum; nothing stopped it going out.
+        $minimumDeposit = (float) config('tanks.minimum_deposit', 0);
+
+        if ($minimumDeposit > 0) {
+            $depositPaid = (float) ($rentalRequest->rental->deposit_amount ?? 0);
+
+            if ($depositPaid < $minimumDeposit) {
+                return redirect()->back()->with(
+                    'error',
+                    'Cannot dispatch: deposit of ₱' . number_format($depositPaid, 2) .
+                    ' is below the ₱' . number_format($minimumDeposit, 2) . ' minimum required before release.',
+                );
+            }
+        }
+
         $riderId = $request->input('rider_id');
 
         $rentalRequest->update([

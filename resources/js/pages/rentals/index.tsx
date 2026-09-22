@@ -2,14 +2,13 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
-import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, Phone, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck, Info } from 'lucide-react';
+import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck, Info } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { showAlert } from '@/lib/toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import ConfirmModal from '@/components/confirm-modal';
 import PromptModal from '@/components/prompt-modal';
 import { useState } from 'react';
-import { formatPhoneNumber } from '@/utils/phone';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
 
@@ -37,15 +36,38 @@ const daysUntil = (value?: string | null) => {
 };
 
 const STATUS_LABELS: Record<string, string> = {
-    pending: 'Order Placed',
-    approved: 'Confirmed',
+    pending: 'Pending Review',
+    approved: 'Approved',
     preparing: 'Preparing',
     in_transit: 'Out for Delivery',
-    delivered: 'Delivered',
+    // The tank is with the customer: the rental is running, which is what the
+    // row is really reporting. Delivery itself is recorded on the request.
+    delivered: 'Active Rental',
     completed: 'Completed',
-    rejected: 'Rejected',
+    rejected: 'Declined',
     canceled: 'Cancelled',
 };
+
+/**
+ * A request ends at Approved / Declined / Cancelled; everything after that
+ * belongs to the rental itself. The filter is grouped this way so the two
+ * halves of the lifecycle stay visibly separate.
+ */
+const REQUEST_STAGE: StatusFilter[] = ['pending', 'approved', 'rejected', 'canceled'];
+const RENTAL_STAGE: StatusFilter[] = ['preparing', 'in_transit', 'delivered', 'completed'];
+
+/** Deposit states, spelled the way the panelists asked for. */
+const DEPOSIT_LABELS: Record<string, string> = {
+    pending: 'Pending Payment',
+    partial_paid: 'Partially Paid',
+    partially_paid: 'Partially Paid',
+    paid: 'Paid',
+};
+
+const depositLabel = (status?: string | null) => DEPOSIT_LABELS[status ?? 'pending'] ?? 'Pending Payment';
+
+/** Reference shown against a rental and its deposit, e.g. RNT-0012. */
+const rentalRef = (id: number) => `RNT-${String(id).padStart(4, '0')}`;
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
@@ -399,7 +421,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
     return (
         <AppLayout>
-            <Head title="Rental Requests - Admin" />
+            <Head title="Rentals - Admin" />
             <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
@@ -408,8 +430,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
 
                 {/* Header */}
                 <div className="mb-8 animate-fadeInUp">
-                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Rental Requests</h1>
-                    <p className="text-gray-600 dark:text-gray-400">Manage oxygen tank rental requests and approvals</p>
+                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Rentals</h1>
+                    <p className="text-gray-600 dark:text-gray-400">Manage rental requests, active rentals, returns, and completed transactions.</p>
                 </div>
 
                 {/* Stats Cards */}
@@ -424,7 +446,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">All Requests</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Total Requests</p>
                                 <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">{rentalRequests.length}</p>
                             </div>
                             <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/40 rounded-full flex items-center justify-center">
@@ -561,13 +583,15 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                 <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 animate-fadeInUp" style={{ animationDelay: '0.7s' }}>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                         <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">
-                            {activeFilter === 'all' ? 'All Rental Requests' :
-                             activeFilter === 'pending' ? 'Order Placed Requests' :
-                             activeFilter === 'approved' ? 'Confirmed Requests' :
-                             activeFilter === 'preparing' ? 'Preparing Requests' :
-                             activeFilter === 'rejected' ? 'Rejected Requests' :
-                             activeFilter === 'completed' ? 'Completed Requests' :
-                             'Cancelled Requests'}
+                            {activeFilter === 'all' ? 'All Rentals' :
+                             activeFilter === 'pending' ? 'Pending Review' :
+                             activeFilter === 'approved' ? 'Approved Requests' :
+                             activeFilter === 'preparing' ? 'Preparing' :
+                             activeFilter === 'in_transit' ? 'Out for Delivery' :
+                             activeFilter === 'delivered' ? 'Active Rentals' :
+                             activeFilter === 'rejected' ? 'Declined Requests' :
+                             activeFilter === 'completed' ? 'Completed Rentals' :
+                             'Cancelled'}
                         </h2>
                     </div>
 
@@ -585,9 +609,9 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                     }}
                                     className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                 >
-                                    <option value="">Default</option>
-                                    <option value="asc">A-Z</option>
-                                    <option value="desc">Z-A</option>
+                                    <option value="">All Customers</option>
+                                    <option value="asc">Name A-Z</option>
+                                    <option value="desc">Name Z-A</option>
                                 </select>
                             </div>
 
@@ -620,12 +644,16 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                     className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                                 >
                                     <option value="all">All Statuses</option>
-                                    <option value="pending">Order Placed</option>
-                                    <option value="approved">Confirmed</option>
-                                    <option value="preparing">Preparing</option>
-                                    <option value="rejected">Rejected</option>
-                                    <option value="completed">Completed</option>
-                                    <option value="canceled">Cancelled</option>
+                                    <optgroup label="Request">
+                                        {REQUEST_STAGE.map((value) => (
+                                            <option key={value} value={value}>{getStatusLabel(value)}</option>
+                                        ))}
+                                    </optgroup>
+                                    <optgroup label="Rental">
+                                        {RENTAL_STAGE.map((value) => (
+                                            <option key={value} value={value}>{getStatusLabel(value)}</option>
+                                        ))}
+                                    </optgroup>
                                 </select>
                             </div>
                         </div>
@@ -639,7 +667,6 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Tank Type</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Quantity</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Rental Period</th>
-                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Contact</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Status</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Actions</th>
                                     {activeFilter !== 'canceled' && activeFilter !== 'rejected' && <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Return</th>}
@@ -713,14 +740,6 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                             </div>
                                         </td>
                                         <td className="py-3 px-4">
-                                            <div className="text-gray-800 dark:text-gray-100">
-                                                <div className="flex items-center">
-                                                    <Phone className="w-3 h-3 mr-1 text-gray-400 dark:text-gray-500" />
-                                                    {formatPhoneNumber(request.contact_number)}
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="py-3 px-4">
                                             <span className={`px-2 py-1 text-xs rounded-full ${getStatusBadge(request.status)}`}>
                                                 {getStatusLabel(request.status)}
                                             </span>
@@ -730,7 +749,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                 <a
                                                     href={`/rentals/${request.id}`}
                                                     className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
-                                                    title="View Details"
+                                                    title="View Rental"
                                                 >
                                                     <Eye className="w-4 h-4" />
                                                 </a>
@@ -824,12 +843,14 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                             <div className="text-center py-8 text-gray-500 dark:text-gray-400">
                                 <Package className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
                                 <p>
-                                    {activeFilter === 'all' ? 'No rental requests found.' :
-                                     activeFilter === 'pending' ? 'No order placed requests found.' :
-                                     activeFilter === 'approved' ? 'No confirmed requests found.' :
-                                     activeFilter === 'preparing' ? 'No preparing requests found.' :
-                                     activeFilter === 'rejected' ? 'No rejected requests found.' :
-                                     'No completed requests found.'}
+                                    {activeFilter === 'all' ? 'No rentals found.' :
+                                     activeFilter === 'pending' ? 'Nothing is awaiting review.' :
+                                     activeFilter === 'approved' ? 'No approved requests found.' :
+                                     activeFilter === 'preparing' ? 'Nothing is being prepared.' :
+                                     activeFilter === 'in_transit' ? 'Nothing is out for delivery.' :
+                                     activeFilter === 'delivered' ? 'No active rentals.' :
+                                     activeFilter === 'rejected' ? 'No declined requests found.' :
+                                     'No completed rentals found.'}
                                 </p>
                             </div>
                         )}
@@ -894,6 +915,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                             <table className="min-w-max w-full text-sm">
                                 <thead>
                                     <tr className="border-b border-gray-200 dark:border-gray-700">
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Rental Ref.</th>
                                         <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Type</th>
                                         <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Deposit Amount</th>
                                         <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Date</th>
@@ -903,6 +925,9 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                 <tbody>
                                     {rentalRequests.filter(r => r.rental).map((request) => (
                                         <tr key={request.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
+                                            <td className="py-3 px-4 font-mono text-xs text-gray-800 dark:text-gray-100">
+                                                {rentalRef(request.id)}
+                                            </td>
                                             <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {request.rental?.deposit_type || 'Security Deposit'}
                                             </td>
@@ -942,7 +967,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                                                     request.rental?.deposit_status === 'pending' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300' :
                                                     'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
                                                 }`}>
-                                                    {request.rental?.deposit_status || 'pending'}
+                                                    {depositLabel(request.rental?.deposit_status)}
                                                 </span>
                                             </td>
                                         </tr>
