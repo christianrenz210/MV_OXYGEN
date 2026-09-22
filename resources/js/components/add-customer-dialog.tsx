@@ -28,13 +28,26 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
     const [otpVerified, setOtpVerified] = useState(false);
     const [showSuccessModal, setShowSuccessModal] = useState(false);
     const { data, setData, post, processing, errors, reset } = useForm({
-        name: '',
+        // Decided first: a walk-in is a counter record with no login, so it
+        // skips the email, password and OTP entirely.
+        account_source: 'online' as 'online' | 'walk_in',
+        first_name: '',
+        middle_name: '',
+        last_name: '',
+        suffix: '',
         email: '',
         contact_number: '',
+        house_no: '',
+        street: '',
+        barangay: '',
+        municipality: '',
+        province: '',
         password: '',
         password_confirmation: '',
         status: 'active' as const,
     });
+
+    const isWalkIn = data.account_source === 'walk_in';
 
     // Password requirements state
     const [requirements, setRequirements] = useState({
@@ -111,22 +124,38 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        
-        // Validate form first
-        if (!data.name || !data.email || !data.password || !data.password_confirmation) {
+
+        if (!data.first_name || !data.last_name || !data.municipality) {
             return;
         }
-        
+
+        // A walk-in record has no email to verify, so it is saved straight away.
+        if (isWalkIn) {
+            post('/customer', {
+                onSuccess: () => {
+                    setOpen(false);
+                    reset();
+                    onSuccess?.();
+                    setShowSuccessModal(true);
+                },
+            });
+            return;
+        }
+
+        if (!data.email || !data.password || !data.password_confirmation) {
+            return;
+        }
+
         // Check password requirements
         if (!requirements.length || !requirements.lowercase || !requirements.uppercase || !requirements.number || !requirements.special) {
             return;
         }
-        
+
         // Check password match
         if (passwordMatch !== 'match') {
             return;
         }
-        
+
         // Send OTP first
         sendOtpAndShowModal();
     };
@@ -230,22 +259,84 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                     </DialogHeader>
                     <form onSubmit={handleSubmit}>
                         <div className="grid gap-4 py-4">
+                            {/* Asked first, because it decides whether this record
+                                gets a login at all. */}
                             <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
-                                <Input
-                                    id="name"
-                                    type="text"
-                                    value={data.name}
-                                    onChange={(e) => setData('name', e.target.value)}
-                                    placeholder="Enter customer name"
-                                    required
-                                />
-                                {errors.name && (
-                                    <p className="text-sm text-red-600 dark:text-red-400">{errors.name}</p>
+                                <Label>Record Type <span className="text-red-600">*</span></Label>
+                                <div className="grid grid-cols-2 gap-2">
+                                    {([
+                                        ['online', 'Online Account', 'Can sign in and request rentals'],
+                                        ['walk_in', 'Walk-in Record', 'Counter record, no login'],
+                                    ] as const).map(([value, title, hint]) => (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            onClick={() => setData('account_source', value)}
+                                            className={`rounded-lg border p-3 text-left transition-colors ${
+                                                data.account_source === value
+                                                    ? 'border-blue-600 bg-blue-50 dark:bg-blue-900/30'
+                                                    : 'border-gray-200 hover:border-gray-300 dark:border-gray-700'
+                                            }`}
+                                        >
+                                            <span className="block text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                                {title}
+                                            </span>
+                                            <span className="block text-xs text-muted-foreground">{hint}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                                {errors.account_source && (
+                                    <p className="text-sm text-red-600">{errors.account_source}</p>
                                 )}
                             </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="email">Email Address</Label>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="first_name">First Name <span className="text-red-600">*</span></Label>
+                                    <Input
+                                        id="first_name"
+                                        value={data.first_name}
+                                        onChange={(e) => setData('first_name', e.target.value)}
+                                        required
+                                    />
+                                    {errors.first_name && (
+                                        <p className="text-sm text-red-600">{errors.first_name}</p>
+                                    )}
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="middle_name">Middle Name</Label>
+                                    <Input
+                                        id="middle_name"
+                                        value={data.middle_name}
+                                        onChange={(e) => setData('middle_name', e.target.value)}
+                                        placeholder="Optional"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="last_name">Last Name <span className="text-red-600">*</span></Label>
+                                    <Input
+                                        id="last_name"
+                                        value={data.last_name}
+                                        onChange={(e) => setData('last_name', e.target.value)}
+                                        required
+                                    />
+                                    {errors.last_name && (
+                                        <p className="text-sm text-red-600">{errors.last_name}</p>
+                                    )}
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="suffix">Suffix</Label>
+                                    <Input
+                                        id="suffix"
+                                        value={data.suffix}
+                                        onChange={(e) => setData('suffix', e.target.value)}
+                                        placeholder="Jr., III — optional"
+                                    />
+                                </div>
+                            </div>
+
+                            <div className={`grid gap-2 ${isWalkIn ? 'hidden' : ''}`}>
+                                <Label htmlFor="email">Email Address <span className="text-red-600">*</span></Label>
                                 <div className="relative">
                                     <Mail className="absolute left-3 top-3 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                     <Input
@@ -255,7 +346,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                         value={data.email}
                                         onChange={(e) => setData('email', e.target.value)}
                                         placeholder="Enter email address"
-                                        required
+                                        required={!isWalkIn}
                                     />
                                 </div>
                                 {errors.email && (
@@ -295,6 +386,54 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     </p>
                                 )}
                             </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="house_no">House No. / Block &amp; Lot</Label>
+                                    <Input
+                                        id="house_no"
+                                        value={data.house_no}
+                                        onChange={(e) => setData('house_no', e.target.value)}
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="street">Street</Label>
+                                    <Input
+                                        id="street"
+                                        value={data.street}
+                                        onChange={(e) => setData('street', e.target.value)}
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="barangay">Barangay</Label>
+                                    <Input
+                                        id="barangay"
+                                        value={data.barangay}
+                                        onChange={(e) => setData('barangay', e.target.value)}
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="municipality">Municipality <span className="text-red-600">*</span></Label>
+                                    <Input
+                                        id="municipality"
+                                        value={data.municipality}
+                                        onChange={(e) => setData('municipality', e.target.value)}
+                                        required
+                                    />
+                                    {errors.municipality && (
+                                        <p className="text-sm text-red-600">{errors.municipality}</p>
+                                    )}
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="province">Province</Label>
+                                    <Input
+                                        id="province"
+                                        value={data.province}
+                                        onChange={(e) => setData('province', e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                            {/* A walk-in record has no login, so it has no password. */}
+                            {!isWalkIn && (<>
                             <div className="grid gap-2">
                                 <Label htmlFor="password">Password</Label>
                                 <div className="relative">
@@ -311,7 +450,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                             setData('password', e.target.value);
                                             checkPasswordStrength(e.target.value);
                                         }}
-                                        required
+                                        required={!isWalkIn}
                                         placeholder="Create a password"
                                     />
                                     <button
@@ -391,7 +530,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                         }}
                                         value={data.password_confirmation}
                                         onChange={(e) => setData('password_confirmation', e.target.value)}
-                                        required
+                                        required={!isWalkIn}
                                         placeholder="Confirm your password"
                                     />
                                     <button
@@ -425,6 +564,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                 )}
                                 <InputError message={errors.password_confirmation} />
                             </div>
+                            </>)}
                             <div className="grid gap-2">
                                 <Label htmlFor="status">Status</Label>
                                 <select

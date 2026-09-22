@@ -93,10 +93,11 @@ it('accepts archived from the edit dialog', function () {
     ]);
 
     $this->actingAs($this->admin)->put("/customer/{$customer->id}", [
-        'name' => 'Archive Via Edit',
+        'first_name' => 'Archive', 'last_name' => 'Via Edit',
         'contact_number' => '+639171234567',
-        'address' => 'somewhere',
+        'municipality' => 'General Tinio',
         'status' => 'archived',
+        'status_reason' => 'Customer Request',
     ])->assertSessionHasNoErrors();
 
     expect(Customer::find($customer->id)->status)->toBe('archived');
@@ -162,4 +163,148 @@ it('reports the archived count and a directory-wide rental total', function () {
 
     expect($stats['archived'])->toBe(1)
         ->and($stats['total_rentals'])->toBe(1);
+});
+
+it('composes the full name from the four name fields', function () {
+    $customer = Customer::create([
+        'first_name' => 'Juan', 'middle_name' => 'Santos', 'last_name' => 'Dela Cruz',
+        'suffix' => 'Jr.', 'contact_number' => '+639171234567', 'municipality' => 'Gapan',
+        'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+
+    // customers.name is what users are matched on, so it has to stay composed.
+    expect($customer->name)->toBe('Juan Santos Dela Cruz Jr.');
+});
+
+it('composes the address from the structured fields', function () {
+    $customer = Customer::create([
+        'first_name' => 'Ana', 'last_name' => 'Reyes',
+        'house_no' => 'Blk 4 Lot 12', 'street' => 'Rizal St.', 'barangay' => 'Concepcion',
+        'municipality' => 'General Tinio', 'province' => 'Nueva Ecija',
+        'contact_number' => '+639171234567', 'status' => 'active',
+        'total_rentals' => 0, 'join_date' => now(),
+    ]);
+
+    expect($customer->address)->toBe('Blk 4 Lot 12 Rizal St., Concepcion, General Tinio, Nueva Ecija');
+});
+
+it('creates a walk-in record without an email or password', function () {
+    $this->actingAs($this->admin)->post('/customer', [
+        'account_source' => 'walk_in',
+        'first_name' => 'Walk', 'last_name' => 'Inn',
+        'contact_number' => '+639171234567',
+        'municipality' => 'Gapan',
+        'status' => 'active',
+    ])->assertSessionHasNoErrors();
+
+    $customer = Customer::where('name', 'Walk Inn')->first();
+
+    expect($customer)->not->toBeNull()
+        ->and($customer->account_source)->toBe('walk_in')
+        // A walk-in has no login of its own.
+        ->and(User::where('name', 'Walk Inn')->exists())->toBeFalse();
+});
+
+it('still demands an email and password for an online account', function () {
+    $this->actingAs($this->admin)->post('/customer', [
+        'account_source' => 'online',
+        'first_name' => 'Online', 'last_name' => 'Only',
+        'contact_number' => '+639171234567',
+        'municipality' => 'Gapan',
+        'status' => 'active',
+    ])->assertSessionHasErrors(['email', 'password']);
+});
+
+it('refuses a status change that carries no reason', function () {
+    $customer = Customer::create([
+        'first_name' => 'No', 'last_name' => 'Reason', 'contact_number' => '+639171234567',
+        'municipality' => 'Gapan', 'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+
+    $this->actingAs($this->admin)->put("/customer/{$customer->id}", [
+        'first_name' => 'No', 'last_name' => 'Reason',
+        'contact_number' => '+639171234567',
+        'municipality' => 'Gapan',
+        'status' => 'inactive',
+    ])->assertSessionHasErrors('status_reason');
+
+    expect(Customer::find($customer->id)->status)->toBe('active');
+});
+
+it('lets an edit through untouched when the status is not changing', function () {
+    $customer = Customer::create([
+        'first_name' => 'Same', 'last_name' => 'Status', 'contact_number' => '+639171234567',
+        'municipality' => 'Gapan', 'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+
+    $this->actingAs($this->admin)->put("/customer/{$customer->id}", [
+        'first_name' => 'Same', 'last_name' => 'Status',
+        'contact_number' => '+639177654321',
+        'municipality' => 'Gapan',
+        'status' => 'active',
+    ])->assertSessionHasNoErrors();
+
+    expect(Customer::find($customer->id)->contact_number)->toBe('+639177654321');
+});
+
+it('refuses to archive without a reason', function () {
+    $customer = Customer::create([
+        'first_name' => 'Archive', 'last_name' => 'Noreason', 'contact_number' => '+639171234567',
+        'municipality' => 'Gapan', 'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+
+    $this->actingAs($this->admin)
+        ->post("/customer/{$customer->id}/archive", [])
+        ->assertSessionHasErrors('reason');
+
+    expect(Customer::find($customer->id)->status)->toBe('active');
+});
+
+it('stores the reason an account was taken out of service and clears it on restore', function () {
+    $customer = Customer::create([
+        'first_name' => 'Reason', 'last_name' => 'Stored', 'contact_number' => '+639171234567',
+        'municipality' => 'Gapan', 'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+
+    $this->actingAs($this->admin)->post("/customer/{$customer->id}/archive", ['reason' => 'Policy Violation']);
+    expect(Customer::find($customer->id)->status_reason)->toBe('Policy Violation');
+
+    $this->actingAs($this->admin)->post("/customer/{$customer->id}/restore");
+    expect(Customer::find($customer->id)->status_reason)->toBeNull();
+});
+
+it('filters the directory by account source', function () {
+    Customer::create([
+        'first_name' => 'Web', 'last_name' => 'Signup', 'account_source' => 'online',
+        'contact_number' => '+639171234567', 'municipality' => 'Gapan',
+        'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+    Customer::create([
+        'first_name' => 'Counter', 'last_name' => 'Record', 'account_source' => 'walk_in',
+        'contact_number' => '+639171234567', 'municipality' => 'Gapan',
+        'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+
+    $props = $this->actingAs($this->admin)->get('/customer?source=walk_in')->viewData('page')['props'];
+    $names = collect($props['customers']['data'])->pluck('name');
+
+    expect($names)->toContain('Counter Record')->not->toContain('Web Signup');
+});
+
+it('blocks a rename that collides with another customer', function () {
+    Customer::create([
+        'first_name' => 'Taken', 'last_name' => 'Name', 'contact_number' => '+639171234567',
+        'municipality' => 'Gapan', 'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+    $other = Customer::create([
+        'first_name' => 'Other', 'last_name' => 'Person', 'contact_number' => '+639171234567',
+        'municipality' => 'Gapan', 'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+
+    $this->actingAs($this->admin)->put("/customer/{$other->id}", [
+        'first_name' => 'Taken', 'last_name' => 'Name',
+        'contact_number' => '+639171234567',
+        'municipality' => 'Gapan',
+        'status' => 'active',
+    ])->assertSessionHasErrors('last_name');
 });

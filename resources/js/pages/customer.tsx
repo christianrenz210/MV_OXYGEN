@@ -40,6 +40,7 @@ interface Customer {
     address: string;
     delivery_address?: string;
     status: 'active' | 'inactive' | 'archived';
+    account_source?: 'online' | 'walk_in';
     total_rentals: number;
     created_at: string;
     updated_at?: string;
@@ -74,6 +75,8 @@ interface Stats {
     active: number;
     inactive: number;
     archived?: number;
+    online?: number;
+    walk_in?: number;
     /** Rentals across the whole directory, not just the loaded page. */
     total_rentals?: number;
 }
@@ -97,6 +100,8 @@ export default function Customer({
     const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive' | 'archived'>('all');
     // Has Active Rental / Overdue / No Active Rental
     const [rentalFilter, setRentalFilter] = useState<'all' | 'active' | 'overdue' | 'none'>('all');
+    // Online Account / Walk-in Record
+    const [sourceFilter, setSourceFilter] = useState<'all' | 'online' | 'walk_in'>('all');
     const [list, setList] = useState<Customer[]>(customersProp?.data ?? []);
     const [meta, setMeta] = useState(customersProp?.meta);
     const [recentTx, setRecentTx] = useState<Transaction[]>(recentTransactionsProp);
@@ -144,13 +149,14 @@ export default function Customer({
     const fetchPage = (
         page: number,
         mode: 'replace' | 'append',
-        overrides: { status?: string; rental?: string } = {},
+        overrides: { status?: string; rental?: string; source?: string } = {},
     ) => {
         if (loading) return;
         modeRef.current = mode;
         setLoading(true);
         const status = overrides.status ?? statusFilter;
         const rental = overrides.rental ?? rentalFilter;
+        const source = overrides.source ?? sourceFilter;
         router.get(
             '/customer',
             {
@@ -158,6 +164,7 @@ export default function Customer({
                 search: searchInput,
                 status: status === 'all' ? '' : status,
                 rental: rental === 'all' ? '' : rental,
+                source: source === 'all' ? '' : source,
             },
             {
                 preserveState: true,
@@ -189,6 +196,11 @@ export default function Customer({
     const handleRentalFilterChange = (value: 'all' | 'active' | 'overdue' | 'none') => {
         setRentalFilter(value);
         fetchPage(1, 'replace', { rental: value });
+    };
+
+    const handleSourceFilterChange = (value: 'all' | 'online' | 'walk_in') => {
+        setSourceFilter(value);
+        fetchPage(1, 'replace', { source: value });
     };
 
     const handleViewCustomer = async (customer: Customer) => {
@@ -302,7 +314,7 @@ export default function Customer({
                             <div>
                                 <p className="text-gray-500 dark:text-gray-400 text-sm">Inactive Customers</p>
                                 <p className="text-2xl font-bold text-red-600 dark:text-red-400">{stats.inactive}</p>
-                                <p className="text-xs text-muted-foreground">Currently inactive</p>
+                                <p className="text-xs text-muted-foreground">Accounts deliberately disabled</p>
                             </div>
                             <div className="w-12 h-12 bg-red-100 dark:bg-red-900/40 rounded-full flex items-center justify-center">
                                 <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-400" />
@@ -359,6 +371,21 @@ export default function Customer({
                                                 <DropdownMenuRadioItem value="active">Has Active Rental</DropdownMenuRadioItem>
                                                 <DropdownMenuRadioItem value="overdue">Overdue</DropdownMenuRadioItem>
                                                 <DropdownMenuRadioItem value="none">No Active Rental</DropdownMenuRadioItem>
+                                            </DropdownMenuRadioGroup>
+
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuLabel>Account source</DropdownMenuLabel>
+                                            <DropdownMenuRadioGroup
+                                                value={sourceFilter}
+                                                onValueChange={(value) => handleSourceFilterChange(value as 'all' | 'online' | 'walk_in')}
+                                            >
+                                                <DropdownMenuRadioItem value="all">All</DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="online">
+                                                    Online Account{stats.online != null ? ` (${stats.online})` : ''}
+                                                </DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="walk_in">
+                                                    Walk-in Record{stats.walk_in != null ? ` (${stats.walk_in})` : ''}
+                                                </DropdownMenuRadioItem>
                                             </DropdownMenuRadioGroup>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
@@ -422,7 +449,16 @@ export default function Customer({
                                             </TableCell>
                                             <TableCell>
                                                 <div>
-                                                    <div className="font-medium">{customer.name}</div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-medium">{customer.name}</span>
+                                                        {/* Only the exception is labelled; an online
+                                                            account is the norm and needs no badge. */}
+                                                        {customer.account_source === 'walk_in' && (
+                                                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                                                Walk-in
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <div className="text-sm text-muted-foreground">ID: #{customer.id.toString().padStart(4, '0')}</div>
                                                 </div>
                                             </TableCell>

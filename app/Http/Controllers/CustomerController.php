@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
 use App\Rules\PhilippineMobileNumber;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class CustomerController extends Controller
 {
@@ -72,7 +73,13 @@ class CustomerController extends Controller
         $status = $request->get('status');
 
         $query = Customer::where('name', '!=', 'Admin')
-            ->select('id', 'name', 'contact_number', 'address', 'status', 'total_rentals', 'created_at', 'updated_at', 'profile_image')
+            ->select(
+                'id', 'name', 'first_name', 'middle_name', 'last_name', 'suffix',
+                'account_source', 'contact_number', 'address',
+                'house_no', 'street', 'barangay', 'municipality', 'province',
+                'status', 'status_reason', 'total_rentals',
+                'created_at', 'updated_at', 'profile_image',
+            )
             ->with(['user:id,name,email,phone,role,profile_image,status,updated_at', 'rentalRequests' => function ($q) {
                 $q->whereNotNull('address')->orderBy('created_at', 'desc')->limit(1);
             }])
@@ -100,8 +107,14 @@ class CustomerController extends Controller
 
             $query->where(function ($q) use ($term, $idTerm) {
                 $q->where('name', 'like', "%{$term}%")
+                    // The parts are searched too, so "dela cruz" still matches
+                    // when only the surname field was filled in.
+                    ->orWhere('first_name', 'like', "%{$term}%")
+                    ->orWhere('last_name', 'like', "%{$term}%")
                     ->orWhere('contact_number', 'like', "%{$term}%")
                     ->orWhere('address', 'like', "%{$term}%")
+                    ->orWhere('barangay', 'like', "%{$term}%")
+                    ->orWhere('municipality', 'like', "%{$term}%")
                     // Email lives on the linked user account, not on customers.
                     ->orWhereHas('user', function ($u) use ($term) {
                         $u->where('email', 'like', "%{$term}%");
@@ -115,6 +128,13 @@ class CustomerController extends Controller
 
         if ($status && in_array($status, ['active', 'inactive', 'archived'])) {
             $query->where('status', $status);
+        }
+
+        // Online Account / Walk-in Record
+        $source = $request->get('source');
+
+        if ($source && in_array($source, Customer::SOURCES, true)) {
+            $query->where('account_source', $source);
         }
 
         // Has Active Rental / Overdue / No Active Rental
@@ -178,12 +198,19 @@ class CustomerController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
+        $bySource = Customer::where('name', '!=', 'Admin')
+            ->selectRaw('account_source, COUNT(*) as total')
+            ->groupBy('account_source')
+            ->pluck('total', 'account_source');
+
         $stats = [
             'total' => (int) $byStatus->sum(),
             'active' => (int) ($byStatus['active'] ?? 0),
             // Inactive means a deliberately disabled account, not a quiet one.
             'inactive' => (int) ($byStatus['inactive'] ?? 0),
             'archived' => (int) ($byStatus['archived'] ?? 0),
+            'online' => (int) ($bySource[Customer::SOURCE_ONLINE] ?? 0),
+            'walk_in' => (int) ($bySource[Customer::SOURCE_WALK_IN] ?? 0),
             'total_rentals' => \App\Models\RentalRequest::whereIn('status', self::RENTAL_STATUSES)->count(),
         ];
 
@@ -191,6 +218,14 @@ class CustomerController extends Controller
             'customers' => $customers,
             'recent_transactions' => $allRecentTransactions,
             'stats' => $stats,
+            // Shared so the reason dropdown and the validation rule cannot drift.
+            'status_reasons' => Customer::STATUS_REASONS,
+            'filters' => [
+                'search' => $search,
+                'status' => $status,
+                'source' => $source,
+                'rental' => $rental,
+            ],
         ];
     }
 
@@ -225,43 +260,89 @@ class CustomerController extends Controller
      */
     public function store(Request $request)
     {
-        // Validate the request data
+        // Walk-in records are a counter entry with no login, so the account
+        // fields only apply to an online sign-up. Decided first, because it
+        // decides which of the rules below are even required.
+        $isWalkIn = $request->input('account_source') === Customer::SOURCE_WALK_IN;
+
         $validated = $request->validate([
+            'account_source' => ['required', Rule::in(Customer::SOURCES)],
+
+            'first_name' => 'required|string|max:100',
+            'middle_name' => 'nullable|string|max:100',
+            'last_name' => 'required|string|max:100',
+            'suffix' => 'nullable|string|max:20',
+
             // A second account on the same email is blocked at the users table;
             // the name check stops a duplicate Customer row being created for
             // someone who already exists, since the two are matched by name.
-            'email' => 'required|email|unique:users,email',
-            'name' => 'required|string|max:255|unique:customers,name',
+            'email' => [Rule::requiredIf(! $isWalkIn), 'nullable', 'email', 'unique:users,email'],
+            'password' => [Rule::requiredIf(! $isWalkIn), 'nullable', 'string', 'min:8', 'confirmed'],
+
             'contact_number' => [
                 'nullable',
                 'string',
                 'min:10',
                 new PhilippineMobileNumber(),
             ],
-            'password' => 'required|string|min:8|confirmed',
+
+            'house_no' => 'nullable|string|max:100',
+            'street' => 'nullable|string|max:150',
+            'barangay' => 'nullable|string|max:150',
+            'municipality' => 'required|string|max:150',
+            'province' => 'nullable|string|max:150',
+
             'status' => 'required|in:active,inactive',
         ], [
-            'email.required' => 'Email address is required.',
+            'email.required' => 'Email address is required for an online account.',
             'email.email' => 'Please enter a valid email address.',
             'email.unique' => 'This email address is already registered.',
-            'password.required' => 'Password is required.',
+            'password.required' => 'Password is required for an online account.',
             'password.min' => 'Password must be at least 8 characters.',
             'password.confirmed' => 'Password confirmation does not match.',
+            'first_name.required' => 'First name is required.',
+            'last_name.required' => 'Last name is required.',
+            'municipality.required' => 'Municipality is required.',
         ]);
 
-        // Check if email is verified via OTP
-        if (!\App\Http\Controllers\OtpController::isEmailVerified($validated['email'], 'customer_creation')) {
+        // The composed name still has to be unique, since customers and users
+        // are matched on it. Checked here rather than with a unique: rule
+        // because the value is assembled from four fields.
+        $fullName = Customer::composeName(
+            $validated['first_name'],
+            $validated['middle_name'] ?? null,
+            $validated['last_name'],
+            $validated['suffix'] ?? null,
+        );
+
+        if (Customer::where('name', $fullName)->exists()) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['last_name' => "A customer named {$fullName} already exists."]);
+        }
+
+        // Only an online sign-up goes through email verification.
+        if (! $isWalkIn && ! \App\Http\Controllers\OtpController::isEmailVerified($validated['email'], 'customer_creation')) {
             return redirect()->back()
                 ->withInput()
                 ->withErrors(['error' => 'Email verification required. Please verify your email first.']);
         }
 
         try {
-            // Create customer record
+            // Create customer record. The model composes `name` and `address`
+            // from the parts, so neither is passed directly.
             $customer = Customer::create([
-                'name' => $validated['name'],
+                'first_name' => $validated['first_name'],
+                'middle_name' => $validated['middle_name'] ?? null,
+                'last_name' => $validated['last_name'],
+                'suffix' => $validated['suffix'] ?? null,
+                'account_source' => $validated['account_source'],
                 'contact_number' => $validated['contact_number'] ?? '',
-                'address' => '', // Empty address for now
+                'house_no' => $validated['house_no'] ?? null,
+                'street' => $validated['street'] ?? null,
+                'barangay' => $validated['barangay'] ?? null,
+                'municipality' => $validated['municipality'],
+                'province' => $validated['province'] ?? null,
                 'status' => $validated['status'],
                 'total_rentals' => 0,
                 'join_date' => now(),
@@ -269,16 +350,32 @@ class CustomerController extends Controller
                 'updated_at' => now(),
             ]);
 
+            // A walk-in record has no login, so it is finished here.
+            if ($isWalkIn) {
+                $page = $this->buildCustomerPage($request);
+
+                return Inertia::render('customer', array_merge($page, [
+                    'success' => 'Walk-in customer record created.',
+                    'breadcrumbs' => [
+                        ['title' => 'Dashboard', 'href' => '/dashboard'],
+                        ['title' => 'Customer Management', 'href' => '/customer'],
+                    ],
+                    'auth' => ['user' => auth()->user()],
+                ]));
+            }
+
             // Create user account for the customer (using same logic as registration)
             Log::info('Attempting to create user account for customer', [
                 'customer_id' => $customer->id,
                 'email' => $validated['email'],
-                'name' => $validated['name'],
+                'name' => $customer->name,
             ]);
 
             try {
                 $user = \App\Models\User::create([
-                    'name' => $validated['name'],
+                    // The composed name, so users.name keeps matching
+                    // customers.name — the two are joined on it.
+                    'name' => $customer->name,
                     'email' => $validated['email'],
                     'phone' => $validated['contact_number'] ?? null,
                     'password' => Hash::make($validated['password']),
@@ -465,26 +562,72 @@ class CustomerController extends Controller
     {
         $customer = Customer::findOrFail($id);
         
+        // A status change has to be accounted for; leaving it alone does not.
+        $statusIsChanging = $request->input('status') !== $customer->status;
+
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'first_name' => 'required|string|max:100',
+            'middle_name' => 'nullable|string|max:100',
+            'last_name' => 'required|string|max:100',
+            'suffix' => 'nullable|string|max:20',
+
             'contact_number' => [
                 'required',
                 'string',
                 'min:10',
                 new PhilippineMobileNumber(),
             ],
-            'address' => 'required|string|max:500',
+
+            'house_no' => 'nullable|string|max:100',
+            'street' => 'nullable|string|max:150',
+            'barangay' => 'nullable|string|max:150',
+            'municipality' => 'required|string|max:150',
+            'province' => 'nullable|string|max:150',
+
             // The edit dialog offers Archived, so the rule has to accept it.
             'status' => 'required|in:active,inactive,archived',
+            'status_reason' => [
+                Rule::requiredIf($statusIsChanging),
+                'nullable',
+                'string',
+                'max:255',
+            ],
         ], [
             'contact_number.required' => 'Contact number is required.',
             'contact_number.min' => 'Contact number must be at least 10 characters.',
+            'first_name.required' => 'First name is required.',
+            'last_name.required' => 'Last name is required.',
+            'municipality.required' => 'Municipality is required.',
+            'status_reason.required' => 'A reason is required when changing the account status.',
         ]);
+
+        // Renaming must not collide with another customer, since customers and
+        // users are matched on the composed name.
+        $fullName = Customer::composeName(
+            $validated['first_name'],
+            $validated['middle_name'] ?? null,
+            $validated['last_name'],
+            $validated['suffix'] ?? null,
+        );
+
+        if (Customer::where('name', $fullName)->where('id', '!=', $customer->id)->exists()) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['last_name' => "Another customer named {$fullName} already exists."]);
+        }
 
         try {
             $previousStatus = $customer->status;
-        $customer->update($validated);
-        $this->logStatusChange($customer, $previousStatus, $validated['status'], $request->input('status_reason'));
+            $previousName = $customer->name;
+
+            $customer->update($validated);
+
+            // Keep the linked login in step with the renamed customer.
+            if ($customer->name !== $previousName) {
+                \App\Models\User::where('name', $previousName)->update(['name' => $customer->name]);
+            }
+
+            $this->logStatusChange($customer, $previousStatus, $validated['status'], $validated['status_reason'] ?? null);
             
             $page = $this->buildCustomerPage($request);
 
@@ -512,11 +655,21 @@ class CustomerController extends Controller
     public function archive(string $id)
     {
         $customer = Customer::findOrFail($id);
-        
+
+        // Archiving is a deactivation, so it has to carry a reason.
+        $validated = request()->validate([
+            'reason' => 'required|string|max:255',
+        ], [
+            'reason.required' => 'Select a reason for archiving this customer.',
+        ]);
+
         try {
             $previousStatus = $customer->status;
-            $customer->update(['status' => 'archived']);
-            $this->logStatusChange($customer, $previousStatus, 'archived', request('reason'));
+            $customer->update([
+                'status' => 'archived',
+                'status_reason' => $validated['reason'],
+            ]);
+            $this->logStatusChange($customer, $previousStatus, 'archived', $validated['reason']);
             
             // Archive associated user account
             \App\Models\User::where('name', $customer->name)->update(['status' => 'archived']);
@@ -549,7 +702,8 @@ class CustomerController extends Controller
         
         try {
             $previousStatus = $customer->status;
-            $customer->update(['status' => 'active']);
+            // Restoring clears the reason the account was taken out of service.
+            $customer->update(['status' => 'active', 'status_reason' => null]);
             $this->logStatusChange($customer, $previousStatus, 'active', request('reason'));
             
             // Restore associated user account
