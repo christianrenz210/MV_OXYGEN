@@ -128,9 +128,11 @@ interface RentalRequest {
 interface Props {
     rentalRequests: RentalRequest[];
     riders: { id: number; name: string }[];
+    /** From config/tanks.php, so the dropdown and the server agree. */
+    cancellationReasons?: string[];
 }
 
-export default function RentalIndex({ rentalRequests, riders }: Props) {
+export default function RentalIndex({ rentalRequests, riders, cancellationReasons = [] }: Props) {
     // The dashboard KPI cards link here with a filter already chosen, so the
     // count on the card and the list that opens cannot disagree.
     const [activeFilter, setActiveFilter] = useState<StatusFilter>(() => {
@@ -183,7 +185,9 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         message: '',
         placeholder: '',
         onConfirm: (value: string) => {},
-        type: 'info' as 'info' | 'warning' | 'danger'
+        type: 'info' as 'info' | 'warning' | 'danger',
+        // Left undefined for free-text prompts such as rejection reasons.
+        options: undefined as string[] | undefined
     });
 
     const showConfirm = (title: string, message: string, onConfirm: () => void, type: 'warning' | 'danger' | 'info' = 'warning') => {
@@ -191,8 +195,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         setShowConfirmModal(true);
     };
 
-    const showPrompt = (title: string, message: string, placeholder: string, onConfirm: (value: string) => void, type: 'info' | 'warning' | 'danger' = 'info') => {
-        setPromptConfig({ title, message, placeholder, onConfirm, type });
+    const showPrompt = (title: string, message: string, placeholder: string, onConfirm: (value: string) => void, type: 'info' | 'warning' | 'danger' = 'info', options?: string[]) => {
+        setPromptConfig({ title, message, placeholder, onConfirm, type, options });
         setShowPromptModal(true);
     };
 
@@ -337,18 +341,23 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
         );
     };
 
+    // Only a pending request can be cancelled, so this always happens before
+    // the tank leaves the premises. The reason is recorded because cancelling
+    // is otherwise the one lifecycle step that left no trace of who or why.
     const handleCancel = (id: number) => {
-        showConfirm(
+        showPrompt(
             'Cancel Rental Request',
-            'Are you sure you want to cancel this rental request?',
-            () => {
-                router.post(`/rentals/${id}/cancel`, {}, {
+            'This request has not been approved, so no tank has been released. Why is it being cancelled?',
+            'Select a reason…',
+            (reason) => {
+                router.post(`/rentals/${id}/cancel`, { reason }, {
                     onSuccess: () => {
-                        showAlert('Success', 'Rental request canceled successfully!', 'success');
+                        showAlert('Success', 'Rental request cancelled before release.', 'success');
                     }
                 });
             },
-            'danger'
+            'danger',
+            cancellationReasons
         );
     };
 
@@ -473,7 +482,8 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Order Placed</p>
+                                {/* Was "Order Placed" while the badge two columns over already said Pending Review. */}
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Pending Review</p>
                                 <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
                                     {rentalRequests.filter(r => r.status === 'pending').length}
                                 </p>
@@ -505,7 +515,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                         </div>
                     </div>
 
-                    {/* Rejected Card */}
+                    {/* Declined Card */}
                     <div
                         onClick={() => handleFilterChange('rejected')}
                         className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
@@ -515,7 +525,7 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                     >
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Rejected</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Declined</p>
                                 <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
                                     {rentalRequests.filter(r => r.status === 'rejected').length}
                                 </p>
@@ -1211,6 +1221,9 @@ export default function RentalIndex({ rentalRequests, riders }: Props) {
                 message={promptConfig.message}
                 placeholder={promptConfig.placeholder}
                 type={promptConfig.type}
+                options={promptConfig.options}
+                confirmText={promptConfig.options ? 'Cancel Request' : 'Submit'}
+                cancelText={promptConfig.options ? 'Keep Request' : 'Cancel'}
             />
         </AppLayout>
     );

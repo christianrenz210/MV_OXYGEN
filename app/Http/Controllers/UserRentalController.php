@@ -799,15 +799,34 @@ class UserRentalController extends Controller
             abort(403);
         }
 
-        // Only allow canceling pending requests
-        if ($rentalRequest->status !== 'pending') {
+        // A released tank is closed off through Return, not cancellation.
+        if (! $rentalRequest->isCancellable()) {
             return redirect()->route('user.rentals.show', $rentalRequest)
-                ->with('error', 'You can only cancel pending requests.');
+                ->with('error', 'You can only cancel a request that is still awaiting review.');
         }
+
+        $previousStatus = $rentalRequest->status;
 
         $rentalRequest->update([
             'status' => 'canceled',
             'rejected_reason' => 'Cancelled by customer'
+        ]);
+
+        // Cancel used to leave no trace at all, unlike every other transition.
+        // The customer is not asked why — abandoning your own pending request
+        // needs no justification — but it is still recorded.
+        $stage = RentalRequest::cancellationStage($previousStatus);
+
+        \App\Models\Activity::create([
+            'user_id' => $user->id,
+            'customer_id' => $rentalRequest->customer_id,
+            'rental_request_id' => $rentalRequest->id,
+            'action' => 'rental_canceled',
+            'description' => "{$customer->name} cancelled their own {$rentalRequest->tank_type} request "
+                . "while it was {$previousStatus} \u{2014} {$stage}.",
+            'type' => 'warning',
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
         ]);
 
         return redirect()->route('user.rentals.index')

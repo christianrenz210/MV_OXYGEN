@@ -79,9 +79,18 @@ Route::get('/track/lookup', [TrackingController::class, 'lookup'])->name('track.
 Route::get('/track/{trackingNumber}', [TrackingController::class, 'show'])->name('track.show');
 
 // OTP Routes (accessible without authentication)
-Route::post('send-otp', [OtpController::class, 'sendOtp'])->name('otp.send');
-Route::post('verify-otp', [OtpController::class, 'verifyOtp'])->name('otp.verify-unauthenticated');
-Route::post('resend-otp', [OtpController::class, 'resendOtp'])->name('otp.resend-unauthenticated');
+// Rate limited like the authenticated resend route. These are reachable
+// without signing in, so leaving them open let anyone send unlimited mail to
+// any address; the disabled button on the form only stops honest mistakes.
+Route::post('send-otp', [OtpController::class, 'sendOtp'])
+    ->middleware('throttle:otp-resend')
+    ->name('otp.send');
+Route::post('verify-otp', [OtpController::class, 'verifyOtp'])
+    ->middleware('throttle:6,1')
+    ->name('otp.verify-unauthenticated');
+Route::post('resend-otp', [OtpController::class, 'resendOtp'])
+    ->middleware('throttle:otp-resend')
+    ->name('otp.resend-unauthenticated');
 
 Route::get('/debug-mail', function () {
     $mailConfig = [

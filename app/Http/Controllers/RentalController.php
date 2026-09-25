@@ -22,6 +22,7 @@ class RentalController extends Controller
         return Inertia::render('rentals/index', [
             'rentalRequests' => $rentalRequests,
             'riders' => \App\Models\User::riders()->where('status', 'active')->get(['id', 'name']),
+            'cancellationReasons' => config('tanks.cancellation_reasons'),
             'auth' => [
                 'user' => auth()->user()
             ]
@@ -317,7 +318,7 @@ class RentalController extends Controller
             \App\Models\Notification::create([
                 'user_id' => $customerUser->id,
                 'type' => 'error',
-                'title' => 'Request Rejected',
+                'title' => 'Request Declined',
                 'message' => "Your {$requestType} request for {$rentalRequest->tank_type} has been rejected",
                 'link' => "/user/rentals/{$rentalRequest->id}",
                 'read' => false,
@@ -358,17 +359,71 @@ class RentalController extends Controller
         return redirect()->back()->with('success', 'Notes updated successfully.');
     }
 
-    public function cancel(RentalRequest $rentalRequest)
+    /**
+     * Record a cancellation in the activity log.
+     *
+     * Cancel was the only lifecycle transition that left no trace: approve,
+     * preparing, dispatch, reject and complete all write one. The status the
+     * request was cancelled from is named explicitly rather than left to be
+     * inferred, so the entry still reads correctly if the rule that only
+     * pending requests may be cancelled is ever loosened.
+     */
+    private function logCancellation(RentalRequest $rentalRequest, string $from, string $reason, string $by): void
     {
-        // Only allow cancellation of pending requests
-        if ($rentalRequest->status !== 'pending') {
-            return redirect()->back()->with('error', 'Only pending rental requests can be cancelled.');
+        $stage = RentalRequest::cancellationStage($from);
+        $customer = $rentalRequest->customer->name ?? 'a walk-in customer';
+
+        \App\Models\Activity::create([
+            'user_id' => auth()->id(),
+            'customer_id' => $rentalRequest->customer_id,
+            'rental_request_id' => $rentalRequest->id,
+            'action' => 'rental_canceled',
+            'description' => "{$by} cancelled the {$rentalRequest->tank_type} request from {$customer} "
+                . "while it was {$from} \u{2014} {$stage}. Reason: {$reason}",
+            'type' => 'warning',
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+    }
+
+    public function cancel(Request $request, RentalRequest $rentalRequest)
+    {
+        // Every route sits in one flat auth group and the project has no role
+        // middleware, so without this any signed-in customer could cancel
+        // another customer's request through this endpoint.
+        if (! auth()->user()?->isStaff()) {
+            abort(403);
         }
 
-        // Update rental request status to canceled (8 chars to fit enum)
+        // A released tank cannot be cancelled away: that would need restocking,
+        // rental teardown and a deposit refund, none of which exist. It is
+        // closed off through Return instead.
+        if (! $rentalRequest->isCancellable()) {
+            return redirect()->back()->with(
+                'error',
+                'Only pending rental requests can be cancelled. Once a tank is approved it is closed through Return.',
+            );
+        }
+
+        $validated = $request->validate([
+            'reason' => 'required|string|max:255',
+        ], [
+            'reason.required' => 'Select a reason for cancelling this request.',
+        ]);
+
+        $previousStatus = $rentalRequest->status;
+
+        // 'canceled' with one L — the enum was created that way.
         $rentalRequest->update(['status' => 'canceled']);
 
-        return redirect()->back()->with('success', 'Rental request canceled successfully.');
+        $this->logCancellation(
+            $rentalRequest,
+            $previousStatus,
+            $validated['reason'],
+            'Admin ' . (auth()->user()->name ?? 'staff'),
+        );
+
+        return redirect()->back()->with('success', 'Rental request cancelled before release.');
     }
 
     /**

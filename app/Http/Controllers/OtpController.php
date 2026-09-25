@@ -25,12 +25,17 @@ class OtpController extends Controller
         // Generate 6-digit OTP
         $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
-        // Store OTP in session with expiration (10 minutes)
+        // Lifetime comes from config/otp.php — the same value the verification
+        // screen prints and OtpService uses. It was hardcoded to 10 here while
+        // the screen said 15, so a customer could be told a code was still
+        // valid after it had already expired.
+        $expiryMinutes = (int) config('otp.expiry_minutes', 15);
+
         $sessionKey = "otp_{$type}_{$email}";
         $expiresKey = "otp_{$type}_{$email}_expires";
-        
+
         session([$sessionKey => $otp]);
-        session([$expiresKey => now()->addMinutes(10)]);
+        session([$expiresKey => now()->addMinutes($expiryMinutes)]);
 
         try {
             // Create a simple user object for the mail
@@ -55,7 +60,7 @@ class OtpController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'OTP sent successfully to your email',
-                'expires_at' => now()->addMinutes(10)->toISOString()
+                'expires_at' => now()->addMinutes($expiryMinutes)->toISOString()
             ]);
 
         } catch (\Exception $e) {

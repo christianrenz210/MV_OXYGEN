@@ -58,4 +58,28 @@ return [
 
     'minimum_deposit' => 1000,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Cancellation Reasons
+    |--------------------------------------------------------------------------
+    |
+    | Offered when staff cancel a rental request. The dropdown and the
+    | validation both read this list, so they cannot drift apart.
+    |
+    | Only a request still awaiting review can be cancelled. Once a tank has
+    | been approved and released it is closed off through Return instead, so
+    | every reason here describes something that happened before the cylinder
+    | left the premises.
+    |
+    */
+
+    'cancellation_reasons' => [
+        'Customer changed their mind',
+        'Customer unreachable',
+        'Duplicate request',
+        'Tank type unavailable',
+        'Delivery area not serviceable',
+        'Other',
+    ],
+
 ];

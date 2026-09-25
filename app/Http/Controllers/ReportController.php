@@ -20,13 +20,16 @@ class ReportController extends Controller
      * Human-readable labels for RentalRequest delivery statuses.
      */
     private const DELIVERY_STATUS_LABELS = [
-        'pending' => 'Order Placed',
-        'approved' => 'Confirmed',
+        'pending' => 'Pending Review',
+        'approved' => 'Approved',
         'preparing' => 'Preparing',
         'in_transit' => 'Out for Delivery',
-        'delivered' => 'Delivered',
+        'delivered' => 'Active Rental',
         'completed' => 'Completed',
-        'rejected' => 'Rejected',
+        'rejected' => 'Declined',
+        // Short here for the same reason as the rentals list: these are chart
+        // and legend labels sitting beside seven others. Every cancellation is
+        // a before-release cancellation, and the detail pages say so in full.
         'canceled' => 'Cancelled',
     ];
 

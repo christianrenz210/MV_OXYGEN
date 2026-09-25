@@ -11,6 +11,21 @@ interface PromptModalProps {
     confirmText?: string;
     cancelText?: string;
     type?: 'info' | 'warning' | 'danger';
+    /**
+     * Turns the free-text box into a reason picker. Leave it out and the
+     * modal behaves exactly as before — a plain textarea.
+     *
+     * Picking from a fixed list keeps the audit log worth reading: a
+     * cancellation reason typed freehand can be blank, a typo, or "asdf",
+     * none of which answer "why was this request cancelled?" later.
+     */
+    options?: string[];
+    /**
+     * The one choice that still needs words. Selecting it reveals a detail
+     * box, and the submitted value becomes "Other — what they typed".
+     */
+    otherOption?: string;
+    detailPlaceholder?: string;
 }
 
 const PromptModal: React.FC<PromptModalProps> = ({
@@ -23,13 +38,21 @@ const PromptModal: React.FC<PromptModalProps> = ({
     defaultValue = '',
     confirmText = 'Submit',
     cancelText = 'Cancel',
-    type = 'info'
+    type = 'info',
+    options,
+    otherOption = 'Other',
+    detailPlaceholder = 'Briefly describe the reason',
 }) => {
     const [inputValue, setInputValue] = useState(defaultValue);
+    const [detailValue, setDetailValue] = useState('');
+
+    const usesOptions = Array.isArray(options) && options.length > 0;
+    const needsDetail = usesOptions && inputValue === otherOption;
 
     useEffect(() => {
         if (isOpen) {
             setInputValue(defaultValue);
+            setDetailValue('');
         }
     }, [isOpen, defaultValue]);
 
@@ -80,12 +103,22 @@ const PromptModal: React.FC<PromptModalProps> = ({
         }
     };
 
+    const canSubmit = inputValue.trim() !== '' && (!needsDetail || detailValue.trim() !== '');
+
     const handleSubmit = () => {
-        if (inputValue.trim()) {
-            onConfirm(inputValue.trim());
-            setInputValue('');
-        }
+        if (!canSubmit) return;
+
+        // "Other" on its own says nothing, so the note replaces it.
+        const value = needsDetail
+            ? `${otherOption} — ${detailValue.trim()}`
+            : inputValue.trim();
+
+        onConfirm(value);
+        setInputValue('');
+        setDetailValue('');
     };
+
+    const fieldClass = 'w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500';
 
     return (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[9999] p-4" style={{ pointerEvents: 'none' }}>
@@ -94,15 +127,44 @@ const PromptModal: React.FC<PromptModalProps> = ({
                 <h3 className={`text-2xl font-bold mb-2 ${getTitleColor()}`}>{title}</h3>
                 <p className="text-gray-600 dark:text-gray-300 mb-4">{message}</p>
 
-                <div className="mb-4">
-                    <textarea
-                        value={inputValue}
-                        onChange={(e) => setInputValue(e.target.value)}
-                        placeholder={placeholder}
-                        rows={3}
-                        className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
-                        autoFocus
-                    />
+                <div className="mb-4 space-y-3">
+                    {usesOptions ? (
+                        <>
+                            <select
+                                value={inputValue}
+                                onChange={(e) => setInputValue(e.target.value)}
+                                className={fieldClass}
+                                autoFocus
+                            >
+                                <option value="">{placeholder}</option>
+                                {options!.map((option) => (
+                                    <option key={option} value={option}>
+                                        {option}
+                                    </option>
+                                ))}
+                            </select>
+
+                            {needsDetail && (
+                                <input
+                                    type="text"
+                                    value={detailValue}
+                                    onChange={(e) => setDetailValue(e.target.value)}
+                                    placeholder={detailPlaceholder}
+                                    maxLength={200}
+                                    className={fieldClass}
+                                />
+                            )}
+                        </>
+                    ) : (
+                        <textarea
+                            value={inputValue}
+                            onChange={(e) => setInputValue(e.target.value)}
+                            placeholder={placeholder}
+                            rows={3}
+                            className={`${fieldClass} resize-none`}
+                            autoFocus
+                        />
+                    )}
                 </div>
 
                 <div className="flex gap-3">
@@ -111,6 +173,7 @@ const PromptModal: React.FC<PromptModalProps> = ({
                         onClick={() => {
                             onClose();
                             setInputValue('');
+                            setDetailValue('');
                         }}
                         className="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors font-medium cursor-pointer"
                     >
@@ -119,7 +182,7 @@ const PromptModal: React.FC<PromptModalProps> = ({
                     <button
                         type="button"
                         onClick={handleSubmit}
-                        disabled={!inputValue.trim()}
+                        disabled={!canSubmit}
                         className={`flex-1 px-4 py-2 text-white rounded-lg transition-colors font-medium ${getConfirmButtonClass()} disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer`}
                     >
                         {confirmText}

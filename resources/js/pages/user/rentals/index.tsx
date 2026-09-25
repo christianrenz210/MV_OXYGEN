@@ -72,7 +72,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
             in_transit: 'Out for Delivery',
             delivered: 'Delivered',
             completed: 'Completed',
-            rejected: 'Rejected',
+            rejected: 'Declined',
             canceled: 'Cancelled',
         };
         return labels[status] || status;
@@ -167,7 +167,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-red-500">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Rejected</p>
+                                <p className="text-gray-500 dark:text-gray-400 text-sm">Declined</p>
                                 <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
                                     {rentalRequests.filter(r => r.status === 'rejected').length}
                                 </p>

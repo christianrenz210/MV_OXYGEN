@@ -218,8 +218,11 @@ export default function RentalShow() {
             in_transit: 'Out for Delivery',
             delivered: 'Delivered',
             completed: 'Completed',
-            rejected: 'Rejected',
-            canceled: 'Cancelled',
+            rejected: 'Declined',
+            // A request can only be cancelled while it is still awaiting
+            // review, so nothing was ever delivered. Saying so here saves the
+            // customer wondering whether a tank is owed back.
+            canceled: 'Cancelled before release',
         };
         return labels[status] || status;
     };
@@ -534,7 +537,7 @@ export default function RentalShow() {
                                         <div>
                                             <p className="text-sm font-medium">
                                                 {rentalRequest.status === 'approved' ? 'Request Approved' : 
-                                                 rentalRequest.status === 'rejected' ? 'Request Rejected' : 
+                                                 rentalRequest.status === 'rejected' ? 'Request Declined' : 
                                                  'Status Updated'}
                                             </p>
                                             <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(rentalRequest.updated_at)}</p>

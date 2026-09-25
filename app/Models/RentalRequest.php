@@ -100,13 +100,13 @@ class RentalRequest extends Model
     public function getStatusBadgeAttribute(): string
     {
         return match($this->status) {
-            'pending' => '<span class="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">Order Placed</span>',
-            'approved' => '<span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Confirmed</span>',
+            'pending' => '<span class="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">Pending Review</span>',
+            'approved' => '<span class="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Approved</span>',
             'preparing' => '<span class="px-2 py-1 text-xs rounded-full bg-indigo-100 text-indigo-800">Preparing</span>',
             'in_transit' => '<span class="px-2 py-1 text-xs rounded-full bg-purple-100 text-purple-800">Out for Delivery</span>',
-            'delivered' => '<span class="px-2 py-1 text-xs rounded-full bg-teal-100 text-teal-800">Delivered</span>',
-            'rejected' => '<span class="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">Rejected</span>',
-            'canceled' => '<span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">Cancelled</span>',
+            'delivered' => '<span class="px-2 py-1 text-xs rounded-full bg-teal-100 text-teal-800">Active Rental</span>',
+            'rejected' => '<span class="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">Declined</span>',
+            'canceled' => '<span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">Cancelled before release</span>',
             'completed' => '<span class="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">Completed</span>',
             default => '<span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">' . $this->status . '</span>'
         };
@@ -159,6 +159,49 @@ class RentalRequest extends Model
      * pipeline (not yet returned/completed) — used for return-tracking checks.
      */
     public const ACTIVE_STATUSES = ['approved', 'preparing', 'in_transit', 'delivered'];
+
+    /**
+     * Statuses where the cylinder has physically left the premises.
+     *
+     * Deliberately narrower than ACTIVE_STATUSES, which also covers 'approved'
+     * and 'preparing' — a tank reserved or staged is still on site. Release
+     * happens at dispatch, so only these two count as out.
+     */
+    public const RELEASED_STATUSES = ['in_transit', 'delivered'];
+
+    /**
+     * The only status a request may be cancelled from.
+     *
+     * This is what makes "cancelled before release" true by construction
+     * rather than by luck: a pending request has no tank assigned and no
+     * rental record, so nothing has gone out. Cancelling something already
+     * released would need tank restocking, rental teardown and deposit
+     * refunding, none of which exist — so it is refused instead.
+     */
+    public const CANCELLABLE_STATUSES = ['pending'];
+
+    public function isCancellable(): bool
+    {
+        return in_array($this->status, self::CANCELLABLE_STATUSES, true);
+    }
+
+    public function wasReleased(): bool
+    {
+        return in_array($this->status, self::RELEASED_STATUSES, true)
+            || $this->pod_delivered_at !== null;
+    }
+
+    /**
+     * Which side of release a cancellation fell on, given the status it was
+     * cancelled from. Kept here so the controllers, the label and the audit
+     * log cannot drift apart on the definition.
+     */
+    public static function cancellationStage(string $statusBeforeCancel): string
+    {
+        return in_array($statusBeforeCancel, self::RELEASED_STATUSES, true)
+            ? 'during rental'
+            : 'before release';
+    }
 
     public function isOverdue(): bool
     {

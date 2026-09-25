@@ -90,6 +90,22 @@ class User extends Authenticatable
     }
 
     /**
+     * Whether this account operates the business side of the system.
+     *
+     * Admins and cashiers both work the counter and the rentals queue.
+     * Customers, riders and suppliers do not: a rider carries tanks, a
+     * supplier fills them, neither decides whether a request stands.
+     *
+     * This exists because the project has no role middleware — every route
+     * sits in one flat auth group — so endpoints that should be staff-only
+     * have to check for themselves.
+     */
+    public function isStaff(): bool
+    {
+        return $this->isAdmin() || $this->role === 'cashier';
+    }
+
+    /**
      * Get the notifications for the user.
      */
     public function notifications(): HasMany

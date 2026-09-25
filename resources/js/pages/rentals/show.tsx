@@ -67,15 +67,26 @@ interface Props {
     rentalRequest: RentalRequest;
 }
 
+/**
+ * Matches the rentals list word for word. This page had kept the older
+ * Order Placed / Confirmed / Delivered wording after the list moved on, so
+ * the same request read differently depending on which screen you opened it
+ * from.
+ *
+ * Cancelled is spelled out here rather than abbreviated: a request can only
+ * be cancelled while pending, so no tank has been released, and this is the
+ * page where someone asks which side of release it fell on. The list keeps
+ * the short badge — that column already carries eight other statuses.
+ */
 const STATUS_LABELS: Record<string, string> = {
-    pending: 'Order Placed',
-    approved: 'Confirmed',
+    pending: 'Pending Review',
+    approved: 'Approved',
     preparing: 'Preparing',
     in_transit: 'Out for Delivery',
-    delivered: 'Delivered',
+    delivered: 'Active Rental',
     completed: 'Completed',
-    rejected: 'Rejected',
-    canceled: 'Cancelled',
+    rejected: 'Declined',
+    canceled: 'Cancelled before release',
 };
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
