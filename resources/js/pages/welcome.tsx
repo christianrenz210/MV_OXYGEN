@@ -10,6 +10,8 @@ interface TankOption {
     price: number;
     quantity: number;
     image?: string | null;
+    /** Catalogue cylinder for this gas; shown when no photo was uploaded. */
+    artwork_url?: string | null;
 }
 
 export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold = 10 }: { tanks?: TankOption[]; tankSizes?: string[]; lowStockThreshold?: number }) {
@@ -345,7 +347,7 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                             enough for four to sit in a row without towering. */}
                                         <div className="flex items-start gap-4">
                                             <div className="flex-none w-16 flex items-center justify-center">
-                                                <TankArt src={tank.image} alt={tank.tank_type + ' tank'} className="h-24" />
+                                                <TankArt src={tank.image} fallbackSrc={tank.artwork_url} alt={tank.tank_type + ' tank'} className="h-24" />
                                             </div>
 
                                             <div className="min-w-0 flex-1">

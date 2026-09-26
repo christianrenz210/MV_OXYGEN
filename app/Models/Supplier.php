@@ -11,8 +11,36 @@ class Supplier extends Model
 {
     use HasFactory;
 
+    /** A supplier still trading, and the only status that can be ordered from. */
+    public const STATUS_ACTIVE = 'active';
+
+    /** Temporarily switched off; still listed, still restorable. */
+    public const STATUS_INACTIVE = 'inactive';
+
+    /** Retired. Hidden from the default list, never deleted. */
+    public const STATUS_ARCHIVED = 'archived';
+
+    /**
+     * Offered when an admin archives a supplier.
+     *
+     * Archiving takes a supplier out of service, so the panelists asked for a
+     * reason to be recorded rather than the action happening on one click.
+     * Mirrors Customer::STATUS_REASONS.
+     */
+    public const STATUS_REASONS = [
+        'No longer trading',
+        'Contract ended',
+        'Duplicate record',
+        'Pricing no longer competitive',
+        'Quality or reliability issues',
+        'Other',
+    ];
+
     protected $fillable = [
         'user_id',
+        'supplier_code',
+        'status',
+        'status_reason',
         'name',
         'plant_name',
         'address',
@@ -36,6 +64,10 @@ class Supplier extends Model
         'acetylene_price',
     ];
 
+    protected $appends = [
+        'portal_state',
+    ];
+
     protected $casts = [
         'is_active' => 'boolean',
         'oxygen_tank_price' => 'decimal:2',
@@ -49,6 +81,85 @@ class Supplier extends Model
         'industrial_oxygen_price' => 'decimal:2',
         'acetylene_price' => 'decimal:2',
     ];
+
+    protected static function booted(): void
+    {
+        // Laravel fires `saving` before `creating`, so the default status is
+        // applied here rather than there — otherwise status is still null when
+        // is_active is derived from it, and every new supplier saves inactive.
+        static::saving(function (self $supplier) {
+            $supplier->status ??= self::STATUS_ACTIVE;
+
+            // `is_active` is still read elsewhere (SupplierOrderController
+            // lists suppliers to order from), so it follows `status` rather
+            // than being left to drift.
+            $supplier->is_active = $supplier->status === self::STATUS_ACTIVE;
+        });
+
+        static::created(function (self $supplier) {
+            if (! $supplier->supplier_code) {
+                // saveQuietly so this does not re-enter the hooks above.
+                $supplier->forceFill(['supplier_code' => self::codeFor($supplier->id)])
+                    ->saveQuietly();
+            }
+        });
+    }
+
+    /**
+     * The code for a supplier, e.g. SUP-0004.
+     *
+     * Derived from the primary key rather than counted from the codes already
+     * issued. A count-based code is reissued the moment the highest-numbered
+     * supplier goes away, which would point an old purchase order at a
+     * different company; auto-increment ids are never reused, so this cannot.
+     */
+    public static function codeFor(int $id): string
+    {
+        return 'SUP-' . str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+    }
+
+    /** Suppliers that are not retired — what the list shows by default. */
+    public function scopeVisible($query)
+    {
+        return $query->where('status', '!=', self::STATUS_ARCHIVED);
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->status === self::STATUS_ARCHIVED;
+    }
+
+    /** No account has been created for this supplier. */
+    public const PORTAL_NONE = 'none';
+
+    /** Account created and invited, but never actually signed in. */
+    public const PORTAL_INVITED = 'invited';
+
+    /** They have signed in at least once. */
+    public const PORTAL_ACTIVE = 'active';
+
+    /** Whether this supplier has a portal login yet. */
+    public function hasPortalAccess(): bool
+    {
+        return $this->user_id !== null;
+    }
+
+    /**
+     * How far along a supplier is in getting into the portal.
+     *
+     * Having an account is not the same as having used one. An invite creates
+     * the account immediately but the supplier may never open the email, so a
+     * card reading "has login" for someone who has never signed in tells the
+     * admin nothing about whether to chase them.
+     */
+    public function getPortalStateAttribute(): string
+    {
+        if (! $this->user_id) {
+            return self::PORTAL_NONE;
+        }
+
+        return $this->user?->last_login_at ? self::PORTAL_ACTIVE : self::PORTAL_INVITED;
+    }
 
     public function user(): BelongsTo
     {

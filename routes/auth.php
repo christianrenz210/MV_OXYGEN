@@ -38,12 +38,6 @@ Route::middleware('guest')->group(function () {
     Route::post('password-otp-verify', [OtpController::class, 'verifyPasswordResetOtp'])
         ->name('password.otp.verify');
 
-    Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
-        ->name('password.reset');
-
-    Route::post('reset-password', [NewPasswordController::class, 'store'])
-        ->name('password.store');
-
     // OTP Routes
     Route::get('email-verification-otp', function() {
         return Inertia::render('auth/email-verification-otp', [
@@ -63,6 +57,21 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:otp-resend')
         ->name('otp.resend');
 });
+
+/*
+ * Setting a password is deliberately outside the guest group.
+ *
+ * These links are followed from an email, often in a browser where somebody
+ * is already signed in -- the admin checking a supplier invitation, or a
+ * supplier whose own session is still open. Behind 'guest' that request is
+ * bounced to a dashboard with no explanation and the link looks broken, so
+ * the controller signs the current user out instead and lets them continue.
+ */
+Route::get('reset-password/{token}', [NewPasswordController::class, 'create'])
+    ->name('password.reset');
+
+Route::post('reset-password', [NewPasswordController::class, 'store'])
+    ->name('password.store');
 
 Route::middleware('auth')->group(function () {
     Route::get('verify-email', EmailVerificationPromptController::class)

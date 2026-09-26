@@ -16,6 +16,7 @@ export interface TankOption {
     price: number;
     quantity: number;
     image?: string | null;
+    artwork_url?: string | null;
 }
 
 type Filter = 'all' | 'available' | 'unavailable';
@@ -102,7 +103,7 @@ export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSig
                                     className={`flex flex-wrap items-center gap-x-4 gap-y-3 py-4 ${outOfStock ? 'opacity-60' : ''}`}
                                 >
                                     <div className="w-12 flex-none flex items-center justify-center">
-                                        <TankArt src={tank.image} alt={`${tank.tank_type} tank`} className="h-14" />
+                                        <TankArt src={tank.image} fallbackSrc={tank.artwork_url} alt={`${tank.tank_type} tank`} className="h-14" />
                                     </div>
 
                                     <div className="min-w-0 flex-1">

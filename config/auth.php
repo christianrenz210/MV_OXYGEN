@@ -90,6 +90,14 @@ return [
     |
     */
 
+    /*
+    | NOTE: this block configures Laravel's password broker, which this
+    | application does not use. Resets run on a hand-rolled token that
+    | OtpController puts in the cache and NewPasswordController reads back, so
+    | neither 'expire' nor 'throttle' below governs anything. Left in place
+    | because the framework expects the key to exist.
+    */
+
     'passwords' => [
         'users' => [
             'provider' => 'users',
@@ -98,6 +106,23 @@ return [
             'throttle' => 60,
         ],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Supplier Invitation Link Lifetime
+    |--------------------------------------------------------------------------
+    |
+    | How long the "set your password" link in a supplier invitation stays
+    | valid, in hours.
+    |
+    | Longer than an ordinary reset, which sits at 60 minutes because it
+    | follows an OTP the person has just asked for. An invitation arrives
+    | unannounced and may sit unread overnight, so an hour would expire before
+    | most suppliers opened it.
+    |
+    */
+
+    'invite_expire_hours' => 24,
 
     /*
     |--------------------------------------------------------------------------

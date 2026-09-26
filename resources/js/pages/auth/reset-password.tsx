@@ -10,6 +10,12 @@ import { Label } from '@/components/ui/label';
 interface ResetPasswordProps {
     token: string;
     email: string;
+    /**
+     * 'invitation' when a supplier followed the link in their invite email.
+     * They are setting a password for the first time, so calling it a reset
+     * contradicts the email that sent them here.
+     */
+    purpose?: 'reset' | 'invitation';
 }
 
 interface ResetPasswordForm {
@@ -20,7 +26,9 @@ interface ResetPasswordForm {
     [key: string]: string | number | boolean | Blob | File | null | undefined;
 }
 
-export default function ResetPassword({ token, email }: ResetPasswordProps) {
+export default function ResetPassword({ token, email, purpose = 'reset' }: ResetPasswordProps) {
+    const isInvitation = purpose === 'invitation';
+    const heading = isInvitation ? 'Set your password' : 'Reset Password';
     const { data, setData, post, processing, errors, reset } = useForm<ResetPasswordForm>({
         token: token,
         email: email,
@@ -66,7 +74,7 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center py-4">
-            <Head title="Reset Password" />
+            <Head title={isInvitation ? "Set your password" : "Reset Password"} />
 
             <div className="w-full max-w-lg px-4">
                 <div className="bg-white rounded-3xl shadow-2xl p-8 relative overflow-hidden">
@@ -104,10 +112,12 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                                 backgroundClip: 'text'
                             }}
                         >
-                            Reset Password
+                            {heading}
                         </h1>
                         <p className="text-gray-600 text-lg">
-                            Please enter your new password below
+                            {isInvitation
+                                ? 'Choose a password for your supplier portal account'
+                                : 'Please enter your new password below'}
                         </p>
                     </div>
 
@@ -262,7 +272,7 @@ export default function ResetPassword({ token, email }: ResetPasswordProps) {
                             disabled={processing}
                         >
                             {processing && <LoaderCircle className="h-5 w-5 animate-spin mr-2" />}
-                            Reset Password
+                            {heading}
                         </Button>
                     </form>
                 </div>

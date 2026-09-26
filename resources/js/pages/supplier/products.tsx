@@ -13,11 +13,22 @@ import { useState } from 'react';
 interface SupplierProduct {
     id: number;
     product_name: string;
+    product_type: string | null;
     description: string | null;
     price: number;
     stock_quantity: number;
     unit: string;
     is_active: boolean;
+    /** Derived on the model from the catalogue; null for non-cylinder stock. */
+    artwork_url: string | null;
+    size_scale: number;
+}
+
+interface CatalogueEntry {
+    name: string;
+    /** Drawn height relative to the largest cylinder. */
+    scale: number;
+    artwork: string | null;
 }
 
 interface SupplierProductsProps {
@@ -26,6 +37,7 @@ interface SupplierProductsProps {
         id: number;
         name: string;
     };
+    catalogue: CatalogueEntry[];
     auth: {
         user: {
             id: number;
@@ -36,19 +48,77 @@ interface SupplierProductsProps {
     success?: string;
 }
 
-export default function SupplierProducts({ products, supplier, success }: SupplierProductsProps) {
+/**
+ * One drawing covers every capacity of a gas, so the size is shown by how
+ * tall it is drawn. Rendering inside a fixed-height box keeps rows aligned
+ * while a 10 L still reads as visibly shorter than a 50 L.
+ */
+function TankPreview({ artwork, scale, alt, boxHeight = 150 }: {
+    artwork: string | null;
+    scale: number;
+    alt: string;
+    boxHeight?: number;
+}) {
+    return (
+        <div className="flex items-end justify-center" style={{ height: boxHeight }}>
+            {artwork ? (
+                <img
+                    src={artwork}
+                    alt={alt}
+                    style={{ height: `${Math.round(scale * 100)}%` }}
+                    className="w-auto object-contain"
+                />
+            ) : (
+                <div className="flex h-full w-full items-center justify-center rounded-md border border-dashed border-gray-300 dark:border-gray-600">
+                    <Package className="h-6 w-6 text-gray-400" />
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default function SupplierProducts({ products, supplier, catalogue, success }: SupplierProductsProps) {
     const [showAddDialog, setShowAddDialog] = useState(false);
     const [showEditDialog, setShowEditDialog] = useState(false);
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState<SupplierProduct | null>(null);
 
-    const [formData, setFormData] = useState({
+    const emptyForm = {
         product_name: '',
+        product_type: '',
         description: '',
         price: '',
         stock_quantity: '',
         unit: 'pcs',
-    });
+    };
+
+    const [formData, setFormData] = useState(emptyForm);
+
+    // The last name this form generated. Kept so the auto-fill can tell an
+    // untouched name (safe to replace when the dropdowns change) from one the
+    // supplier deliberately typed (must be left alone).
+    const [autoName, setAutoName] = useState('');
+
+    const entryFor = (type: string) => catalogue.find(c => c.name === type) ?? null;
+    const selected = entryFor(formData.product_type);
+    const previewScale = selected?.scale ?? 1;
+
+    /**
+     * Picking an item off the price board fills in its name and its cylinder.
+     * The name stays editable — a supplier may stock it under their own
+     * wording — so it is only overwritten while it is still the generated one.
+     */
+    const applyCatalogue = (type: string) => {
+        setFormData(prev => ({
+            ...prev,
+            product_type: type,
+            product_name:
+                prev.product_name === autoName || prev.product_name === ''
+                    ? type
+                    : prev.product_name,
+        }));
+        setAutoName(type);
+    };
 
     const getStatusBadge = (product: SupplierProduct) => {
         if (!product.is_active) {
@@ -82,6 +152,7 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
         e.preventDefault();
         router.post('/supplier/products', {
             product_name: formData.product_name,
+            product_type: formData.product_type,
             description: formData.description,
             price: parseFloat(formData.price),
             stock_quantity: parseInt(formData.stock_quantity),
@@ -89,7 +160,8 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
         }, {
             onSuccess: () => {
                 setShowAddDialog(false);
-                setFormData({ product_name: '', description: '', price: '', stock_quantity: '', unit: 'pcs' });
+                setFormData(emptyForm);
+                setAutoName('');
             }
         });
     };
@@ -100,6 +172,7 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
 
         router.put(`/supplier/products/${selectedProduct.id}`, {
             product_name: formData.product_name,
+            product_type: formData.product_type,
             description: formData.description,
             price: parseFloat(formData.price),
             stock_quantity: parseInt(formData.stock_quantity),
@@ -128,11 +201,15 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
         setSelectedProduct(product);
         setFormData({
             product_name: product.product_name,
+            product_type: product.product_type || '',
             description: product.description || '',
             price: product.price.toString(),
             stock_quantity: product.stock_quantity.toString(),
             unit: product.unit,
         });
+        // Treat the saved name as hand-written so editing a product never
+        // silently renames it back to the catalogue wording.
+        setAutoName('');
         setShowEditDialog(true);
     };
 
@@ -225,7 +302,25 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
                                         products.map((product) => (
                                             <TableRow key={product.id}>
                                                 <TableCell className="font-medium">
-                                                    {product.product_name}
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-10 shrink-0">
+                                                            <TankPreview
+                                                                artwork={product.artwork_url}
+                                                                scale={product.size_scale}
+                                                                alt={product.product_name}
+                                                                boxHeight={44}
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <div>{product.product_name}</div>
+                                                            {product.product_type &&
+                                                                product.product_type !== product.product_name && (
+                                                                <div className="text-xs text-muted-foreground">
+                                                                    {product.product_type}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
                                                 </TableCell>
                                                 <TableCell>{formatCurrency(product.price)}</TableCell>
                                                 <TableCell>{product.stock_quantity}</TableCell>
@@ -278,15 +373,47 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleAddSubmit} className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="product_name">Product Name</Label>
-                            <Input
-                                id="product_name"
-                                value={formData.product_name}
-                                onChange={(e) => handleInputChange('product_name', e.target.value)}
-                                placeholder="e.g., Oxygen Tank 5kg"
-                                required
-                            />
+                        <div className="grid grid-cols-[1fr_auto] gap-4">
+                            <div className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="product_type">Product</Label>
+                                    <select
+                                        id="product_type"
+                                        value={formData.product_type}
+                                        onChange={(e) => applyCatalogue(e.target.value)}
+                                        required
+                                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                                    >
+                                        <option value="">Select a product…</option>
+                                        {catalogue.map((c) => (
+                                            <option key={c.name} value={c.name}>{c.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+
+                                <div className="space-y-2">
+                                    <Label htmlFor="product_name">Product Name</Label>
+                                    <Input
+                                        id="product_name"
+                                        value={formData.product_name}
+                                        onChange={(e) => handleInputChange('product_name', e.target.value)}
+                                        placeholder="Filled in from the product above"
+                                        required
+                                    />
+                                    <p className="text-xs text-muted-foreground">
+                                        Filled in automatically — edit it if you stock it under a different name.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="w-32 shrink-0">
+                                <TankPreview
+                                    artwork={selected?.artwork ?? null}
+                                    scale={previewScale}
+                                    alt={formData.product_name || 'Tank preview'}
+                                />
+                            </div>
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="description">Description</Label>
@@ -357,14 +484,43 @@ export default function SupplierProducts({ products, supplier, success }: Suppli
                         </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={handleEditSubmit} className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="edit_product_name">Product Name</Label>
-                            <Input
-                                id="edit_product_name"
-                                value={formData.product_name}
-                                onChange={(e) => handleInputChange('product_name', e.target.value)}
-                                required
-                            />
+                        <div className="grid grid-cols-[1fr_auto] gap-4">
+                            <div className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="edit_product_type">Product</Label>
+                                    <select
+                                        id="edit_product_type"
+                                        value={formData.product_type}
+                                        onChange={(e) => applyCatalogue(e.target.value)}
+                                        required
+                                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                                    >
+                                        <option value="">Select a product…</option>
+                                        {catalogue.map((c) => (
+                                            <option key={c.name} value={c.name}>{c.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+
+                                <div className="space-y-2">
+                                    <Label htmlFor="edit_product_name">Product Name</Label>
+                                    <Input
+                                        id="edit_product_name"
+                                        value={formData.product_name}
+                                        onChange={(e) => handleInputChange('product_name', e.target.value)}
+                                        required
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="w-32 shrink-0">
+                                <TankPreview
+                                    artwork={selected?.artwork ?? null}
+                                    scale={previewScale}
+                                    alt={formData.product_name || 'Tank preview'}
+                                />
+                            </div>
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="edit_description">Description</Label>

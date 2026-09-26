@@ -25,83 +25,15 @@ export default function SupplierCreate() {
         contact_person: '',
         contact_number: '',
         email: '',
-        password: '',
-        password_confirmation: '',
         notes: '',
         gcash_name: '',
         gcash_number: '',
         gcash_qr: '',
-        is_active: true,
     });
 
-    // Password requirements state
-    const [requirements, setRequirements] = useState({
-        length: false,
-        lowercase: false,
-        uppercase: false,
-        number: false,
-        special: false,
-    });
-
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-    const [passwordStrength, setPasswordStrength] = useState(0);
-    const [passwordStrengthText, setPasswordStrengthText] = useState('Enter a password');
-    const [passwordStrengthColor, setPasswordStrengthColor] = useState('text-muted');
-    const [passwordMatch, setPasswordMatch] = useState<'empty' | 'match' | 'nomatch'>('empty');
-
-    const checkPasswordStrength = (password: string) => {
-        let strength = 0;
-        const reqs = {
-            length: password.length >= 8,
-            lowercase: /[a-z]/.test(password),
-            uppercase: /[A-Z]/.test(password),
-            number: /[0-9]/.test(password),
-            special: /[^A-Za-z0-9]/.test(password),
-        };
-
-        setRequirements(reqs);
-
-        // Calculate strength
-        Object.values(reqs).forEach(met => {
-            if (met) strength += 20;
-        });
-
-        setPasswordStrength(strength);
-
-        if (password.length === 0) {
-            setPasswordStrengthText('Enter a password');
-            setPasswordStrengthColor('text-muted');
-        } else if (strength <= 40) {
-            setPasswordStrengthText('🔴 Weak password');
-            setPasswordStrengthColor('text-danger');
-        } else if (strength <= 60) {
-            setPasswordStrengthText('🟠 Fair strength');
-            setPasswordStrengthColor('text-warning');
-        } else if (strength <= 80) {
-            setPasswordStrengthText('🔵 Good strength');
-            setPasswordStrengthColor('text-info');
-        } else {
-            setPasswordStrengthText('🟢 Strong password');
-            setPasswordStrengthColor('text-success');
-        }
-    };
-
-    const checkPasswordMatch = () => {
-        if (data.password_confirmation.length === 0) {
-            setPasswordMatch('empty');
-        } else if (data.password === data.password_confirmation) {
-            setPasswordMatch('match');
-        } else {
-            setPasswordMatch('nomatch');
-        }
-    };
-
-    // Effects for password validation
-    useEffect(() => {
-        checkPasswordMatch();
-    }, [data.password, data.password_confirmation]);
-
+    // A supplier is a company record. Portal access is granted separately
+    // through Invite, which emails a set-password link, so no password is
+    // chosen here and the strength meter that served it is gone.
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         post(route('suppliers.store'));
@@ -124,7 +56,7 @@ export default function SupplierCreate() {
                     </Link>
                     <div>
                         <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Add Supplier</h1>
-                        <p className="mt-2 text-gray-600 dark:text-gray-400">Add a new oxygen tank supplier or plant</p>
+                        <p className="mt-2 text-gray-600 dark:text-gray-400">Company details only — portal access is granted separately with Invite</p>
                     </div>
                 </div>
 
@@ -145,7 +77,7 @@ export default function SupplierCreate() {
                             </div>
 
                             <div>
-                                <Label htmlFor="plant_name">Plant Name (Optional)</Label>
+                                <Label htmlFor="plant_name">Plant / Primary Location</Label>
                                 <Input
                                     id="plant_name"
                                     type="text"
@@ -158,7 +90,7 @@ export default function SupplierCreate() {
                         </div>
 
                         <div>
-                            <Label htmlFor="address">Address *</Label>
+                            <Label htmlFor="address">Primary Location Address *</Label>
                             <div className="relative">
                                 <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4" />
                                 <Input
@@ -176,7 +108,7 @@ export default function SupplierCreate() {
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <Label htmlFor="contact_person">Contact Person *</Label>
+                                <Label htmlFor="contact_person">Primary Contact Person *</Label>
                                 <div className="relative">
                                     <AlertCircle className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 w-4 h-4" />
                                     <Input
@@ -239,66 +171,6 @@ export default function SupplierCreate() {
                             <InputError message={errors.email} />
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <Label htmlFor="password">Password *</Label>
-                                <div className="relative">
-                                    <Input
-                                        id="password"
-                                        type={showPassword ? 'text' : 'password'}
-                                        value={data.password}
-                                        onChange={(e) => {
-                                            setData('password', e.target.value);
-                                            checkPasswordStrength(e.target.value);
-                                        }}
-                                        placeholder="Min. 8 characters"
-                                        className="pr-12"
-                                        required
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                                    >
-                                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                    </button>
-                                </div>
-                                {data.password && (
-                                    <div className="mt-2">
-                                        <div className="flex gap-1 mb-1">
-                                            {[1,2,3,4,5].map((level) => (
-                                                <div key={level} className={`h-1.5 flex-1 rounded-full ${level <= passwordStrength / 20 ? 'bg-blue-500' : 'bg-gray-200 dark:bg-gray-700'}`} />
-                                            ))}
-                                        </div>
-                                        <p className={`text-xs ${passwordStrengthColor}`}>{passwordStrengthText}</p>
-                                    </div>
-                                )}
-                                <InputError message={errors.password} />
-                            </div>
-                            <div>
-                                <Label htmlFor="password_confirmation">Confirm Password *</Label>
-                                <div className="relative">
-                                    <Input
-                                        id="password_confirmation"
-                                        type={showConfirmPassword ? 'text' : 'password'}
-                                        value={data.password_confirmation}
-                                        onChange={(e) => setData('password_confirmation', e.target.value)}
-                                        placeholder="Re-enter password"
-                                        className="pr-12"
-                                        required
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                        className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-                                    >
-                                        {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                                    </button>
-                                </div>
-                                <InputError message={errors.password_confirmation} />
-                            </div>
-                        </div>
-
                         <div>
                             <Label htmlFor="notes">Notes (Optional)</Label>
                             <textarea
@@ -310,19 +182,6 @@ export default function SupplierCreate() {
                                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
                             />
                             <InputError message={errors.notes} />
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                            <input
-                                type="checkbox"
-                                id="is_active"
-                                checked={data.is_active}
-                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setData('is_active', e.target.checked as any)}
-                                className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900"
-                            />
-                            <Label htmlFor="is_active" className="text-sm font-normal">
-                                Active supplier
-                            </Label>
                         </div>
 
                         <div className="flex flex-col-reverse sm:flex-row gap-3">

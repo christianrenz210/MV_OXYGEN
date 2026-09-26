@@ -44,6 +44,9 @@ Route::get('/', function () {
             'price' => (float) $tank->price,
             'quantity' => (int) $tank->quantity,
             'image' => $tank->image,
+            // Catalogue drawing, matched on the gas in the type. Stands in
+            // where no photo was uploaded, which is every tank today.
+            'artwork_url' => $tank->artwork_url,
         ]);
 
     return Inertia::render('welcome', [
@@ -371,6 +374,21 @@ Route::middleware(['auth'])->group(function () {
             // Cylinders, not rows: a tank row carries a quantity.
             'availableTanks' => (int) \App\Models\Tank::where('status', 'available')->sum('quantity'),
             'maintenanceTanks' => (int) \App\Models\Tank::where('status', 'maintenance')->sum('quantity'),
+
+            // How many cylinders are actually out, counted from the rentals
+            // rather than from tanks.status.
+            //
+            // Approving a request decrements the tank row's quantity but only
+            // flips that row to 'rented_out' when its quantity reaches zero,
+            // so a fleet of twenty with one on hire stays 'available' and the
+            // dashboard reported nothing rented. The cylinder had already been
+            // taken out of the available count, so it vanished from the chart
+            // altogether and the total understated the fleet.
+            //
+            // A row status cannot express "one of twenty is out" while
+            // quantity is an aggregate; the rentals themselves can.
+            'rentedTanks' => (int) \App\Models\RentalRequest::whereIn('status', $activeStatuses)
+                ->sum('quantity'),
         ];
 
         // Requests per day, bucketed the same way as the sales and transaction
@@ -549,7 +567,13 @@ Route::middleware(['auth'])->group(function () {
     Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
     Route::get('suppliers/{supplier}/edit', [SupplierController::class, 'edit'])->name('suppliers.edit');
     Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
-    Route::delete('suppliers/{supplier}', [SupplierController::class, 'destroy'])->name('suppliers.destroy');
+    Route::get('suppliers/{supplier}', [SupplierController::class, 'show'])->name('suppliers.show');
+    // Archive replaces delete: supplier_products cascades, so a hard delete
+    // took the supplier's whole catalogue with it. The destroy route is gone
+    // rather than merely unlinked from the UI.
+    Route::post('suppliers/{supplier}/archive', [SupplierController::class, 'archive'])->name('suppliers.archive');
+    Route::post('suppliers/{supplier}/restore', [SupplierController::class, 'restore'])->name('suppliers.restore');
+    Route::post('suppliers/{supplier}/invite', [SupplierController::class, 'invite'])->name('suppliers.invite');
 
     // Deposit Routes
     Route::post('deposits', [DepositController::class, 'store'])->name('deposits.store');

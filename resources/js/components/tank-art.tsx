@@ -13,17 +13,26 @@ import { useState } from 'react';
  */
 export function TankArt({
     src,
+    fallbackSrc,
     alt,
     className = 'h-32',
 }: {
     src?: string | null;
+    /**
+     * The catalogue cylinder for this gas, used when no photo was uploaded or
+     * the uploaded one fails to load. Only a gas we have no drawing for falls
+     * all the way through to the grey outline below.
+     */
+    fallbackSrc?: string | null;
     alt: string;
     /** Height utility for the art; both branches use it so sizes stay in step. */
     className?: string;
 }) {
     const [failed, setFailed] = useState(false);
 
-    if (!src || failed) {
+    const shown = (!failed && src) || fallbackSrc || null;
+
+    if (!shown) {
         return (
             <svg
                 viewBox="0 0 48 128"
@@ -40,9 +49,11 @@ export function TankArt({
 
     return (
         <img
-            src={src}
+            src={shown}
             alt={alt}
             className={`${className} w-auto object-contain`}
+            // Only the uploaded photo can fail into the fallback; if the
+            // catalogue drawing itself is missing the grey outline shows.
             onError={() => setFailed(true)}
         />
     );

@@ -43,7 +43,6 @@ export default function SupplierEdit({ supplier }: Props) {
         gcash_qr: supplier.gcash_qr || '',
         email: supplier.email || '',
         notes: supplier.notes || '',
-        is_active: supplier.is_active,
     });
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -103,7 +102,7 @@ export default function SupplierEdit({ supplier }: Props) {
                                 </div>
 
                                 <div>
-                                    <Label htmlFor="plant_name">Plant Name</Label>
+                                    <Label htmlFor="plant_name">Plant / Primary Location</Label>
                                     <Input
                                         id="plant_name"
                                         type="text"
@@ -115,7 +114,7 @@ export default function SupplierEdit({ supplier }: Props) {
                                 </div>
 
                                 <div>
-                                    <Label htmlFor="address">Address *</Label>
+                                    <Label htmlFor="address">Primary Location Address *</Label>
                                     <div className="relative">
                                         <MapPin className="absolute left-3 top-3 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                         <Input
@@ -140,7 +139,7 @@ export default function SupplierEdit({ supplier }: Props) {
                                 </h2>
 
                                 <div>
-                                    <Label htmlFor="contact_person">Contact Person *</Label>
+                                    <Label htmlFor="contact_person">Primary Contact Person *</Label>
                                     <Input
                                         id="contact_person"
                                         type="text"
@@ -216,18 +215,6 @@ export default function SupplierEdit({ supplier }: Props) {
                                 <InputError message={errors.notes} />
                             </div>
 
-                            <div className="flex items-center space-x-2">
-                                <input
-                                    type="checkbox"
-                                    id="is_active"
-                                    checked={data.is_active}
-                                    onChange={(e) => setData('is_active', e.target.checked)}
-                                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900"
-                                />
-                                <Label htmlFor="is_active" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                    Active Supplier
-                                </Label>
-                            </div>
                         </div>
 
                         {/* Form Actions */}

@@ -42,6 +42,11 @@ class AuthenticatedSessionController extends Controller
         if ($user->isAdmin() || $user->role === 'cashier' || $user->role === 'supplier' || $user->role === 'vendor' || $user->role === 'rider') {
             $request->session()->regenerate();
 
+            // users.last_login_at has existed since the first migration but
+            // nothing ever wrote to it. The supplier list needs it to tell an
+            // account that was invited from one that has actually been used.
+            $user->forceFill(['last_login_at' => now()])->saveQuietly();
+
             Activity::create([
                 'user_id' => $user->id,
                 'action' => 'login',

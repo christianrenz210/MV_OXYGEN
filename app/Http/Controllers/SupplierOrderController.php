@@ -9,6 +9,7 @@ use App\Models\SupplierProduct;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use App\Rules\PhilippineMobileNumber;
 use Inertia\Response;
@@ -252,10 +253,53 @@ class SupplierOrderController extends Controller
         return Inertia::render('supplier/products', [
             'products' => $products,
             'supplier' => $supplier,
+            // The catalogue drives the dropdown, the name auto-fill and the
+            // cylinder preview, so all three come from one place.
+            'catalogue' => $this->catalogueForForm(),
             'auth' => [
                 'user' => auth()->user()
             ]
         ]);
+    }
+
+    /**
+     * The catalogue in the shape the form needs: what to call it, which
+     * cylinder to draw, and how tall to draw it.
+     *
+     * Kept in board order rather than sorted, so the dropdown reads the same
+     * way as the price list on the shop wall.
+     */
+    private function catalogueForForm(): array
+    {
+        return collect(config('tanks.catalogue', []))
+            ->map(fn (array $entry, string $name) => [
+                'name' => $name,
+                'scale' => (float) ($entry['scale'] ?? 1.0),
+                'artwork' => ($entry['artwork'] ?? null)
+                    ? "/images/tanks/{$entry['artwork']}.png"
+                    : null,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Validation shared by adding and editing a product.
+     *
+     * Only the item is constrained. Capacity is part of its name on the price
+     * board — an "Argon Big" is the whole product — so there is no separate
+     * size to check.
+     */
+    private function productRules(): array
+    {
+        return [
+            'product_name' => 'required|string|max:255',
+            'product_type' => ['required', 'string', Rule::in(array_keys(config('tanks.catalogue', [])))],
+            'description' => 'nullable|string',
+            'price' => 'required|numeric|min:0',
+            'stock_quantity' => 'required|integer|min:0',
+            'unit' => 'required|string|max:50',
+        ];
     }
 
     /**
@@ -269,17 +313,12 @@ class SupplierOrderController extends Controller
             abort(403, 'No supplier profile found');
         }
 
-        $request->validate([
-            'product_name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'price' => 'required|numeric|min:0',
-            'stock_quantity' => 'required|integer|min:0',
-            'unit' => 'required|string|max:50',
-        ]);
+        $request->validate($this->productRules());
 
         SupplierProduct::create([
             'supplier_id' => $supplier->id,
             'product_name' => $request->product_name,
+            'product_type' => $request->product_type,
             'description' => $request->description,
             'price' => $request->price,
             'stock_quantity' => $request->stock_quantity,
@@ -301,17 +340,11 @@ class SupplierOrderController extends Controller
             abort(403, 'Unauthorized');
         }
 
-        $request->validate([
-            'product_name' => 'required|string|max:255',
-            'description' => 'nullable|string',
-            'price' => 'required|numeric|min:0',
-            'stock_quantity' => 'required|integer|min:0',
-            'unit' => 'required|string|max:50',
-            'is_active' => 'boolean',
-        ]);
+        $request->validate($this->productRules() + ['is_active' => 'boolean']);
 
         $product->update([
             'product_name' => $request->product_name,
+            'product_type' => $request->product_type,
             'description' => $request->description,
             'price' => $request->price,
             'stock_quantity' => $request->stock_quantity,

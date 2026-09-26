@@ -166,6 +166,8 @@ interface OperationsKpis {
     overdue: number;
     availableTanks: number;
     maintenanceTanks: number;
+    /** Cylinders currently out on rentals, counted from the rentals. */
+    rentedTanks: number;
 }
 
 const EMPTY_OPERATIONS_KPIS: OperationsKpis = {
@@ -175,6 +177,7 @@ const EMPTY_OPERATIONS_KPIS: OperationsKpis = {
     overdue: 0,
     availableTanks: 0,
     maintenanceTanks: 0,
+    rentedTanks: 0,
 };
 
 export default function Dashboard({
@@ -352,6 +355,14 @@ export default function Dashboard({
             else if (tank.status === 'rented_out') rented += qty;
             else if (tank.status === 'maintenance') maintenance += qty;
         }
+
+        // Cylinders on hire are counted from the rentals, not from
+        // tanks.status: approving a request lowers the tank row's quantity but
+        // leaves the row 'available' until it empties, so a fleet of twenty
+        // with one out reported nothing rented and a total of nineteen. The
+        // rented cylinders are added back so the bar covers the whole fleet.
+        rented = Number(operationsKpis.rentedTanks) || 0;
+        total += rented;
 
         return {
             total,

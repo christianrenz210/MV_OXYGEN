@@ -15,6 +15,8 @@ interface Product {
     last_refilled: string | null;
     status: string;
     image?: string;
+    /** Catalogue artwork matched from the gas name; null for non-cylinders. */
+    artwork_url?: string | null;
     active_rental_count?: number;
 }
 
@@ -484,8 +486,19 @@ export default function InventoryIndex({ products, maintenances, suppliers, avai
                                                     }}
                                                 />
                                             ) : null}
-                                            <div className={`w-12 h-12 bg-gray-200 dark:bg-gray-700 rounded-lg flex items-center justify-center ${product.image ? 'hidden' : ''}`}>
-                                                <Package className="w-6 h-6 text-gray-400 dark:text-gray-500" />
+                                            {/* Falls back to the catalogue cylinder rather than a grey
+                                                box — every gas we stock has a drawing, and an upload
+                                                that 404s in production now degrades to the right art. */}
+                                            <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${product.image ? 'hidden' : ''} ${product.artwork_url ? '' : 'bg-gray-200 dark:bg-gray-700'}`}>
+                                                {product.artwork_url ? (
+                                                    <img
+                                                        src={product.artwork_url}
+                                                        alt={product.tank_type}
+                                                        className="h-12 w-auto object-contain"
+                                                    />
+                                                ) : (
+                                                    <Package className="w-6 h-6 text-gray-400 dark:text-gray-500" />
+                                                )}
                                             </div>
                                         </td>
                                         <td className="py-3 px-4 font-medium text-gray-800 dark:text-gray-100">

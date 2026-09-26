@@ -82,4 +82,74 @@ return [
         'Other',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Supplier Product Catalogue
+    |--------------------------------------------------------------------------
+    |
+    | The shop's own price board, in board order. The supplier "Add Product"
+    | dropdown, the name auto-fill and the cylinder artwork all read this list,
+    | so a product cannot appear on one screen under a name or picture that
+    | another screen disagrees with.
+    |
+    | The names are spelled exactly as Supplier::getFixedPrice() spells them
+    | (`Argon Small`, not the board's shorthand `Argon sm`) so the catalogue
+    | and the per-supplier price columns on the suppliers table line up. Those
+    | columns were added in 2026_04_29_145529 and match this board item for
+    | item — they are the pricing side of this same list, not dead code.
+    |
+    | Capacity is part of the name here: the business sells an "Argon Big", not
+    | an argon in a 50 L. That is why there is no separate size field — 'scale'
+    | carries it instead, as the drawn height relative to the largest cylinder,
+    | since one drawing covers every variant of a gas.
+    |
+    | 'artwork' names a file in public/images/tanks (without .png), or null
+    | where no drawing exists yet — the form shows a neutral placeholder and
+    | the product still works. Medical and Industrial Oxygen deliberately share
+    | one drawing: the cylinder is the same, only the grade of gas differs.
+    |
+    | An item with no size word in its name sits at full height, because the
+    | business has not said it comes in more than one.
+    |
+    */
+
+    'catalogue' => [
+        'Argon Small' => ['artwork' => 'argon', 'scale' => 0.65],
+        'Argon Big' => ['artwork' => 'argon', 'scale' => 1.00],
+        'Nitro' => ['artwork' => 'nitrogen', 'scale' => 1.00],
+        'Medical Oxygen Big' => ['artwork' => 'oxygen', 'scale' => 1.00],
+        'Medical Oxygen Medium' => ['artwork' => 'oxygen', 'scale' => 0.80],
+        // No flask drawing supplied yet; the owner will send one.
+        'Flask Type Standard' => ['artwork' => null, 'scale' => 1.00],
+        'Flask Type Small' => ['artwork' => null, 'scale' => 0.70],
+        'Industrial Oxygen' => ['artwork' => 'oxygen', 'scale' => 1.00],
+        'Acetylene' => ['artwork' => 'acetylene', 'scale' => 1.00],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Artwork Keywords
+    |--------------------------------------------------------------------------
+    |
+    | Physical cylinders in inventory predate the catalogue and carry free-text
+    | types like "Argon Big", "Medical Oxygen Medium" and "Nitro", so an exact
+    | catalogue lookup finds nothing for them. Matching on the gas word instead
+    | means every existing tank still gets the right picture.
+    |
+    | Matched case-insensitively, in order, so put the specific before the
+    | general. This mirrors how Tank::prefixFor already derives OXY/ACE/ARG
+    | codes from the same strings.
+    |
+    */
+
+    'artwork_keywords' => [
+        'carbon dioxide' => 'carbon-dioxide',
+        'co2' => 'carbon-dioxide',
+        'acetylene' => 'acetylene',
+        'argon' => 'argon',
+        'nitro' => 'nitrogen',
+        'hydrogen' => 'hydrogen',
+        'oxygen' => 'oxygen',
+    ],
+
 ];

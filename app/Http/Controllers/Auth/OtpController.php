@@ -105,6 +105,9 @@ class OtpController extends Controller
 
         // Mark user as verified and login
         $user->email_verified_at = now();
+        // Recorded on both login paths, so last_login_at means the same thing
+        // whichever way an account signs in.
+        $user->last_login_at = now();
         $user->save();
 
         Auth::login($user);
@@ -180,8 +183,13 @@ class OtpController extends Controller
         // Generate a token for password reset
         $token = Str::random(60);
 
-        // Store the token in cache with the email
-        Cache::put("password_reset_{$token}", $request->email, now()->addMinutes(60));
+        // Store the token in cache with the email. The payload carries a
+        // purpose because supplier invitations use this same mechanism and
+        // the reset page words itself differently for them.
+        Cache::put("password_reset_{$token}", [
+            'email' => $request->email,
+            'purpose' => 'reset',
+        ], now()->addMinutes(60));
 
         // Redirect to password reset form with token
         return redirect()->route('password.reset', ['token' => $token]);

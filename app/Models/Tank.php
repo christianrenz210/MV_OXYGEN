@@ -22,6 +22,10 @@ class Tank extends Model
         'active_rental_count' => 'integer',
     ];
 
+    protected $appends = [
+        'artwork_url',
+    ];
+
     protected static function boot()
     {
         parent::boot();
@@ -60,6 +64,24 @@ class Tank extends Model
 
         // Unreachable in practice; better than silently returning a duplicate.
         return $prefix . '-' . str_pad((string) random_int(1, 999999999), 9, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * The cylinder drawing for this tank, matched on the gas in its type.
+     *
+     * Derived rather than stored, and keyword-matched rather than looked up
+     * exactly, because inventory holds free-text types from before the
+     * catalogue existed — "Argon Big", "Medical Oxygen Medium", "Nitro".
+     */
+    public function getArtworkUrlAttribute(): ?string
+    {
+        foreach (config('tanks.artwork_keywords', []) as $needle => $artwork) {
+            if (stripos((string) $this->tank_type, $needle) !== false) {
+                return "/images/tanks/{$artwork}.png";
+            }
+        }
+
+        return null;
     }
 
     /**
