@@ -39,7 +39,7 @@ beforeEach(function () {
         'customer_id' => $customer->id,
         'start_date' => now()->format('Y-m-d'),
         'end_date' => now()->addDays(7)->format('Y-m-d'),
-        'status' => 'pending',
+        'status' => 'active',
         'deposit_amount' => 0,
         'deposit_status' => 'paid',
     ]);

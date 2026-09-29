@@ -32,7 +32,7 @@ function requestReadyToDispatch(float $deposit): RentalRequest
         'quantity' => 1,
         'start_date' => now(),
         'end_date' => now()->addDays(7),
-        'status' => 'approved',
+        'status' => 'active',
         'deposit_amount' => $deposit,
         'deposit_status' => $deposit > 0 ? 'partial_paid' : 'pending',
     ]);

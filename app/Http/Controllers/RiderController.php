@@ -26,7 +26,10 @@ class RiderController extends Controller
 
         $deliveries = RentalRequest::with(['customer:id,name,contact_number,address', 'rider:id,name'])
             ->where('rider_id', $rider->id)
-            ->orderByRaw("FIELD(status, 'approved', 'in_transit') DESC")
+            // In transit first, then approved, then the rest. This used
+            // MySQL's FIELD(), which Postgres does not have, so the rider
+            // dashboard failed in production; CASE works on every database.
+            ->orderByRaw("CASE status WHEN 'in_transit' THEN 2 WHEN 'approved' THEN 1 ELSE 0 END DESC")
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(function ($request) {

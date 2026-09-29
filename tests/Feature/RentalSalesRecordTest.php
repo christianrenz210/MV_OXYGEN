@@ -32,7 +32,7 @@ function deliveredRental(float $total, float $paid): RentalRequest
         'quantity' => 2,
         'start_date' => now()->subDays(7),
         'end_date' => now(),
-        'status' => 'approved',
+        'status' => 'active',
         'total_amount' => $total,
         'deposit_amount' => $paid,
         'deposit_status' => $paid >= $total ? 'paid' : 'partial_paid',

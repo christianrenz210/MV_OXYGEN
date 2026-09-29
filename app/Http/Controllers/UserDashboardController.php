@@ -73,11 +73,11 @@ class UserDashboardController extends Controller
 
         $totalOutstandingBalance = array_sum(array_column($billingInfo, 'remaining_balance'));
 
-        // Get available tank types from inventory
-        $tankTypes = \App\Models\Tank::where('status', 'available')
-            ->where('quantity', '>', 0)
+        // Tank types with at least one cylinder on the shelf. This queried
+        // tanks.quantity, which went when tanks became one row per cylinder.
+        $tankTypes = app(\App\Services\TankInventory::class)
+            ->stockLines(onlyInStock: true)
             ->pluck('tank_type')
-            ->unique()
             ->values();
 
         return Inertia::render('user/dashboard', [

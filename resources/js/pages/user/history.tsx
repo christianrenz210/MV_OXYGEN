@@ -32,7 +32,6 @@ interface RentalRequest {
     assigned_tank?: {
         tank_id: string;
         tank_type: string;
-        quantity: number;
         status: string;
     };
     maintenance?: {
@@ -228,8 +227,8 @@ export default function UserHistory() {
                                                 <div className="flex items-center text-gray-600 dark:text-gray-400">
                                                     <Warehouse className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
                                                     <div>
-                                                        <div className="font-medium">Inventory Quantity</div>
-                                                        <div className="text-xs">{request.assigned_tank.quantity} available</div>
+                                                        <div className="font-medium">Assigned Tank</div>
+                                                        <div className="text-xs">{request.assigned_tank.tank_id}</div>
                                                     </div>
                                                 </div>
                                             )}
