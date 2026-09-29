@@ -116,6 +116,11 @@ class HandleInertiaRequests extends Middleware
                 'enforceMerchant' => config('gcash.enforce_merchant'),
             ],
             'lowStock' => $lowStock,
+            // "Was this you?" for a customer signed in on another device, and
+            // the new-password step after "No". The modal also polls; this
+            // makes it appear on the very next page as well.
+            // A login code waiting on another device shows here too.
+            'loginAlert' => fn () => \App\Http\Controllers\LoginAlertController::state($request),
         ]);
     }
 }

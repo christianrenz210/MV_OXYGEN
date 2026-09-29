@@ -2,6 +2,7 @@ import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import { LoginAlertModal } from '@/components/login-alert-modal';
 import { UserSidebar } from '@/components/user-sidebar';
 import { usePage } from '@inertiajs/react';
 import { type BreadcrumbItem, type SharedData } from '@/types';
@@ -28,6 +29,8 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
                     <AppSidebarHeader breadcrumbs={breadcrumbs} />
                     {children}
                 </AppContent>
+                {/* Renders only for customers and the admin: other staff never receive the prop. */}
+                <LoginAlertModal />
             </AppShell>
         );
     }
@@ -39,6 +42,8 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
                 {children}
             </AppContent>
+            {/* The admin's login code shown here while another device waits for it. */}
+            <LoginAlertModal />
         </AppShell>
     );
 }

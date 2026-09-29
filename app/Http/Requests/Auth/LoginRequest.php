@@ -103,6 +103,17 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        // The owner answered "No, it wasn't me" to a sign-in elsewhere. Until
+        // the password is changed the old one opens nothing — otherwise
+        // whoever signed in could simply do it again.
+        if (Auth::user()->password_change_required_at) {
+            Auth::guard('web')->logout();
+
+            throw ValidationException::withMessages([
+                'email' => "This account was secured after a sign-in you didn't recognise. Use Forgot Password to set a new password.",
+            ]);
+        }
+
         RateLimiter::clear($this->throttleKey());
     }
 

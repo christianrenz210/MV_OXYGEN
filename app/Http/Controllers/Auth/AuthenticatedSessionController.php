@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\Activity;
+use App\Services\LoginAlerts;
+use App\Services\TwoFactor;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,70 +31,75 @@ class AuthenticatedSessionController extends Controller
 
     /**
      * Handle an incoming authentication request.
-     * Validates credentials, then sends OTP for 2FA before granting access.
-     * Admin users bypass OTP and log in directly.
+     *
+     * Password first. Then a code, for customers who have two-factor login
+     * switched on (the default) and always for the admin — unless this device
+     * was trusted with "Don't ask again". Cashier, rider and supplier sign in
+     * with the password alone.
      */
-    public function store(LoginRequest $request): RedirectResponse|Response
+    public function store(LoginRequest $request, TwoFactor $twoFactor): RedirectResponse|Response
     {
         $request->authenticate();
 
         $user = Auth::user();
 
-        // Admin, cashier, supplier, and rider bypass OTP — log in directly
-        if ($user->isAdmin() || $user->role === 'cashier' || $user->role === 'supplier' || $user->role === 'vendor' || $user->role === 'rider') {
+        if (! $twoFactor->requiredFor($user) || $twoFactor->isTrusted($user, $request)) {
             $request->session()->regenerate();
 
-            // users.last_login_at has existed since the first migration but
-            // nothing ever wrote to it. The supplier list needs it to tell an
-            // account that was invited from one that has actually been used.
-            $user->forceFill(['last_login_at' => now()])->saveQuietly();
-
-            Activity::create([
-                'user_id' => $user->id,
-                'action' => 'login',
-                'description' => "{$user->role} {$user->name} logged in successfully",
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-            ]);
-
-            if ($user->role === 'cashier') {
-                $request->session()->put('shift_start_time', now()->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'));
-            }
-
-            return redirect()->route($user->getDashboardRoute());
+            return $this->signedIn($user, $request, 'logged in successfully');
         }
 
-        // Regular customers — log out temporarily and send OTP for 2FA
+        // Signed out again until the code is typed.
         Auth::guard('web')->logout();
 
-        // Generate and cache a 6-digit OTP (valid for 10 minutes)
-        $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        \Illuminate\Support\Facades\Cache::put("login_otp_{$user->id}", $otp, 600);
-
-        // Send OTP email
-        try {
-            \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\OtpVerificationMail($otp, $user));
-
-            \Illuminate\Support\Facades\Log::info('Login OTP sent successfully', [
-                'email' => $user->email,
-                'user_id' => $user->id,
-                'mail_config' => [
-                    'mailer' => config('mail.default'),
-                    'host' => config('mail.mailers.smtp.host'),
-                    'port' => config('mail.mailers.smtp.port'),
-                ]
-            ]);
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Login OTP email error: ' . $e->getMessage());
-        }
-
-        // Store pending login user id in session
+        $sent = $twoFactor->sendCode($user, $request);
         $request->session()->put('login_otp_user_id', $user->id);
 
+        return $this->codeScreen($user, $sent, 'A verification code has been sent to your email.');
+    }
+
+    /**
+     * Everything a finished sign-in records, whichever way it arrived.
+     */
+    private function signedIn($user, Request $request, string $how, bool $othersSawCode = false): RedirectResponse
+    {
+        // users.last_login_at has existed since the first migration but
+        // nothing ever wrote to it. The supplier list needs it to tell an
+        // account that was invited from one that has actually been used.
+        $user->forceFill(['last_login_at' => now()])->saveQuietly();
+
+        Activity::create([
+            'user_id' => $user->id,
+            'action' => 'login',
+            'description' => "{$user->role} {$user->name} {$how}",
+            'ip_address' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+        ]);
+
+        if ($user->role === 'cashier') {
+            $request->session()->put('shift_start_time', now()->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'));
+        }
+
+        // Signed in on another device too? That one is asked "Was this you?"
+        // — unless it was just shown the login code for this very sign-in.
+        if (! $othersSawCode) {
+            app(LoginAlerts::class)->recordLogin($user, $request);
+        }
+
+        return redirect()->route($user->getDashboardRoute());
+    }
+
+    /** @param array{email: string, devices: bool} $sent */
+    private function codeScreen($user, array $sent, string $message): Response
+    {
         return Inertia::render('auth/login-otp', [
             'user_id' => (string) $user->id,
-            'email' => $user->email,
-            'otp_sent' => 'A verification code has been sent to your email.',
+            'email' => TwoFactor::mask($sent['email']),
+            'sent_to_devices' => $sent['devices'],
+            'trust_days' => (int) config('two_factor.trust_days', 30),
+            'otp_sent' => $sent['devices']
+                ? 'A verification code has been sent to your email and to your other signed-in devices.'
+                : $message,
         ]);
     }
 
@@ -123,21 +130,14 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        // Log login activity
-        Activity::create([
-            'user_id' => $user->id,
-            'action' => 'login',
-            'description' => "User {$user->name} logged in successfully (2FA verified)",
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
+        $twoFactor = app(TwoFactor::class);
+        $othersSawCode = $twoFactor->markCodeUsed($user);
 
-        // Store shift start time for cashiers
-        if ($user->role === 'cashier') {
-            $request->session()->put('shift_start_time', now()->setTimezone('Asia/Manila')->format('Y-m-d H:i:s'));
+        if ($request->boolean('trust_device')) {
+            $twoFactor->trust($user, $request);
         }
 
-        return redirect()->route($user->getDashboardRoute());
+        return $this->signedIn($user, $request, 'logged in successfully (2FA verified)', $othersSawCode);
     }
 
     /**
@@ -151,31 +151,15 @@ class AuthenticatedSessionController extends Controller
 
         $user = \App\Models\User::findOrFail($request->user_id);
 
-        // Generate new OTP
-        $otp = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        \Illuminate\Support\Facades\Cache::put("login_otp_{$user->id}", $otp, 600);
-
-        try {
-            \Illuminate\Support\Facades\Mail::to($user->email)->send(new \App\Mail\OtpVerificationMail($otp, $user));
-
-            \Illuminate\Support\Facades\Log::info('Login OTP resent successfully', [
-                'email' => $user->email,
-                'user_id' => $user->id,
-                'mail_config' => [
-                    'mailer' => config('mail.default'),
-                    'host' => config('mail.mailers.smtp.host'),
-                    'port' => config('mail.mailers.smtp.port'),
-                ]
-            ]);
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('Login OTP resend error: ' . $e->getMessage());
+        // Only for the sign-in actually waiting on this browser; otherwise
+        // anyone could flood an account's inbox and devices with codes.
+        if ((int) $request->session()->get('login_otp_user_id') !== $user->id) {
+            return redirect()->route('login');
         }
 
-        return Inertia::render('auth/login-otp', [
-            'user_id' => (string) $user->id,
-            'email' => $user->email,
-            'otp_sent' => 'A new verification code has been sent to your email.',
-        ]);
+        $sent = app(TwoFactor::class)->sendCode($user, $request);
+
+        return $this->codeScreen($user, $sent, 'A new verification code has been sent to your email.');
     }
 
     /**

@@ -13,9 +13,39 @@ declare global {
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
+/**
+ * A tab opened before a deploy still runs the old build, and the old build
+ * asks for page files by their old hashed names. Each Vercel deployment only
+ * serves its own files, so those requests fail ("disallowed MIME type") and
+ * the page never opens. Reloading once fetches the new build.
+ *
+ * Guarded so a genuinely missing file cannot cause a reload loop.
+ */
+function reloadForNewBuild(): void {
+    const key = 'mv-reloaded-for-build-at';
+    try {
+        const last = Number(sessionStorage.getItem(key) ?? 0);
+        if (Date.now() - last < 10_000) return;
+        sessionStorage.setItem(key, String(Date.now()));
+    } catch {
+        // No sessionStorage (private mode): still reload once.
+    }
+    window.location.reload();
+}
+
+// Vite fires this when a lazily loaded file fails to load.
+window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    reloadForNewBuild();
+});
+
 createInertiaApp({
     title: (title) => `${title} - ${appName}`,
-    resolve: (name) => resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob('./pages/**/*.tsx')),
+    resolve: (name) =>
+        resolvePageComponent(`./pages/${name}.tsx`, import.meta.glob('./pages/**/*.tsx')).catch((error) => {
+            reloadForNewBuild();
+            throw error;
+        }),
     setup({ el, App, props }) {
         const root = createRoot(el);
 

@@ -417,6 +417,7 @@ class UserRentalController extends Controller
             'user' => $user,
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
+            'security' => \App\Http\Controllers\TwoFactorSettingsController::security($user),
             'auth' => [
                 'user' => $user
             ]

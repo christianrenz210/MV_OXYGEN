@@ -106,6 +106,9 @@ class NewPasswordController extends Controller
             'remember_token' => Str::random(60),
         ])->save();
 
+        // A new password lifts the hold from "No, it wasn't me".
+        \App\Services\LoginAlerts::clearHold($user);
+
         event(new PasswordReset($user));
 
         // Clear the token from cache

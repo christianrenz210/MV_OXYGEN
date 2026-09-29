@@ -22,6 +22,7 @@ class AdminController extends Controller
                 ['title' => 'Dashboard', 'href' => '/dashboard'],
                 ['title' => 'Admin Settings', 'href' => '/admin/settings']
             ],
+            'security' => TwoFactorSettingsController::security(auth()->user()),
             'auth' => [
                 'user' => auth()->user()
             ]

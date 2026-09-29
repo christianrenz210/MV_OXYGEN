@@ -187,6 +187,18 @@ Route::middleware(['auth'])->group(function () {
     // Search Route
     Route::get('/search', [SearchController::class, 'search'])->name('search');
 
+    // "Was this you?" — a customer account signed in on another device.
+    Route::get('session/login-alert', [\App\Http\Controllers\LoginAlertController::class, 'show'])->name('login-alerts.show');
+    Route::post('session/login-alerts/{alert}/confirm', [\App\Http\Controllers\LoginAlertController::class, 'confirm'])->name('login-alerts.confirm');
+    Route::post('session/login-alerts/{alert}/deny', [\App\Http\Controllers\LoginAlertController::class, 'deny'])->name('login-alerts.deny');
+    Route::post('session/secure-password', [\App\Http\Controllers\LoginAlertController::class, 'securePassword'])->name('login-alerts.secure-password');
+    // A login code shown on this device while another one waits for it.
+    Route::post('session/login-codes/{codeRequest}/deny', [\App\Http\Controllers\LoginAlertController::class, 'denyCode'])->name('login-codes.deny');
+
+    // Settings → Security: the two-factor switch and trusted devices.
+    Route::post('settings/two-factor', [\App\Http\Controllers\TwoFactorSettingsController::class, 'update'])->name('two-factor.update');
+    Route::post('settings/trusted-devices/forget', [\App\Http\Controllers\TwoFactorSettingsController::class, 'forgetDevices'])->name('two-factor.forget-devices');
+
     // User Dashboard Routes
     Route::get('user/dashboard', [UserDashboardController::class, 'index'])->name('user.dashboard');
     Route::get('user/dashboard-test', function () {

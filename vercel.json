@@ -11,6 +11,7 @@
     },
     "routes": [
         { "handle": "filesystem" },
+        { "src": "/build/.*", "status": 404 },
         { "src": "/(.*)", "dest": "/api/index.php" }
     ]
 }

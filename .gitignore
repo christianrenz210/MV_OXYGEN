@@ -28,3 +28,6 @@ yarn-error.log
 
 # Word/Office temp lock files
 ~$*
+
+# Account logins for the demo roles; kept local only.
+MV_OXYGEN_CREDENTIALS.docx

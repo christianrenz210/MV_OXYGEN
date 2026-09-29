@@ -55,6 +55,14 @@ class User extends Authenticatable
     ];
 
     /**
+     * Two-factor login starts ON, as the column does, so a user built in
+     * memory before it is reloaded agrees with the database.
+     */
+    protected $attributes = [
+        'two_factor_enabled' => true,
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -63,6 +71,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'password_change_required_at' => 'datetime',
+            'two_factor_enabled' => 'boolean',
         ];
     }
 

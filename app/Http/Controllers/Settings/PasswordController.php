@@ -38,6 +38,8 @@ class PasswordController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
+        \App\Services\LoginAlerts::clearHold($request->user());
+
         return back();
     }
 }

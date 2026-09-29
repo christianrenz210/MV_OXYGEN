@@ -13,6 +13,7 @@ import { router } from '@inertiajs/react';
 import { useAppearance } from '@/hooks/use-appearance';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 import { storageUrl } from '@/utils/storage';
+import { SecuritySettingsCard, type SecuritySettings } from '@/components/security-settings-card';
 
 interface UserProfile {
     id: number;
@@ -38,12 +39,13 @@ interface PageProps {
             role: string;
         };
     };
+    security: SecuritySettings;
     [key: string]: any; // Add index signature for Inertia
 }
 
 export default function UserSettings() {
     const { props } = usePage<PageProps>();
-    const { user, breadcrumbs, auth } = props;
+    const { user, breadcrumbs, auth, security } = props;
     const { appearance, updateAppearance } = useAppearance();
 
     // Get flash messages from Inertia
@@ -245,6 +247,8 @@ export default function UserSettings() {
                         </form>
                     </CardContent>
                 </Card>
+
+                {security && <SecuritySettingsCard security={security} />}
             </div>
         </AppLayout>
     );

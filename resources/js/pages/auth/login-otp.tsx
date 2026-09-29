@@ -13,12 +13,16 @@ interface LoginOtpProps {
     otp_sent?: string;
     verified?: boolean;
     redirect_url?: string;
+    /** The code was also shown on the account's other signed-in devices. */
+    sent_to_devices?: boolean;
+    trust_days?: number;
 }
 
-export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_url }: LoginOtpProps) {
+export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_url, sent_to_devices = false, trust_days = 30 }: LoginOtpProps) {
     const { data, setData, post, processing, errors } = useForm({
         otp: '',
         user_id: user_id || '',
+        trust_device: false as boolean,
     });
 
     const [resending, setResending] = useState(false);
@@ -62,10 +66,8 @@ export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_
         });
     };
 
-    // Mask email for display
-    const maskedEmail = email
-        ? email.replace(/(.{2})(.*)(@.*)/, '$1***$3')
-        : '';
+    // The server already masks it (ma•••@gmail.com).
+    const maskedEmail = email;
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 flex items-center justify-center py-4">
@@ -110,7 +112,9 @@ export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_
                             Two-Factor Authentication
                         </h1>
                         <p className="text-gray-600 text-lg mb-2">
-                            Enter the 6-digit code sent to your email
+                            {sent_to_devices
+                                ? 'Enter the 6-digit code sent to your email and your other signed-in devices'
+                                : 'Enter the 6-digit code sent to your email'}
                         </p>
                         <div className="flex items-center justify-center gap-2 text-sm text-gray-500 mb-1">
                             <Mail className="w-4 h-4" />
@@ -169,6 +173,15 @@ export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_
                                 </div>
                             </div>
                             <InputError message={errors.otp} className="mt-2" />
+                            <label className="mt-4 flex items-center justify-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    checked={data.trust_device}
+                                    onChange={(e) => setData('trust_device', e.target.checked)}
+                                    className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                />
+                                Don't ask again on this device for {trust_days} days
+                            </label>
                             <div className="mt-3 flex items-center justify-center gap-2 text-sm text-gray-500">
                                 <CheckSquare className="w-4 h-4" />
                                 <span>Check your email for the 6-digit code</span>

@@ -13,6 +13,7 @@ import { type BreadcrumbItem } from '@/types';
 import { router } from '@inertiajs/react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 import { storageUrl } from '@/utils/storage';
+import { SecuritySettingsCard, type SecuritySettings } from '@/components/security-settings-card';
 
 interface PageProps {
     breadcrumbs: BreadcrumbItem[];
@@ -27,6 +28,7 @@ interface PageProps {
             profile_image?: string;
         };
     };
+    security?: SecuritySettings;
     [key: string]: any;
 }
 
@@ -287,6 +289,8 @@ export default function AdminSettings() {
                         </form>
                     </CardContent>
                 </Card>
+
+                {props.security && <SecuritySettingsCard security={props.security} />}
 
                 {/* Backup Section */}
                 <Card className="animate-fadeInUp" style={{ animationDelay: '0.2s' }}>

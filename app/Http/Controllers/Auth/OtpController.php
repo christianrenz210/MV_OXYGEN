@@ -112,6 +112,11 @@ class OtpController extends Controller
 
         Auth::login($user);
 
+        // A new session id for the signed-in session, as the other login
+        // path does; then warn any other device this account is active on.
+        $request->session()->regenerate();
+        app(\App\Services\LoginAlerts::class)->recordLogin($user, $request);
+
         // Redirect based on user role
         if ($user->role === 'admin') {
             return redirect()->route('dashboard');
