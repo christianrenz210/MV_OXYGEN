@@ -54,16 +54,15 @@ class CashierDashboardController extends Controller
             ->get();
             
         // Get available tanks for quick sale
-        $availableTanks = Tank::where('status', 'available')
-            ->where('quantity', '>', 0)
-            ->orderBy('tank_type')
-            ->get();
-            
+        // One line per type, counted from the cylinders on the shelf.
+        $stock = app(\App\Services\TankInventory::class)->stockLines(onlyInStock: true);
+        $availableTanks = $stock;
+
         // Get low stock tanks
-        $lowStockTanks = Tank::where('quantity', '<=', config('tanks.low_stock_threshold', 10))
-            ->where('quantity', '>', 0)
-            ->orderBy('quantity', 'asc')
-            ->get();
+        $lowStockTanks = $stock
+            ->filter(fn ($line) => $line['quantity'] <= config('tanks.low_stock_threshold', 10))
+            ->sortBy('quantity')
+            ->values();
             
         // Get cashier's recent activities
         $activities = Activity::where('user_id', $user->id)

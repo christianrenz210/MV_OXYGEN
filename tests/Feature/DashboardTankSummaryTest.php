@@ -30,19 +30,21 @@ beforeEach(function () {
     ]);
 });
 
-function tankFleet(int $quantity, string $status = 'available'): Tank
+function tankFleet(int $quantity, string $status = 'available'): \Illuminate\Support\Collection
 {
-    return Tank::create([
-        'tank_type' => 'Acetylene',
-        'quantity' => $quantity,
-        'price' => 1700,
-        'status' => $status,
-    ]);
+    return cylinders('Acetylene', $quantity, $status, 1700);
 }
 
+/**
+ * A rental at the given status, with its cylinders.
+ *
+ * An active rental has cylinders out — reserved while it is still on site,
+ * rented once it has left — linked to it, exactly as approving and
+ * dispatching now leave them. A finished one has none out.
+ */
 function rentalAt(string $status, int $quantity = 1): RentalRequest
 {
-    return RentalRequest::create([
+    $request = RentalRequest::create([
         'customer_id' => test()->customer->id,
         'tank_type' => 'Acetylene',
         'quantity' => $quantity,
@@ -53,6 +55,13 @@ function rentalAt(string $status, int $quantity = 1): RentalRequest
         'start_date' => now(),
         'end_date' => now()->addDays(7),
     ]);
+
+    if (in_array($status, RentalRequest::ACTIVE_STATUSES, true)) {
+        $cylinderStatus = in_array($status, ['approved', 'preparing'], true) ? 'reserved' : 'rented';
+        $request->tanks()->attach(cylinders('Acetylene', $quantity, $cylinderStatus, 1700)->pluck('id'));
+    }
+
+    return $request;
 }
 
 function tankKpis(): array

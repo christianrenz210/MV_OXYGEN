@@ -76,6 +76,9 @@ class RiderController extends Controller
 
         $rentalRequest->update(['status' => 'in_transit']);
 
+        // The reserved cylinders leave the premises with the rider.
+        app(\App\Services\TankInventory::class)->markRented($rentalRequest);
+
         Activity::create([
             'user_id' => $rider->id,
             'customer_id' => $rentalRequest->customer_id,

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class RentalRequest extends Model
@@ -87,6 +88,18 @@ class RentalRequest extends Model
         return $this->belongsTo(Tank::class, 'assigned_tank_id', 'tank_id');
     }
 
+    /**
+     * Every cylinder on this request.
+     *
+     * assigned_tank_id holds one ID, but a request can be for several
+     * cylinders. It is still set — to the first of these — because several
+     * screens read it; this is the full list.
+     */
+    public function tanks(): BelongsToMany
+    {
+        return $this->belongsToMany(Tank::class, 'rental_request_tanks')->withTimestamps();
+    }
+
     public function maintenance()
     {
         return $this->hasOne(Maintenance::class, 'tank_type', 'tank_type');
@@ -123,8 +136,10 @@ class RentalRequest extends Model
             $totalAmount = (float) ($this->rental->total_amount ?? 0);
             $amountPaid = (float) ($this->rental->deposit_amount ?? 0);
         } else {
-            $tank = \App\Models\Tank::where('tank_type', $this->tank_type)->first();
-            $unitPrice = $tank->price ?? ($this->product->price ?? 0);
+            // The rate belongs to the type, and a type can exist with no
+            // cylinder on the shelf, so read it from there.
+            $unitPrice = (float) (\App\Models\TankType::where('name', $this->primary_tank_type)->value('rental_rate')
+                ?? ($this->product->price ?? 0));
             $totalAmount = (float) $unitPrice * max((int) $this->quantity, 1);
             $amountPaid = (float) ($this->amount_paid ?? 0);
         }

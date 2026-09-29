@@ -259,16 +259,15 @@ class ReportController extends Controller
         }
 
         // Get cylinder distribution data from tanks - show current inventory stock only
-        $cylinderDistribution = \App\Models\Tank::select('tank_type')
-            ->selectRaw('SUM(quantity) as total_quantity')
-            ->groupBy('tank_type')
-            ->orderBy('total_quantity', 'desc')
-            ->get()
-            ->map(function ($tank, $index) {
+        // Cylinders on the shelf per type, counted from the cylinders.
+        $cylinderDistribution = app(\App\Services\TankInventory::class)->stockLines()
+            ->sortByDesc('quantity')
+            ->values()
+            ->map(function ($line, $index) {
                 $colors = ['#3b82f6', '#22c55e', '#f59e0b', '#6b7280', '#8b5cf6', '#ef4444'];
                 return [
-                    'name' => $tank->tank_type,
-                    'quantity' => (int) $tank->total_quantity,
+                    'name' => $line['tank_type'],
+                    'quantity' => $line['quantity'],
                     'color' => $colors[$index % count($colors)]
                 ];
             });
@@ -497,18 +496,28 @@ class ReportController extends Controller
         ]);
 
         // ==================== INVENTORY REPORT (extends cylinder distribution) ====================
-        $inventoryTableData = \App\Models\Tank::all()->map(function ($tank) {
+        // One line per type. The status used to be whichever the aggregate row
+        // happened to carry; it is now read from what the cylinders are doing.
+        $fleetCounts = app(\App\Services\TankInventory::class)->countsByType();
+        $stockLines = app(\App\Services\TankInventory::class)->stockLines();
+
+        $inventoryTableData = $stockLines->map(function ($line) use ($fleetCounts) {
+            $counts = $fleetCounts[$line['tank_type']] ?? [];
+
             return [
-                'tank_type' => $tank->tank_type,
-                'quantity' => (int) $tank->quantity,
-                'price' => (float) ($tank->price ?? 0),
-                'status' => $tank->status,
-                'low_stock' => $tank->quantity <= self::lowStockThreshold() ? 'Yes' : 'No',
+                'tank_type' => $line['tank_type'],
+                'quantity' => $line['quantity'],
+                'price' => $line['price'],
+                'status' => $line['quantity'] > 0
+                    ? 'available'
+                    : (($counts['maintenance'] ?? 0) > 0 ? 'maintenance' : 'out of stock'),
+                'low_stock' => $line['quantity'] <= self::lowStockThreshold() ? 'Yes' : 'No',
             ];
         })->values();
 
         $lowStockCount = $cylinderDistribution->filter(fn ($item) => $item['quantity'] <= self::lowStockThreshold())->count();
-        $totalInventoryValue = (float) (\App\Models\Tank::selectRaw('SUM(quantity * price) as total_value')->value('total_value') ?? 0);
+        // Shelf stock at the rental rate: the same figure as before, counted.
+        $totalInventoryValue = (float) $stockLines->sum(fn ($line) => $line['quantity'] * $line['price']);
 
         // ==================== SUPPLIER / PURCHASE REPORT ====================
         $purchaseBuckets = $this->getPeriodBuckets($period);

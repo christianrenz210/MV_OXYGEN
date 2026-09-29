@@ -34,17 +34,20 @@ class SearchController extends Controller
             }
 
             // Search tanks
-            $tanks = Tank::where('tank_type', 'LIKE', "%{$query}%")
+            // Cylinders are individual now, so a search for "ACE-0003" finds
+            // that cylinder.
+            $tanks = Tank::where('tank_id', 'LIKE', "%{$query}%")
+                ->orWhere('tank_type', 'LIKE', "%{$query}%")
                 ->orWhere('status', 'LIKE', "%{$query}%")
                 ->limit(5)
-                ->get(['id', 'tank_type', 'quantity', 'status']);
+                ->get(['id', 'tank_id', 'tank_type', 'status']);
 
             foreach ($tanks as $tank) {
                 $results[] = [
                     'id' => $tank->id,
                     'type' => 'tank',
-                    'title' => $tank->tank_type,
-                    'subtitle' => "Quantity: {$tank->quantity} - Status: {$tank->status}",
+                    'title' => "{$tank->tank_id} · {$tank->tank_type}",
+                    'subtitle' => 'Status: ' . ucfirst($tank->status),
                     'url' => '/inventory'
                 ];
             }

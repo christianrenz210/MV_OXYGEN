@@ -82,15 +82,13 @@ class HandleInertiaRequests extends Middleware
         $lowStock = ['count' => 0, 'threshold' => (int) config('tanks.low_stock_threshold', 10), 'tanks' => []];
 
         if ($request->user() && in_array($request->user()->role, ['admin', 'cashier'], true)) {
-            $lowStockTanks = \App\Models\Tank::query()
-                ->selectRaw('tank_type, SUM(quantity) as quantity')
-                ->groupBy('tank_type')
-                ->havingRaw('SUM(quantity) <= ?', [$lowStock['threshold']])
-                ->orderByRaw('SUM(quantity) ASC')
-                ->get()
-                ->map(fn ($tank) => [
-                    'tank_type' => $tank->tank_type,
-                    'quantity' => (int) $tank->quantity,
+            // Counted from the cylinders on the shelf, per type.
+            $lowStockTanks = app(\App\Services\TankInventory::class)->stockLines()
+                ->filter(fn ($line) => $line['quantity'] <= $lowStock['threshold'])
+                ->sortBy('quantity')
+                ->map(fn ($line) => [
+                    'tank_type' => $line['tank_type'],
+                    'quantity' => $line['quantity'],
                 ]);
 
             $lowStock['count'] = $lowStockTanks->count();

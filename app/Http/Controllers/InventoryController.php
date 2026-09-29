@@ -2,302 +2,257 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Tank;
-use App\Models\Rental;
 use App\Models\Maintenance;
-use App\Models\Supplier;
-use App\Models\PurchaseOrderItem;
-use Illuminate\Support\Carbon;
+use App\Models\Tank;
+use App\Models\TankType;
+use App\Services\TankInventory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * Inventory: tank types and the physical cylinders that belong to them.
+ *
+ * This page used to edit aggregate rows directly — quantity, status and last
+ * refilled were all typed into one form. None of those can be set by hand any
+ * more: quantity is counted, status moves only through rentals, maintenance
+ * and retirement, and a refill is recorded as it happens. What is left to edit
+ * is the type itself.
+ */
 class InventoryController extends Controller
 {
-    /**
-     * Display a listing of the inventory.
-     */
+    public function __construct(private TankInventory $inventory)
+    {
+    }
+
     public function index(): Response
     {
-        $activeRentalsByTankType = Rental::whereIn('rentals.status', ['active', 'pending_return'])
-            ->leftJoin('tanks as rental_tanks', 'rentals.tank_id', '=', 'rental_tanks.tank_id')
-            ->selectRaw('rental_tanks.tank_type as tank_type, COUNT(*) as active_count')
-            ->groupBy('rental_tanks.tank_type')
-            ->pluck('active_count', 'tank_type')
-            ->filter(function ($count, $tankType) {
-                return !is_null($tankType);
-            });
+        $counts = $this->inventory->countsByType();
 
-        $tanks = Tank::orderBy('tank_type')
+        $types = TankType::orderBy('name')
+            ->with(['tanks' => fn ($q) => $q->orderBy('tank_id')])
             ->get()
-            ->map(function ($tank) use ($activeRentalsByTankType) {
-                $tank->active_rental_count = (int) ($activeRentalsByTankType[$tank->tank_type] ?? 0);
-                return $tank;
-            });
-
-        // Convert image paths to /storage/ prefix for custom route
-        $tanks->transform(function ($tank) {
-            if ($tank->image) {
-                // If image already has /storage/ prefix, use it as-is
-                if (!str_starts_with($tank->image, '/storage/')) {
-                    $tank->image = '/storage/' . ltrim($tank->image, '/');
-                }
-            }
-            return $tank;
-        });
-
-        $maintenances = Maintenance::orderBy('created_at', 'desc')->get();
-        $suppliers = Supplier::get();
-
-        // Get available tank options from purchase orders (only products that have been purchased and received)
-        $purchaseOrderItems = PurchaseOrderItem::select(
-                'purchase_order_items.product_name',
-                'purchase_order_items.price',
-                'purchase_order_items.quantity',
-                'purchase_order_items.received_quantity',
-                'purchase_order_items.created_at',
-                'purchase_orders.order_date as order_date'
-            )
-            ->join('purchase_orders', 'purchase_order_items.purchase_order_id', '=', 'purchase_orders.id')
-            ->whereIn('purchase_orders.status', ['received', 'partial_received', 'shipped'])
-            ->orderBy('purchase_order_items.created_at', 'desc')
-            ->get();
-
-        $availableTankOptions = $purchaseOrderItems
-            ->groupBy('product_name')
-            ->map(function ($items, $productName) {
-                $latestItem = $items->sortByDesc('created_at')->first();
-
-                $totalOrdered = $items->sum(function ($item) {
-                    return $item->received_quantity > 0 ? $item->received_quantity : $item->quantity;
-                });
-
-                $orderDate = null;
-                if ($latestItem) {
-                    $orderDateSource = $latestItem->order_date ?? $latestItem->created_at;
-                    if ($orderDateSource) {
-                        $orderDate = Carbon::parse($orderDateSource)->toDateString();
-                    }
-                }
+            ->map(function (TankType $type) use ($counts) {
+                $c = $counts[$type->name] ?? [];
 
                 return [
-                    'name' => $productName,
-                    'price' => (float) $latestItem->price,
-                    'quantity' => (int) $totalOrdered,
-                    'orderDate' => $orderDate,
+                    'id' => $type->id,
+                    'name' => $type->name,
+                    'rental_rate' => (float) $type->rental_rate,
+                    'rate_label' => $type->rate_label,
+                    'image_url' => $type->image_url,
+                    'artwork_url' => $type->artwork_url,
+                    'counts' => [
+                        'available' => $c['available'] ?? 0,
+                        'reserved' => $c['reserved'] ?? 0,
+                        'rented' => $c['rented'] ?? 0,
+                        'maintenance' => $c['maintenance'] ?? 0,
+                        'retired' => $c['retired'] ?? 0,
+                    ],
+                    'tanks' => $type->tanks->map(fn (Tank $tank) => [
+                        'id' => $tank->id,
+                        'tank_id' => $tank->tank_id,
+                        'status' => $tank->status,
+                        'last_refilled_at' => $tank->last_refilled_at?->toDateString(),
+                    ])->values(),
                 ];
-            })
-            ->values()
-            ->sortBy('name', SORT_REGULAR, false)
-            ->values()
-            ->all();
+            });
+
+        $maintenances = Maintenance::with('tank:id,tank_id')
+            ->orderByRaw("status = 'done'")
+            ->orderByDesc('created_at')
+            ->limit(50)
+            ->get()
+            ->map(fn (Maintenance $m) => [
+                'id' => $m->id,
+                'tank_id' => $m->tank?->tank_id,
+                'tank_type' => $m->tank_type,
+                'condition' => $m->condition,
+                'issue' => $m->issue,
+                'status' => $m->status,
+                'started_at' => $m->started_at?->toDateString(),
+                'completed_at' => $m->completed_at?->toDateString(),
+            ]);
 
         return Inertia::render('inventory/index', [
-            'products' => $tanks,
+            'tankTypes' => $types,
             'maintenances' => $maintenances,
-            'suppliers' => $suppliers,
-            'availableTankOptions' => $availableTankOptions,
+            'conditions' => Maintenance::CONDITIONS,
+            'issues' => Maintenance::ISSUES,
+            'rateBasisDays' => (int) config('tanks.rate_basis_days', 7),
             'lowStockThreshold' => (int) config('tanks.low_stock_threshold', 10),
-            'auth' => [
-                'user' => auth()->user()
-            ]
         ]);
     }
 
-    /**
-     * Store a newly created tank in inventory.
-     */
-    public function store(Request $request)
+    /** Add Tank Type: name, rental rate, representative image. */
+    public function storeType(Request $request)
     {
-        $request->validate([
-            'tanks' => 'required|array|min:1',
-            'tanks.*.tank_type' => 'required|string|max:255',
-            'tanks.*.quantity' => 'required|integer|min:1',
-            'tanks.*.price' => 'required|numeric|min:0',
-            'tanks.*.last_refilled' => 'nullable|date',
-            'tanks.*.image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:10240',
+        $this->authoriseStaff();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255|unique:tank_types,name',
+            'rental_rate' => 'required|numeric|min:0',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
         ]);
 
-        foreach ($request->tanks as $index => $tankInput) {
-            $tankData = [
-                'tank_type' => $tankInput['tank_type'],
-                'quantity' => $tankInput['quantity'],
-                'price' => $tankInput['price'],
-                'last_refilled' => $tankInput['last_refilled'] ?? null,
-                'status' => 'available',
-            ];
+        TankType::create([
+            'name' => trim($validated['name']),
+            'rental_rate' => $validated['rental_rate'],
+            'image' => $this->storeImage($request),
+        ]);
 
-            // Handle image upload
-            if (isset($tankInput['image']) && $tankInput['image'] instanceof \Illuminate\Http\UploadedFile) {
-                if (!Storage::disk('public')->exists('tank-images')) {
-                    Storage::disk('public')->makeDirectory('tank-images');
-                }
-
-                $file = $tankInput['image'];
-                $filename = time() . '_' . $index . '_' . $file->getClientOriginalName();
-                $path = $file->storeAs('tank-images', $filename, 'public');
-                $tankData['image'] = '/storage/' . $path;
-            }
-
-            Tank::create($tankData);
-        }
-
-        $count = count($request->tanks);
-        return redirect()->back()->with('success', $count . ' product(s) added successfully!');
+        return redirect()->back()->with('success', "Tank type {$validated['name']} added. Register its cylinders next.");
     }
 
     /**
-     * Update an existing tank in inventory.
+     * Edit Tank Type.
+     *
+     * Only the type's own fields. There is deliberately no quantity, status or
+     * last-refilled here: the old form let all three be typed over, so a
+     * count could be set to anything and a whole type flipped to maintenance.
      */
-    public function update(Request $request, Tank $tank)
+    public function updateType(Request $request, TankType $tankType)
     {
-        $validator = Validator::make($request->all(), [
-            'tank_type' => 'required|string|max:255',
-            'quantity' => 'required|integer|min:0',
-            'price' => 'required|numeric|min:0',
-            'last_refilled' => 'nullable|date',
-            'status' => 'required|string|in:available,rented_out,maintenance',
-            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:10240',
-            'quantity_change_reason' => 'nullable|string|max:1000'
+        $this->authoriseStaff();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('tank_types', 'name')->ignore($tankType->id)],
+            'rental_rate' => 'required|numeric|min:0',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
         ]);
 
-        $validator->after(function ($validator) use ($request, $tank) {
-            $currentQuantity = (int) $tank->quantity;
-            $newQuantity = (int) $request->quantity;
+        $tankType->name = trim($validated['name']);
+        $tankType->rental_rate = $validated['rental_rate'];
 
-            if ($newQuantity !== $currentQuantity) {
-                $reason = trim((string) $request->quantity_change_reason);
-                if ($reason === '') {
-                    $validator->errors()->add('quantity_change_reason', 'Reason for quantity change is required when quantity is modified.');
-                }
-            }
-        });
-
-        $validator->validate();
-
-        $tankData = [
-            'tank_type' => $request->tank_type,
-            'quantity' => $request->quantity,
-            'price' => $request->price,
-            'last_refilled' => $request->last_refilled,
-            'status' => $request->status,
-        ];
-
-        // Log quantity change if quantity has changed
-        if ($tank->quantity != $request->quantity) {
-            \App\Models\InventoryQuantityLog::create([
-                'tank_id' => $tank->id,
-                'user_id' => auth()->id(),
-                'old_quantity' => $tank->quantity,
-                'new_quantity' => $request->quantity,
-                'quantity_change' => $request->quantity - $tank->quantity,
-                'reason' => $request->quantity_change_reason,
-            ]);
+        if ($path = $this->storeImage($request)) {
+            $tankType->image = $path;
         }
 
-        // Handle image upload
-        if ($request->hasFile('image')) {
-            // Ensure storage directory exists
-            if (!Storage::disk('public')->exists('tank-images')) {
-                Storage::disk('public')->makeDirectory('tank-images');
-            }
+        $tankType->save();
 
-            // Delete old image if exists
-            if ($tank->image) {
-                $oldPath = str_replace('/storage/', '', $tank->image);
-                if (Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
-                }
-            }
-
-            $file = $request->file('image');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $path = $file->storeAs('tank-images', $filename, 'public');
-            $tankData['image'] = '/storage/' . $path;
-        }
-
-        $tank->update($tankData);
-
-        return redirect()->back()->with('success', 'Tank updated successfully!');
+        return redirect()->back()->with('success', "{$tankType->name} updated.");
     }
 
-    /**
-     * Store a new maintenance record.
-     */
-    public function storeMaintenance(Request $request)
+    /** Register Tank Units: add cylinders to a type, each with its own ID. */
+    public function registerUnits(Request $request)
     {
-        $request->validate([
-            'tank_type' => 'required|string|max:255',
-            'quantity' => 'required|integer|min:1',
-            'condition' => 'required|string',
+        $this->authoriseStaff();
+
+        $validated = $request->validate([
+            'tank_type_id' => 'required|exists:tank_types,id',
+            'count' => 'required|integer|min:1|max:200',
         ]);
 
-        // Check if tank exists in inventory
-        $tank = Tank::where('tank_type', $request->tank_type)->first();
+        $type = TankType::findOrFail($validated['tank_type_id']);
+        $tanks = $this->inventory->receive($type->name, (int) $validated['count'], 'Registered in Inventory');
 
-        if (!$tank) {
-            return redirect()->back()->withErrors(['tank_type' => 'Tank must be added to inventory first before adding to maintenance.']);
-        }
+        $ids = $tanks->pluck('tank_id');
+        $range = $ids->count() > 1 ? "{$ids->first()} to {$ids->last()}" : $ids->first();
 
-        // Check if tank has sufficient quantity
-        if ($tank->quantity < $request->quantity) {
-            return redirect()->back()->withErrors(['quantity' => 'Insufficient quantity in inventory. Available: ' . $tank->quantity]);
-        }
-
-        // Create maintenance record
-        Maintenance::create([
-            'tank_type' => $request->tank_type,
-            'quantity' => $request->quantity,
-            'condition' => $request->condition,
-            'status' => 'pending',
-            'valve' => $request->valve,
-        ]);
-
-        // Reduce tank quantity
-        $tank->quantity -= $request->quantity;
-        $tank->save();
-
-        return redirect()->back()->with('success', 'Maintenance record added successfully and tank quantity reduced.');
+        return redirect()->back()->with('success', "Registered {$ids->count()} {$type->name}: {$range}.");
     }
 
-    /**
-     * Mark a maintenance record as in progress and set tank status to maintenance.
-     */
-    public function startMaintenance(Maintenance $maintenance)
+    /** Record Refill — the only way Last Refilled changes. */
+    public function recordRefill(Request $request, Tank $tank)
     {
-        if ($maintenance->status === 'done') {
-            return redirect()->back()->with('error', 'Completed maintenance records cannot be reopened.');
-        }
+        $this->authoriseStaff();
 
-        $tank = Tank::where('tank_type', $maintenance->tank_type)->first();
-        if ($tank) {
-            $tank->status = 'maintenance';
-            $tank->save();
-        }
+        $validated = $request->validate(['notes' => 'nullable|string|max:255']);
 
-        $maintenance->update(['status' => 'in_maintenance']);
+        $this->inventory->recordRefill($tank, $validated['notes'] ?? null);
 
-        return redirect()->back()->with('success', 'Maintenance marked as in progress and tank status updated.');
+        return redirect()->back()->with('success', "Refill recorded for {$tank->tank_id}.");
     }
 
     /**
-     * Complete a maintenance record and restore tank quantity.
+     * Send Tank to Maintenance — named cylinders, not a type and a quantity.
+     * Condition (the state it is in) and issue (why it is going) are separate.
      */
+    public function sendToMaintenance(Request $request)
+    {
+        $this->authoriseStaff();
+
+        $validated = $request->validate([
+            'tank_ids' => 'required|array|min:1',
+            'tank_ids.*' => 'integer|exists:tanks,id',
+            'condition' => ['required', Rule::in(Maintenance::CONDITIONS)],
+            'issue' => ['required', 'string', 'max:255'],
+        ], [
+            'tank_ids.required' => 'Pick at least one cylinder.',
+        ]);
+
+        $tanks = Tank::whereIn('id', $validated['tank_ids'])->get();
+
+        $refused = $tanks->where('status', '!=', Tank::STATUS_AVAILABLE);
+        if ($refused->isNotEmpty()) {
+            return redirect()->back()->with(
+                'error',
+                'Only cylinders on the shelf can be sent: ' . $refused->pluck('tank_id')->implode(', ') . ' are not.'
+            );
+        }
+
+        foreach ($tanks as $tank) {
+            $this->inventory->sendToMaintenance($tank, $validated['condition'], $validated['issue']);
+        }
+
+        return redirect()->back()->with('success', 'Sent to maintenance: ' . $tanks->pluck('tank_id')->implode(', ') . '.');
+    }
+
     public function completeMaintenance(Maintenance $maintenance)
     {
-        // Update maintenance status to done
-        $maintenance->update(['status' => 'done']);
+        $this->authoriseStaff();
 
-        // Find the tank and restore quantity
-        $tank = Tank::where('tank_type', $maintenance->tank_type)->first();
-        if ($tank) {
-            $tank->quantity += $maintenance->quantity;
-            $tank->status = 'available';
-            $tank->save();
+        try {
+            $this->inventory->completeMaintenance($maintenance);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
         }
 
-        return redirect()->back()->with('success', 'Maintenance completed and tank quantity restored.');
+        $id = $maintenance->tank?->tank_id ?? 'The cylinder';
+
+        return redirect()->back()->with('success', "{$id} is back on the shelf.");
+    }
+
+    /** Retire — out of service for good. Cylinders are never deleted. */
+    public function retire(Tank $tank)
+    {
+        $this->authoriseStaff();
+
+        try {
+            $this->inventory->retire($tank);
+        } catch (\DomainException $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', "{$tank->tank_id} retired.");
+    }
+
+    /**
+     * Uploads land on the public disk, which does not survive on Vercel. The
+     * type falls back to its catalogue drawing when the file is missing.
+     */
+    private function storeImage(Request $request): ?string
+    {
+        if (! $request->hasFile('image')) {
+            return null;
+        }
+
+        $file = $request->file('image');
+        $path = $file->storeAs('tank-images', time() . '_' . $file->getClientOriginalName(), 'public');
+
+        return '/storage/' . $path;
+    }
+
+    /**
+     * Every route sits in one flat auth group with no role middleware, so
+     * staff-only actions check for themselves.
+     */
+    private function authoriseStaff(): void
+    {
+        if (! auth()->user()?->isStaff()) {
+            abort(403);
+        }
     }
 }

@@ -29,6 +29,8 @@ function supplierPayload(array $overrides = []): array
         'contact_person' => 'Rosa Lim',
         'contact_number' => '+639171234567',
         'email' => 'orders@gapangas.test',
+        // How the supplier is paid is now required on the form.
+        'payment_methods' => ['cash'],
     ], $overrides);
 }
 

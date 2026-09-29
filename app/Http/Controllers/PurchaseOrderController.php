@@ -342,33 +342,27 @@ class PurchaseOrderController extends Controller
      */
     private function addToInventory(string $productName, int $quantity, float $price)
     {
-        \Log::info("Adding to inventory: Product={$productName}, Quantity={$quantity}, Price={$price}");
+        // Receiving only adds to a type that already exists; a new product is
+        // still set up by hand in Inventory, as before.
+        if (! \App\Models\TankType::where('name', $productName)->exists()) {
+            \Log::info("No tank type named {$productName}; skipping so it can be added in Inventory.");
 
-        // Check if tank already exists
-        $tank = Tank::where('tank_type', $productName)->first();
-
-        if (!$tank) {
-            \Log::info("No existing tank found for {$productName}. Skipping auto-create so it can be added manually via inventory modal.");
             return;
         }
 
-        \Log::info("Found existing tank: ID={$tank->id}, Current Quantity={$tank->quantity}, Status={$tank->status}");
+        // Registers real cylinders, each with its own ID and a first refill.
+        //
+        // The old code also set the tank's price to $price — the supplier's
+        // cost — which silently replaced the rental rate customers are charged.
+        // The rate lives on the tank type now and receiving does not touch it.
+        //
+        // OPEN QUESTION (Section H, row 64): a purchase order may be for new
+        // cylinders or for refilling ones already owned. Both are treated as new
+        // cylinders here, which is what the quantity arithmetic did before.
+        $received = app(\App\Services\TankInventory::class)
+            ->receive($productName, $quantity, 'Received on a purchase order');
 
-        // Update existing tank quantity
-        $oldQuantity = $tank->quantity;
-        $tank->quantity += $quantity;
-        $tank->price = $price; // Update price to latest
-        $tank->last_refilled = now(); // Update refill date
-        $tank->status = 'available'; // Force status to available when receiving items
-        $tank->save();
-
-        \Log::info("Updated tank quantity from {$oldQuantity} to: {$tank->quantity}, status to available");
-
-        // Verify the update
-        $updatedTank = Tank::find($tank->id);
-        if ($updatedTank) {
-            \Log::info("Verification - Tank quantity in database: {$updatedTank->quantity}, status: {$updatedTank->status}");
-        }
+        \Log::info("Received {$received->pluck('tank_id')->implode(', ')} for {$productName}");
     }
 
     /**

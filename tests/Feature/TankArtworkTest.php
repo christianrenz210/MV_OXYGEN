@@ -17,14 +17,8 @@ use Inertia\Testing\AssertableInertia;
  */
 
 it('sends catalogue artwork for every tank on the landing page', function () {
-    Tank::create([
-        'tank_type' => 'Acetylene', 'quantity' => 12, 'price' => 1100,
-        'status' => 'available',
-    ]);
-    Tank::create([
-        'tank_type' => 'Argon Big', 'quantity' => 5, 'price' => 2200,
-        'status' => 'available',
-    ]);
+    cylinders('Acetylene', 12, 'available', 1100);
+    cylinders('Argon Big', 5, 'available', 2200);
 
     $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('tanks.0.tank_type', 'Acetylene')
@@ -35,12 +29,11 @@ it('sends catalogue artwork for every tank on the landing page', function () {
 });
 
 it('still sends artwork when the uploaded photo is missing', function () {
-    // The real row: an image path whose file was never persisted.
-    Tank::create([
-        'tank_type' => 'Acetylene', 'quantity' => 12, 'price' => 1100,
-        'status' => 'available',
-        'image' => '/storage/tank-images/1779078349_0_OIP.jpg',
-    ]);
+    // The real row: an image path whose file was never persisted. The picture
+    // belongs to the tank type now rather than to a stock row.
+    cylinders('Acetylene', 12, 'available', 1100);
+    \App\Models\TankType::where('name', 'Acetylene')
+        ->update(['image' => '/storage/tank-images/1779078349_0_OIP.jpg']);
 
     $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
         // The broken upload is still sent — the card tries it first — but the

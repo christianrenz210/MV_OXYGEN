@@ -86,30 +86,16 @@ class UserRentalController extends Controller
         $customer = Customer::where('name', $user->name)->first();
 
         // Get available tank types from inventory with prices, quantity, and images
-        $tankTypes = \App\Models\Tank::where('status', 'available')
-            ->where('quantity', '>', 0)
-            ->get(['tank_type', 'price', 'quantity', 'image'])
-            ->map(function ($tank) {
-                // Convert image path to full URL if it exists
-                $imageUrl = null;
-                if ($tank->image) {
-                    if (str_starts_with($tank->image, 'http')) {
-                        $imageUrl = $tank->image;
-                    } elseif (str_starts_with($tank->image, '/storage/')) {
-                        $imageUrl = asset($tank->image);
-                    } else {
-                        $imageUrl = Storage::url($tank->image);
-                    }
-                }
-
-                return [
-                    'type' => $tank->tank_type,
-                    'price' => (float) $tank->price,
-                    'quantity' => $tank->quantity,
-                    'image' => $imageUrl
-                ];
-            })
-            ->unique('type')
+        // One entry per type, with how many are on the shelf, counted from the
+        // cylinders. The image is the type's upload or its catalogue drawing.
+        $tankTypes = app(\App\Services\TankInventory::class)->stockLines(onlyInStock: true)
+            ->map(fn ($line) => [
+                'type' => $line['tank_type'],
+                'price' => $line['price'],
+                'rate_label' => $line['rate_label'],
+                'quantity' => $line['quantity'],
+                'image' => $line['image'] ?? $line['artwork_url'],
+            ])
             ->values();
 
         // Calculate billing information
@@ -213,16 +199,20 @@ class UserRentalController extends Controller
 
         // Resolve unit price to validate the claimed amount paid against the order total.
         $primaryTankType = trim(explode(',', (string) $request->tank_type)[0] ?? '');
-        $tank = \App\Models\Tank::where('tank_type', $primaryTankType)->first();
+        $tankType = \App\Models\TankType::where('name', $primaryTankType)->first();
         $quantity = max((int) $request->quantity, 1);
 
-        if ($tank && $quantity > (int) $tank->quantity) {
-            return redirect()->back()
-                ->withErrors(['quantity' => "Only {$tank->quantity} of this tank are in stock."])
-                ->withInput();
+        if ($tankType) {
+            $onShelf = app(\App\Services\TankInventory::class)->available($primaryTankType);
+
+            if ($quantity > $onShelf) {
+                return redirect()->back()
+                    ->withErrors(['quantity' => "Only {$onShelf} of this tank are in stock."])
+                    ->withInput();
+            }
         }
 
-        $totalAmount = (float) ($tank->price ?? 0) * $quantity;
+        $totalAmount = (float) ($tankType->rental_rate ?? 0) * $quantity;
 
         if ($totalAmount > 0 && (float) $request->amount_paid > $totalAmount) {
             return redirect()->back()
@@ -640,30 +630,16 @@ class UserRentalController extends Controller
                 ->with('error', 'You can only edit pending requests.');
         }
         // Get available tank types from inventory with prices, quantity, and images
-        $tankTypes = \App\Models\Tank::where('status', 'available')
-            ->where('quantity', '>', 0)
-            ->get(['tank_type', 'price', 'quantity', 'image'])
-            ->map(function ($tank) {
-                // Convert image path to full URL if it exists
-                $imageUrl = null;
-                if ($tank->image) {
-                    if (str_starts_with($tank->image, 'http')) {
-                        $imageUrl = $tank->image;
-                    } elseif (str_starts_with($tank->image, '/storage/')) {
-                        $imageUrl = asset($tank->image);
-                    } else {
-                        $imageUrl = Storage::url($tank->image);
-                    }
-                }
-
-                return [
-                    'type' => $tank->tank_type,
-                    'price' => (float) $tank->price,
-                    'quantity' => $tank->quantity,
-                    'image' => $imageUrl
-                ];
-            })
-            ->unique('type')
+        // One entry per type, with how many are on the shelf, counted from the
+        // cylinders. The image is the type's upload or its catalogue drawing.
+        $tankTypes = app(\App\Services\TankInventory::class)->stockLines(onlyInStock: true)
+            ->map(fn ($line) => [
+                'type' => $line['tank_type'],
+                'price' => $line['price'],
+                'rate_label' => $line['rate_label'],
+                'quantity' => $line['quantity'],
+                'image' => $line['image'] ?? $line['artwork_url'],
+            ])
             ->values();
 
         // Load assigned tank with image
@@ -677,11 +653,12 @@ class UserRentalController extends Controller
             }
         }
 
-        // Convert image path to full URL if it exists
-        if ($rentalRequest->assigned_tank && $rentalRequest->assigned_tank->image) {
-            if (!str_starts_with($rentalRequest->assigned_tank->image, 'http')) {
-                $rentalRequest->assigned_tank->image = \Storage::url($rentalRequest->assigned_tank->image);
-            }
+        // Cylinders carry no picture of their own; show the type's.
+        if ($rentalRequest->assigned_tank) {
+            $type = $rentalRequest->assigned_tank->type;
+            $rentalRequest->assigned_tank->image = $type?->image_url
+                ?? $type?->artwork_url
+                ?? $rentalRequest->assigned_tank->artwork_url;
         }
 
         // Calculate billing information

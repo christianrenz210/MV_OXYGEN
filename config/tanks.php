@@ -60,6 +60,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Rental Rate Basis
+    |--------------------------------------------------------------------------
+    |
+    | How many days one rental rate covers, shown as "₱1,100 / 7 days".
+    |
+    | NOT CONFIRMED BY THE OWNER. The figure is read off what the code already
+    | does: a rental is charged a flat rate per cylinder
+    | (RentalRequest::getBillingSummary) and defaults to seven days
+    | (UserRentalController). The panelists' own cashier mockup shows the same.
+    |
+    | Note the gap this exposes: keeping a tank longer does not cost more. A
+    | fourteen-day rental is charged exactly as a seven-day one. Changing this
+    | number changes the label only — per-day billing would be separate work.
+    |
+    */
+
+    'rate_basis_days' => 7,
+
+    /*
+    |--------------------------------------------------------------------------
     | Cancellation Reasons
     |--------------------------------------------------------------------------
     |

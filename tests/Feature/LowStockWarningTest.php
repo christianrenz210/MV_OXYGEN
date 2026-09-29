@@ -6,8 +6,8 @@ use App\Models\User;
 it('shares the low stock tanks with admin pages', function () {
     config(['tanks.low_stock_threshold' => 10]);
 
-    Tank::create(['tank_type' => 'Argon Small', 'quantity' => 2, 'price' => 100, 'status' => 'available']);
-    Tank::create(['tank_type' => 'Acetylene', 'quantity' => 50, 'price' => 100, 'status' => 'available']);
+    cylinders('Argon Small', 2);
+    cylinders('Acetylene', 50);
 
     $admin = User::factory()->create(['role' => 'admin']);
 
@@ -23,7 +23,7 @@ it('shares the low stock tanks with admin pages', function () {
 it('reports nothing when every tank is well stocked', function () {
     config(['tanks.low_stock_threshold' => 10]);
 
-    Tank::create(['tank_type' => 'Acetylene', 'quantity' => 80, 'price' => 100, 'status' => 'available']);
+    cylinders('Acetylene', 80);
 
     $admin = User::factory()->create(['role' => 'admin']);
     $props = $this->actingAs($admin)->get('/dashboard')->viewData('page')['props'];
@@ -35,7 +35,7 @@ it('reports nothing when every tank is well stocked', function () {
 it('does not expose stock levels to customers', function () {
     config(['tanks.low_stock_threshold' => 10]);
 
-    Tank::create(['tank_type' => 'Argon Small', 'quantity' => 1, 'price' => 100, 'status' => 'available']);
+    cylinders('Argon Small', 1);
 
     $customer = User::factory()->create(['role' => 'customer']);
     $props = $this->actingAs($customer)->get('/user/dashboard')->viewData('page')['props'];
@@ -49,8 +49,8 @@ it('sums quantity per tank type rather than per row', function () {
 
     // Two rows of the same type, 6 cylinders in total — above the threshold
     // together, below it individually.
-    Tank::create(['tank_type' => 'Nitro', 'quantity' => 6, 'price' => 100, 'status' => 'available']);
-    Tank::create(['tank_type' => 'Nitro', 'quantity' => 6, 'price' => 100, 'status' => 'available']);
+    cylinders('Nitro', 6);
+    cylinders('Nitro', 6);
 
     $admin = User::factory()->create(['role' => 'admin']);
     $props = $this->actingAs($admin)->get('/dashboard')->viewData('page')['props'];
@@ -61,8 +61,8 @@ it('sums quantity per tank type rather than per row', function () {
 it('gives cashiers the low stock data the header and modal both read', function () {
     config(['tanks.low_stock_threshold' => 10]);
 
-    Tank::create(['tank_type' => 'Oxygen Small', 'quantity' => 3, 'price' => 100, 'status' => 'available']);
-    Tank::create(['tank_type' => 'Oxygen Large', 'quantity' => 40, 'price' => 100, 'status' => 'available']);
+    cylinders('Oxygen Small', 3);
+    cylinders('Oxygen Large', 40);
 
     $cashier = User::factory()->create(['role' => 'cashier']);
 
@@ -79,7 +79,7 @@ it('gives cashiers the low stock data the header and modal both read', function 
 it('reports out-of-stock types, which the modal flags differently', function () {
     config(['tanks.low_stock_threshold' => 10]);
 
-    Tank::create(['tank_type' => 'Empty Type', 'quantity' => 0, 'price' => 100, 'status' => 'available']);
+    cylinders('Empty Type', 0);
 
     $admin = User::factory()->create(['role' => 'admin']);
     $props = $this->actingAs($admin)->get('/dashboard')->viewData('page')['props'];

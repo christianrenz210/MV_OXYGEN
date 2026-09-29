@@ -19,7 +19,7 @@ class CashierController extends Controller
      */
     public function index()
     {
-        $tanks = Tank::where('status', 'available')->get();
+        $tanks = app(\App\Services\TankInventory::class)->stockLines(onlyInStock: true);
         
         // Check if shift is active
         $shiftActive = session('shift_active', false);
@@ -55,7 +55,10 @@ class CashierController extends Controller
             ],
             'customer_phone' => ['nullable', 'string', new PhilippineMobileNumber()],
             'items' => 'required|array',
-            'items.*.tank_id' => 'required|exists:tanks,id',
+            // One line per tank *type* now: the till still sells a quantity
+            // of a type, and picking a specific cylinder at the counter is
+            // Phase 2. The field keeps its old name so the page is unchanged.
+            'items.*.tank_id' => 'required|exists:tank_types,id',
             'items.*.quantity' => 'required|integer|min:1',
         ]);
 
@@ -70,21 +73,18 @@ class CashierController extends Controller
             // than trusting the client-calculated total.
             $subtotal = 0;
 
-            // Update tank quantities
-            foreach ($request->items as $item) {
-                \Log::info("Processing item: " . json_encode($item));
-                $tank = Tank::find($item['tank_id']);
-                \Log::info("Found tank: " . ($tank ? $tank->tank_type : 'null'));
+            // Take specific cylinders off the shelf. The till has always taken
+            // stock off for good; that is kept as it was, only now it marks
+            // real cylinders rather than lowering a number. InsufficientTanks
+            // is caught below and rolls the whole sale back.
+            $inventory = app(\App\Services\TankInventory::class);
 
-                if ($tank && $tank->quantity >= $item['quantity']) {
-                    $subtotal += (float) $tank->price * (int) $item['quantity'];
-                    $oldQuantity = $tank->quantity;
-                    $tank->quantity -= $item['quantity'];
-                    $tank->save();
-                    \Log::info("Updated tank quantity from {$oldQuantity} to {$tank->quantity}");
-                } else {
-                    throw new \Exception("Insufficient quantity for {$tank->tank_type}");
-                }
+            foreach ($request->items as $item) {
+                $type = \App\Models\TankType::findOrFail($item['tank_id']);
+                $taken = $inventory->takeOut($type->name, (int) $item['quantity']);
+
+                $subtotal += (float) $type->rental_rate * (int) $item['quantity'];
+                \Log::info("Took out {$taken->pluck('tank_id')->implode(', ')} at the till");
             }
 
             $totalAmount = round($subtotal * 1.12, 2); // 12% tax, matching the POS display
@@ -231,7 +231,7 @@ class CashierController extends Controller
             
             // Return Inertia response with report data as props
             return Inertia::render('cashier/index', [
-                'tanks' => \App\Models\Tank::where('status', 'available')->get(),
+                'tanks' => app(\App\Services\TankInventory::class)->stockLines(onlyInStock: true),
                 'endShiftReport' => $reportData,
                 'shiftActive' => false,
                 'auth' => [

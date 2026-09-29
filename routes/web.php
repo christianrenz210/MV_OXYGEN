@@ -34,19 +34,18 @@ use Illuminate\Support\Facades\Mail;
 Route::get('/', function () {
     // One row per tank type, built from real inventory so the public page can
     // never advertise stock or a price the system does not actually hold.
-    $tanks = \App\Models\Tank::query()
-        ->selectRaw('tank_type, MIN(price) as price, SUM(quantity) as quantity, MIN(image) as image')
-        ->groupBy('tank_type')
-        ->orderBy('tank_type')
-        ->get()
-        ->map(fn ($tank) => [
-            'tank_type' => $tank->tank_type,
-            'price' => (float) $tank->price,
-            'quantity' => (int) $tank->quantity,
-            'image' => $tank->image,
+    // `quantity` is the number of cylinders of that type on the shelf, counted
+    // from the cylinders themselves.
+    $tanks = app(\App\Services\TankInventory::class)->stockLines()
+        ->map(fn ($line) => [
+            'tank_type' => $line['tank_type'],
+            'price' => $line['price'],
+            'rate_label' => $line['rate_label'],
+            'quantity' => $line['quantity'],
+            'image' => $line['image'],
             // Catalogue drawing, matched on the gas in the type. Stands in
             // where no photo was uploaded, which is every tank today.
-            'artwork_url' => $tank->artwork_url,
+            'artwork_url' => $line['artwork_url'],
         ]);
 
     return Inertia::render('welcome', [
@@ -362,6 +361,8 @@ Route::middleware(['auth'])->group(function () {
         // now" is a standing question, not a question about a reporting window.
         $activeStatuses = ['approved', 'preparing', 'in_transit', 'delivered'];
 
+        $fleet = app(\App\Services\TankInventory::class)->countsByType();
+
         $operationsKpis = [
             'pendingRequests' => \App\Models\RentalRequest::where('status', 'pending')->count(),
             'activeRentals' => \App\Models\RentalRequest::whereIn('status', $activeStatuses)->count(),
@@ -371,24 +372,12 @@ Route::middleware(['auth'])->group(function () {
             'overdue' => \App\Models\RentalRequest::whereIn('status', $activeStatuses)
                 ->whereDate('end_date', '<', today())
                 ->count(),
-            // Cylinders, not rows: a tank row carries a quantity.
-            'availableTanks' => (int) \App\Models\Tank::where('status', 'available')->sum('quantity'),
-            'maintenanceTanks' => (int) \App\Models\Tank::where('status', 'maintenance')->sum('quantity'),
-
-            // How many cylinders are actually out, counted from the rentals
-            // rather than from tanks.status.
-            //
-            // Approving a request decrements the tank row's quantity but only
-            // flips that row to 'rented_out' when its quantity reaches zero,
-            // so a fleet of twenty with one on hire stays 'available' and the
-            // dashboard reported nothing rented. The cylinder had already been
-            // taken out of the available count, so it vanished from the chart
-            // altogether and the total understated the fleet.
-            //
-            // A row status cannot express "one of twenty is out" while
-            // quantity is an aggregate; the rentals themselves can.
-            'rentedTanks' => (int) \App\Models\RentalRequest::whereIn('status', $activeStatuses)
-                ->sum('quantity'),
+            // Counted from the cylinders, one row each. "Rented" covers both
+            // reserved (promised to an approved rental, still on site) and
+            // rented (out with the customer): neither is on the shelf.
+            'availableTanks' => $fleet->sum(fn ($c) => $c['available']),
+            'maintenanceTanks' => $fleet->sum(fn ($c) => $c['maintenance']),
+            'rentedTanks' => $fleet->sum(fn ($c) => $c['reserved'] + $c['rented']),
         ];
 
         // Requests per day, bucketed the same way as the sales and transaction
@@ -505,7 +494,9 @@ Route::middleware(['auth'])->group(function () {
             ],
             'salesChartData' => $salesChartData,
             'transactionsChartData' => $transactionsChartData,
-            'tanks' => \App\Models\Tank::orderBy('tank_type')->get(),
+            // One line per type with a count per status, for the availability
+            // bar and the by-type breakdown.
+            'tanks' => $fleet->map(fn ($c, $type) => ['tank_type' => $type] + $c)->values(),
             'operationsKpis' => $operationsKpis,
             'upcomingReturns' => $upcomingReturns,
             'rentalRequestsChartData' => $rentalRequestsChartData,
@@ -583,10 +574,15 @@ Route::middleware(['auth'])->group(function () {
 
     // Inventory Routes
     Route::get('inventory', [InventoryController::class, 'index'])->name('inventory.index');
-    Route::post('inventory', [InventoryController::class, 'store'])->name('inventory.store');
-    Route::put('inventory/{tank}', [InventoryController::class, 'update'])->name('inventory.update');
-    Route::post('inventory/maintenance', [InventoryController::class, 'storeMaintenance'])->name('inventory.maintenance.store');
-    Route::post('inventory/maintenance/{maintenance}/start', [InventoryController::class, 'startMaintenance'])->name('inventory.maintenance.start');
+    // One record per physical cylinder. There is no route that sets a
+    // quantity, a status or a last-refilled date by hand: the old
+    // inventory.store / inventory.update let all three be typed over.
+    Route::post('inventory/types', [InventoryController::class, 'storeType'])->name('inventory.types.store');
+    Route::put('inventory/types/{tankType}', [InventoryController::class, 'updateType'])->name('inventory.types.update');
+    Route::post('inventory/units', [InventoryController::class, 'registerUnits'])->name('inventory.units.store');
+    Route::post('inventory/tanks/{tank}/refill', [InventoryController::class, 'recordRefill'])->name('inventory.tanks.refill');
+    Route::post('inventory/tanks/{tank}/retire', [InventoryController::class, 'retire'])->name('inventory.tanks.retire');
+    Route::post('inventory/maintenance', [InventoryController::class, 'sendToMaintenance'])->name('inventory.maintenance.store');
     Route::post('inventory/maintenance/{maintenance}/complete', [InventoryController::class, 'completeMaintenance'])->name('inventory.maintenance.complete');
 
     // Purchase Order Routes

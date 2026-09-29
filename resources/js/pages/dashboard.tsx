@@ -79,12 +79,19 @@ interface Activity {
     created_at: string;
 }
 
+/**
+ * One line per tank type, counted from the cylinders themselves.
+ *
+ * This used to be one row per type with a stored quantity and a single status
+ * for the whole line, which could not say "one of twenty is out".
+ */
 interface Tank {
-    id: number;
-    tank_id: string;
     tank_type: string;
-    quantity: number;
-    status: string;
+    available: number;
+    reserved: number;
+    rented: number;
+    maintenance: number;
+    retired: number;
 }
 
 interface RentalStats {
@@ -347,22 +354,21 @@ export default function Dashboard({
         let maintenance = 0;
         let total = 0;
 
-        for (const tank of tanks) {
-            const qty = Number(tank.quantity) || 0;
-            total += qty;
-            byType.set(tank.tank_type, (byType.get(tank.tank_type) ?? 0) + qty);
-            if (tank.status === 'available') available += qty;
-            else if (tank.status === 'rented_out') rented += qty;
-            else if (tank.status === 'maintenance') maintenance += qty;
+        // Every cylinder has its own status now, so the bar is a plain sum
+        // and covers the whole fleet. "Rented" includes reserved: promised to
+        // an approved rental and so off the shelf, even before it leaves.
+        // Retired cylinders are out of service and left out of the fleet.
+        for (const line of tanks) {
+            const out = (line.reserved || 0) + (line.rented || 0);
+
+            available += line.available || 0;
+            rented += out;
+            maintenance += line.maintenance || 0;
+
+            byType.set(line.tank_type, (line.available || 0) + out + (line.maintenance || 0));
         }
 
-        // Cylinders on hire are counted from the rentals, not from
-        // tanks.status: approving a request lowers the tank row's quantity but
-        // leaves the row 'available' until it empties, so a fleet of twenty
-        // with one out reported nothing rented and a total of nineteen. The
-        // rented cylinders are added back so the bar covers the whole fleet.
-        rented = Number(operationsKpis.rentedTanks) || 0;
-        total += rented;
+        total = available + rented + maintenance;
 
         return {
             total,

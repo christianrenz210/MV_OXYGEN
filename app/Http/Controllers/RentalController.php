@@ -13,6 +13,10 @@ use App\Rules\UnusedGcashReference;
 
 class RentalController extends Controller
 {
+    public function __construct(private \App\Services\TankInventory $inventory)
+    {
+    }
+
     public function index()
     {
         $rentalRequests = RentalRequest::with(['customer', 'product', 'rental'])
@@ -35,36 +39,27 @@ class RentalController extends Controller
         
         \Log::info('Approving rental request: ' . $rentalRequest->id . ' with status: ' . $rentalRequest->status);
 
-        // Find an available tank of the requested type
-        // tank_type may be a comma-separated list when multiple tanks were selected;
-        // the rentals table only supports one tank_id per rental, so assign the primary (first) type.
+        // tank_type may be a comma-separated list when multiple tanks were
+        // selected; the primary (first) type is the one cylinders are drawn from.
         $primaryTankType = $rentalRequest->primary_tank_type;
+        $cylinders = max((int) $rentalRequest->quantity, 1);
 
-        $tank = \App\Models\Tank::where('tank_type', $primaryTankType)
-            ->where('status', 'available')
-            ->where('quantity', '>', 0)
-            ->first();
-
-        if ($tank) {
-            // Assign the tank ID to the rental request
-            $rentalRequest->update([
-                'status' => 'approved',
-                'assigned_tank_id' => $tank->tank_id
-            ]);
-
-            // Reduce tank quantity
-            $tank->quantity -= 1;
-            if ($tank->quantity === 0) {
-                $tank->status = 'rented_out';
-            }
-            $tank->save();
-
-            \Log::info('Assigned tank ID: ' . $tank->tank_id . ' to rental request');
-        } else {
-            // Approve without assigning a tank ID if no tanks available
-            $rentalRequest->update(['status' => 'approved']);
-            \Log::info('No available tanks found, approved without tank ID assignment');
+        // Reserve one specific cylinder per unit requested.
+        //
+        // This used to take a single tank however many were asked for, and to
+        // approve anyway when none were left — "approved without tank ID
+        // assignment" — producing a rental with nothing behind it. It now
+        // refuses and says why.
+        try {
+            $reserved = $this->inventory->reserve($rentalRequest, $cylinders);
+        } catch (\App\Services\InsufficientTanks $e) {
+            return redirect()->back()->with('error', $e->getMessage() . ' The request is still pending.');
         }
+
+        $rentalRequest->update(['status' => 'approved']);
+        $rentalRequest->refresh();
+
+        \Log::info('Reserved ' . $reserved->pluck('tank_id')->implode(', ') . ' for rental request ' . $rentalRequest->id);
 
         \Log::info('Updated rental request status to approved');
 
@@ -92,19 +87,15 @@ class RentalController extends Controller
             ]);
         }
 
-        // Create rental record with deposit information
-        $tankPrice = 0;
-        if ($tank) {
-            $tankPrice = $tank->price ?? 0;
-        } else {
-            // Get tank price from tank type if no specific tank assigned
-            $tankByType = \App\Models\Tank::where('tank_type', $primaryTankType)->first();
-            if ($tankByType) {
-                $tankPrice = $tankByType->price ?? 0;
-            }
-        }
+        // The rate belongs to the type, and the rental covers every cylinder.
+        // This used to record one cylinder's price whatever the quantity, so
+        // two Acetylene at ₱1,100 were billed ₱1,100 — while the same request
+        // had shown ₱2,200 before approval (RentalRequest::getBillingSummary).
+        $rate = (float) (\App\Models\TankType::where('name', $primaryTankType)->value('rental_rate') ?? 0);
 
-        $totalAmount = $tankPrice > 0 ? $tankPrice : ($rentalRequest->product ? $rentalRequest->product->price : 0);
+        $totalAmount = $rate > 0
+            ? $rate * $cylinders
+            : ($rentalRequest->product ? $rentalRequest->product->price : 0);
 
         $rentalData = [
             'rental_request_id' => $rentalRequest->id,
@@ -260,6 +251,9 @@ class RentalController extends Controller
             'status' => 'in_transit',
             'rider_id' => $riderId ?: $rentalRequest->rider_id,
         ]);
+
+        // The reserved cylinders leave the premises.
+        $this->inventory->markRented($rentalRequest);
 
         // Log activity
         $admin = auth()->user();
@@ -497,8 +491,20 @@ class RentalController extends Controller
 
     public function markAsReturned(RentalRequest $rentalRequest)
     {
-        // Update rental request status to completed
+        // Only something that went out can come back. This had no guard, so a
+        // pending or cancelled request could be "returned" — completing it,
+        // writing a Returned transaction and booking a sale for a rental that
+        // never happened.
+        if (! in_array($rentalRequest->status, RentalRequest::ACTIVE_STATUSES, true)) {
+            return redirect()->back()->with('error', 'Only an active rental can be marked as returned.');
+        }
+
         $rentalRequest->update(['status' => 'completed']);
+
+        // Put its cylinders back on the shelf. Nothing did before: every
+        // returned rental left its cylinder out of stock for good, so the
+        // available count only ever went down.
+        $this->inventory->release($rentalRequest);
 
         // Create transaction record for return
         \App\Models\Transaction::create([

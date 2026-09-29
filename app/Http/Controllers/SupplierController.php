@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
@@ -27,6 +28,13 @@ class SupplierController extends Controller
         $showArchived = $request->boolean('archived');
 
         $suppliers = Supplier::query()
+            // Every column except the GCash QR, which is a base64 data URI the
+            // cards never draw. Shipping it would put a whole image into every
+            // row of every page load of this list.
+            ->select(['id', 'user_id', 'supplier_code', 'status', 'status_reason',
+                'name', 'plant_name', 'address', 'contact_person', 'contact_number',
+                'gcash_name', 'gcash_number', 'payment_methods', 'email', 'notes',
+                'is_active', 'created_at', 'updated_at'])
             // portal_state reads the linked account; without this it is one
             // query per card.
             ->with('user:id,last_login_at')
@@ -71,6 +79,7 @@ class SupplierController extends Controller
     public function create(): Response
     {
         return Inertia::render('suppliers/create', [
+            'paymentMethods' => Supplier::PAYMENT_METHODS,
             'auth' => [
                 'user' => auth()->user()
             ]
@@ -97,16 +106,12 @@ class SupplierController extends Controller
             'address' => 'required|string|max:255',
             'contact_person' => 'required|string|max:255',
             'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
-            'gcash_name' => 'nullable|string|max:255',
-            'gcash_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
-            // The QR is a data URI, not a path; cap it so a huge image cannot be stored.
-            'gcash_qr' => 'nullable|string|max:600000',
             // The email identifies the company, not a login. A portal account
             // is provisioned separately through invite(), so this is no longer
             // checked against the users table.
             'email' => 'required|email|unique:suppliers,email',
             'notes' => 'nullable|string',
-        ], [
+        ] + $this->paymentRules($request), [
             'email.required' => 'Email address is required.',
             'email.email' => 'Please enter a valid email address.',
             'email.unique' => 'Another supplier already uses this email address.',
@@ -125,6 +130,7 @@ class SupplierController extends Controller
                 'gcash_name' => $validated['gcash_name'] ?? null,
                 'gcash_number' => $validated['gcash_number'] ?? null,
                 'gcash_qr' => $validated['gcash_qr'] ?? null,
+                'payment_methods' => $validated['payment_methods'],
                 'email' => $validated['email'],
                 'notes' => $validated['notes'] ?? null,
                 // A new supplier is always active; status moves only through
@@ -147,6 +153,7 @@ class SupplierController extends Controller
     public function edit(Supplier $supplier): Response
     {
         return Inertia::render('suppliers/edit', [
+            'paymentMethods' => Supplier::PAYMENT_METHODS,
             'supplier' => $supplier,
             'auth' => [
                 'user' => auth()->user()
@@ -173,13 +180,9 @@ class SupplierController extends Controller
             'address' => 'required|string|max:255',
             'contact_person' => 'required|string|max:255',
             'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
-            'gcash_name' => 'nullable|string|max:255',
-            'gcash_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
-            // The QR is a data URI, not a path; cap it so a huge image cannot be stored.
-            'gcash_qr' => 'nullable|string|max:600000',
             'email' => 'nullable|email|max:255',
             'notes' => 'nullable|string',
-        ]);
+        ] + $this->paymentRules($request));
 
         // Only the company details. This used to be $request->all(), which now
         // that status and supplier_code are fillable would let the edit form
@@ -188,9 +191,38 @@ class SupplierController extends Controller
         $supplier->update($request->only([
             'name', 'plant_name', 'address', 'contact_person', 'contact_number',
             'gcash_name', 'gcash_number', 'gcash_qr', 'email', 'notes',
+            'payment_methods',
         ]));
 
         return redirect()->route('suppliers.index')->with('success', 'Supplier updated successfully.');
+    }
+
+    /**
+     * Validation for how a supplier is paid.
+     *
+     * GCash details are demanded only when GCash is one of the methods, and
+     * rejected outright when it is not — the form hides the fields, so a value
+     * arriving without GCash selected did not come from the form.
+     */
+    private function paymentRules(Request $request): array
+    {
+        $acceptsGcash = in_array('gcash', (array) $request->input('payment_methods', []), true);
+
+        return [
+            'payment_methods' => ['required', 'array', 'min:1'],
+            'payment_methods.*' => [Rule::in(array_keys(Supplier::PAYMENT_METHODS))],
+            'gcash_name' => $acceptsGcash
+                ? ['required', 'string', 'max:255']
+                : ['nullable', 'prohibited'],
+            'gcash_number' => $acceptsGcash
+                ? ['required', 'string', 'max:20', new PhilippineMobileNumber()]
+                : ['nullable', 'prohibited'],
+            // The QR is a data URI, not a path; cap it so a huge image cannot
+            // be stored. Optional even on GCash: not every supplier has one.
+            'gcash_qr' => $acceptsGcash
+                ? ['nullable', 'string', 'max:600000']
+                : ['nullable', 'prohibited'],
+        ];
     }
 
     /**

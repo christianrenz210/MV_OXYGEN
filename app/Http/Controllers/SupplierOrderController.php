@@ -189,19 +189,9 @@ class SupplierOrderController extends Controller
 
         $order->update(['status' => 'received']);
 
-        // Add to inventory
-        $tank = Tank::where('tank_type', $order->tank_type)->first();
-        if ($tank) {
-            $tank->quantity += $order->quantity;
-            $tank->save();
-        } else {
-            // Create new tank entry if doesn't exist
-            Tank::create([
-                'tank_type' => $order->tank_type,
-                'quantity' => $order->quantity,
-                'status' => 'available',
-            ]);
-        }
+        // Add to inventory as real cylinders, creating the type if it is new.
+        app(\App\Services\TankInventory::class)
+            ->receive($order->tank_type, (int) $order->quantity, 'Received on a supplier order');
 
         return redirect()->back()->with('success', 'Order received and added to inventory!');
     }

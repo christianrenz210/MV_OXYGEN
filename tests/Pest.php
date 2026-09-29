@@ -45,3 +45,29 @@ function something()
 {
     // ..
 }
+
+/*
+|--------------------------------------------------------------------------
+| Fleet helper
+|--------------------------------------------------------------------------
+|
+| Tanks are one row per physical cylinder. Tests used to create a single row
+| with a `quantity`, which no longer exists; this creates that many cylinders
+| instead. The type is created even for zero, so an out-of-stock type still
+| shows up as one.
+|
+*/
+
+function cylinders(string $type, int $count, string $status = 'available', float $rate = 100): \Illuminate\Support\Collection
+{
+    $tankType = \App\Models\TankType::firstOrCreate(['name' => $type], ['rental_rate' => $rate]);
+
+    return collect(range(1, $count))
+        ->filter(fn () => $count > 0)
+        ->map(fn () => \App\Models\Tank::create([
+            'tank_type' => $tankType->name,
+            'tank_type_id' => $tankType->id,
+            'status' => $status,
+        ]))
+        ->values();
+}
