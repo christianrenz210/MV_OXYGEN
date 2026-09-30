@@ -19,6 +19,7 @@ class Deposit extends Model
         'payment_date',
         'notes',
         'transaction_id',
+        'cashier_shift_id',
     ];
 
     protected $casts = [

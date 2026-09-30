@@ -120,6 +120,45 @@ class TankInventory
         });
     }
 
+    /**
+     * Reserve cylinders line by line for a counter rental: a line may name
+     * the cylinder the cashier picked, or leave it to the oldest-refilled
+     * rule. Lines may be of different tank types.
+     *
+     * @param  array<int, array{type: string, tank_id?: int|null}>  $lines
+     *
+     * @throws InsufficientTanks|\DomainException
+     */
+    public function reserveLines(RentalRequest $request, array $lines): Collection
+    {
+        return DB::transaction(function () use ($request, $lines) {
+            $chosen = collect();
+
+            foreach ($lines as $line) {
+                if (! empty($line['tank_id'])) {
+                    $tank = Tank::whereKey($line['tank_id'])->lockForUpdate()->first();
+
+                    if (! $tank || $tank->tank_type !== $line['type'] || $tank->status !== Tank::STATUS_AVAILABLE
+                        || $chosen->contains('id', $tank->id)) {
+                        throw new \DomainException(($tank->tank_id ?? 'That tank') . ' is no longer available. Pick another.');
+                    }
+
+                    $chosen->push($tank);
+
+                    continue;
+                }
+
+                $chosen->push($this->pick($line['type'], 1, $chosen->pluck('id')->all())->first());
+            }
+
+            Tank::whereIn('id', $chosen->pluck('id'))->update(['status' => Tank::STATUS_RESERVED]);
+            $request->tanks()->syncWithoutDetaching($chosen->pluck('id'));
+            $request->update(['assigned_tank_id' => $chosen->first()->tank_id]);
+
+            return $chosen->each->refresh();
+        });
+    }
+
     /** The reserved cylinders leave the premises. */
     public function markRented(RentalRequest $request): void
     {
@@ -260,12 +299,13 @@ class TankInventory
      *
      * @throws InsufficientTanks
      */
-    private function pick(string $type, int $n): Collection
+    private function pick(string $type, int $n, array $exclude = []): Collection
     {
         $n = max($n, 1);
 
         $tanks = Tank::where('tank_type', $type)
             ->where('status', Tank::STATUS_AVAILABLE)
+            ->when($exclude, fn ($q) => $q->whereNotIn('id', $exclude))
             // Never-refilled cylinders last: they may be empty.
             ->orderByRaw('last_refilled_at IS NULL')
             ->orderBy('last_refilled_at')

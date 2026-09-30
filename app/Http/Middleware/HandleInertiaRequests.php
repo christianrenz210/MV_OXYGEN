@@ -121,6 +121,8 @@ class HandleInertiaRequests extends Middleware
             // makes it appear on the very next page as well.
             // A login code waiting on another device shows here too.
             'loginAlert' => fn () => \App\Http\Controllers\LoginAlertController::state($request),
+            // Where the "Something went wrong" modal sends this visitor.
+            'serverError' => fn () => \App\Services\ServerErrorPage::destinations($request),
         ]);
     }
 }

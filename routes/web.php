@@ -538,7 +538,9 @@ Route::middleware(['auth'])->group(function () {
         return redirect()->route('cashier.index');
     })->name('cashier.end-shift.redirect');
     Route::post('cashier/start-shift', [CashierController::class, 'startShift'])->name('cashier.start-shift');
-    Route::post('cashier/process', [CashierController::class, 'processSale'])->name('cashier.process');
+    Route::post('cashier/checkout', [CashierController::class, 'checkout'])->name('cashier.checkout');
+    Route::get('cashier/customers', [CashierController::class, 'searchCustomers'])->name('cashier.customers');
+    Route::post('cashier/customers', [CashierController::class, 'registerWalkIn'])->name('cashier.customers.store');
     Route::post('cashier/end-shift', [CashierController::class, 'endShift'])->name('cashier.end-shift');
     
         
@@ -657,6 +659,8 @@ Route::middleware(['auth'])->group(function () {
 
     // Reports Route
     Route::get('reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports');
+    Route::get('reports/rentals.csv', [\App\Http\Controllers\ReportController::class, 'rentalsCsv'])->name('reports.rentals.csv');
+    Route::get('reports/other.csv', [\App\Http\Controllers\ReportController::class, 'otherCsv'])->name('reports.other.csv');
 
     // Airwallex GCash — customer-facing endpoints
     Route::post('payments/gcash/qr', [\App\Http\Controllers\AirwallexPaymentController::class, 'createQr'])

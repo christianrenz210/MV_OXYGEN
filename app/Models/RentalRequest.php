@@ -38,6 +38,8 @@ class RentalRequest extends Model
         'admin_notes',
         'rejected_reason',
         'tracking_number',
+        'source',
+        'cashier_shift_id',
         'delivery_lat',
         'delivery_lng',
         'delivery_address',

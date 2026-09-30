@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { route as routeFn } from 'ziggy-js';
 import { initializeTheme } from './hooks/use-appearance';
 import { Toaster } from '@/components/ui/sonner';
+import { ServerErrorModal, type ServerErrorDestinations } from '@/components/server-error-modal';
 
 declare global {
     const route: typeof routeFn;
@@ -53,6 +54,8 @@ createInertiaApp({
             <>
                 <App {...props} />
                 <Toaster />
+                {/* Server errors on every page, public ones included. */}
+                <ServerErrorModal destinations={props.initialPage.props.serverError as ServerErrorDestinations | undefined} />
             </>
         );
     },

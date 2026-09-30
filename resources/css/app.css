@@ -188,3 +188,46 @@
     animation: fadeIn 0.6s ease-out forwards;
     opacity: 0;
 }
+
+/*
+ * Rental Reports: Print Report and Export PDF ("Save as PDF" in the print
+ * window) show only the report — no sidebar, header or buttons.
+ */
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    #report-print-area,
+    #report-print-area * {
+        visibility: visible;
+    }
+
+    #report-print-area {
+        position: absolute;
+        inset: 0 auto auto 0;
+        width: 100%;
+        padding: 0;
+    }
+
+    #report-print-area .no-print,
+    #report-print-area .recharts-tooltip-wrapper {
+        display: none !important;
+    }
+
+    /* Take the sidebar and top bar out of the flow, not just out of sight,
+       so the report starts at the left edge of the page. */
+    .peer[data-side],
+    [data-sidebar='sidebar'],
+    header {
+        display: none !important;
+    }
+
+    #report-print-area .print-only {
+        display: block !important;
+    }
+}
+
+.print-only {
+    display: none;
+}

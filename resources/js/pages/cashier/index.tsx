@@ -1,1428 +1,778 @@
 import { Head, router, usePage } from '@inertiajs/react';
+import { CalendarDays, CheckCircle2, Clock, CreditCard, Package, Play, Plus, Printer, Search, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import CashierLayout from '@/layouts/cashier-layout';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
-import { Search, ShoppingCart, Plus, Minus, Trash2, DollarSign, Receipt, ChevronLeft, Package, QrCode, FileText, Printer, Play } from 'lucide-react';
-import { useState, useEffect } from 'react';
-import { sanitizePhoneDigits, formatPhoneNumber } from '@/utils/phone';
-import ReceiptPrint from '@/components/receipt-print';
+import { TankArt } from '@/components/tank-art';
+import { GcashReceiptUpload } from '@/components/gcash-receipt-upload';
 import { showAlert } from '@/lib/toast';
-import EndShiftReport from '@/components/end-shift-report';
-import { GcashPaymentField } from '@/components/gcash-payment-field';
 
-interface Tank {
-    id: number;
-    tank_type: string;
-    quantity: number;
-    price: number;
-    status: string;
-    image?: string;
+/**
+ * Cashier Rental Checkout.
+ *
+ * The till releases rentals, not sales: a real customer, specific Tank IDs, a
+ * start and due date, and a payment recorded on the cashier's shift. Payment
+ * sits below the summary so the amount due is settled before it is taken.
+ */
+
+interface Cylinder { id: number; tank_id: string }
+interface TankLine { id: number; tank_type: string; quantity: number; price: number; rate_label: string; image: string | null; artwork_url: string | null; cylinders: Cylinder[] }
+interface Shift { code: string; cashier: string; started_at: string; opening_cash: number; cash_taken: number; gcash_taken: number; expected_cash: number }
+interface Recent { id: number; number: string; time: string; customer: string; tanks: number; total: number; paid: number; method: string }
+interface Customer { id: number; code: string; name: string; contact_number: string | null; address: string | null; status: string; walk_in: boolean }
+interface Receipt { number: string; tracking: string; customer: string; contact: string | null; tanks: { tank_id: string; tank_type: string }[]; start: string; due: string; total: number; paid: number; change: number; method: string; reference: string | null; cashier: string; issued_at: string }
+interface ShiftReport { code: string; cashier: string; started_at: string; ended_at: string; opening_cash: number; cash_taken: number; gcash_taken: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; rentals: number; tanks: number; charged: number; rows: { number: string; customer: string; tanks: string; total: number; paid: number; method: string }[] }
+
+interface Props {
+    tanks: TankLine[];
+    shift: Shift | null;
+    recent: Recent[];
+    receipt: Receipt | null;
+    durations: number[];
+    rateBasisDays: number;
+    today: string;
+    endShiftReport?: ShiftReport;
 }
 
-interface CartItem {
-    tank: Tank;
-    quantity: number;
-}
+interface Line { key: number; typeId: number; tankId: number | null }
 
-export default function CashierIndex({ tanks }: { tanks: Tank[] }) {
-    const [cart, setCart] = useState<CartItem[]>([]);
-    const [customerName, setCustomerName] = useState('');
-    const [paymentMethod, setPaymentMethod] = useState<'' | 'cash' | 'gcash'>('');
-    const [paymentType, setPaymentType] = useState<'partial' | 'full'>('full');
-    const [amountPaid, setAmountPaid] = useState<string>('');
-    const [amountPaidWarning, setAmountPaidWarning] = useState<string>('');
-    const [cashAmount, setCashAmount] = useState<string>('');
-    const [cashWarning, setCashWarning] = useState<string>('');
-    const [searchQuery, setSearchQuery] = useState<string>('');
-    const [showQRCode, setShowQRCode] = useState(false);
-    const [gcashQRCode, setGcashQRCode] = useState<string>('');
-    const [gcashPaymentConfirmed, setGcashPaymentConfirmed] = useState(false);
-    const [gcashReferenceNumber, setGcashReferenceNumber] = useState('');
-    const [customerPhoneNumber, setCustomerPhoneNumber] = useState('');
-    const [paymentTimestamp, setPaymentTimestamp] = useState('');
-    const [showSuccessMessage, setShowSuccessMessage] = useState(false);
-    const [showReceipt, setShowReceipt] = useState(false);
-    const [lastSaleData, setLastSaleData] = useState<any>(null);
-    const [showEndShiftReport, setShowEndShiftReport] = useState(false);
-    const [endShiftData, setEndShiftData] = useState<any>(null);
+const peso = (n: number) => '₱' + Number(n || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/**
+ * The XSRF-TOKEN cookie, which Laravel refreshes on every response. The
+ * <meta> token is the one printed when the page first loaded; after signing
+ * in (which changes the token without a full reload) it is stale and the
+ * request fails with 419.
+ */
+const xsrf = () => decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
+const addDays = (date: string, days: number) => {
+    const d = new Date(date + 'T00:00:00');
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
+};
+const fmtDate = (date: string) => new Date(date + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
-    // Alert modal state
-    // Amount actually being paid right now: full total when payment type is
-    // 'full', or the cashier-entered partial amount when 'partial'.
-    const getAmountPaidValue = () => {
-        if (paymentType === 'full') {
-            return getTotalAmount();
-        }
-        return parseFloat(amountPaid) || 0;
-    };
+const input = 'h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100';
 
-    const getOutstandingBalance = () => {
-        return Math.max(0, getTotalAmount() - getAmountPaidValue());
-    };
-
-    const getChange = () => {
-        const cash = parseFloat(cashAmount) || 0;
-        const paid = getAmountPaidValue();
-        return Math.max(0, cash - paid);
-    };
-
-    const showGCashQR = () => {
-        setShowQRCode(true);
-    };
-
-    // Listen for flash messages from Inertia shared props
-    const page = usePage();
-    const flashSuccess = (page.props as any).flash?.success as string | undefined;
-    const flashError = (page.props as any).flash?.error as string | undefined;
-
-    useEffect(() => {
-        if (flashSuccess) {
-            // Extract sale ID from flash message (e.g., "Sale #123 processed successfully!")
-            const saleIdMatch = flashSuccess.match(/Sale #(\d+)/);
-            const saleId = saleIdMatch ? parseInt(saleIdMatch[1]) : undefined;
-        }
-        if (flashError) {
-            showAlert('Error', flashError, 'error');
-        }
-    }, [flashSuccess, flashError]);
-
-    // Check cash warning when cart, cash amount, or amount due changes
-    useEffect(() => {
-        if (paymentMethod === 'cash' && cashAmount) {
-            const cash = parseFloat(cashAmount) || 0;
-            const paid = getAmountPaidValue();
-            if (cash < paid) {
-                setCashWarning(`Insufficient cash! Need ₱${(paid - cash).toFixed(2)} more`);
-            } else {
-                setCashWarning('');
-            }
-        }
-    }, [cart, paymentMethod, cashAmount, paymentType, amountPaid]);
-
-    // Validate partial payment amount (must be > 0 and < total)
-    useEffect(() => {
-        if (paymentType === 'partial' && amountPaid) {
-            const paid = parseFloat(amountPaid) || 0;
-            const total = getTotalAmount();
-            if (paid <= 0) {
-                setAmountPaidWarning('Amount paid must be greater than ₱0');
-            } else if (paid >= total) {
-                setAmountPaidWarning('Amount paid must be less than the total. Use Full Payment instead.');
-            } else {
-                setAmountPaidWarning('');
-            }
-        } else {
-            setAmountPaidWarning('');
-        }
-    }, [paymentType, amountPaid, cart]);
-
-    const addToCart = (tank: Tank) => {
-        setCart(prevCart => {
-            const existingItem = prevCart.find(item => item.tank.id === tank.id);
-            if (existingItem) {
-                if (existingItem.quantity < tank.quantity) {
-                    return prevCart.map(item =>
-                        item.tank.id === tank.id
-                            ? { ...item, quantity: item.quantity + 1 }
-                            : item
-                    );
-                }
-                return prevCart;
-            }
-            return [...prevCart, { tank, quantity: 1 }];
-        });
-    };
-
-    const updateQuantity = (tankId: number, quantity: number) => {
-        setCart(prevCart => {
-            const item = prevCart.find(item => item.tank.id === tankId);
-            if (!item) return prevCart;
-            
-            if (quantity <= 0) {
-                return prevCart.filter(item => item.tank.id !== tankId);
-            }
-            
-            if (quantity <= item.tank.quantity) {
-                return prevCart.map(item =>
-                    item.tank.id === tankId
-                        ? { ...item, quantity }
-                        : item
-                );
-            }
-            return prevCart;
-        });
-    };
-
-    const removeFromCart = (tankId: number) => {
-        setCart(prevCart => prevCart.filter(item => item.tank.id !== tankId));
-    };
-
-    const getSubtotal = () => {
-        return cart.reduce((total, item) => total + (Number(item.tank.price) * item.quantity), 0);
-    };
-
-    const getTax = () => {
-        const subtotal = getSubtotal();
-        return subtotal * 0.12; // 12% tax
-    };
-
-    const getTotalAmount = () => {
-        const subtotal = getSubtotal();
-        const tax = getTax();
-        return subtotal + tax;
-    };
-
-    const getTotalItems = () => {
-        return cart.reduce((total, item) => total + item.quantity, 0);
-    };
-
-    const printReceiptDirectly = (saleData: any) => {
-        try {
-            const printElement = document.createElement('div');
-            printElement.id = 'print-receipt';
-            const receiptHTML = generateReceiptHTML(saleData);
-            printElement.innerHTML = receiptHTML;
-            printElement.style.position = 'absolute';
-            printElement.style.left = '-9999px';
-            printElement.style.top = '-9999px';
-            document.body.appendChild(printElement);
-
-            const printStyles = document.createElement('style');
-            printStyles.innerHTML = `
-                @media print {
-                    body * {
-                        visibility: hidden;
-                    }
-                    #print-receipt, #print-receipt * {
-                        visibility: visible;
-                    }
-                    #print-receipt {
-                        position: absolute;
-                        left: 0;
-                        top: 0;
-                        width: 100%;
-                    }
-                }
-            `;
-            document.head.appendChild(printStyles);
-
-            if (typeof window.print === 'function') {
-                window.print();
-            } else {
-                showAlert('Error', 'Print function is not available in this browser', 'error');
-            }
-            
-            // Clean up after printing
-            setTimeout(() => {
-                if (document.getElementById('print-receipt')) {
-                    document.body.removeChild(printElement);
-                }
-                if (printStyles.parentNode) {
-                    document.head.removeChild(printStyles);
-                }
-            }, 500);
-        } catch (error) {
-            showAlert('Error', 'Print error: ' + (error as Error).message, 'error');
-        }
-    };
-
-    const generateReceiptHTML = (saleData: any) => {
-        const subtotal = saleData.items.reduce((sum: number, item: any) => sum + (Number(item.price) * item.quantity), 0);
-        const tax = subtotal * 0.12;
-        const total = saleData.total_amount;
-
-        const formatCurrency = (amount: number) => {
-            return new Intl.NumberFormat('en-PH', {
-                style: 'currency',
-                currency: 'PHP'
-            }).format(amount);
-        };
-
-        return `
-            <div style="font-family: 'Courier New', monospace; padding: 15px; max-width: 280px; margin: 0 auto; font-size: 12px;">
-                <div style="text-align: center; font-weight: bold; margin-bottom: 10px;">
-                    <div style="font-size: 14px;">MV OXYGEN TRADING</div>
-                    <div>Gas Cylinder Sales & Services</div>
-                </div>
-
-                <div style="border-top: 1px dashed #000; margin: 10px 0;"></div>
-
-                <div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                        <span>Receipt #:</span>
-                        <span>${saleData.id || 'N/A'}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                        <span>Date:</span>
-                        <span>${saleData.created_at ? new Date(saleData.created_at).toLocaleDateString() : new Date().toLocaleDateString()}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                        <span>Customer:</span>
-                        <span>${saleData.customer_name}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                        <span>Payment:</span>
-                        <span style="text-transform: capitalize;">${saleData.payment_method}</span>
-                    </div>
-                </div>
-
-                <div style="border-top: 1px dashed #000; margin: 10px 0;"></div>
-
-                <div style="margin-bottom: 10px;">
-                    ${saleData.items.map((item: any) => `
-                        <div>
-                            <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                                <span>${item.tank_type}</span>
-                                <span>${formatCurrency(Number(item.price) * item.quantity)}</span>
-                            </div>
-                            <div style="display: flex; justify-content: space-between; margin-bottom: 3px; font-size: 10px; color: #666;">
-                                <span>${item.quantity} x ${formatCurrency(Number(item.price))}</span>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-
-                <div style="border-top: 1px dashed #000; margin: 10px 0;"></div>
-
-                <div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                        <span>Subtotal:</span>
-                        <span>${formatCurrency(subtotal)}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 3px;">
-                        <span>Tax (12%):</span>
-                        <span>${formatCurrency(tax)}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 3px; font-weight: bold; font-size: 13px;">
-                        <span>TOTAL:</span>
-                        <span>${formatCurrency(total)}</span>
-                    </div>
-                </div>
-
-                <div style="border-top: 1px dashed #000; margin: 10px 0;"></div>
-
-                <div style="text-align: center; margin-top: 10px;">
-                    <div>Thank you for your business!</div>
-                    <div>Please come again</div>
-                </div>
+function Panel({ icon, title, action, children }: { icon: ReactNode; title: string; action?: ReactNode; children: ReactNode }) {
+    return (
+        <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <div className="mb-4 flex items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 font-semibold text-gray-900 dark:text-gray-100">
+                    <span className="text-blue-600 dark:text-blue-400">{icon}</span>
+                    {title}
+                </h2>
+                {action}
             </div>
-        `;
+            {children}
+        </section>
+    );
+}
+
+function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+            <div className={`max-h-[92vh] w-full overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-800 ${wide ? 'max-w-2xl' : 'max-w-md'}`}>
+                <div className="mb-4 flex items-start justify-between gap-3">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">{title}</h3>
+                    <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600" aria-label="Close">
+                        <X className="h-5 w-5" />
+                    </button>
+                </div>
+                {children}
+            </div>
+        </div>
+    );
+}
+
+export default function CashierIndex({ tanks, shift, recent, receipt, durations, rateBasisDays, today, endShiftReport }: Props) {
+    const { flash, errors } = usePage<{ flash?: { success?: string; error?: string }; errors: Record<string, string> }>().props;
+    useEffect(() => {
+        if (flash?.success) showAlert('Done', flash.success, 'success');
+        if (flash?.error) showAlert('Could not continue', flash.error, 'error');
+    }, [flash?.success, flash?.error]);
+
+    // ------------------------------------------------------------ rental --
+    const [lines, setLines] = useState<Line[]>([]);
+    const [nextKey, setNextKey] = useState(1);
+    const [search, setSearch] = useState('');
+    const [startDate, setStartDate] = useState(today);
+    const [days, setDays] = useState(durations[0] ?? 7);
+    const dueDate = addDays(startDate, days);
+    const weeks = days / rateBasisDays;
+
+    const typeById = useMemo(() => Object.fromEntries(tanks.map((t) => [t.id, t])), [tanks]);
+    const used = (typeId: number) => lines.filter((l) => l.typeId === typeId).length;
+    const visibleTanks = tanks.filter((t) => t.tank_type.toLowerCase().includes(search.toLowerCase()));
+
+    const addLine = (t: TankLine) => {
+        setLines((ls) => [...ls, { key: nextKey, typeId: t.id, tankId: null }]);
+        setNextKey((k) => k + 1);
     };
 
-    const processSale = () => {
-        if (cart.length === 0) return;
-        if (!customerName || !paymentMethod) {
-            showAlert('Error', 'Please fill in customer name and payment method', 'error');
+    const amountDue = lines.reduce((sum, l) => sum + (typeById[l.typeId]?.price ?? 0) * weeks, 0);
+
+    // --------------------------------------------------------- customer --
+    const [customer, setCustomer] = useState<Customer | null>(null);
+    const [query, setQuery] = useState('');
+    const [results, setResults] = useState<Customer[]>([]);
+    const [searching, setSearching] = useState(false);
+    const [showWalkIn, setShowWalkIn] = useState(false);
+    const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        if (searchTimer.current) clearTimeout(searchTimer.current);
+        if (query.trim().length < 2 || customer) {
+            setResults([]);
             return;
         }
-
-        const total = getTotalAmount();
-
-        // Validate partial payment amount
-        if (paymentType === 'partial') {
-            const paid = parseFloat(amountPaid) || 0;
-            if (!amountPaid || paid <= 0) {
-                setAmountPaidWarning('Amount paid must be greater than ₱0');
-                return;
-            }
-            if (paid >= total) {
-                setAmountPaidWarning('Amount paid must be less than the total. Use Full Payment instead.');
-                return;
-            }
-            setAmountPaidWarning('');
-        }
-
-        const amountPaidValue = getAmountPaidValue();
-
-        // Validate cash amount for cash payments (must cover the amount being paid now)
-        if (paymentMethod === 'cash') {
-            const cash = parseFloat(cashAmount);
-            if (!cashAmount || cash < amountPaidValue) {
-                setCashWarning(`Insufficient cash! Amount must be at least ₱${amountPaidValue.toFixed(2)}`);
-                return;
-            }
-            setCashWarning('');
-        }
-
-        const items = cart.map(item => ({
-            tank_id: item.tank.id,
-            tank_type: item.tank.tank_type,
-            quantity: item.quantity,
-            price: item.tank.price
-        }));
-
-        const saleData = {
-            customer_name: customerName,
-            payment_method: paymentMethod,
-            payment_type: paymentType,
-            amount_paid: amountPaidValue,
-            items: items,
-            total_amount: total,
-            // Add cash tendered for cash payments
-            ...(paymentMethod === 'cash' && {
-                cash_amount: parseFloat(cashAmount)
-            }),
-            // Add GCash verification details if payment method is GCash
-            ...(paymentMethod === 'gcash' && {
-                gcash_reference: gcashReferenceNumber,
-                customer_phone: formatPhoneNumber(customerPhoneNumber),
-                payment_time: paymentTimestamp
-            })
-        };
-
-        router.post('/cashier/process', saleData, {
-            onSuccess: (response) => {
-                // Store sale data for receipt, show modal, and auto-print
-                if (response.props.flash?.success) {
-                    const saleId = response.props.flash.success.match(/Sale #(\d+)/)?.[1];
-
-                    const receiptData = {
-                        id: saleId ? parseInt(saleId) : undefined,
-                        customer_name: customerName,
-                        payment_method: paymentMethod,
-                        payment_type: paymentType,
-                        total_amount: total,
-                        amount_paid: amountPaidValue,
-                        outstanding_balance: Math.max(0, total - amountPaidValue),
-                        cash_amount: paymentMethod === 'cash' ? parseFloat(cashAmount) : amountPaidValue,
-                        change: paymentMethod === 'cash' ? getChange() : 0,
-                        items: cart.map(item => ({
-                            tank_type: item.tank.tank_type,
-                            quantity: item.quantity,
-                            price: item.tank.price
-                        })),
-                        created_at: new Date().toISOString()
-                    };
-
-                    setLastSaleData(receiptData);
-
-                    // Show receipt modal (auto-print happens inside ReceiptPrint component)
-                    setShowReceipt(true);
-
-                    // Clear cart after showing receipt
-                    setTimeout(() => {
-                        setCart([]);
-                        setCustomerName('');
-                        setPaymentMethod('');
-                        setPaymentType('full');
-                        setAmountPaid('');
-                        setAmountPaidWarning('');
-                        setCashAmount('');
-                        setCashWarning('');
-                    }, 2000);
-                }
-            },
-            onError: (errors) => {
-                showAlert('Error', 'Error processing sale: ' + JSON.stringify(errors), 'error');
-            }
-        });
-    };
-
-    const handleStartShift = () => {
-        router.post('/cashier/start-shift', {}, {
-            onSuccess: () => {
-                showAlert('Success', 'Shift started successfully!', 'success');
-                // The page will reload and show the updated shift status
-            },
-            onError: (errors) => {
-                showAlert('Error', 'Error starting shift: ' + JSON.stringify(errors), 'error');
-            }
-        });
-    };
-
-    const handleEndShift = () => {
-        router.post('/cashier/end-shift', {}, {
-            onSuccess: (page) => {
-                // The end shift report data is now in page.props.endShiftReport
-                if (page.props.endShiftReport) {
-                    setEndShiftData(page.props.endShiftReport);
-                    setShowEndShiftReport(true);
-                } else {
-                    showAlert('Error', 'No end shift data received', 'error');
-                }
-            },
-            onError: (errors) => {
-                showAlert('Error', 'Error generating end shift report: ' + JSON.stringify(errors), 'error');
-            }
-        });
-    };
-
-    const printEndShiftReport = () => {
-        // Create a hidden iframe for reliable printing (same approach as receipt)
-        const iframe = document.createElement('iframe');
-        iframe.style.position = 'absolute';
-        iframe.style.left = '-9999px';
-        iframe.style.top = '-9999px';
-        iframe.style.width = '0';
-        iframe.style.height = '0';
-        iframe.style.border = 'none';
-        document.body.appendChild(iframe);
-        
-        const iframeDoc = iframe.contentWindow?.document;
-        if (!iframeDoc) {
-            console.error('Failed to get iframe document');
-            document.body.removeChild(iframe);
-            return;
-        }
-        
-        // Generate the HTML for the end shift report
-        const reportHTML = generateEndShiftReportHTML(endShiftData);
-        
-        // Write report HTML to iframe
-        iframeDoc.open();
-        iframeDoc.write(`
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>End Shift Report</title>
-                <style>
-                    body {
-                        margin: 0;
-                        padding: 0;
-                        font-family: 'Courier New', monospace;
-                    }
-                    @media print {
-                        body {
-                            margin: 0;
-                            padding: 10px;
-                        }
-                    }
-                </style>
-            </head>
-            <body>
-                ${reportHTML}
-            </body>
-            </html>
-        `);
-        iframeDoc.close();
-        
-        // Wait for iframe to load then print
-        setTimeout(() => {
+        searchTimer.current = setTimeout(async () => {
+            setSearching(true);
             try {
-                iframe.contentWindow?.focus();
-                iframe.contentWindow?.print();
-            } catch (error) {
-                console.error('Print error:', error);
+                const res = await fetch('/cashier/customers?q=' + encodeURIComponent(query.trim()), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+                if (res.ok) setResults((await res.json()).customers);
+            } finally {
+                setSearching(false);
             }
-            
-            // Clean up after printing and logout
-            setTimeout(() => {
-                document.body.removeChild(iframe);
-                
-                // Show completion message and logout
-                showAlert('Shift Complete', 'End shift report printed successfully. Logging out...', 'success');
-                
-                // Close the modal first
-                setShowEndShiftReport(false);
-                
-                // Logout after a short delay to allow message to be seen
-                setTimeout(() => {
-                    router.post('/logout');
-                }, 1500);
-            }, 1000);
-        }, 300);
+        }, 250);
+    }, [query, customer]);
+
+    // ---------------------------------------------------------- payment --
+    const [method, setMethod] = useState<'cash' | 'gcash'>('cash');
+    const [type, setType] = useState<'full' | 'partial'>('full');
+    const [partialAmount, setPartialAmount] = useState('');
+    const [cashTendered, setCashTendered] = useState('');
+    const [gcashReference, setGcashReference] = useState('');
+    const [gcashConfirmed, setGcashConfirmed] = useState(false);
+    const [showGcash, setShowGcash] = useState(false);
+    const [busy, setBusy] = useState(false);
+
+    const amountPaid = type === 'full' ? amountDue : Number(partialAmount || 0);
+    const remaining = Math.max(amountDue - amountPaid, 0);
+    const change = method === 'cash' && cashTendered ? Math.max(Number(cashTendered) - amountPaid, 0) : 0;
+
+    const paymentProblem = (() => {
+        if (!shift) return 'Start your shift first.';
+        if (!customer) return 'Select a customer.';
+        if (lines.length === 0) return 'Add at least one tank.';
+        if (amountPaid <= 0) return 'Enter the amount paid.';
+        if (type === 'partial' && amountPaid >= amountDue) return 'A partial payment must be less than the amount due.';
+        if (method === 'cash' && cashTendered && Number(cashTendered) < amountPaid) return 'Cash received is less than the amount paid.';
+        if (method === 'gcash' && (!gcashReference.trim() || !gcashConfirmed)) return 'Verify the GCash payment first.';
+        return null;
+    })();
+
+    const reset = () => {
+        setLines([]);
+        setCustomer(null);
+        setQuery('');
+        setType('full');
+        setPartialAmount('');
+        setCashTendered('');
+        setGcashReference('');
+        setGcashConfirmed(false);
+        setStartDate(today);
+        setDays(durations[0] ?? 7);
     };
 
-    const generateEndShiftReportHTML = (reportData: any) => {
-        if (!reportData) return '';
-        
-        const formatCurrency = (amount: number) => {
-            return new Intl.NumberFormat('en-PH', {
-                style: 'currency',
-                currency: 'PHP'
-            }).format(amount);
-        };
+    const checkout = () => {
+        if (paymentProblem || !customer) return;
+        setBusy(true);
+        router.post(
+            '/cashier/checkout',
+            {
+                customer_id: customer.id,
+                lines: lines.map((l) => ({ tank_type_id: l.typeId, tank_id: l.tankId })),
+                start_date: startDate,
+                days,
+                payment_method: method,
+                payment_type: type,
+                amount_paid: Number(amountPaid.toFixed(2)),
+                cash_tendered: method === 'cash' && cashTendered ? Number(cashTendered) : null,
+                gcash_reference: method === 'gcash' ? gcashReference.trim() : null,
+                confirmed: method === 'gcash' ? gcashConfirmed : null,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: (page) => {
+                    if (!(page.props as { flash?: { error?: string } }).flash?.error) reset();
+                },
+                onError: (errs) => showAlert('Please check', Object.values(errs)[0] as string, 'error'),
+                onFinish: () => setBusy(false),
+            },
+        );
+    };
 
-        const formatDate = (dateString: string) => {
-            const date = new Date(dateString);
-            // Use Manila timezone (Asia/Manila)
-            const options: Intl.DateTimeFormatOptions = {
-                timeZone: 'Asia/Manila',
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true
-            };
-            return date.toLocaleString('en-PH', options);
-        };
+    // ------------------------------------------------------------ shift --
+    const [showStart, setShowStart] = useState(false);
+    const [showEnd, setShowEnd] = useState(false);
+    const [openingCash, setOpeningCash] = useState('');
+    const [countedCash, setCountedCash] = useState('');
+    const [endNotes, setEndNotes] = useState('');
+    const [showReceipt, setShowReceipt] = useState(!!receipt);
+    const [showReport, setShowReport] = useState(!!endShiftReport);
+    useEffect(() => setShowReceipt(!!receipt), [receipt]);
+    useEffect(() => setShowReport(!!endShiftReport), [endShiftReport]);
 
-        // Calculate item summary
-        const itemSummary: { [key: string]: { quantity: number; amount: number } } = {};
-        reportData.sales.forEach((sale: any) => {
-            sale.items.forEach((item: any) => {
-                if (!itemSummary[item.tank_type]) {
-                    itemSummary[item.tank_type] = { quantity: 0, amount: 0 };
-                }
-                itemSummary[item.tank_type].quantity += item.quantity;
-                itemSummary[item.tank_type].amount += (item.price * item.quantity);
-            });
+    const startShift = () =>
+        router.post('/cashier/start-shift', { opening_cash: Number(openingCash || 0) }, {
+            preserveScroll: true,
+            onSuccess: () => { setShowStart(false); setOpeningCash(''); },
+            onError: (errs) => showAlert('Please check', Object.values(errs)[0] as string, 'error'),
         });
 
-        return `
-            <div style="font-family: 'Courier New', monospace; padding: 10px; max-width: 320px; margin: 0 auto; font-size: 11px; line-height: 1.4;">
-                <!-- Shop Header -->
-                <div style="text-align: center; margin-bottom: 8px;">
-                    <div style="font-size: 16px; font-weight: bold; letter-spacing: 2px;">MV OXYGEN</div>
-                    <div style="font-size: 10px;">Gas Cylinder Sales & Services</div>
-                    <div style="font-size: 9px; margin-top: 2px;">Contact No: 0977-330-5640</div>
-                </div>
+    const endShift = () =>
+        router.post('/cashier/end-shift', { counted_cash: Number(countedCash || 0), notes: endNotes || null }, {
+            preserveScroll: true,
+            onSuccess: () => { setShowEnd(false); setCountedCash(''); setEndNotes(''); },
+            onError: (errs) => showAlert('Please check', Object.values(errs)[0] as string, 'error'),
+        });
 
-                <div style="text-align: center; margin: 8px 0;">***************************************</div>
-
-                <!-- END SHIFT REPORT Title -->
-                <div style="text-align: center; font-size: 13px; font-weight: bold; letter-spacing: 2px; margin: 8px 0;">
-                    END SHIFT REPORT
-                </div>
-
-                <div style="text-align: center; margin: 8px 0;">***************************************</div>
-
-                <!-- Shift Info -->
-                <div style="margin-bottom: 8px;">
-                    <div style="display: flex; justify-content: space-between;">
-                        <span>Cashier:</span>
-                        <span>${reportData.cashier_name}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between;">
-                        <span>Shift Start:</span>
-                        <span>${formatDate(reportData.shift_start_time)}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between;">
-                        <span>Shift End:</span>
-                        <span>${formatDate(reportData.shift_end_time)}</span>
-                    </div>
-                </div>
-
-                <div style="text-align: center; margin: 8px 0;">----------------------------------------</div>
-
-                <!-- Summary -->
-                <div style="margin-bottom: 8px;">
-                    <div style="display: flex; justify-content: space-between;">
-                        <span>Total Sales:</span>
-                        <span>${reportData.total_sales}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between;">
-                        <span>Customers:</span>
-                        <span>${reportData.unique_customers}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 12px; margin-top: 4px;">
-                        <span>TOTAL REVENUE:</span>
-                        <span>${formatCurrency(reportData.total_revenue)}</span>
-                    </div>
-                </div>
-
-                <div style="text-align: center; margin: 8px 0;">***************************************</div>
-
-                <!-- Payment Breakdown -->
-                <div style="margin-bottom: 8px;">
-                    <div style="text-align: center; font-size: 10px; font-weight: bold; margin-bottom: 4px;">
-                        PAYMENT BREAKDOWN
-                    </div>
-                    <div style="display: flex; justify-content: space-between;">
-                        <span>Cash Sales:</span>
-                        <span>${formatCurrency(reportData.cash_sales)}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between;">
-                        <span>GCash Sales:</span>
-                        <span>${formatCurrency(reportData.gcash_sales)}</span>
-                    </div>
-                    <div style="display: flex; justify-content: space-between;">
-                        <span>Card Sales:</span>
-                        <span>${formatCurrency(reportData.card_sales)}</span>
-                    </div>
-                </div>
-
-                <div style="text-align: center; margin: 8px 0;">----------------------------------------</div>
-
-                <!-- Transaction List Header -->
-                <div style="text-align: center; font-size: 10px; font-weight: bold; margin-bottom: 4px;">
-                    TRANSACTIONS (${reportData.sales.length})
-                </div>
-
-                <!-- Column Headers -->
-                <div style="display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; font-size: 9px;">
-                    <span style="flex: 1;">#</span>
-                    <span style="flex: 2;">Customer</span>
-                    <span style="flex: 1; text-align: right;">Amount</span>
-                </div>
-
-                <div style="text-align: center; margin: 5px 0;">----------------------------------------</div>
-
-                <!-- Transactions -->
-                <div style="margin-bottom: 8px;">
-                    ${reportData.sales.slice(0, 10).map((sale: any) => `
-                        <div style="margin-bottom: 4px;">
-                            <div style="display: flex; justify-content: space-between; font-size: 9px;">
-                                <span style="flex: 1;">#${sale.id}</span>
-                                <span style="flex: 2;">${sale.customer_name.length > 12 ? sale.customer_name.substring(0, 12) + '...' : sale.customer_name}</span>
-                                <span style="flex: 1; text-align: right;">${formatCurrency(sale.total_amount)}</span>
-                            </div>
-                            <div style="font-size: 8px; color: #666; margin-left: 20px;">
-                                ${sale.payment_method.toUpperCase()} • ${new Date(sale.created_at).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' })}
-                            </div>
-                        </div>
-                    `).join('')}
-                    ${reportData.sales.length > 10 ? `
-                        <div style="text-align: center; font-size: 9px; font-style: italic; margin-top: 4px;">
-                            ... and ${reportData.sales.length - 10} more
-                        </div>
-                    ` : ''}
-                </div>
-
-                <div style="text-align: center; margin: 8px 0;">----------------------------------------</div>
-
-                <!-- Items Sold Header -->
-                <div style="text-align: center; font-size: 10px; font-weight: bold; margin-bottom: 4px;">
-                    ITEMS SOLD SUMMARY
-                </div>
-
-                <!-- Items Column Headers -->
-                <div style="display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; font-size: 9px;">
-                    <span style="flex: 2;">Item</span>
-                    <span style="flex: 1; text-align: right;">Qty</span>
-                    <span style="flex: 1; text-align: right;">Total</span>
-                </div>
-
-                <div style="text-align: center; margin: 5px 0;">----------------------------------------</div>
-
-                <!-- Items -->
-                <div style="margin-bottom: 8px;">
-                    ${Object.entries(itemSummary).map(([tankType, summary]: [string, any]) => `
-                        <div style="margin-bottom: 4px;">
-                            <div style="display: flex; justify-content: space-between; font-size: 9px;">
-                                <span style="flex: 2;">${tankType.length > 15 ? tankType.substring(0, 15) + '...' : tankType}</span>
-                                <span style="flex: 1; text-align: right;">${summary.quantity}</span>
-                                <span style="flex: 1; text-align: right;">${formatCurrency(summary.amount)}</span>
-                            </div>
-                        </div>
-                    `).join('')}
-                </div>
-
-                <div style="text-align: center; margin: 8px 0;">***************************************</div>
-
-                <!-- Footer -->
-                <div style="text-align: center; margin-top: 10px;">
-                    <div style="font-size: 14px; font-weight: bold; letter-spacing: 2px; margin-bottom: 5px;">SHIFT COMPLETE</div>
-                    <div style="font-size: 9px;">Thank you for your service</div>
-                    <div style="font-size: 8px; margin-top: 8px; color: #666;">
-                        This is an official end of shift report<br />
-                        Keep for business records
-                    </div>
-                </div>
-
-                <!-- Signature Lines -->
-                <div style="margin-top: 15px;">
-                    <div style="margin-bottom: 10px;">
-                        <div style="font-size: 9px; margin-bottom: 3px;">Cashier Signature:</div>
-                        <div style="border-bottom: 1px solid black; height: 20px;"></div>
-                    </div>
-                    <div>
-                        <div style="font-size: 9px; margin-bottom: 3px;">Manager Signature:</div>
-                        <div style="border-bottom: 1px solid black; height: 20px;"></div>
-                    </div>
-                </div>
-
-                <!-- Barcode representation -->
-                <div style="text-align: center; margin-top: 10px; font-family: monospace; font-size: 14px; letter-spacing: 2px;">
-                    ||| || ||| || |||| ||| || |||
-                </div>
-                <div style="text-align: center; font-size: 9px; margin-top: 2px;">
-                    SHIFT-${reportData.shift_date.replace(/-/g, '')}
-                </div>
-            </div>
-        `;
-    };
+    const difference = shift ? Number(countedCash || 0) - shift.expected_cash : 0;
 
     return (
         <CashierLayout>
-            <Head title="Cashier" />
-            
-            <div className="flex-1 space-y-4 p-4 sm:p-8">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <Head title="Cashier Rental Checkout" />
+            <div className="min-h-screen bg-gray-50 p-4 sm:p-6 dark:bg-gray-900">
+                {/* Header + shift */}
+                <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                     <div>
-                        <h1 className="text-2xl font-bold text-gray-900">Cashier POS</h1>
-                        <p className="text-sm text-gray-600">
-                            {(page.props as any).shiftActive ? 'Process sales and manage transactions' : 'Start your shift to begin processing sales'}
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Cashier Rental Checkout</h1>
+                        <p className="mt-1 text-gray-600 dark:text-gray-400">
+                            {shift ? 'Process rentals, accept payments, and issue rental receipts.' : 'Start your shift to begin processing rental transactions and payments.'}
                         </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                        {!(page.props as any).shiftActive ? (
-                            <Button
-                                onClick={handleStartShift}
-                                size="sm"
-                                className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white"
-                            >
-                                <Play className="w-4 h-4" />
-                                Start Shift
-                            </Button>
-                        ) : (
-                            <>
-                                <Button
-                                    onClick={handleEndShift}
-                                    size="sm"
-                                    className="flex items-center gap-2 bg-orange-50 border-orange-200 text-orange-700 hover:bg-orange-100"
-                                >
-                                    <FileText className="w-4 h-4" />
-                                    End Shift
-                                </Button>
-                                
-                                <Badge variant="outline" className="text-sm">
-                                    {getTotalItems()} items
-                                </Badge>
-                                <Badge variant="outline" className="text-sm">
-                                    ₱{getTotalAmount().toFixed(2)}
-                                </Badge>
-                            </>
-                        )}
-                    </div>
+                    {shift ? (
+                        <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 dark:border-emerald-800 dark:bg-emerald-900/20">
+                                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                                <div>
+                                    <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">Shift Active</p>
+                                    <p className="text-xs text-emerald-700 dark:text-emerald-400">Shift ID: {shift.code}</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 dark:border-gray-700 dark:bg-gray-800">
+                                <Clock className="h-4 w-4 text-gray-400" />
+                                <div className="text-xs text-gray-600 dark:text-gray-300">
+                                    <p>Started: {shift.started_at}</p>
+                                    <p>Cashier: {shift.cashier} · Opening cash {peso(shift.opening_cash)}</p>
+                                </div>
+                            </div>
+                            <button type="button" onClick={() => setShowEnd(true)} className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-900/20 dark:text-rose-300">
+                                End Shift
+                            </button>
+                        </div>
+                    ) : (
+                        <button type="button" onClick={() => setShowStart(true)} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700">
+                            <Play className="h-4 w-4" /> Start Shift
+                        </button>
+                    )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {/* Available Tanks */}
-                    <div className="sm:col-span-2">
-                        <Card className={(page.props as any).shiftActive ? '' : 'opacity-50 pointer-events-none'}>
-                            <CardHeader>
-                                <div className="flex flex-col gap-3">
-                                    <CardTitle className="flex items-center gap-2">
-                                        <Package className="h-5 w-5" />
-                                        Available Tanks
-                                        {!(page.props as any).shiftActive && (
-                                            <Badge variant="outline" className="text-xs text-red-600">
-                                                Shift Not Started
-                                            </Badge>
-                                        )}
-                                    </CardTitle>
-                                    {/* Search Tanks */}
-                                    <div className="relative">
-                                        <svg className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                        </svg>
-                                        <Input
-                                            type="text"
-                                            placeholder="Search tanks..."
-                                            value={searchQuery}
-                                            onChange={(e) => setSearchQuery(e.target.value)}
-                                            className="pl-9"
-                                        />
-                                        {searchQuery && (
+                <div className={`grid gap-6 xl:grid-cols-[7fr_5fr] ${shift ? '' : 'pointer-events-none opacity-50'}`}>
+                    {/* ------------------------------------------------ left -- */}
+                    <div className="space-y-6">
+                        <Panel icon={<Package className="h-5 w-5" />} title="Available Tanks">
+                            <div className="relative mb-4">
+                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search tank type…" className={`${input} pl-9`} />
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+                                {visibleTanks.map((t) => {
+                                    const left = t.quantity - used(t.id);
+                                    return (
+                                        <div key={t.id} className="flex flex-col rounded-xl border border-gray-100 p-3 dark:border-gray-700">
+                                            <div className="flex items-center gap-3">
+                                                <div className="flex h-16 w-12 shrink-0 items-center justify-center">
+                                                    <TankArt src={t.image} fallbackSrc={t.artwork_url} alt={t.tank_type} className="h-16" />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="truncate font-semibold text-gray-900 dark:text-gray-100">{t.tank_type}</p>
+                                                    <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${left > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-700'}`}>
+                                                        {left > 0 ? `${left} available` : 'None available'}
+                                                    </span>
+                                                    <p className="mt-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t.rate_label}</p>
+                                                </div>
+                                            </div>
                                             <button
-                                                onClick={() => setSearchQuery('')}
-                                                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                                type="button"
+                                                disabled={left <= 0}
+                                                onClick={() => addLine(t)}
+                                                className="mt-3 inline-flex items-center justify-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300 dark:disabled:bg-gray-700"
                                             >
-                                                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                                </svg>
+                                                <Plus className="h-4 w-4" /> Add to Rental
                                             </button>
-                                        )}
+                                        </div>
+                                    );
+                                })}
+                                {visibleTanks.length === 0 && <p className="col-span-full py-6 text-center text-sm text-gray-500">No tank types match.</p>}
+                            </div>
+                        </Panel>
+
+                        <Panel
+                            icon={<CreditCard className="h-5 w-5" />}
+                            title="Rental Summary"
+                            action={lines.length > 0 && (
+                                <button type="button" onClick={() => setLines([])} className="inline-flex items-center gap-1 text-sm font-medium text-rose-600 hover:underline">
+                                    <Trash2 className="h-4 w-4" /> Clear All
+                                </button>
+                            )}
+                        >
+                            {lines.length === 0 ? (
+                                <p className="py-8 text-center text-sm text-gray-500">No tanks yet — use Add to Rental above.</p>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full min-w-max text-sm">
+                                        <thead>
+                                            <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700">
+                                                <th className="px-2 py-2">#</th>
+                                                <th className="px-2 py-2">Tank ID</th>
+                                                <th className="px-2 py-2">Tank Type</th>
+                                                <th className="px-2 py-2">Period</th>
+                                                <th className="px-2 py-2 text-right">Days</th>
+                                                <th className="px-2 py-2 text-right">Rate</th>
+                                                <th className="px-2 py-2 text-right">Amount</th>
+                                                <th className="px-2 py-2" />
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {lines.map((l, i) => {
+                                                const t = typeById[l.typeId];
+                                                const takenElsewhere = lines.filter((o) => o.key !== l.key && o.tankId).map((o) => o.tankId);
+                                                return (
+                                                    <tr key={l.key} className="border-b border-gray-50 dark:border-gray-700/50">
+                                                        <td className="px-2 py-2 text-gray-500">{i + 1}</td>
+                                                        <td className="px-2 py-2">
+                                                            <select
+                                                                value={l.tankId ?? ''}
+                                                                onChange={(e) => setLines((ls) => ls.map((x) => (x.key === l.key ? { ...x, tankId: e.target.value ? Number(e.target.value) : null } : x)))}
+                                                                className="h-8 rounded-md border border-gray-300 bg-white px-2 font-mono text-xs dark:border-gray-600 dark:bg-gray-900"
+                                                                aria-label="Tank ID"
+                                                            >
+                                                                <option value="">Auto (oldest refill)</option>
+                                                                {t?.cylinders.filter((c) => !takenElsewhere.includes(c.id)).map((c) => (
+                                                                    <option key={c.id} value={c.id}>{c.tank_id}</option>
+                                                                ))}
+                                                            </select>
+                                                        </td>
+                                                        <td className="px-2 py-2 font-medium text-gray-900 dark:text-gray-100">{t?.tank_type}</td>
+                                                        <td className="px-2 py-2 text-gray-600 dark:text-gray-300">{fmtDate(startDate).replace(/, \d{4}$/, '')} – {fmtDate(dueDate)}</td>
+                                                        <td className="px-2 py-2 text-right">{days}</td>
+                                                        <td className="px-2 py-2 text-right">{peso(t?.price ?? 0)}</td>
+                                                        <td className="px-2 py-2 text-right font-medium">{peso((t?.price ?? 0) * weeks)}</td>
+                                                        <td className="px-2 py-2 text-right">
+                                                            <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="text-rose-500 hover:text-rose-700" aria-label="Remove">
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                    <div className="mt-4 ml-auto max-w-xs space-y-1 text-sm">
+                                        <div className="flex justify-between text-gray-600 dark:text-gray-300"><span>Rental Charge</span><span>{peso(amountDue)}</span></div>
+                                        <div className="flex justify-between rounded-lg bg-blue-50 px-3 py-2 text-base font-bold text-blue-900 dark:bg-blue-900/30 dark:text-blue-200"><span>Amount Due</span><span>{peso(amountDue)}</span></div>
+                                        <p className="text-xs text-gray-400">Rate × {weeks} {weeks === 1 ? 'week' : 'weeks'} per tank. The Tank ID is set on each line; "Auto" takes the one refilled longest ago.</p>
                                     </div>
                                 </div>
-                            </CardHeader>
-                            <CardContent>
-                                {/* Tank Count */}
-                                {searchQuery && (
-                                    <div className="text-sm text-gray-500 mb-2">
-                                        {tanks.filter(tank =>
-                                            tank.tank_type.toLowerCase().includes(searchQuery.toLowerCase())
-                                        ).length} tank(s) found
+                            )}
+                        </Panel>
+
+                        <Panel icon={<Clock className="h-5 w-5" />} title="Recent Transactions (this shift)">
+                            {recent.length === 0 ? (
+                                <p className="py-6 text-center text-sm text-gray-500">No rentals checked out yet this shift.</p>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full min-w-max text-sm">
+                                        <thead>
+                                            <tr className="border-b border-gray-100 text-left text-xs uppercase tracking-wide text-gray-500 dark:border-gray-700">
+                                                <th className="px-2 py-2">Rental No.</th><th className="px-2 py-2">Time</th><th className="px-2 py-2">Customer</th>
+                                                <th className="px-2 py-2 text-right">Tanks</th><th className="px-2 py-2 text-right">Total</th><th className="px-2 py-2 text-right">Paid</th><th className="px-2 py-2">Method</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {recent.map((r) => (
+                                                <tr key={r.id} className="border-b border-gray-50 dark:border-gray-700/50">
+                                                    <td className="px-2 py-2"><a href={`/rentals/${r.id}`} className="font-medium text-blue-600 hover:underline dark:text-blue-400">{r.number}</a></td>
+                                                    <td className="px-2 py-2 text-gray-600">{r.time}</td>
+                                                    <td className="px-2 py-2">{r.customer}</td>
+                                                    <td className="px-2 py-2 text-right">{r.tanks}</td>
+                                                    <td className="px-2 py-2 text-right">{peso(r.total)}</td>
+                                                    <td className="px-2 py-2 text-right">{peso(r.paid)}</td>
+                                                    <td className="px-2 py-2">{r.method}</td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </Panel>
+                    </div>
+
+                    {/* ----------------------------------------------- right -- */}
+                    <div className="space-y-6">
+                        <Panel
+                            icon={<Users className="h-5 w-5" />}
+                            title="Customer Information"
+                            action={
+                                <button type="button" onClick={() => setShowWalkIn(true)} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
+                                    <UserPlus className="h-4 w-4" /> Register Walk-in Customer
+                                </button>
+                            }
+                        >
+                            {customer ? (
+                                <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 dark:border-blue-900 dark:bg-blue-900/20">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div>
+                                            <p className="font-semibold text-gray-900 dark:text-gray-100">
+                                                {customer.name}
+                                                <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">{customer.walk_in ? 'Walk-in' : 'Active'}</span>
+                                            </p>
+                                            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Customer ID: {customer.code}</p>
+                                            {customer.contact_number && <p className="text-sm text-gray-600 dark:text-gray-300">{customer.contact_number}</p>}
+                                            {customer.address && <p className="text-sm text-gray-600 dark:text-gray-300">{customer.address}</p>}
+                                        </div>
+                                        <button type="button" onClick={() => { setCustomer(null); setQuery(''); }} className="text-sm font-medium text-blue-600 hover:underline">Change</button>
                                     </div>
-                                )}
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    {(() => {
-                                        const filteredTanks = tanks.filter(tank =>
-                                            tank.tank_type.toLowerCase().includes(searchQuery.toLowerCase())
-                                        );
-
-                                        if (filteredTanks.length === 0) {
-                                            return (
-                                                <div className="col-span-full py-8 text-center text-gray-500">
-                                                    <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                                                    <p className="text-sm">No tanks found matching &quot;{searchQuery}&quot;</p>
-                                                    <button
-                                                        onClick={() => setSearchQuery('')}
-                                                        className="mt-2 text-blue-500 hover:text-blue-700 text-sm"
-                                                    >
-                                                        Clear search
+                                </div>
+                            ) : (
+                                <div className="relative">
+                                    <Search className="absolute left-3 top-5 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Select Customer — search by name, phone or ID…" className={`${input} pl-9`} />
+                                    {query.trim().length >= 2 && (
+                                        <div className="mt-2 overflow-hidden rounded-xl border border-gray-100 dark:border-gray-700">
+                                            {searching && <p className="px-3 py-2 text-sm text-gray-500">Searching…</p>}
+                                            {!searching && results.map((c) => (
+                                                <button key={c.id} type="button" onClick={() => setCustomer(c)} className="flex w-full items-center justify-between gap-3 border-b border-gray-50 px-3 py-2 text-left text-sm last:border-0 hover:bg-blue-50 dark:border-gray-700 dark:hover:bg-gray-700">
+                                                    <span className="font-medium text-gray-900 dark:text-gray-100">{c.name}</span>
+                                                    <span className="text-xs text-gray-500">{c.code} · {c.contact_number ?? 'no phone'}</span>
+                                                </button>
+                                            ))}
+                                            {!searching && results.length === 0 && (
+                                                <div className="flex items-center justify-between gap-2 px-3 py-3 text-sm text-gray-600 dark:text-gray-300">
+                                                    No customer found.
+                                                    <button type="button" onClick={() => setShowWalkIn(true)} className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline">
+                                                        <UserPlus className="h-4 w-4" /> Register Walk-in Customer
                                                     </button>
                                                 </div>
-                                            );
-                                        }
-
-                                        return (
-                                            <>
-                                                {filteredTanks.map(tank => (
-                                                <Card key={tank.id} className="cursor-pointer hover:shadow-md transition-shadow">
-                                                    <CardContent className="p-4">
-                                                        <div className="flex flex-col space-y-3">
-                                                            {/* Tank Image */}
-                                                            <div className="w-full h-32 bg-gray-100 rounded-lg overflow-hidden">
-                                                                {tank.image ? (
-                                                                    <img
-                                                                        src={tank.image}
-                                                                        alt={tank.tank_type}
-                                                                        className="w-full h-full object-cover"
-                                                                        onError={(e) => {
-                                                                            e.currentTarget.src = '/placeholder-tank.png';
-                                                                        }}
-                                                                    />
-                                                                ) : (
-                                                                    <div className="w-full h-full flex items-center justify-center bg-gray-200">
-                                                                        <Package className="w-12 h-12 text-gray-400" />
-                                                                    </div>
-                                                                )}
-                                                            </div>
-
-                                                            <div className="flex flex-col space-y-2">
-                                                                <div className="flex justify-between items-start">
-                                                                    <h3 className="font-semibold text-sm">{tank.tank_type}</h3>
-                                                                    <Badge variant={tank.quantity > 0 ? "default" : "secondary"}>
-                                                                        {tank.quantity} available
-                                                                    </Badge>
-                                                                </div>
-                                                                <p className="text-lg font-bold text-green-600">
-                                                                    ₱{Number(tank.price).toFixed(2)}
-                                                                </p>
-                                                                <Button
-                                                                    size="sm"
-                                                                    onClick={() => addToCart(tank)}
-                                                                    disabled={tank.quantity === 0}
-                                                                    className="w-full"
-                                                                >
-                                                                    <Plus className="h-4 w-4 mr-1" />
-                                                                    Add to Cart
-                                                                </Button>
-                                                            </div>
-                                                        </div>
-                                                    </CardContent>
-                                                </Card>
-                                                ))}
-                                            </>
-                                        );
-                                    })()}
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </div>
-
-                    {/* Cart and Checkout */}
-                    <div className="space-y-4">
-                        {/* Customer Info */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-lg">Customer Information</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div>
-                                    <label className="text-sm font-medium">Customer Name</label>
-                                    <Input
-                                        value={customerName}
-                                        onChange={(e) => setCustomerName(e.target.value)}
-                                        placeholder="Enter customer name"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="text-sm font-medium">Payment Method</label>
-                                    <Select value={paymentMethod} onValueChange={(value) => {
-                                        setPaymentMethod(value as 'cash' | 'gcash');
-                                        if (value !== 'cash') {
-                                            setCashAmount('');
-                                            setCashWarning('');
-                                        }
-                                    }}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select payment method" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="cash">Cash</SelectItem>
-                                            <SelectItem value="gcash">GCash</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                <div>
-                                    <label className="text-sm font-medium">Payment Type</label>
-                                    <div className="grid grid-cols-2 gap-2 mt-1">
-                                        <Button
-                                            type="button"
-                                            variant={paymentType === 'full' ? 'default' : 'outline'}
-                                            onClick={() => {
-                                                setPaymentType('full');
-                                                setAmountPaid('');
-                                                setAmountPaidWarning('');
-                                            }}
-                                            className="w-full"
-                                        >
-                                            Full Payment
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant={paymentType === 'partial' ? 'default' : 'outline'}
-                                            onClick={() => setPaymentType('partial')}
-                                            className="w-full"
-                                        >
-                                            Partial Payment
-                                        </Button>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label className="text-sm font-medium">Amount Paid</label>
-                                    {paymentType === 'full' ? (
-                                        <Input
-                                            type="number"
-                                            value={getTotalAmount().toFixed(2)}
-                                            disabled
-                                            readOnly
-                                            className="bg-gray-100"
-                                        />
-                                    ) : (
-                                        <>
-                                            <Input
-                                                type="number"
-                                                min={0.01}
-                                                step="0.01"
-                                                value={amountPaid}
-                                                onChange={(e) => setAmountPaid(e.target.value)}
-                                                placeholder={`Less than ₱${getTotalAmount().toFixed(2)}`}
-                                                className={amountPaidWarning ? 'border-red-500 focus-visible:ring-red-500' : ''}
-                                            />
-                                            {amountPaidWarning && (
-                                                <p className="text-red-600 text-xs mt-1">{amountPaidWarning}</p>
                                             )}
-                                        </>
+                                        </div>
                                     )}
                                 </div>
+                            )}
+                        </Panel>
 
-                                {/* GCash QR Code Display */}
-                                {paymentMethod === 'gcash' && (
-                                    <div className="mt-4 p-4 bg-blue-50 rounded-lg border border-blue-200">
-                                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                                            <div>
-                                                <h4 className="font-medium text-blue-800">GCash Payment</h4>
-                                                <p className="text-sm text-blue-600">
-                                                    Total: ₱{getTotalAmount().toFixed(2)}
-                                                </p>
-                                                {paymentType === 'partial' && (
-                                                    <>
-                                                        <p className="text-sm text-blue-600">
-                                                            Amount Due Now: ₱{getAmountPaidValue().toFixed(2)}
-                                                        </p>
-                                                        <p className="text-sm text-orange-600 font-medium">
-                                                            Outstanding Balance: ₱{getOutstandingBalance().toFixed(2)}
-                                                        </p>
-                                                    </>
-                                                )}
-                                            </div>
-                                            <Button
-                                                onClick={showGCashQR}
-                                                variant="outline"
-                                                size="sm"
-                                                className="flex items-center gap-2"
-                                            >
-                                                <QrCode className="h-4 w-4" />
-                                                Show GCash QR
-                                            </Button>
-                                        </div>
-                                    </div>
-                                )}
+                        <Panel icon={<CalendarDays className="h-5 w-5" />} title="Rental Details">
+                            <div className="grid gap-3 sm:grid-cols-3">
+                                <label className="text-sm">
+                                    <span className="mb-1 block text-xs font-medium text-gray-500">Rental Start Date</span>
+                                    <input type="date" min={today} value={startDate} onChange={(e) => e.target.value && setStartDate(e.target.value)} className={input} />
+                                </label>
+                                <label className="text-sm">
+                                    <span className="mb-1 block text-xs font-medium text-gray-500">Rental Duration</span>
+                                    <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={input}>
+                                        {durations.map((d) => <option key={d} value={d}>{d} days</option>)}
+                                    </select>
+                                </label>
+                                <label className="text-sm">
+                                    <span className="mb-1 block text-xs font-medium text-gray-500">Due Date</span>
+                                    <input value={fmtDate(dueDate)} disabled className={input} />
+                                </label>
+                            </div>
+                        </Panel>
 
-                                {/* Cash Amount Input - Only show when payment method is cash */}
-                                {paymentMethod === 'cash' && (
-                                    <div className="space-y-2">
-                                        <div>
-                                            <label className="text-sm font-medium">Cash Received</label>
-                                            <Input
-                                                type="number"
-                                                min={getAmountPaidValue()}
-                                                step="0.01"
-                                                value={cashAmount}
-                                                onChange={(e) => {
-                                                    const value = e.target.value;
-                                                    setCashAmount(value);
-                                                    const cash = parseFloat(value) || 0;
-                                                    const paid = getAmountPaidValue();
-                                                    if (value && cash < paid) {
-                                                        setCashWarning(`Insufficient cash! Need ₱${(paid - cash).toFixed(2)} more`);
-                                                    } else {
-                                                        setCashWarning('');
-                                                    }
-                                                }}
-                                                placeholder={`Minimum: ₱${getAmountPaidValue().toFixed(2)}`}
-                                                className={cashWarning ? 'border-red-500 focus-visible:ring-red-500' : ''}
-                                            />
-                                        </div>
-
-                                        {/* Warning Message */}
-                                        {cashWarning && (
-                                            <div className="bg-red-50 p-3 rounded border border-red-200 flex items-start gap-2">
-                                                <svg className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                                                </svg>
-                                                <div>
-                                                    <p className="text-red-700 font-medium text-sm">{cashWarning}</p>
-                                                    <p className="text-red-500 text-xs mt-0.5">
-                                                        Minimum required: ₱{getAmountPaidValue().toFixed(2)}
-                                                    </p>
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        {/* Change Display */}
-                                        {parseFloat(cashAmount) > 0 && !cashWarning && (
-                                            <div className="bg-green-50 p-3 rounded border border-green-200">
-                                                <div className="flex justify-between text-sm">
-                                                    <span className="text-green-700">Total:</span>
-                                                    <span className="font-medium">₱{getTotalAmount().toFixed(2)}</span>
-                                                </div>
-                                                {paymentType === 'partial' && (
-                                                    <div className="flex justify-between text-sm">
-                                                        <span className="text-green-700">Amount Paid Now:</span>
-                                                        <span className="font-medium">₱{getAmountPaidValue().toFixed(2)}</span>
-                                                    </div>
-                                                )}
-                                                <div className="flex justify-between text-sm">
-                                                    <span className="text-green-700">Cash:</span>
-                                                    <span className="font-medium">₱{parseFloat(cashAmount || '0').toFixed(2)}</span>
-                                                </div>
-                                                <div className="flex justify-between text-sm font-bold text-green-800 border-t border-green-200 pt-1 mt-1">
-                                                    <span>Change:</span>
-                                                    <span>₱{getChange().toFixed(2)}</span>
-                                                </div>
-                                                {getOutstandingBalance() > 0 && (
-                                                    <div className="flex justify-between text-sm font-bold text-orange-700 border-t border-green-200 pt-1 mt-1">
-                                                        <span>Outstanding Balance:</span>
-                                                        <span>₱{getOutstandingBalance().toFixed(2)}</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
-
-                        {/* Cart */}
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-                                    <span className="flex items-center gap-2">
-                                        <span className="font-bold">₱</span>
-                                        Cart
-                                    </span>
-                                    <Badge variant="outline">{getTotalItems()} items</Badge>
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                {cart.length === 0 ? (
-                                    <p className="text-muted-foreground text-center py-8">
-                                        Cart is empty
-                                    </p>
-                                ) : (
-                                    <div className="space-y-4">
-                                        {cart.map(item => (
-                                            <div key={item.tank.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                                                <div className="flex items-center gap-3 flex-1">
-                                                    {/* Tank Image in Cart */}
-                                                    <div className="w-12 h-12 bg-gray-100 rounded-lg overflow-hidden flex-shrink-0">
-                                                        {item.tank.image ? (
-                                                            <img 
-                                                                src={item.tank.image} 
-                                                                alt={item.tank.tank_type}
-                                                                className="w-full h-full object-cover"
-                                                                onError={(e) => {
-                                                                    e.currentTarget.src = '/placeholder-tank.png';
-                                                                }}
-                                                            />
-                                                        ) : (
-                                                            <div className="w-full h-full flex items-center justify-center bg-gray-200">
-                                                                <Package className="w-6 h-6 text-gray-400" />
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                    <div className="flex-1">
-                                                        <h4 className="font-medium text-sm">{item.tank.tank_type}</h4>
-                                                        <p className="text-sm text-muted-foreground">
-                                                            ₱{Number(item.tank.price).toFixed(2)} each
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-2">
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() => updateQuantity(item.tank.id, item.quantity - 1)}
-                                                    >
-                                                        <Minus className="h-4 w-4" />
-                                                    </Button>
-                                                    <span className="w-8 text-center">{item.quantity}</span>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() => updateQuantity(item.tank.id, item.quantity + 1)}
-                                                        disabled={item.quantity >= item.tank.quantity}
-                                                    >
-                                                        <Plus className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="destructive"
-                                                        onClick={() => removeFromCart(item.tank.id)}
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </Button>
-                                                </div>
-                                            </div>
+                        <Panel icon={<CreditCard className="h-5 w-5" />} title="Payment Information">
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <label className="text-sm">
+                                    <span className="mb-1 block text-xs font-medium text-gray-500">Payment Method</span>
+                                    <select value={method} onChange={(e) => { setMethod(e.target.value as 'cash' | 'gcash'); setGcashConfirmed(false); }} className={input}>
+                                        <option value="cash">Cash</option>
+                                        <option value="gcash">GCash</option>
+                                    </select>
+                                </label>
+                                <div className="text-sm">
+                                    <span className="mb-1 block text-xs font-medium text-gray-500">Payment Type</span>
+                                    <div className="flex h-10 items-center gap-4">
+                                        {(['full', 'partial'] as const).map((v) => (
+                                            <label key={v} className="flex cursor-pointer items-center gap-2 text-gray-700 dark:text-gray-200">
+                                                <input type="radio" checked={type === v} onChange={() => { setType(v); setPartialAmount(''); }} />
+                                                {v === 'full' ? 'Full Payment' : 'Partial Payment'}
+                                            </label>
                                         ))}
-                                        
-                                        <Separator />
-                                        
-                                        <div className="space-y-2">
-                                            <div className="flex justify-between text-sm">
-                                                <span>Subtotal</span>
-                                                <span>₱{getSubtotal().toFixed(2)}</span>
-                                            </div>
-                                            <div className="flex justify-between text-sm">
-                                                <span>Tax (12%)</span>
-                                                <span>₱{getTax().toFixed(2)}</span>
-                                            </div>
-                                            <Separator />
-                                            <div className="flex justify-between font-bold">
-                                                <span>Total</span>
-                                                <span>₱{getTotalAmount().toFixed(2)}</span>
-                                            </div>
-                                        </div>
-                                        
-                                        <Button
-                                            onClick={processSale}
-                                            className="w-full"
-                                            disabled={
-                                                cart.length === 0 ||
-                                                !customerName ||
-                                                !paymentMethod ||
-                                                (paymentType === 'partial' && (!amountPaid || parseFloat(amountPaid) <= 0 || parseFloat(amountPaid) >= getTotalAmount()))
-                                            }
-                                        >
-                                            <Receipt className="h-4 w-4 mr-2" />
-                                            Process Sale
-                                        </Button>
                                     </div>
-                                )}
-                            </CardContent>
-                        </Card>
-                    </div>
-                </div>
-            </div>
-
-        {/* Receipt Print Dialog */}
-        {lastSaleData && (
-            <ReceiptPrint
-                isOpen={showReceipt}
-                onClose={() => {
-                    setShowReceipt(false);
-                    setLastSaleData(null);
-                }}
-                saleData={lastSaleData}
-            />
-        )}
-
-        {/* GCash QR Code Modal */}
-        {showQRCode && (
-            <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                <div className="bg-white rounded-lg p-4 max-w-md w-full shadow-xl animate-in fade-in zoom-in duration-200 max-h-[90vh] overflow-y-auto">
-                        <div className="flex items-start justify-between gap-3 mb-4">
-                        <h3 className="text-lg font-semibold text-gray-900">GCash Payment</h3>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setShowQRCode(false)}
-                        >
-                            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </Button>
-                    </div>
-                    
-                    <div className="flex flex-col items-center space-y-4">
-                        <p className="text-center text-gray-600 mb-4">
-                            Show the customer the GCash QR below, then upload their receipt screenshot to verify the ₱{getAmountPaidValue().toFixed(2)} payment.
-                        </p>
-
-                        {paymentType === 'partial' && (
-                            <div className="w-full bg-orange-50 border border-orange-200 rounded-lg p-3 text-center">
-                                <p className="text-sm text-orange-700">
-                                    Total: ₱{getTotalAmount().toFixed(2)} &nbsp;|&nbsp; Amount Due Now: ₱{getAmountPaidValue().toFixed(2)}
-                                </p>
-                                <p className="text-sm text-orange-700 font-medium">
-                                    Outstanding Balance: ₱{getOutstandingBalance().toFixed(2)}
-                                </p>
-                            </div>
-                        )}
-
-                        {/* Payment Confirmation Section */}
-                        <div className="w-full space-y-4">
-                            <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
-                                <p className="text-sm text-yellow-800 text-center font-semibold mb-2">
-                                    🔒 SECURITY VERIFICATION REQUIRED
-                                </p>
-                                <p className="text-sm text-yellow-800 text-center">
-                                    <strong>Step 1:</strong> Customer scans QR code with GCash app
-                                </p>
-                                <p className="text-sm text-yellow-800 text-center mt-1">
-                                    <strong>Step 2:</strong> Verify payment details match (Amount: ₱{getAmountPaidValue().toFixed(2)})
-                                </p>
-                                <p className="text-sm text-yellow-800 text-center mt-1">
-                                    <strong>Step 3:</strong> Upload the customer's receipt screenshot — the reference is read from it
-                                </p>
-                                <p className="text-sm text-yellow-800 text-center mt-1">
-                                    <strong>Step 4:</strong> Record the remaining details below for the audit trail
-                                </p>
+                                </div>
                             </div>
 
-                            {/* Security Verification Fields */}
-                            <div className="bg-red-50 border border-red-200 rounded-lg p-4 space-y-3">
-                                <h5 className="text-sm font-semibold text-red-800">📋 PAYMENT VERIFICATION DETAILS</h5>
-                                
-                                <GcashPaymentField
-                                    audience="staff"
-                                    autoOpen={false}
-                                    amount={getAmountPaidValue()}
-                                    value={gcashReferenceNumber}
-                                    onChange={setGcashReferenceNumber}
-                                />
-
-                                <div>
-                                    <label className="text-xs font-semibold text-red-700 bg-red-50 px-2 py-1 rounded">Customer Phone Number *</label>
-                                    <div className="mt-1 flex items-center gap-2">
-                                        <span className="text-gray-600 text-sm font-medium">+63</span>
-                                        <Input
-                                            type="tel"
-                                            inputMode="numeric"
-                                            maxLength={10}
-                                            placeholder="9XXXXXXXXX"
-                                            value={customerPhoneNumber}
-                                            onChange={(e) => setCustomerPhoneNumber(sanitizePhoneDigits(e.target.value).replace(/^0+/, '').slice(0, 10))}
-                                            className={`bg-red-50 ${customerPhoneNumber && !/^9\d{9}$/.test(customerPhoneNumber) ? 'border-red-500 ring-1 ring-red-500' : 'border-red-300 focus:border-red-500 focus:ring-red-500'}`}
-                                        />
-                                    </div>
-                                    {customerPhoneNumber && !/^9\d{9}$/.test(customerPhoneNumber) && (
-                                        <p className="text-xs text-red-600 mt-1 font-medium">Must be 10 digits starting with 9</p>
+                            <div className="mt-4 grid grid-cols-3 gap-3">
+                                <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40">
+                                    <p className="text-xs text-gray-500">Amount Due</p>
+                                    <p className="mt-1 text-lg font-bold text-gray-900 dark:text-gray-100">{peso(amountDue)}</p>
+                                </div>
+                                <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40">
+                                    <p className="text-xs text-gray-500">Amount Paid</p>
+                                    {type === 'full' ? (
+                                        <p className="mt-1 text-lg font-bold text-gray-900 dark:text-gray-100">{peso(amountPaid)}</p>
+                                    ) : (
+                                        <input type="number" min="0" step="0.01" value={partialAmount} onChange={(e) => setPartialAmount(e.target.value)} placeholder="0.00" className="mt-1 h-8 w-full rounded-md border border-gray-300 px-2 text-base font-bold dark:border-gray-600 dark:bg-gray-900" />
                                     )}
                                 </div>
-
-                                <div>
-                                    <label className="text-xs font-semibold text-red-700 bg-red-50 px-2 py-1 rounded">Payment Time *</label>
-                                    <Input
-                                        type="time"
-                                        value={paymentTimestamp}
-                                        onChange={(e) => setPaymentTimestamp(e.target.value)}
-                                        className="mt-1 border-red-300 focus:border-red-500 focus:ring-red-500 bg-red-50"
-                                    />
+                                <div className={`rounded-xl p-3 ${remaining > 0 ? 'bg-amber-50 dark:bg-amber-900/20' : 'bg-emerald-50 dark:bg-emerald-900/20'}`}>
+                                    <p className="text-xs text-gray-500">Remaining Balance</p>
+                                    <p className={`mt-1 text-lg font-bold ${remaining > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{peso(remaining)}</p>
                                 </div>
                             </div>
+                            {type === 'partial' && <p className="mt-2 text-xs text-gray-500">More than ₱0 and less than {peso(amountDue)}. The rest stays as the rental's balance.</p>}
 
-                            {/* Final Confirmation Checkbox */}
-                            <div className="bg-green-50 border border-green-200 rounded-lg p-3">
-                                <div className="flex items-start space-x-3">
-                                    <input
-                                        type="checkbox"
-                                        id="paymentConfirmed"
-                                        checked={gcashPaymentConfirmed}
-                                        onChange={(e) => setGcashPaymentConfirmed(e.target.checked)}
-                                        className="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500 mt-1"
-                                    />
-                                    <div>
-                                        <label htmlFor="paymentConfirmed" className="text-sm font-medium text-green-800">
-                                            I confirm that:
-                                        </label>
-                                        <ul className="text-xs text-green-700 mt-1 space-y-1">
-                                            <li>• Customer has successfully paid ₱{getAmountPaidValue().toFixed(2)} via GCash</li>
-                                            <li>• I have verified the payment on customer's GCash app</li>
-                                            <li>• All payment details above are accurate and complete</li>
-                                            <li>• I understand this action cannot be undone</li>
-                                        </ul>
+                            {method === 'cash' ? (
+                                <div className="mt-4 grid grid-cols-2 gap-3">
+                                    <label className="text-sm">
+                                        <span className="mb-1 block text-xs font-medium text-gray-500">Cash Received</span>
+                                        <input type="number" min="0" step="0.01" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} placeholder={amountPaid.toFixed(2)} className={input} />
+                                    </label>
+                                    <div className="text-sm">
+                                        <span className="mb-1 block text-xs font-medium text-gray-500">Change</span>
+                                        <p className="flex h-10 items-center text-lg font-semibold text-gray-900 dark:text-gray-100">{peso(change)}</p>
                                     </div>
                                 </div>
+                            ) : (
+                                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-blue-100 bg-blue-50/60 p-3 dark:border-blue-900 dark:bg-blue-900/20">
+                                    <div className="text-sm">
+                                        <p className="font-medium text-blue-900 dark:text-blue-200">GCash Payment Verification</p>
+                                        <p className="text-xs text-blue-800/80 dark:text-blue-300">
+                                            {gcashConfirmed && gcashReference ? `Verified · reference ${gcashReference}` : 'Enter the GCash reference and confirm the payment.'}
+                                        </p>
+                                    </div>
+                                    <button type="button" disabled={!customer || amountPaid <= 0} onClick={() => setShowGcash(true)} className="rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:bg-gray-800 dark:text-blue-300">
+                                        {gcashConfirmed ? 'Edit' : 'Open GCash Verification'}
+                                    </button>
+                                </div>
+                            )}
+
+                            <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row">
+                                <button type="button" onClick={reset} className="rounded-xl border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200">
+                                    Cancel
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={checkout}
+                                    disabled={!!paymentProblem || busy}
+                                    title={paymentProblem ?? ''}
+                                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300 dark:disabled:bg-gray-700"
+                                >
+                                    <CheckCircle2 className="h-5 w-5" />
+                                    {busy ? 'Saving…' : 'Confirm Payment & Complete Rental Checkout'}
+                                </button>
                             </div>
-                        </div>
-                        
-                        <div className="flex flex-col-reverse sm:flex-row gap-3 justify-end">
-                            <Button
-                                variant="outline"
-                                onClick={() => {
-                                    setShowQRCode(false);
-                                    setGcashPaymentConfirmed(false);
-                                    setGcashReferenceNumber('');
-                                    setCustomerPhoneNumber('');
-                                    setPaymentTimestamp('');
-                                }}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                onClick={() => {
-                                    setShowQRCode(false);
-                                    setGcashPaymentConfirmed(false);
-                                    setGcashReferenceNumber('');
-                                    setCustomerPhoneNumber('');
-                                    setPaymentTimestamp('');
-                                    processSale();
-                                }}
-                                disabled={
-                                    !gcashPaymentConfirmed ||
-                                    !gcashReferenceNumber.trim() ||
-                                    !/^9\d{9}$/.test(customerPhoneNumber) ||
-                                    !paymentTimestamp.trim() ||
-                                    (paymentType === 'partial' && (!amountPaid || parseFloat(amountPaid) <= 0 || parseFloat(amountPaid) >= getTotalAmount()))
-                                }
-                                className="bg-green-600 hover:bg-green-700"
-                            >
-                                🔒 Confirm Payment & Process Sale
-                            </Button>
-                        </div>
+                            {paymentProblem && shift && <p className="mt-2 text-center text-xs text-gray-500">{paymentProblem}</p>}
+                        </Panel>
                     </div>
                 </div>
             </div>
-        )}
 
-        {/* End Shift Report Modal */}
-        {showEndShiftReport && endShiftData && (
-            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-hidden">
-                    <div className="p-6 border-b border-gray-200">
-                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                            <h3 className="text-xl font-semibold text-gray-900">Daily Transaction Report</h3>
-                            <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                                <Button
-                                    onClick={printEndShiftReport}
-                                    size="sm"
-                                    className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white"
-                                >
-                                    <Printer className="w-4 h-4" />
-                                    Print & Logout
-                                </Button>
-                                <Button
-                                    onClick={() => setShowEndShiftReport(false)}
-                                    variant="outline"
-                                    size="sm"
-                                >
-                                    Close
-                                </Button>
+            {/* ------------------------------------------------ modals -- */}
+            {showStart && (
+                <Modal title="Start Shift" onClose={() => setShowStart(false)}>
+                    <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">Count the cash in the drawer before the first customer. It is checked against at the end of the shift.</p>
+                    <label className="text-sm">
+                        <span className="mb-1 block text-xs font-medium text-gray-500">Opening Cash</span>
+                        <input type="number" min="0" step="0.01" autoFocus value={openingCash} onChange={(e) => setOpeningCash(e.target.value)} placeholder="0.00" className={input} />
+                    </label>
+                    <button type="button" onClick={startShift} className="mt-5 w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700">Start Shift</button>
+                </Modal>
+            )}
+
+            {showEnd && shift && (
+                <Modal title={`End Shift ${shift.code}`} onClose={() => setShowEnd(false)}>
+                    <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">Count the cash in the drawer and enter it below.</p>
+                    <div className="space-y-1 rounded-xl bg-gray-50 p-4 text-sm dark:bg-gray-900/40">
+                        <div className="flex justify-between"><span className="text-gray-500">Opening cash</span><span>{peso(shift.opening_cash)}</span></div>
+                        <div className="flex justify-between"><span className="text-gray-500">Cash taken this shift</span><span>+ {peso(shift.cash_taken)}</span></div>
+                        <div className="flex justify-between border-t pt-1 font-semibold dark:border-gray-700"><span>Expected cash</span><span>{peso(shift.expected_cash)}</span></div>
+                        <div className="flex justify-between text-xs text-gray-400"><span>GCash taken (not in the drawer)</span><span>{peso(shift.gcash_taken)}</span></div>
+                    </div>
+                    <label className="mt-4 block text-sm">
+                        <span className="mb-1 block text-xs font-medium text-gray-500">Counted Cash</span>
+                        <input type="number" min="0" step="0.01" autoFocus value={countedCash} onChange={(e) => setCountedCash(e.target.value)} placeholder="0.00" className={input} />
+                    </label>
+                    {countedCash !== '' && (
+                        <p className={`mt-2 text-sm font-semibold ${Math.abs(difference) < 0.01 ? 'text-emerald-600' : difference > 0 ? 'text-amber-600' : 'text-rose-600'}`}>
+                            {Math.abs(difference) < 0.01 ? 'Balanced' : difference > 0 ? `Over ${peso(difference)}` : `Short ${peso(-difference)}`}
+                        </p>
+                    )}
+                    <label className="mt-3 block text-sm">
+                        <span className="mb-1 block text-xs font-medium text-gray-500">Notes (optional)</span>
+                        <textarea value={endNotes} onChange={(e) => setEndNotes(e.target.value)} rows={2} className="w-full rounded-lg border border-gray-300 p-2 text-sm dark:border-gray-600 dark:bg-gray-900" />
+                    </label>
+                    <button type="button" disabled={countedCash === ''} onClick={endShift} className="mt-5 w-full rounded-xl bg-rose-600 py-3 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-40">End Shift & Print Report</button>
+                </Modal>
+            )}
+
+            {showGcash && customer && (
+                <Modal title="GCash Payment Verification" onClose={() => setShowGcash(false)}>
+                    <div className="space-y-4 text-sm">
+                        <div className="grid grid-cols-2 gap-3">
+                            <div>
+                                <p className="text-xs text-gray-500">Amount</p>
+                                <p className="font-semibold">{peso(amountPaid)}</p>
+                            </div>
+                            <div>
+                                <p className="text-xs text-gray-500">Customer Phone</p>
+                                <p className="font-semibold">{customer.contact_number ?? '—'}</p>
                             </div>
                         </div>
+                        <p className="rounded-lg bg-gray-50 p-2 text-xs text-gray-500 dark:bg-gray-900/40">Payment time is recorded by the server when you confirm — nothing to type.</p>
+                        <label className="block">
+                            <span className="mb-1 block text-xs font-medium text-gray-500">GCash Reference Number</span>
+                            <input value={gcashReference} onChange={(e) => setGcashReference(e.target.value)} placeholder="e.g. 1234 567 890123" className={input} />
+                            <span className="mt-1 block text-xs text-gray-500">Enter the GCash reference number shown on the verified transaction.</span>
+                        </label>
+                        <div>
+                            <p className="mb-1 text-xs font-medium text-gray-500">Optional: scan the customer's receipt screenshot to fill it — check it matches.</p>
+                            <GcashReceiptUpload onReferenceDetected={(ref) => ref && setGcashReference(ref)} expectedAmount={amountPaid} />
+                        </div>
+                        <label className="flex items-start gap-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                            <input type="checkbox" checked={gcashConfirmed} onChange={(e) => setGcashConfirmed(e.target.checked)} className="mt-0.5" />
+                            <span>I confirm that I verified the payment details.</span>
+                        </label>
+                        <button
+                            type="button"
+                            disabled={!gcashReference.trim() || !gcashConfirmed}
+                            onClick={() => setShowGcash(false)}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 font-semibold text-white hover:bg-blue-700 disabled:opacity-40"
+                        >
+                            <ShieldCheck className="h-4 w-4" /> Use this GCash payment
+                        </button>
                     </div>
-                    <div className="p-6 overflow-y-auto max-h-[70vh]" id="end-shift-report-content">
-                        <EndShiftReport reportData={endShiftData} />
-                    </div>
-                </div>
-            </div>
-        )}
+                </Modal>
+            )}
 
-        {/* Alert Modal */}
-    </CashierLayout>
+            {showWalkIn && (
+                <WalkInModal
+                    onClose={() => setShowWalkIn(false)}
+                    onCreated={(c) => { setCustomer(c); setShowWalkIn(false); showAlert('Customer registered', `${c.name} (${c.code})`, 'success'); }}
+                />
+            )}
+
+            {showReceipt && receipt && (
+                <Modal title="Rental Receipt" onClose={() => setShowReceipt(false)}>
+                    <div id="report-print-area" className="space-y-3 text-sm">
+                        <div className="text-center">
+                            <p className="text-base font-bold">MV Oxygen Trading</p>
+                            <p className="text-xs text-gray-500">Rental receipt · {receipt.issued_at}</p>
+                        </div>
+                        <div className="flex justify-between"><span className="text-gray-500">Rental No.</span><span className="font-semibold">{receipt.number}</span></div>
+                        <div className="flex justify-between"><span className="text-gray-500">Tracking</span><span>{receipt.tracking}</span></div>
+                        <div className="flex justify-between"><span className="text-gray-500">Customer</span><span>{receipt.customer}</span></div>
+                        <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-900/40">
+                            {receipt.tanks.map((t) => (
+                                <div key={t.tank_id} className="flex justify-between"><span className="font-mono">{t.tank_id}</span><span>{t.tank_type}</span></div>
+                            ))}
+                        </div>
+                        <div className="flex justify-between"><span className="text-gray-500">Rental period</span><span>{receipt.start} – {receipt.due}</span></div>
+                        <div className="flex justify-between font-semibold"><span>Return by</span><span>{receipt.due}</span></div>
+                        <div className="space-y-1 border-t pt-2 dark:border-gray-700">
+                            <div className="flex justify-between"><span>Rental charge</span><span>{peso(receipt.total)}</span></div>
+                            <div className="flex justify-between"><span>Paid ({receipt.method})</span><span>{peso(receipt.paid)}</span></div>
+                            {receipt.change > 0 && <div className="flex justify-between"><span>Change</span><span>{peso(receipt.change)}</span></div>}
+                            <div className="flex justify-between font-bold"><span>Balance</span><span>{peso(Math.max(receipt.total - receipt.paid, 0))}</span></div>
+                            {receipt.reference && <p className="text-xs text-gray-500">GCash reference {receipt.reference}</p>}
+                        </div>
+                        <p className="text-center text-xs text-gray-500">Cashier: {receipt.cashier}</p>
+                    </div>
+                    <button type="button" onClick={() => window.print()} className="no-print mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700">
+                        <Printer className="h-4 w-4" /> Print Receipt
+                    </button>
+                </Modal>
+            )}
+
+            {showReport && endShiftReport && (
+                <Modal title={`Shift ${endShiftReport.code} — End of Shift`} onClose={() => setShowReport(false)} wide>
+                    <div id="report-print-area" className="space-y-4 text-sm">
+                        <p className="text-gray-600 dark:text-gray-300">{endShiftReport.cashier} · {endShiftReport.started_at} to {endShiftReport.ended_at}</p>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            {[
+                                ['Opening cash', peso(endShiftReport.opening_cash)],
+                                ['Cash taken', peso(endShiftReport.cash_taken)],
+                                ['Expected cash', peso(endShiftReport.expected_cash)],
+                                ['Counted cash', peso(endShiftReport.counted_cash)],
+                            ].map(([k, v]) => (
+                                <div key={k} className="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40"><p className="text-xs text-gray-500">{k}</p><p className="font-bold">{v}</p></div>
+                            ))}
+                        </div>
+                        <p className={`rounded-xl p-3 text-center font-semibold ${Math.abs(endShiftReport.difference) < 0.01 ? 'bg-emerald-50 text-emerald-700' : endShiftReport.difference > 0 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700'}`}>
+                            {Math.abs(endShiftReport.difference) < 0.01 ? 'Cash balanced' : endShiftReport.difference > 0 ? `Over by ${peso(endShiftReport.difference)}` : `Short by ${peso(-endShiftReport.difference)}`}
+                        </p>
+                        <p className="text-gray-600 dark:text-gray-300">
+                            {endShiftReport.rentals} rental{endShiftReport.rentals === 1 ? '' : 's'} · {endShiftReport.tanks} tank{endShiftReport.tanks === 1 ? '' : 's'} released · charged {peso(endShiftReport.charged)} · GCash {peso(endShiftReport.gcash_taken)}
+                        </p>
+                        {endShiftReport.rows.length > 0 && (
+                            <table className="w-full text-xs">
+                                <thead><tr className="border-b text-left text-gray-500"><th className="py-1">Rental No.</th><th>Customer</th><th>Tank IDs</th><th className="text-right">Total</th><th className="text-right">Paid</th><th>Method</th></tr></thead>
+                                <tbody>
+                                    {endShiftReport.rows.map((r) => (
+                                        <tr key={r.number} className="border-b last:border-0"><td className="py-1">{r.number}</td><td>{r.customer}</td><td className="font-mono">{r.tanks}</td><td className="text-right">{peso(r.total)}</td><td className="text-right">{peso(r.paid)}</td><td>{r.method}</td></tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                        {endShiftReport.notes && <p className="text-gray-600">Notes: {endShiftReport.notes}</p>}
+                    </div>
+                    <button type="button" onClick={() => window.print()} className="no-print mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700">
+                        <Printer className="h-4 w-4" /> Print Report
+                    </button>
+                </Modal>
+            )}
+
+            {errors && Object.keys(errors).length > 0 && null}
+        </CashierLayout>
+    );
+}
+
+function WalkInModal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Customer) => void }) {
+    const [form, setForm] = useState({ first_name: '', last_name: '', contact_number: '', municipality: '', address: '' });
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [busy, setBusy] = useState(false);
+
+    const save = async () => {
+        setBusy(true);
+        setErrors({});
+        try {
+            const res = await fetch('/cashier/customers', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() },
+                credentials: 'same-origin',
+                body: JSON.stringify(form),
+            });
+            const body = await res.json();
+            if (res.ok) onCreated(body.customer);
+            else setErrors(Object.fromEntries(Object.entries(body.errors ?? {}).map(([k, v]) => [k, (v as string[])[0]])));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const field = (key: keyof typeof form, label: string, placeholder = '') => (
+        <label className="block text-sm">
+            <span className="mb-1 block text-xs font-medium text-gray-500">{label}</span>
+            <input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} placeholder={placeholder} className={input} />
+            {errors[key] && <span className="mt-1 block text-xs text-rose-600">{errors[key]}</span>}
+        </label>
+    );
+
+    return (
+        <Modal title="Register Walk-in Customer" onClose={onClose}>
+            <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                    {field('first_name', 'First Name')}
+                    {field('last_name', 'Last Name')}
+                </div>
+                {field('contact_number', 'Mobile Number', '09XXXXXXXXX')}
+                {field('municipality', 'Town / Municipality', 'e.g. Gapan')}
+                {field('address', 'Address (optional)')}
+                <p className="text-xs text-gray-500">A customer record for the counter — no login account is created.</p>
+                <button type="button" disabled={busy || !form.first_name || !form.last_name || !form.contact_number} onClick={save} className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40">
+                    {busy ? 'Saving…' : 'Register and Select'}
+                </button>
+            </div>
+        </Modal>
     );
 }

@@ -1,0 +1,238 @@
+<?php
+
+use App\Models\CashierShift;
+use App\Models\Customer;
+use App\Models\Deposit;
+use App\Models\RentalRequest;
+use App\Models\Sale;
+use App\Models\Tank;
+use App\Models\TankType;
+use App\Models\User;
+use App\Services\RentalReport;
+use Illuminate\Http\Request;
+use Inertia\Testing\AssertableInertia;
+
+/**
+ * Section J — Cashier Rental Checkout.
+ *
+ * The till used to sell tanks for good: no due date, no Tank ID, no way back.
+ * A counter checkout is now a real rental on a real shift.
+ */
+
+beforeEach(function () {
+    $this->travelTo(\Carbon\Carbon::parse('2026-09-30 09:00:00'));
+    $this->cashier = User::factory()->create(['role' => 'cashier']);
+    $this->customer = Customer::create([
+        'first_name' => 'Mario', 'last_name' => 'Cruz',
+        'contact_number' => '+639171234567', 'municipality' => 'Gapan',
+        'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+    $this->oxygen = cylinders('Industrial Oxygen', 3, 'available', 1100)->first()->type;
+    $this->argon = cylinders('Argon Big', 2, 'available', 2200)->first()->type;
+});
+
+function openShift(float $opening = 2000): CashierShift
+{
+    test()->actingAs(test()->cashier)->post('/cashier/start-shift', ['opening_cash' => $opening])->assertSessionHas('success');
+
+    return CashierShift::sole();
+}
+
+function checkout(array $overrides = [])
+{
+    return test()->actingAs(test()->cashier)->post('/cashier/checkout', array_merge([
+        'customer_id' => test()->customer->id,
+        'lines' => [['tank_type_id' => test()->oxygen->id], ['tank_type_id' => test()->argon->id]],
+        'start_date' => '2026-09-30',
+        'days' => 14,
+        'payment_method' => 'cash',
+        'payment_type' => 'full',
+        'amount_paid' => 6600,   // (1100 + 2200) × 2 weeks
+        'cash_tendered' => 7000,
+    ], $overrides));
+}
+
+it('opens a shift with an ID and the opening cash', function () {
+    $shift = openShift(2000);
+
+    expect($shift->code)->toBe('SH-260930-0001');
+    expect((float) $shift->opening_cash)->toBe(2000.0);
+
+    $this->actingAs($this->cashier)->get('/cashier')->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('cashier/index')
+        ->where('shift.code', 'SH-260930-0001')
+        ->where('shift.opening_cash', 2000)
+    );
+});
+
+it('refuses a checkout with no shift open', function () {
+    checkout()->assertSessionHas('error');
+
+    expect(RentalRequest::count())->toBe(0);
+});
+
+it('releases a real rental with its own Tank IDs and due date', function () {
+    $shift = openShift();
+
+    checkout()->assertSessionHas('success');
+
+    $request = RentalRequest::with(['tanks', 'rental'])->sole();
+    expect($request->source)->toBe('counter');
+    expect($request->status)->toBe('delivered');
+    expect($request->cashier_shift_id)->toBe($shift->id);
+    expect($request->end_date->toDateString())->toBe('2026-10-14');
+    expect($request->tanks)->toHaveCount(2);
+    expect($request->tanks->pluck('status')->unique()->all())->toBe(['rented']);
+    expect((float) $request->rental->total_amount)->toBe(6600.0);
+    expect((float) $request->rental->deposit_amount)->toBe(6600.0);
+    expect((float) $request->rental->change_amount)->toBe(400.0);
+
+    // The payment belongs to the shift; no separate sale is booked.
+    expect(Deposit::sole()->cashier_shift_id)->toBe($shift->id);
+    expect(Sale::count())->toBe(0);
+});
+
+it('hands back a receipt with the Tank IDs and the return date', function () {
+    openShift();
+
+    // From the cashier page, as a browser would be, so "back" lands there.
+    $this->from('/cashier')->followingRedirects();
+    checkout()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('receipt.due', 'Oct 14, 2026')
+        ->has('receipt.tanks', 2)
+        ->where('receipt.total', 6600)
+        ->where('receipt.change', 400)
+        ->has('recent', 1)
+    );
+});
+
+it('uses the Tank ID the cashier picked, and refuses one that is gone', function () {
+    openShift();
+    $wanted = Tank::where('tank_type', 'Industrial Oxygen')->orderByDesc('id')->first();
+
+    checkout(['lines' => [['tank_type_id' => $this->oxygen->id, 'tank_id' => $wanted->id]], 'amount_paid' => 2200, 'cash_tendered' => null])
+        ->assertSessionHas('success');
+    expect(RentalRequest::sole()->tanks->pluck('id')->all())->toBe([$wanted->id]);
+
+    checkout(['lines' => [['tank_type_id' => $this->oxygen->id, 'tank_id' => $wanted->id]], 'amount_paid' => 2200, 'cash_tendered' => null])
+        ->assertSessionHas('error');
+    expect(RentalRequest::count())->toBe(1);
+});
+
+it('prices per 7 days and only accepts the offered durations', function () {
+    openShift();
+
+    checkout(['days' => 10])->assertSessionHasErrors('days');
+    checkout(['days' => 7, 'amount_paid' => 3300, 'cash_tendered' => null])->assertSessionHas('success');
+
+    expect((float) RentalRequest::sole()->rental->total_amount)->toBe(3300.0);
+});
+
+it('checks full, partial and zero payments', function () {
+    openShift();
+
+    checkout(['payment_type' => 'full', 'amount_paid' => 5000])->assertSessionHasErrors('amount_paid');
+    checkout(['payment_type' => 'partial', 'amount_paid' => 6600])->assertSessionHasErrors('amount_paid');
+    checkout(['payment_type' => 'partial', 'amount_paid' => 0])->assertSessionHasErrors('amount_paid');
+    expect(RentalRequest::count())->toBe(0);
+
+    checkout(['payment_type' => 'partial', 'amount_paid' => 2000, 'cash_tendered' => 2000])->assertSessionHas('success');
+    expect(RentalRequest::sole()->rental->outstanding_balance)->toBe(4600.0);
+});
+
+it('needs a verified GCash reference and records the server time', function () {
+    openShift();
+
+    checkout(['payment_method' => 'gcash', 'cash_tendered' => null])->assertSessionHasErrors(['gcash_reference', 'confirmed']);
+
+    checkout(['payment_method' => 'gcash', 'cash_tendered' => null, 'gcash_reference' => '1234567890123', 'confirmed' => true])
+        ->assertSessionHas('success');
+
+    $payment = Deposit::sole();
+    expect($payment->payment_method)->toBe('gcash');
+    expect($payment->reference_number)->toBe('1234567890123');
+    expect($payment->payment_date->toDateString())->toBe('2026-09-30');
+});
+
+it('finds customers and registers walk-ins', function () {
+    $this->actingAs($this->cashier)->getJson('/cashier/customers?q=mario')
+        ->assertOk()->assertJsonPath('customers.0.name', 'Mario Cruz');
+    $this->actingAs($this->cashier)->getJson('/cashier/customers?q=CUS-' . $this->customer->id)
+        ->assertJsonPath('customers.0.id', $this->customer->id);
+
+    $this->actingAs($this->cashier)->postJson('/cashier/customers', [
+        'first_name' => 'Ana', 'last_name' => 'Reyes', 'contact_number' => '09181234567', 'municipality' => 'Gapan',
+    ])->assertCreated()->assertJsonPath('customer.name', 'Ana Reyes')->assertJsonPath('customer.walk_in', true);
+
+    expect(Customer::where('name', 'Ana Reyes')->value('account_source'))->toBe(Customer::SOURCE_WALK_IN);
+});
+
+it('counts the drawer at End Shift', function () {
+    $shift = openShift(2000);
+    checkout();   // ₱6,600 cash
+    checkout(['payment_method' => 'gcash', 'cash_tendered' => null, 'gcash_reference' => 'REF-GCASH-1', 'confirmed' => true,
+        'lines' => [['tank_type_id' => $this->oxygen->id]], 'amount_paid' => 2200]);
+
+    $this->actingAs($this->cashier)->post('/cashier/end-shift', ['counted_cash' => 8500])
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('endShiftReport.expected_cash', 8600)
+            ->where('endShiftReport.counted_cash', 8500)
+            ->where('endShiftReport.difference', -100)
+            ->where('endShiftReport.gcash_taken', 2200)
+            ->where('endShiftReport.rentals', 2)
+        );
+
+    expect($shift->fresh()->ended_at)->not->toBeNull();
+    expect(CashierShift::openFor($this->cashier))->toBeNull();
+});
+
+it('returns a counter rental to the shelf like any other', function () {
+    openShift();
+    checkout();
+    $request = RentalRequest::sole();
+    $admin = User::factory()->create(['role' => 'admin']);
+
+    $this->actingAs($admin)->post("/rentals/{$request->id}/return");
+
+    expect(Tank::whereIn('id', $request->tanks->pluck('id'))->pluck('status')->unique()->all())->toBe(['available']);
+});
+
+it('counts counter rentals once in Rental Reports', function () {
+    openShift();
+    checkout();
+
+    $report = app(RentalReport::class);
+    $built = $report->build($report->filters(Request::create('/reports', 'GET', [])));
+
+    expect($built['kpis']['rentals']['value'])->toBe(1);
+    expect($built['kpis']['sales']['value'])->toBe(6600.0);
+});
+
+it('keeps the till to staff', function () {
+    $user = User::factory()->create(['role' => 'user']);
+
+    $this->actingAs($user)->get('/cashier')->assertForbidden();
+    $this->actingAs($user)->getJson('/cashier/customers?q=mario')->assertForbidden();
+});
+
+it('uses the panelists\' wording', function () {
+    $page = file_get_contents(resource_path('js/pages/cashier/index.tsx'));
+
+    foreach ([
+        'Cashier Rental Checkout',
+        'Process rentals, accept payments, and issue rental receipts.',
+        'Start your shift to begin processing rental transactions and payments.',
+        'Add to Rental',
+        'Rental Summary',
+        'Register Walk-in Customer',
+        'Confirm Payment & Complete Rental Checkout',
+        'I confirm that I verified the payment details.',
+        'Enter the GCash reference number shown on the verified transaction.',
+    ] as $text) {
+        expect($page)->toContain($text);
+    }
+
+    foreach (['Cashier POS', 'Add to Cart', 'Process Sale', 'I understand this action cannot be undone', 'the reference is read from it'] as $old) {
+        expect($page)->not->toContain($old);
+    }
+});

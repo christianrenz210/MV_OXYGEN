@@ -2,10 +2,13 @@
 
 use App\Http\Middleware\EnsureOtpVerified;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Services\ServerErrorPage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 // Vercel ships the repo to a read-only /var/task, so bootstrap/cache cannot be
 // written to at runtime. Laravel builds the package manifest on the first
@@ -59,7 +62,12 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Every server error gets a reference, logged here and shown in the
+        // "Something went wrong" modal, so a reported problem can be found.
+        $exceptions->context(fn () => ['error_reference' => ServerErrorPage::reference(request())]);
+
+        // 5xx: the modal and a redirect to the dashboard or home, not a raw error page.
+        $exceptions->respond(fn (Response $response, Throwable $e, Request $request) => ServerErrorPage::respond($response, $e, $request));
     })->create();
 
 // Vercel's filesystem is read-only except /tmp — redirect Laravel's storage
