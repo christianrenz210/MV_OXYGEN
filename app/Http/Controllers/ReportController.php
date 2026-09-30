@@ -21,6 +21,9 @@ class ReportController extends Controller
 {
     public function index(Request $request, RentalReport $rental, OtherReports $other)
     {
+        // Revenue and customer figures: staff only, like the CSV exports.
+        abort_unless($request->user()?->isStaff(), 403);
+
         $filters = $rental->filters($request);
 
         return Inertia::render('reports/index', [

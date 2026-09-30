@@ -241,3 +241,13 @@ it('shows the page title and subtitle the panelists asked for', function () {
     $other = file_get_contents(resource_path('js/components/reports/other-reports.tsx'));
     expect($other)->not->toContain("compare: 'none'");
 });
+
+it('keeps the Reports page to staff', function () {
+    foreach (['user', 'rider', 'supplier'] as $role) {
+        $this->actingAs(User::factory()->create(['role' => $role]))->get('/reports')->assertForbidden();
+    }
+
+    foreach (['admin', 'cashier'] as $role) {
+        $this->actingAs(User::factory()->create(['role' => $role]))->get('/reports')->assertOk();
+    }
+});
