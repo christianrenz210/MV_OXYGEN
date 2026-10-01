@@ -168,6 +168,17 @@ class TankInventory
     }
 
     /**
+     * A delivery that failed: the cylinders came back with the rider and wait
+     * for the retry, still held for this rental.
+     */
+    public function backToReserved(RentalRequest $request): void
+    {
+        Tank::whereIn('id', $request->tanks()->pluck('tanks.id'))
+            ->where('status', Tank::STATUS_RENTED)
+            ->update(['status' => Tank::STATUS_RESERVED]);
+    }
+
+    /**
      * Put a rental's cylinders back on the shelf.
      *
      * The link to the request is kept: it is the record of which cylinders

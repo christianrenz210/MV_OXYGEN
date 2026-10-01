@@ -9,6 +9,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import ConfirmModal from '@/components/confirm-modal';
 import PromptModal from '@/components/prompt-modal';
 import { useState } from 'react';
+import { DeliveryTaskCell, type AdminTask } from '@/components/rentals/delivery-task-cell';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
 
@@ -123,16 +124,19 @@ interface RentalRequest {
     created_at: string;
     request_type?: string;
     rental?: Rental;
+    delivery_tasks?: AdminTask[];
 }
 
 interface Props {
     rentalRequests: RentalRequest[];
     riders: { id: number; name: string }[];
+    /** Today in Manila: the earliest date a rider can be assigned for. */
+    today: string;
     /** From config/tanks.php, so the dropdown and the server agree. */
     cancellationReasons?: string[];
 }
 
-export default function RentalIndex({ rentalRequests, riders, cancellationReasons = [] }: Props) {
+export default function RentalIndex({ rentalRequests, riders, today, cancellationReasons = [] }: Props) {
     // The dashboard KPI cards link here with a filter already chosen, so the
     // count on the card and the list that opens cannot disagree.
     const [activeFilter, setActiveFilter] = useState<StatusFilter>(() => {
@@ -164,9 +168,6 @@ export default function RentalIndex({ rentalRequests, riders, cancellationReason
     const [depositReferenceNumber, setDepositReferenceNumber] = useState('');
     const [depositPaymentType, setDepositPaymentType] = useState<'partial' | 'full'>('full');
     const [depositCashAmount, setDepositCashAmount] = useState('');
-
-    // Rider assignment for dispatch
-    const [riderSelections, setRiderSelections] = useState<Record<number, number | ''>>({});
 
     // Alert modal state
     // Confirm modal state
@@ -364,7 +365,7 @@ export default function RentalIndex({ rentalRequests, riders, cancellationReason
     const handleReturn = (id: number) => {
         showConfirm(
             'Mark as Returned',
-            'Are you sure you want to mark this rental as returned?',
+            'Confirm the tanks are back? They go back on the shelf as available.',
             () => {
                 router.post(`/rentals/${id}/return`, {}, {
                     onSuccess: () => {
@@ -384,26 +385,6 @@ export default function RentalIndex({ rentalRequests, riders, cancellationReason
                 router.post(`/rentals/${id}/preparing`, {}, {
                     onSuccess: () => {
                         showAlert('Success', 'Order marked as preparing!', 'success');
-                    }
-                });
-            },
-            'info'
-        );
-    };
-
-    const handleDispatch = (id: number) => {
-        const riderId = riderSelections[id];
-        if (!riderId) {
-            showAlert('Select Rider', 'Please assign a delivery rider before dispatching.', 'warning');
-            return;
-        }
-        showConfirm(
-            'Dispatch for Delivery',
-            'Dispatch this order for delivery now that it has been prepared?',
-            () => {
-                router.post(`/rentals/${id}/dispatch`, { rider_id: riderId }, {
-                    onSuccess: () => {
-                        showAlert('Success', 'Order dispatched for delivery successfully!', 'success');
                     }
                 });
             },
@@ -835,33 +816,8 @@ export default function RentalIndex({ rentalRequests, riders, cancellationReason
                                                         Start Preparing
                                                     </button>
                                                 )}
-                                                {request.status === 'preparing' && (
-                                                    <>
-                                                        <select
-                                                            value={riderSelections[request.id] ?? ''}
-                                                            onChange={(e) =>
-                                                                setRiderSelections((prev) => ({
-                                                                    ...prev,
-                                                                    [request.id]: e.target.value ? Number(e.target.value) : '',
-                                                                }))
-                                                            }
-                                                            className="border rounded px-2 py-1 text-xs text-gray-700 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-300"
-                                                            title="Assign Rider"
-                                                        >
-                                                            <option value="">Assign rider...</option>
-                                                            {riders.map((r) => (
-                                                                <option key={r.id} value={r.id}>{r.name}</option>
-                                                            ))}
-                                                        </select>
-                                                        <button
-                                                            onClick={() => handleDispatch(request.id)}
-                                                            className="text-orange-600 hover:text-orange-800 dark:text-orange-400 dark:hover:text-orange-300"
-                                                            title="Dispatch Delivery"
-                                                        >
-                                                            <Truck className="w-4 h-4" />
-                                                        </button>
-                                                    </>
-                                                )}
+                                                {/* Section K: rider assignment, the trip's status, pickups. */}
+                                                <DeliveryTaskCell request={request} riders={riders} today={today} onConfirmReceived={handleReturn} />
                                             </div>
                                         </td>
                                         {activeFilter !== 'canceled' && activeFilter !== 'rejected' && (

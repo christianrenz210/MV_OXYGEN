@@ -53,6 +53,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'otp.verified' => EnsureOtpVerified::class,
+            'staff' => \App\Http\Middleware\EnsureStaff::class,
+            'not.rider' => \App\Http\Middleware\KeepRidersOut::class,
         ]);
 
         // Airwallex posts here server-to-server, so there is no CSRF token to send.

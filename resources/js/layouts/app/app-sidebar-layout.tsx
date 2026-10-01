@@ -4,6 +4,8 @@ import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { LoginAlertModal } from '@/components/login-alert-modal';
 import { UserSidebar } from '@/components/user-sidebar';
+import { RiderSidebar } from '@/components/rider-sidebar';
+import { SupplierSidebar } from '@/components/supplier-sidebar';
 import { usePage } from '@inertiajs/react';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 
@@ -20,11 +22,15 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
                        user.email.endsWith('@admin.mvoxygen.com')
                    ));
 
-    // Use UserSidebar for customer users, AppSidebar for admin users
+    // Shared pages (settings, notifications…) keep each role's own menu. Every
+    // non-admin used to get the customer's, so a rider on Settings saw
+    // New Request, My Rentals and History.
+    const RoleSidebar = user?.role === 'rider' ? RiderSidebar : user?.role === 'supplier' || user?.role === 'vendor' ? SupplierSidebar : UserSidebar;
+
     if (!isAdmin) {
         return (
             <AppShell variant="sidebar">
-                <UserSidebar />
+                <RoleSidebar />
                 <AppContent variant="sidebar">
                     <AppSidebarHeader breadcrumbs={breadcrumbs} />
                     {children}

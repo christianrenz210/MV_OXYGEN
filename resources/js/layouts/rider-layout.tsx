@@ -1,4 +1,6 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect } from 'react';
+import { usePage } from '@inertiajs/react';
+import { toast } from 'sonner';
 import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/sidebar';
 import { RiderSidebar } from '@/components/rider-sidebar';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -8,6 +10,13 @@ interface RiderLayoutProps {
 }
 
 export default function RiderLayout({ children }: RiderLayoutProps) {
+    // Start, delivered, failed… every rider action answers with a flash message.
+    const flash = usePage<{ flash?: { success?: string | null; error?: string | null } }>().props.flash;
+    useEffect(() => {
+        if (flash?.success) toast.success(flash.success);
+        if (flash?.error) toast.error(flash.error);
+    }, [flash?.success, flash?.error]);
+
     return (
         <SidebarProvider>
             <RiderSidebar />
@@ -19,9 +28,10 @@ export default function RiderLayout({ children }: RiderLayoutProps) {
                         <ThemeToggle />
                     </div>
                 </header>
-                <main className="min-w-0 flex-1 overflow-x-hidden p-3 sm:p-6">
+                {/* SidebarInset is already the page's <main>. */}
+                <div className="min-w-0 flex-1 overflow-x-hidden bg-gray-50/60 p-3 sm:p-6 dark:bg-transparent">
                     {children}
-                </main>
+                </div>
             </SidebarInset>
         </SidebarProvider>
     );

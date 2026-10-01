@@ -19,13 +19,14 @@ class RentalController extends Controller
 
     public function index()
     {
-        $rentalRequests = RentalRequest::with(['customer', 'product', 'rental'])
+        $rentalRequests = RentalRequest::with(['customer', 'product', 'rental', 'deliveryTasks.rider:id,name'])
             ->orderBy('created_at', 'desc')
             ->get();
 
         return Inertia::render('rentals/index', [
             'rentalRequests' => $rentalRequests,
             'riders' => \App\Models\User::riders()->where('status', 'active')->get(['id', 'name']),
+            'today' => \App\Services\DeliveryDispatch::today()->toDateString(),
             'cancellationReasons' => config('tanks.cancellation_reasons'),
             'auth' => [
                 'user' => auth()->user()
@@ -280,7 +281,48 @@ class RentalController extends Controller
             ]);
         }
 
+        // Its rider still gets a task to finish it from (kept for any older screen that dispatches).
+        app(\App\Services\DeliveryDispatch::class)->ensureDeliveryTask($rentalRequest->fresh());
+
         return redirect()->back()->with('success', 'Order has been dispatched for delivery.');
+    }
+
+    /**
+     * Section K: the admin gives a prepared order to a rider for a date; the
+     * rider starts the trip. Also used to reschedule or reassign after a
+     * failed attempt.
+     */
+    public function assignRider(Request $request, RentalRequest $rentalRequest, \App\Services\DeliveryDispatch $dispatch)
+    {
+        $data = $request->validate([
+            'rider_id' => 'required|exists:users,id',
+            'scheduled_date' => 'required|date|after_or_equal:' . \App\Services\DeliveryDispatch::today()->toDateString(),
+        ]);
+
+        try {
+            $task = $dispatch->assign($rentalRequest, \App\Models\User::findOrFail($data['rider_id']), $data['scheduled_date'], $request->user());
+        } catch (\App\Services\DispatchRefused $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', "{$task->code} assigned to {$task->rider->name} for " . $task->scheduled_date->format('M j, Y') . '.');
+    }
+
+    /** Section K: send a rider to collect the tanks of a delivered rental. */
+    public function assignPickup(Request $request, RentalRequest $rentalRequest, \App\Services\DeliveryDispatch $dispatch)
+    {
+        $data = $request->validate([
+            'rider_id' => 'required|exists:users,id',
+            'scheduled_date' => 'required|date|after_or_equal:' . \App\Services\DeliveryDispatch::today()->toDateString(),
+        ]);
+
+        try {
+            $task = $dispatch->assignPickup($rentalRequest, \App\Models\User::findOrFail($data['rider_id']), $data['scheduled_date'], $request->user());
+        } catch (\App\Services\DispatchRefused $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', "Return pickup {$task->code} assigned to {$task->rider->name} for " . $task->scheduled_date->format('M j, Y') . '.');
     }
 
     public function reject(Request $request, RentalRequest $rentalRequest)
@@ -500,6 +542,9 @@ class RentalController extends Controller
         }
 
         $rentalRequest->update(['status' => 'completed']);
+
+        // Taken back without a rider: a pickup still waiting is no longer needed.
+        app(\App\Services\DeliveryDispatch::class)->cancelOpenPickups($rentalRequest);
 
         // Put its cylinders back on the shelf. Nothing did before: every
         // returned rental left its cylinder out of stock for good, so the

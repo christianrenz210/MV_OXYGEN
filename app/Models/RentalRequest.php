@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class RentalRequest extends Model
@@ -100,6 +101,18 @@ class RentalRequest extends Model
     public function tanks(): BelongsToMany
     {
         return $this->belongsToMany(Tank::class, 'rental_request_tanks')->withTimestamps();
+    }
+
+    /** Every trip a rider made or will make for this request, oldest first. */
+    public function deliveryTasks(): HasMany
+    {
+        return $this->hasMany(DeliveryTask::class)->orderBy('id');
+    }
+
+    /** The newest delivery or pickup task, whatever its status. */
+    public function latestTask(string $type): ?DeliveryTask
+    {
+        return $this->deliveryTasks()->where('type', $type)->reorder()->orderByDesc('id')->first();
     }
 
     public function maintenance()

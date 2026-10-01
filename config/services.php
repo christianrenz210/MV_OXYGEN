@@ -46,6 +46,15 @@ return [
         'webhook_secret' => env('AIRWALLEX_WEBHOOK_SECRET'),
     ],
 
+    // Pins on the rider's route map. OpenStreetMap's free geocoder; asked once
+    // per address when a task is assigned. Off under tests so nothing leaves
+    // the machine.
+    'geocoder' => [
+        'enabled' => env('GEOCODER_ENABLED', env('APP_ENV') !== 'testing'),
+        'url' => env('GEOCODER_URL', 'https://nominatim.openstreetmap.org/search'),
+        'user_agent' => env('GEOCODER_USER_AGENT', 'MV-Oxygen-Trading/1.0 (rider route map)'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

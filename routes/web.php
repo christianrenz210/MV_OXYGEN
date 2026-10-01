@@ -199,32 +199,41 @@ Route::middleware(['auth'])->group(function () {
     Route::post('settings/two-factor', [\App\Http\Controllers\TwoFactorSettingsController::class, 'update'])->name('two-factor.update');
     Route::post('settings/trusted-devices/forget', [\App\Http\Controllers\TwoFactorSettingsController::class, 'forgetDevices'])->name('two-factor.forget-devices');
 
-    // User Dashboard Routes
-    Route::get('user/dashboard', [UserDashboardController::class, 'index'])->name('user.dashboard');
-    Route::get('user/dashboard-test', function () {
-        return Inertia::render('user/dashboard-test');
-    })->name('user.dashboard.test');
+    // Customer screens. A rider works from assigned tasks, not these (Section K).
+    Route::middleware('not.rider')->group(function () {
+        // User Dashboard Routes
+        Route::get('user/dashboard', [UserDashboardController::class, 'index'])->name('user.dashboard');
+        Route::get('user/dashboard-test', function () {
+            return Inertia::render('user/dashboard-test');
+        })->name('user.dashboard.test');
     
-    // User Rental Routes
-    Route::get('user/rentals', [UserRentalController::class, 'index'])->name('user.rentals.index');
-    Route::get('user/rentals/create', [UserRentalController::class, 'create'])->name('user.rentals.create');
-    Route::post('user/rentals', [UserRentalController::class, 'store'])->name('user.rentals.store');
-    Route::get('user/rentals/{rentalRequest}', [UserRentalController::class, 'show'])->name('user.rentals.show');
-    Route::get('user/rentals/{rentalRequest}/edit', [UserRentalController::class, 'edit'])->name('user.rentals.edit');
-    Route::get('user/rentals/{rentalRequest}/track', [UserRentalController::class, 'track'])->name('user.rentals.track');
-    Route::put('user/rentals/{rentalRequest}', [UserRentalController::class, 'update'])->name('user.rentals.update');
-    Route::post('user/rentals/{rentalRequest}/update-image', [UserRentalController::class, 'updateImage'])->name('user.rentals.update-image');
-    Route::post('user/rentals/{rentalRequest}/cancel', [UserRentalController::class, 'cancel'])->name('user.rentals.cancel');
-    Route::post('user/rentals/{rentalRequest}/pay-remaining', [UserRentalController::class, 'payRemainingBalance'])->name('user.rentals.pay-remaining');
-    Route::get('user/history', [UserRentalController::class, 'history'])->name('user.history');
-    Route::post('user/history/clear', [UserRentalController::class, 'clearHistory'])->name('user.history.clear');
-    Route::get('user/settings', [UserRentalController::class, 'settings'])->name('user.settings');
-    Route::post('user/settings/profile', [UserRentalController::class, 'updateProfile'])->name('user.settings.profile');
-    Route::post('user/settings/notifications', [UserRentalController::class, 'updateNotifications'])->name('user.settings.notifications');
-    Route::post('user/settings/preferences', [UserRentalController::class, 'updatePreferences'])->name('user.settings.preferences');
+        // User Rental Routes
+        Route::get('user/rentals', [UserRentalController::class, 'index'])->name('user.rentals.index');
+        Route::get('user/rentals/create', [UserRentalController::class, 'create'])->name('user.rentals.create');
+        Route::post('user/rentals', [UserRentalController::class, 'store'])->name('user.rentals.store');
+        Route::get('user/rentals/{rentalRequest}', [UserRentalController::class, 'show'])->name('user.rentals.show');
+        Route::get('user/rentals/{rentalRequest}/edit', [UserRentalController::class, 'edit'])->name('user.rentals.edit');
+        Route::get('user/rentals/{rentalRequest}/track', [UserRentalController::class, 'track'])->name('user.rentals.track');
+        Route::put('user/rentals/{rentalRequest}', [UserRentalController::class, 'update'])->name('user.rentals.update');
+        Route::post('user/rentals/{rentalRequest}/update-image', [UserRentalController::class, 'updateImage'])->name('user.rentals.update-image');
+        Route::post('user/rentals/{rentalRequest}/cancel', [UserRentalController::class, 'cancel'])->name('user.rentals.cancel');
+        Route::post('user/rentals/{rentalRequest}/pay-remaining', [UserRentalController::class, 'payRemainingBalance'])->name('user.rentals.pay-remaining');
+        Route::get('user/history', [UserRentalController::class, 'history'])->name('user.history');
+        Route::post('user/history/clear', [UserRentalController::class, 'clearHistory'])->name('user.history.clear');
+        Route::get('user/settings', [UserRentalController::class, 'settings'])->name('user.settings');
+        Route::post('user/settings/profile', [UserRentalController::class, 'updateProfile'])->name('user.settings.profile');
+        Route::post('user/settings/notifications', [UserRentalController::class, 'updateNotifications'])->name('user.settings.notifications');
+        Route::post('user/settings/preferences', [UserRentalController::class, 'updatePreferences'])->name('user.settings.preferences');
+    });
     
     // Admin Dashboard Routes
     Route::get('dashboard', function () {
+        // Client feedback 23 Sep: a delivery rider could reach the admin
+        // dashboard. A rider has their own (Section K).
+        if (auth()->user()->isRider()) {
+            return redirect()->route('rider.dashboard');
+        }
+
         $page = request()->get('rental_page', 1);
         $perPage = 2;
         $period = request()->get('period', 'daily');
@@ -548,8 +557,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('activity-logs', [ActivityController::class, 'index'])->name('activity-logs.index');
     
     // Rental Routes
-    Route::get('rentals', [RentalController::class, 'index'])->name('rentals.index');
-    Route::get('rentals/{rentalRequest}', [RentalController::class, 'show'])->name('rentals.show');
+    Route::get('rentals', [RentalController::class, 'index'])->middleware('staff')->name('rentals.index');
+    Route::get('rentals/{rentalRequest}', [RentalController::class, 'show'])->middleware('staff')->name('rentals.show');
 
     // Supplier Routes
     Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
@@ -631,14 +640,19 @@ Route::middleware(['auth'])->group(function () {
     Route::post('supplier/settings/profile', [SupplierOrderController::class, 'updateProfile'])->name('supplier.settings.profile');
 
     // Rental Routes (Approve, Reject, etc.)
-    Route::post('rentals/{rentalRequest}/approve', [RentalController::class, 'approve'])->name('rentals.approve');
-    Route::post('rentals/{rentalRequest}/preparing', [RentalController::class, 'markPreparing'])->name('rentals.preparing');
-    Route::post('rentals/{rentalRequest}/dispatch', [RentalController::class, 'dispatchDelivery'])->name('rentals.dispatch');
-    Route::post('rentals/{rentalRequest}/reject', [RentalController::class, 'reject'])->name('rentals.reject');
-    Route::post('rentals/{rentalRequest}/cancel', [RentalController::class, 'cancel'])->name('rentals.cancel');
-    Route::post('rentals/{rentalRequest}/return', [RentalController::class, 'markAsReturned'])->name('rentals.return');
-    Route::put('rentals/{rentalRequest}/notes', [RentalController::class, 'updateNotes'])->name('rentals.update-notes');
-    Route::post('rentals/{rentalRequest}/pay-remaining-balance', [RentalController::class, 'payRemainingBalance'])->name('rentals.pay-remaining-balance');
+    Route::middleware('staff')->group(function () {
+        Route::post('rentals/{rentalRequest}/approve', [RentalController::class, 'approve'])->name('rentals.approve');
+        Route::post('rentals/{rentalRequest}/preparing', [RentalController::class, 'markPreparing'])->name('rentals.preparing');
+        Route::post('rentals/{rentalRequest}/dispatch', [RentalController::class, 'dispatchDelivery'])->name('rentals.dispatch');
+        Route::post('rentals/{rentalRequest}/reject', [RentalController::class, 'reject'])->name('rentals.reject');
+        Route::post('rentals/{rentalRequest}/cancel', [RentalController::class, 'cancel'])->name('rentals.cancel');
+        Route::post('rentals/{rentalRequest}/return', [RentalController::class, 'markAsReturned'])->name('rentals.return');
+        Route::put('rentals/{rentalRequest}/notes', [RentalController::class, 'updateNotes'])->name('rentals.update-notes');
+        Route::post('rentals/{rentalRequest}/pay-remaining-balance', [RentalController::class, 'payRemainingBalance'])->name('rentals.pay-remaining-balance');
+        // Section K: the rider is chosen while the order is prepared; the rider starts the trip.
+        Route::post('rentals/{rentalRequest}/assign-rider', [RentalController::class, 'assignRider'])->name('rentals.assign-rider');
+        Route::post('rentals/{rentalRequest}/assign-pickup', [RentalController::class, 'assignPickup'])->name('rentals.assign-pickup');
+    });
 
     // Purchase Request Routes (manual staff step between a low-stock alert and a Purchase Order)
     Route::get('purchase-requests', [\App\Http\Controllers\PurchaseRequestController::class, 'index'])->name('purchase-requests.index');
@@ -648,6 +662,12 @@ Route::middleware(['auth'])->group(function () {
 
     // Rider Delivery Routes
     Route::get('rider/dashboard', [\App\Http\Controllers\RiderController::class, 'index'])->name('rider.dashboard');
+    Route::get('rider/tasks', [\App\Http\Controllers\RiderController::class, 'tasks'])->name('rider.tasks');
+    Route::get('rider/history', [\App\Http\Controllers\RiderController::class, 'history'])->name('rider.history');
+    Route::post('rider/tasks/{task}/start', [\App\Http\Controllers\RiderController::class, 'start'])->name('rider.tasks.start');
+    Route::post('rider/tasks/{task}/complete', [\App\Http\Controllers\RiderController::class, 'complete'])->name('rider.tasks.complete');
+    Route::post('rider/tasks/{task}/fail', [\App\Http\Controllers\RiderController::class, 'fail'])->name('rider.tasks.fail');
+    // Older links by request, before tasks existed; they act on the request's delivery task.
     Route::post('rider/deliveries/{rentalRequest}/start', [\App\Http\Controllers\RiderController::class, 'startDelivery'])->name('rider.deliveries.start');
     Route::post('rider/deliveries/{rentalRequest}/deliver', [\App\Http\Controllers\RiderController::class, 'deliver'])->name('rider.deliveries.deliver');
 
