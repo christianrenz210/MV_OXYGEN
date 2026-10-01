@@ -16,10 +16,14 @@ interface SupplierOrder {
     quantity: number;
     price: number;
     total_amount: number;
-    status: 'order_placed' | 'shipped' | 'received' | 'cancelled' | 'pending' | 'partial_received' | 'preparing' | 'ready_to_ship';
-    payment_status: 'paid' | 'unpaid';
+    status: string;
+    /** Purchase orders: the admin's fulfillment status in words, and whether this supplier has shipped it. */
+    status_label?: string;
+    shipped?: boolean;
+    payment_status: 'paid' | 'unpaid' | 'partial_paid';
     /** Only sent for purchase orders; supplier orders carry no payment method. */
     payment_method?: string | null;
+    received_count?: number;
     notes: string | null;
     created_at: string;
 }
@@ -39,12 +43,6 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 export default function SupplierOrders({ orders, supplier }: Props) {
-    const [showReceiveModal, setShowReceiveModal] = useState(false);
-    const [selectedOrder, setSelectedOrder] = useState<any>(null);
-    const [receiveQuantities, setReceiveQuantities] = useState<{[key: number]: number}>({});
-    const [paymentStatus, setPaymentStatus] = useState<string>('unpaid');
-    const [validationError, setValidationError] = useState<string>('');
-
     // Modal states
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [confirmConfig, setConfirmConfig] = useState({
@@ -75,53 +73,6 @@ export default function SupplierOrders({ orders, supplier }: Props) {
         );
     };
 
-    const handleReceive = (order: any) => {
-        setSelectedOrder(order);
-        setReceiveQuantities({});
-        setPaymentStatus(order.payment_status || 'unpaid');
-        setValidationError('');
-        setShowReceiveModal(true);
-    };
-
-    const handleReceiveSubmit = () => {
-        if (!selectedOrder) return;
-
-        const receivedQuantity = receiveQuantities[selectedOrder.id] || 0;
-        const maxQuantity = selectedOrder.status === 'partial_received' 
-            ? selectedOrder.quantity - (selectedOrder.received_count || 0)
-            : selectedOrder.quantity;
-
-        // Validation check
-        if (receivedQuantity > maxQuantity) {
-            setValidationError(`Cannot receive more than ${maxQuantity} units. You entered ${receivedQuantity} units.`);
-            return;
-        }
-
-        if (receivedQuantity <= 0) {
-            setValidationError('Please enter a valid quantity greater than 0.');
-            return;
-        }
-
-        const items = Object.entries(receiveQuantities).map(([orderId, quantity]) => ({
-            item_id: null, // Let backend handle the item assignment
-            received_quantity: quantity
-        }));
-
-
-        router.post(`/purchase-order/${selectedOrder.id}/receive`, {
-            items,
-            payment_status: paymentStatus
-        }, {
-            onSuccess: () => {
-                setShowReceiveModal(false);
-                setSelectedOrder(null);
-                setReceiveQuantities({});
-                setPaymentStatus('unpaid');
-                setValidationError('');
-            }
-        });
-    };
-
     const handleCancel = (orderId: number) => {
         const order = orders.find((o: any) => o.id === orderId);
         showConfirm(
@@ -134,25 +85,17 @@ export default function SupplierOrders({ orders, supplier }: Props) {
         );
     };
 
-    const getStatusBadge = (status: string, type: string) => {
+    const getStatusBadge = (status: string, type: string, label?: string) => {
         if (type === 'purchase_order') {
-            // Purchase Order statuses
-            switch (status) {
-                case 'pending':
-                    return <span className="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">Pending</span>;
-                case 'preparing':
-                    return <span className="px-2 py-1 text-xs rounded-full bg-orange-100 text-orange-800">Preparing</span>;
-                case 'ready_to_ship':
-                    return <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">Ready to Ship</span>;
-                case 'partial_received':
-                    return <span className="px-2 py-1 text-xs rounded-full bg-purple-100 text-purple-800">Partial Received</span>;
-                case 'received':
-                    return <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Received</span>;
-                case 'cancelled':
-                    return <span className="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">Cancelled</span>;
-                default:
-                    return <span className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">{status}</span>;
-            }
+            // Purchase orders: the admin's fulfillment status (Section H).
+            const tone: Record<string, string> = {
+                awaiting_delivery: 'bg-blue-100 text-blue-800',
+                partially_received: 'bg-amber-100 text-amber-800',
+                fully_received: 'bg-green-100 text-green-800',
+                closed: 'bg-green-100 text-green-800',
+                cancelled: 'bg-red-100 text-red-800',
+            };
+            return <span className={`px-2 py-1 text-xs rounded-full ${tone[status] ?? 'bg-gray-100 text-gray-800'}`}>{label ?? status}</span>;
         } else {
             // Supplier Order statuses
             switch (status) {
@@ -200,9 +143,9 @@ export default function SupplierOrders({ orders, supplier }: Props) {
     const stats = {
         total: orders.length,
         orderPlaced: orders.filter(o => o.status === 'order_placed').length,
-        pending: orders.filter(o => o.status === 'pending').length,
-        shipped: orders.filter(o => o.status === 'shipped').length,
-        received: orders.filter(o => o.status === 'received').length,
+        pending: orders.filter(o => o.status === 'pending' || (o.status === 'awaiting_delivery' && !o.shipped)).length,
+        shipped: orders.filter(o => o.status === 'shipped' || (o.status === 'awaiting_delivery' && o.shipped)).length,
+        received: orders.filter(o => ['received', 'fully_received', 'closed'].includes(o.status)).length,
     };
 
     return (
@@ -323,7 +266,7 @@ export default function SupplierOrders({ orders, supplier }: Props) {
                                             <td className="py-3 px-4 text-gray-800">{order.quantity.toString()}</td>
                                             <td className="py-3 px-4 text-gray-800">₱{Number(order.price).toFixed(2)}</td>
                                             <td className="py-3 px-4 text-gray-800 font-medium">₱{Number(order.total_amount).toFixed(2)}</td>
-                                            <td className="py-3 px-4">{getStatusBadge(order.status, order.type)}</td>
+                                            <td className="py-3 px-4">{getStatusBadge(order.status, order.type, order.status_label)}</td>
                                             <td className="py-3 px-4">
                                                 {order.type === 'supplier_order' ? getPaymentBadge(order.payment_status) : (
                                                     getPaymentBadge(order.payment_status, order.payment_method)
@@ -356,9 +299,9 @@ export default function SupplierOrders({ orders, supplier }: Props) {
                                                         </div>
                                                     )
                                                 ) : (
-                                                    // Purchase Order actions
-                                                    (order.status === 'pending' || order.status === 'order_placed') ? (
-                                                        <div className="flex gap-2">
+                                                    // Purchase Order actions: the supplier ships; the business receives.
+                                                    <div className="flex items-center gap-2">
+                                                        {order.status === 'awaiting_delivery' && !order.shipped ? (
                                                             <Button
                                                                 size="sm"
                                                                 onClick={() => handleShip(order.id, 'purchase_order')}
@@ -367,42 +310,22 @@ export default function SupplierOrders({ orders, supplier }: Props) {
                                                                 <Truck className="h-4 w-4 mr-1" />
                                                                 Ship
                                                             </Button>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="outline"
-                                                                onClick={() => showAlert('Purchase Order Details', `PO Number: ${order.po_number}\nProducts: ${order.tank_type}\nQuantity: ${order.quantity}\nTotal: ₱${Number(order.total_amount).toFixed(2)}\n\nPlease check your email for more details.`, 'info')}
-                                                            >
-                                                                <Package className="h-4 w-4" />
-                                                            </Button>
-                                                        </div>
-                                                    ) : (order.status === 'shipped' || order.status === 'partial_received') ? (
-                                                        <div className="flex gap-2">
-                                                            <Button
-                                                                size="sm"
-                                                                onClick={() => handleReceive(order)}
-                                                                className="bg-green-600 hover:bg-green-700"
-                                                            >
-                                                                <CheckCircle className="h-4 w-4 mr-1" />
-                                                                {order.status === 'partial_received' ? 'Receive More' : 'Receive'}
-                                                            </Button>
-                                                            <Button
-                                                                size="sm"
-                                                                variant="outline"
-                                                                onClick={() => showAlert('Purchase Order Details', `PO Number: ${order.po_number}\nProducts: ${order.tank_type}\nQuantity: ${order.quantity}\nTotal: ₱${Number(order.total_amount).toFixed(2)}\n\nPlease check your email for more details.`, 'info')}
-                                                            >
-                                                                <Package className="h-4 w-4" />
-                                                            </Button>
-                                                        </div>
-                                                    ) : (
-                                                        // View only for other statuses
+                                                        ) : order.shipped && order.status === 'awaiting_delivery' ? (
+                                                            <span className="text-sm text-gray-500">Shipped</span>
+                                                        ) : null}
                                                         <Button
                                                             size="sm"
                                                             variant="outline"
-                                                            onClick={() => showAlert('Purchase Order Details', `PO Number: ${order.po_number}\nProducts: ${order.tank_type}\nQuantity: ${order.quantity}\nTotal: ₱${Number(order.total_amount).toFixed(2)}\n\nPlease check your email for more details.`, 'info')}
+                                                            onClick={() => showAlert('Purchase Order Details', `PO Number: ${order.po_number}
+Products: ${order.tank_type}
+Quantity: ${order.quantity}
+Received: ${order.received_count ?? 0}
+Total: ₱${Number(order.total_amount).toFixed(2)}
+Status: ${order.status_label ?? order.status}`, 'info')}
                                                         >
                                                             <Package className="h-4 w-4" />
                                                         </Button>
-                                                    )
+                                                    </div>
                                                 )}
                                                 {order.type === 'supplier_order' && order.status === 'shipped' && (
                                                     <div className="flex gap-2">
@@ -432,114 +355,6 @@ export default function SupplierOrders({ orders, supplier }: Props) {
                         </div>
                     )}
                 </div>
-
-                {/* Receive Items Modal */}
-                {showReceiveModal && selectedOrder && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                        <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-y-auto">
-                            <div className="flex justify-between items-center mb-4">
-                                <h3 className="text-lg font-semibold">Receive Items - PO #{selectedOrder.po_number}</h3>
-                                <button
-                                    onClick={() => setShowReceiveModal(false)}
-                                    className="text-gray-500 hover:text-gray-700"
-                                >
-                                    ×
-                                </button>
-                            </div>
-
-                            <div className="space-y-4">
-                                <div className="bg-gray-50 p-4 rounded">
-                                    <p><strong>Product:</strong> {selectedOrder.tank_type}</p>
-                                    <p><strong>Ordered Quantity:</strong> {selectedOrder.quantity}</p>
-                                    {selectedOrder.status === 'partial_received' && (
-                                        <p><strong>Already Received:</strong> {selectedOrder.received_count || 0}</p>
-                                    )}
-                                    <p><strong>Price:</strong> {selectedOrder.quantity > 0 ? `₱${Number(selectedOrder.price || selectedOrder.total_amount / selectedOrder.quantity).toFixed(2)}` : 'N/A'}</p>
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium mb-2">
-                                        Additional Quantity to Receive
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        max={selectedOrder.status === 'partial_received' ? selectedOrder.quantity - (selectedOrder.received_count || 0) : selectedOrder.quantity}
-                                        value={receiveQuantities[selectedOrder.id] || 0}
-                                        onChange={(e) => {
-                                            const value = parseInt(e.target.value) || 0;
-                                            setReceiveQuantities(prev => ({
-                                                ...prev,
-                                                [selectedOrder.id]: value
-                                            }));
-                                            
-                                            // Real-time validation
-                                            const maxQuantity = selectedOrder.status === 'partial_received' 
-                                                ? selectedOrder.quantity - (selectedOrder.received_count || 0)
-                                                : selectedOrder.quantity;
-                                            
-                                            if (value > maxQuantity) {
-                                                setValidationError(`Cannot receive more than ${maxQuantity} units. You entered ${value} units.`);
-                                            } else if (value < 0) {
-                                                setValidationError('Quantity cannot be negative.');
-                                            } else {
-                                                setValidationError('');
-                                            }
-                                        }}
-                                        className={`w-full border rounded px-3 py-2 ${validationError ? 'border-red-500' : ''}`}
-                                        placeholder="Enter additional quantity to receive"
-                                    />
-                                    <p className="text-sm text-gray-500 mt-1">
-                                        {selectedOrder.status === 'partial_received' 
-                                            ? `Maximum: ${selectedOrder.quantity - (selectedOrder.received_count || 0)} more units (${selectedOrder.received_count || 0} already received)`
-                                            : `Maximum: ${selectedOrder.quantity} units`
-                                        }
-                                    </p>
-                                    {validationError && (
-                                        <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded">
-                                            <p className="text-sm text-red-600">{validationError}</p>
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div>
-                                    <label className="block text-sm font-medium mb-2">
-                                        Payment Status
-                                    </label>
-                                    <select
-                                        value={paymentStatus}
-                                        onChange={(e) => setPaymentStatus(e.target.value)}
-                                        className="w-full border rounded px-3 py-2"
-                                    >
-                                        <option value="unpaid">Unpaid</option>
-                                        <option value="partial_paid">Partial Paid</option>
-                                        <option value="paid">Paid</option>
-                                    </select>
-                                    <p className="text-sm text-gray-500 mt-1">
-                                        Update payment status for this order
-                                    </p>
-                                </div>
-
-                                <div className="flex justify-end gap-2">
-                                    <Button
-                                        variant="outline"
-                                        onClick={() => setShowReceiveModal(false)}
-                                    >
-                                        Cancel
-                                    </Button>
-                                    <Button
-                                        onClick={handleReceiveSubmit}
-                                        className="bg-green-600 hover:bg-green-700"
-                                        disabled={!receiveQuantities[selectedOrder.id] || receiveQuantities[selectedOrder.id] <= 0 || validationError !== ''}
-                                    >
-                                        <CheckCircle className="h-4 w-4 mr-1" />
-                                        Receive Items
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                )}
 
                 {/* Alert Modal */}
                 {/* Confirm Modal */}

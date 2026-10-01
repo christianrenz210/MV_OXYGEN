@@ -45,7 +45,8 @@ class PurchaseRequestController extends Controller
             'notes' => 'nullable|string|max:1000',
         ]);
 
-        $tank = $validated['tank_id'] ? Tank::find($validated['tank_id']) : Tank::where('tank_type', $validated['tank_type'])->first();
+        // Inventory sends only the type now (one row per tank type), so tank_id is usually absent.
+        $tank = ! empty($validated['tank_id']) ? Tank::find($validated['tank_id']) : Tank::where('tank_type', $validated['tank_type'])->first();
 
         PurchaseRequest::create([
             'tank_id' => $tank?->id,

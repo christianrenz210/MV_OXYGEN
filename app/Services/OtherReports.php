@@ -211,14 +211,16 @@ class OtherReports
     /** Purchase orders placed in the period, and what is still owed on them. */
     public function purchases(CarbonImmutable $from, CarbonImmutable $to, array $buckets): array
     {
+        // A draft has not been sent to the supplier, so it is not a purchase yet.
         $orders = PurchaseOrder::with(['supplier', 'payments'])
+            ->where('status', '!=', PurchaseOrder::DRAFT)
             ->whereDate('order_date', '>=', $from->toDateString())->whereDate('order_date', '<=', $to->toDateString())
             ->get()
             ->map(fn (PurchaseOrder $po) => [
                 'date' => CarbonImmutable::parse($po->order_date),
                 'reference' => $po->po_number ?: 'PO-' . $po->id,
                 'supplier' => $po->supplier?->name ?? 'Supplier',
-                'status' => ucwords(str_replace('_', ' ', (string) $po->status)),
+                'status' => $po->status_label,
                 'total' => (float) $po->total_amount,
                 'paid' => $po->amount_paid,
                 'owed' => $po->outstanding_balance,

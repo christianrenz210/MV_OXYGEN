@@ -92,7 +92,9 @@ class SupplierOrderController extends Controller
             });
 
         // Get admin purchase orders for this supplier (new system)
+        // A draft has not been sent to the supplier yet.
         $purchaseOrders = PurchaseOrder::where('supplier_id', $supplier->id)
+            ->where('status', '!=', PurchaseOrder::DRAFT)
             ->with(['items', 'supplier'])
             ->get()
             ->map(function ($po) {
@@ -105,9 +107,11 @@ class SupplierOrderController extends Controller
                     'price' => $po->items->avg('price') ?? 0,
                     'total_amount' => $po->total_amount,
                     'status' => $po->status,
+                    'status_label' => $po->status_label,
+                    'shipped' => (bool) $po->shipped_at,
                     'payment_method' => $po->payment_method,
                     'payment_status' => $po->payment_status,
-                    'received_count' => $po->items->sum('received_quantity'),
+                    'received_count' => $po->received_count,
                     'notes' => $po->notes,
                     'created_at' => $po->created_at->format('Y-m-d H:i:s'),
                 ];

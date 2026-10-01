@@ -2,499 +2,386 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Inertia\Inertia;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
-use Illuminate\Foundation\Validation\ValidatesRequests;
-use Illuminate\Routing\Controller;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
+use App\Models\PurchaseOrderLog;
 use App\Models\PurchaseOrderPayment;
+use App\Models\PurchaseRequest;
 use App\Models\Supplier;
-use App\Models\SupplierProduct;
-use App\Models\Notification;
 use App\Models\Tank;
-use Illuminate\Support\Facades\DB;
-use App\Rules\PhilippineMobileNumber;
 use App\Rules\UnusedGcashReference;
+use App\Services\PurchaseOrderRefused;
+use App\Services\PurchaseOrders;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
+/**
+ * Section H — Purchase Orders (panel items 1–85). Every step goes through
+ * App\Services\PurchaseOrders; this controller validates and presents.
+ */
 class PurchaseOrderController extends Controller
 {
-    /**
-     * Display a listing of purchase orders.
-     */
-    public function index()
+    public function __construct(private PurchaseOrders $orders)
     {
-        // Get purchase orders with supplier, items, and payments
-        $purchaseOrders = PurchaseOrder::with(['supplier', 'items', 'payments'])
-            ->orderBy('created_at', 'desc')
-            ->get()
-            ->map(function ($po) {
-                return [
-                    'id' => $po->id,
-                    'po_number' => $po->po_number,
-                    'supplier_name' => $po->supplier_name,
-                    'supplier_id' => $po->supplier_id,
-                    // How to pay this supplier by GCash, shown when recording payment.
-                    'supplier_gcash_name' => $po->supplier->gcash_name ?? null,
-                    'supplier_gcash_number' => $po->supplier->gcash_number ?? null,
-                    'supplier_gcash_qr' => $po->supplier->gcash_qr ?? null,
-                    'order_date' => $po->order_date->format('Y-m-d'),
-                    'expected_delivery_date' => $po->expected_delivery_date->format('Y-m-d'),
-                    'total_amount' => (float) $po->total_amount,
-                    'status' => $po->status,
-                    'payment_method' => $po->payment_method,
-                    'payment_status' => $po->payment_status,
-                    'amount_paid' => $po->amount_paid,
-                    'outstanding_balance' => $po->outstanding_balance,
-                    'items_count' => $po->items_count,
-                    'received_count' => $po->received_count,
-                    'notes' => $po->notes,
-                    'created_at' => $po->created_at->format('Y-m-d H:i:s'),
-                    'items' => $po->items->map(function ($item) {
-                        return [
-                            'id' => $item->id,
-                            'product_name' => $item->product_name,
-                            'quantity' => (int) $item->quantity,
-                            'received_quantity' => (int) $item->received_quantity,
-                            'price' => (float) $item->price,
-                            'total' => (float) $item->total,
-                        ];
-                    }),
-                    'payments' => $po->payments->map(function ($payment) {
-                        return [
-                            'id' => $payment->id,
-                            'amount' => (float) $payment->amount,
-                            'payment_method' => $payment->payment_method,
-                            'gcash_reference' => $payment->gcash_reference,
-                            'gcash_phone' => $payment->gcash_phone,
-                            'gcash_time' => $payment->gcash_time,
-                            'created_at' => $payment->created_at->format('Y-m-d H:i:s'),
-                        ];
-                    }),
-                ];
-            });
-        
-        // Get suppliers with their products for the dropdown
-        $suppliers = Supplier::with(['products' => function($query) {
-            $query->where('is_active', true)->orderBy('product_name');
-        }])->where('is_active', true)->orderBy('name')->get();
-        
-        // Generate next PO number (format: PO-001)
-        $nextPoNumber = $this->generateNextPoNumber();
-        
+    }
+
+    public function index(): Response
+    {
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $pos = PurchaseOrder::with(['supplier', 'items', 'payments'])->orderByDesc('created_at')->orderByDesc('id')->get();
+
+        $open = $pos->whereNotIn('status', [PurchaseOrder::DRAFT, PurchaseOrder::CANCELLED]);
+
         return Inertia::render('purchase-order/index', [
-            'breadcrumbs' => [
-                ['title' => 'Dashboard', 'href' => '/dashboard'],
-                ['title' => 'Purchase Order', 'href' => '/purchase-order']
+            'purchaseOrders' => $pos->map(fn (PurchaseOrder $po) => $this->row($po, $today))->values(),
+            'kpis' => [
+                'total' => $pos->count(),
+                'awaiting' => $pos->where('status', PurchaseOrder::AWAITING)->count(),
+                'partial' => $pos->where('status', PurchaseOrder::PARTIAL)->count(),
+                'received' => $pos->whereIn('status', [PurchaseOrder::RECEIVED, PurchaseOrder::CLOSED])->count(),
+                'payables' => round($open->sum(fn (PurchaseOrder $po) => $po->outstanding_balance), 2),
             ],
-            'purchaseOrders' => $purchaseOrders,
-            'suppliers' => $suppliers,
-            'nextPoNumber' => $nextPoNumber,
+            'suppliers' => $this->suppliers(),
+            'nextPoNumber' => $this->orders->nextNumber(),
+            'today' => $today->toDateString(),
+            'purchaseRequests' => PurchaseRequest::with('requestedBy:id,name')->where('status', 'pending')->latest()->get()
+                ->map(fn ($pr) => [
+                    'id' => $pr->id,
+                    'tank_type' => $pr->tank_type,
+                    'quantity_requested' => $pr->quantity_requested,
+                    'requested_by' => $pr->requestedBy?->name,
+                    'notes' => $pr->notes,
+                    'created_at' => $pr->created_at->format('M j, Y'),
+                ]),
         ]);
     }
-    
-    /**
-     * Generate the next PO number in format PO-XXX
-     */
-    private function generateNextPoNumber(): string
+
+    /** PO Details: info, items, receiving, financials, payments and activity. */
+    public function show(PurchaseOrder $order): Response
     {
-        // Get the latest purchase order PO number
-        // For now, we'll check from a simple counter file or session
-        // In production, this should query the database
-        $lastNumber = 0;
-        
-        // Try to get from database if table exists
-        try {
-            $lastPo = \DB::table('purchase_orders')
-                ->orderBy('id', 'desc')
-                ->first();
-            
-            if ($lastPo && isset($lastPo->po_number)) {
-                // Extract number from PO-XXX format
-                $parts = explode('-', $lastPo->po_number);
-                if (count($parts) === 2 && is_numeric($parts[1])) {
-                    $lastNumber = (int) $parts[1];
-                }
-            }
-        } catch (\Exception $e) {
-            // Table doesn't exist yet, use counter
-            $lastNumber = session('last_po_number', 0);
-        }
-        
-        $nextNumber = $lastNumber + 1;
-        session(['last_po_number' => $nextNumber]);
-        
-        return 'PO-' . str_pad($nextNumber, 3, '0', STR_PAD_LEFT);
+        return Inertia::render('purchase-order/show', $this->details($order) + [
+            'suppliers' => $this->suppliers(),
+            'today' => CarbonImmutable::now('Asia/Manila')->toDateString(),
+        ]);
     }
-    
-    /**
-     * Store a newly created purchase order.
-     */
+
+    /** Printable PO: print it, or save it as PDF from the print window. */
+    public function print(PurchaseOrder $order): Response
+    {
+        return Inertia::render('purchase-order/print', $this->details($order) + [
+            'business' => ['name' => 'MV Oxygen Trading', 'address' => 'General Tinio, Nueva Ecija'],
+        ]);
+    }
+
+    /** The data the Receive Items dialog needs: what is still owed, and tanks for refill lines. */
+    public function receiveOptions(PurchaseOrder $order)
+    {
+        return response()->json(['items' => $this->itemRows($order->load('items.supplierProduct'), true)]);
+    }
+
     public function store(Request $request)
     {
-        $validated = $request->validate([
+        $data = $this->validatePo($request);
+        $issue = $request->boolean('issue');
+
+        try {
+            $po = $this->orders->create($data, $request->user());
+        } catch (PurchaseOrderRefused $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        if (! $issue) {
+            return back()->with('success', "{$po->po_number} saved as a draft.");
+        }
+
+        try {
+            $this->orders->issue($po, $request->user());
+        } catch (PurchaseOrderRefused $e) {
+            return back()->with('error', "{$po->po_number} was saved as a draft but could not be issued: {$e->getMessage()}");
+        }
+
+        return back()->with('success', "{$po->po_number} issued to {$po->supplier_name}.");
+    }
+
+    public function update(Request $request, PurchaseOrder $order)
+    {
+        $data = $this->validatePo($request);
+
+        try {
+            $this->orders->update($order, $data, $request->user());
+            if ($request->boolean('issue')) {
+                $this->orders->issue($order->refresh(), $request->user());
+
+                return back()->with('success', "{$order->po_number} issued to {$order->supplier_name}.");
+            }
+        } catch (PurchaseOrderRefused $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "{$order->po_number} draft updated.");
+    }
+
+    public function issue(Request $request, PurchaseOrder $order)
+    {
+        return $this->attempt(fn () => $this->orders->issue($order, $request->user()), "{$order->po_number} issued to {$order->supplier_name}.");
+    }
+
+    public function receive(Request $request, PurchaseOrder $order)
+    {
+        $data = $request->validate([
+            'delivery_receipt_no' => 'required|string|max:100',
+            'received_at' => 'nullable|date',
+            'notes' => 'nullable|string|max:1000',
+            'lines' => 'required|array|min:1',
+            'lines.*.item_id' => 'required|integer',
+            'lines.*.quantity' => 'required|integer|min:0',
+            'lines.*.tank_ids' => 'nullable|array',
+            'lines.*.tank_ids.*' => 'integer',
+        ]);
+
+        // The form sends Manila time; the app stores UTC.
+        $data['received_at'] = ! empty($data['received_at']) ? CarbonImmutable::parse($data['received_at'], 'Asia/Manila')->utc() : now();
+        if ($data['received_at']->gt(now()->addMinutes(5))) {
+            return back()->withErrors(['received_at' => 'The date received cannot be in the future.']);
+        }
+
+        return $this->attempt(function () use ($order, $data, $request) {
+            $this->orders->receive($order, $data, $request->user());
+            $order->refresh();
+        }, fn () => "Items received on {$order->po_number}. Status: {$order->status_label}.");
+    }
+
+    public function recordPayment(Request $request, PurchaseOrder $order)
+    {
+        $data = $request->validate([
+            'amount' => 'required|numeric|min:0.01',
+            'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
+            'reference_number' => ['nullable', 'required_if:payment_method,gcash', 'string', 'max:100',
+                ...($request->input('payment_method') === 'gcash' ? [new UnusedGcashReference()] : [])],
+            'paid_at' => 'required|date|before_or_equal:' . CarbonImmutable::now('Asia/Manila')->toDateString(),
+            'proof' => 'nullable|image|max:2048',
+            'notes' => 'nullable|string|max:1000',
+        ]);
+
+        // Kept in the database as a data URL: Vercel does not keep uploaded files.
+        if ($request->hasFile('proof')) {
+            $file = $request->file('proof');
+            $data['proof_image'] = 'data:' . $file->getMimeType() . ';base64,' . base64_encode((string) file_get_contents($file->getRealPath()));
+        }
+        unset($data['proof']);
+        // A payment date in Manila, kept as that day's start in UTC.
+        $data['paid_at'] = CarbonImmutable::parse($data['paid_at'], 'Asia/Manila')->startOfDay()->utc();
+
+        return $this->attempt(function () use ($order, $data, $request) {
+            $this->orders->recordPayment($order, $data, $request->user());
+            $order->refresh();
+        }, fn () => "Payment recorded on {$order->po_number}. Payment status: {$order->payment_label}" .
+            ($order->status === PurchaseOrder::CLOSED ? '. The purchase order is now closed.' : '.'));
+    }
+
+    public function cancel(Request $request, PurchaseOrder $order)
+    {
+        $data = $request->validate(['reason' => 'required|string|min:5|max:1000']);
+
+        return $this->attempt(fn () => $this->orders->cancel($order, $data['reason'], $request->user()), "{$order->po_number} cancelled.");
+    }
+
+    /** Supplier: their PO is on its way. Staff may record it too. */
+    public function ship(Request $request, PurchaseOrder $order)
+    {
+        $user = $request->user();
+        abort_unless($user->isStaff() || ($order->supplier && (int) $order->supplier->user_id === (int) $user->id), 403);
+
+        return $this->attempt(fn () => $this->orders->markShipped($order, $user), "{$order->po_number} marked as shipped.");
+    }
+
+    /** The stored proof of payment, as an image. */
+    public function proof(PurchaseOrder $order, PurchaseOrderPayment $payment)
+    {
+        abort_unless($payment->purchase_order_id === $order->id && $payment->proof_image, 404);
+        [$meta, $data] = explode(',', $payment->proof_image, 2);
+        $mime = str_replace(['data:', ';base64'], '', $meta);
+        abort_unless(str_starts_with($mime, 'image/'), 404);
+
+        return response(base64_decode($data), 200, ['Content-Type' => $mime, 'Cache-Control' => 'private, max-age=3600']);
+    }
+
+    private function attempt(callable $action, string|callable $success)
+    {
+        try {
+            $action();
+        } catch (PurchaseOrderRefused $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', is_callable($success) ? $success() : $success);
+    }
+
+    private function validatePo(Request $request): array
+    {
+        return $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
-            'po_number' => 'required|string|unique:purchase_orders,po_number',
             'order_date' => 'required|date',
             'expected_delivery_date' => 'required|date|after_or_equal:order_date',
-            'payment_method' => 'required|in:cash,gcash',
-            'notes' => 'nullable|string',
+            'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
+            'additional_charges' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:2000',
+            'purchase_request_id' => 'nullable|integer|exists:purchase_requests,id',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:supplier_products,id',
+            'items.*.line_type' => ['required', Rule::in([PurchaseOrderItem::NEW_CYLINDERS, PurchaseOrderItem::REFILL_SERVICE])],
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.price' => 'required|numeric|min:0',
+        ], [
+            'items.required' => 'Add at least one item.',
         ]);
-
-        DB::beginTransaction();
-        try {
-            $totalAmount = 0;
-            foreach ($validated['items'] as $item) {
-                $totalAmount += $item['quantity'] * $item['price'];
-            }
-
-            // Validate stock availability before creating the order
-            foreach ($validated['items'] as $item) {
-                $product = SupplierProduct::find($item['product_id']);
-                if (!$product) {
-                    DB::rollBack();
-                    return redirect()->back()->with('error', 'Product not found.');
-                }
-                if ($product->stock_quantity < $item['quantity']) {
-                    DB::rollBack();
-                    return redirect()->back()->with('error', "Insufficient stock for {$product->product_name}. Available: {$product->stock_quantity}, Requested: {$item['quantity']}.");
-                }
-            }
-
-            $purchaseOrder = PurchaseOrder::create([
-                'supplier_id' => $validated['supplier_id'],
-                'po_number' => $validated['po_number'],
-                'order_date' => $validated['order_date'],
-                'expected_delivery_date' => $validated['expected_delivery_date'],
-                'total_amount' => $totalAmount,
-                'status' => 'pending',
-                'payment_method' => $validated['payment_method'],
-                'payment_status' => 'unpaid',
-                'notes' => $validated['notes'] ?? null,
-                'created_by' => auth()->id(),
-            ]);
-
-            foreach ($validated['items'] as $item) {
-                $product = SupplierProduct::find($item['product_id']);
-                PurchaseOrderItem::create([
-                    'purchase_order_id' => $purchaseOrder->id,
-                    'supplier_product_id' => $item['product_id'],
-                    'product_name' => $product->product_name,
-                    'quantity' => $item['quantity'],
-                    'price' => $item['price'],
-                    'total' => $item['quantity'] * $item['price'],
-                ]);
-
-                // Deduct the ordered quantity from supplier's stock
-                $product->decrement('stock_quantity', $item['quantity']);
-            }
-
-            DB::commit();
-            
-            // Create notification for supplier
-            $supplier = Supplier::find($validated['supplier_id']);
-            if ($supplier && $supplier->user_id) {
-                Notification::create([
-                    'user_id' => $supplier->user_id,
-                    'type' => 'info',
-                    'title' => 'New Purchase Order',
-                    'message' => "Admin has placed a new purchase order ({$purchaseOrder->po_number}) for {$totalAmount} worth of items.",
-                    'link' => '/supplier/orders',
-                ]);
-            }
-            
-            return redirect()->back()->with('success', 'Purchase order created successfully!');
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return redirect()->back()->with('error', 'Failed to create purchase order: ' . $e->getMessage());
-        }
     }
-    
-    /**
-     * Update purchase order status to shipped (Supplier action).
-     */
-    public function ship(PurchaseOrder $order)
-    {
-        if (!in_array($order->status, ['order_placed', 'pending'])) {
-            return redirect()->back()->with('error', 'Can only ship orders that are in "Order Placed" or "Pending" status.');
-        }
 
-        $order->update(['status' => 'shipped']);
+    private function suppliers()
+    {
+        return Supplier::with(['products' => fn ($q) => $q->where('is_active', true)->orderBy('product_name')])
+            ->where('is_active', true)->orderBy('name')->get()
+            ->map(fn (Supplier $s) => [
+                'id' => $s->id,
+                'name' => $s->name,
+                'code' => $s->supplier_code,
+                'products' => $s->products->map(fn ($p) => [
+                    'id' => $p->id,
+                    'product_name' => $p->product_name,
+                    'price' => (float) $p->price,
+                    'stock_quantity' => (int) $p->stock_quantity,
+                    'unit' => $p->unit,
+                ])->values(),
+            ])->values();
+    }
 
-        return redirect()->back()->with('success', 'Purchase order marked as shipped!');
-    }
-    
-    /**
-     * Display the specified purchase order.
-     */
-    public function show($id)
+    private function row(PurchaseOrder $po, CarbonImmutable $today): array
     {
-        // TODO: Implement purchase order details view
-        return redirect()->route('purchase-order.index');
+        return [
+            'id' => $po->id,
+            'po_number' => $po->po_number,
+            'supplier_id' => $po->supplier_id,
+            'supplier_name' => $po->supplier_name,
+            'order_date' => $po->order_date->toDateString(),
+            'expected_delivery_date' => $po->expected_delivery_date->toDateString(),
+            'expected_label' => $po->expected_delivery_date->format('M j, Y'),
+            'overdue_days' => $po->overdueDays($today),
+            'payment_method' => $po->payment_method,
+            'subtotal' => (float) $po->subtotal,
+            'additional_charges' => (float) $po->additional_charges,
+            'total_amount' => (float) $po->total_amount,
+            'amount_paid' => $po->amount_paid,
+            'outstanding_balance' => $po->outstanding_balance,
+            'status' => $po->status,
+            'status_label' => $po->status_label,
+            'payment_status' => $po->payment_status,
+            'payment_label' => $po->payment_label,
+            'items_count' => $po->items_count,
+            'received_count' => $po->received_count,
+            'shipped' => (bool) $po->shipped_at,
+            'notes' => $po->notes,
+            'can_receive' => $po->canReceive(),
+            'can_pay' => $po->canPay(),
+            'can_cancel' => $po->canCancel(),
+            'created_at' => $po->created_at->toDateTimeString(),
+            // For editing a draft.
+            'lines' => $po->items->map(fn ($i) => [
+                'product_id' => $i->supplier_product_id,
+                'line_type' => $i->line_type,
+                'quantity' => (int) $i->quantity,
+                'price' => (float) $i->price,
+            ])->values(),
+        ];
     }
-    
-    /**
-     * Update purchase order item received quantity.
-     */
-    public function receiveItems(Request $request, PurchaseOrder $order)
+
+    private function itemRows(PurchaseOrder $po, bool $withTanks = false): array
     {
-        \Log::info("=== receiveItems method called for order ID: {$order->id} ===");
-        
-        $request->validate([
-            'items' => 'required|array',
-            'items.*.item_id' => 'nullable|exists:purchase_order_items,id',
-            'items.*.received_quantity' => 'required|integer|min:0',
-            'payment_status' => 'required|in:unpaid,partial_paid,paid',
-            'payment_method' => 'nullable|in:cash,gcash',
-            'partial_amount' => 'nullable|numeric|min:0',
-            'gcash_reference' => [
-                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
-                new UnusedGcashReference(),
+        return $po->items->map(function (PurchaseOrderItem $i) use ($withTanks) {
+            $row = [
+                'id' => $i->id,
+                'product_name' => $i->product_name,
+                'line_type' => $i->line_type,
+                'quantity' => (int) $i->quantity,
+                'received' => min((int) $i->received_quantity, (int) $i->quantity),
+                'remaining' => $i->remaining,
+                'price' => (float) $i->price,
+                'total' => (float) $i->total,
+                'tank_type' => $i->tankTypeName(),
+            ];
+            if ($withTanks && $i->isRefill()) {
+                // Our own cylinders of this type that can come back refilled.
+                $row['tanks'] = Tank::where('status', '!=', Tank::STATUS_RETIRED)
+                    ->where(fn ($q) => $q->where('tank_type', $i->tankTypeName()))
+                    ->orderBy('tank_id')->get(['id', 'tank_id', 'status'])
+                    ->map(fn ($t) => ['id' => $t->id, 'tank_id' => $t->tank_id, 'status' => $t->status])->values();
+            }
+
+            return $row;
+        })->values()->all();
+    }
+
+    private function details(PurchaseOrder $po): array
+    {
+        $po->load(['supplier', 'items.supplierProduct', 'payments.recordedBy:id,name', 'receipts.lines.item', 'receipts.receivedBy:id,name', 'logs.user:id,name', 'createdBy:id,name']);
+        $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
+        $manila = fn ($t) => $t ? CarbonImmutable::parse($t)->setTimezone('Asia/Manila')->format('M j, Y g:i A') : null;
+
+        return [
+            'po' => $this->row($po, $today) + [
+                'issued_at' => $manila($po->issued_at),
+                'shipped_at' => $manila($po->shipped_at),
+                'closed_at' => $manila($po->closed_at),
+                'cancelled_at' => $manila($po->cancelled_at),
+                'cancel_reason' => $po->cancel_reason,
+                'order_label' => $po->order_date->format('M j, Y'),
+                'created_by' => $po->createdBy?->name,
+                'is_draft' => $po->isDraft(),
+                'supplier' => [
+                    'name' => $po->supplier?->name,
+                    'code' => $po->supplier?->supplier_code,
+                    'plant' => $po->supplier?->plant_name,
+                    'address' => $po->supplier?->address,
+                    'contact_person' => $po->supplier?->contact_person,
+                    'contact_number' => $po->supplier?->contact_number,
+                    'email' => $po->supplier?->email,
+                ],
             ],
-            'gcash_phone' => ['nullable', 'string', new PhilippineMobileNumber()],
-        ]);
-
-        $totalQuantity = 0;
-        $totalReceived = 0;
-
-        // Handle purchase order items
-        $orderItems = $order->items;
-        \Log::info("Processing receive items for order {$order->id}, items count: {$orderItems->count()}");
-        
-        foreach ($request->items as $itemData) {
-            \Log::info("Processing item data: " . json_encode($itemData));
-            
-            // For purchase orders, we may receive items for the whole order
-            // Find the corresponding order item or use the first one
-            $item = null;
-            
-            if (isset($itemData['item_id']) && $itemData['item_id']) {
-                $item = $orderItems->find($itemData['item_id']);
-                \Log::info("Looking for item by ID: {$itemData['item_id']}");
-            }
-            
-            // If no specific item found, use the first item (for simple orders)
-            if (!$item && $orderItems->count() > 0) {
-                $item = $orderItems->first();
-                \Log::info("Using first order item: ID={$item->id}, Product={$item->product_name}");
-            }
-            
-            if ($item) {
-                // Add to existing received quantity, don't overwrite
-                $item->received_quantity += $itemData['received_quantity'];
-                $item->save();
-                
-                $totalQuantity += $item->quantity;
-                $totalReceived += $item->received_quantity;
-                
-                \Log::info("Updating received quantity to: {$item->received_quantity}");
-                
-                // Add received items to inventory
-                $this->addToInventory($item->product_name, $itemData['received_quantity'], $item->price);
-            } else {
-                \Log::error("No order item found for the received items!");
-            }
-        }
-
-        // Update order status based on received quantities
-        if ($totalReceived == 0) {
-            $status = 'shipped'; // Back to shipped if nothing received
-        } elseif ($totalReceived < $totalQuantity) {
-            $status = 'partial_received';
-        } else {
-            $status = 'received';
-        }
-
-        // Log payment if amount is provided
-        if ($request->has('partial_amount') && $request->partial_amount > 0) {
-            PurchaseOrderPayment::create([
-                'purchase_order_id' => $order->id,
-                'amount' => $request->partial_amount,
-                'payment_method' => $request->payment_method ?? 'cash',
-                'gcash_reference' => $request->gcash_reference,
-                'gcash_phone' => $request->gcash_phone,
-                'gcash_time' => $request->gcash_time,
-            ]);
-        }
-
-        // Update order status; derive payment_status from actual recorded
-        // payments rather than trusting the raw client value, so status and
-        // the payments table can never diverge.
-        $order->update(['status' => $status]);
-        $order->refresh();
-        $order->update(['payment_status' => $order->derivePaymentStatus()]);
-
-        $statusText = str_replace('_', ' ', ucfirst($status));
-        $paymentText = str_replace('_', ' ', ucfirst($order->payment_status));
-        
-        return redirect()->back()->with('success', 
-            "Items received successfully! Order status: {$statusText}, Payment status: {$paymentText}. Items added to inventory."
-        );
-    }
-    
-    /**
-     * Add received items to inventory.
-     */
-    private function addToInventory(string $productName, int $quantity, float $price)
-    {
-        // Receiving only adds to a type that already exists; a new product is
-        // still set up by hand in Inventory, as before.
-        if (! \App\Models\TankType::where('name', $productName)->exists()) {
-            \Log::info("No tank type named {$productName}; skipping so it can be added in Inventory.");
-
-            return;
-        }
-
-        // Registers real cylinders, each with its own ID and a first refill.
-        //
-        // The old code also set the tank's price to $price — the supplier's
-        // cost — which silently replaced the rental rate customers are charged.
-        // The rate lives on the tank type now and receiving does not touch it.
-        //
-        // OPEN QUESTION (Section H, row 64): a purchase order may be for new
-        // cylinders or for refilling ones already owned. Both are treated as new
-        // cylinders here, which is what the quantity arithmetic did before.
-        $received = app(\App\Services\TankInventory::class)
-            ->receive($productName, $quantity, 'Received on a purchase order');
-
-        \Log::info("Received {$received->pluck('tank_id')->implode(', ')} for {$productName}");
-    }
-
-    /**
-     * Mark all items of a purchase order as fully received and add to inventory.
-     */
-    public function markReceived(Request $request, PurchaseOrder $order)
-    {
-        if (in_array($order->status, ['received', 'cancelled'])) {
-            return redirect()->back()->with('error', 'This purchase order is already ' . $order->status . '.');
-        }
-
-        $validated = $request->validate([
-            'payment_status' => 'nullable|in:unpaid,partial_paid,paid',
-            'amount' => 'required_if:payment_status,partial_paid|nullable|numeric|min:0.01',
-            'payment_method' => 'nullable|in:cash,gcash',
-            'gcash_reference' => [
-                'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
-                new UnusedGcashReference(),
-            ],
-        ]);
-
-        DB::beginTransaction();
-        try {
-            foreach ($order->items as $item) {
-                $remaining = max(0, $item->quantity - $item->received_quantity);
-
-                if ($remaining > 0) {
-                    $item->received_quantity = $item->quantity;
-                    $item->save();
-
-                    // Add the remaining items to inventory
-                    $this->addToInventory($item->product_name, $remaining, $item->price);
-                }
-            }
-
-            $order->update(['status' => 'received']);
-            $order->refresh();
-
-            $requestedStatus = $validated['payment_status'] ?? null;
-            $amount = (float) ($validated['amount'] ?? 0);
-
-            // Marking "paid" without an explicit amount means "pay off whatever
-            // is still outstanding" — always record the matching payment so
-            // payment_status and the payments table never diverge.
-            if ($requestedStatus === 'paid' && $amount <= 0) {
-                $amount = $order->outstanding_balance;
-            }
-
-            if ($amount > 0) {
-                PurchaseOrderPayment::create([
-                    'purchase_order_id' => $order->id,
-                    'amount' => $amount,
-                    'payment_method' => $validated['payment_method'] ?? 'cash',
-                    'gcash_reference' => $validated['gcash_reference'] ?? null,
-                ]);
-                $order->refresh();
-            }
-
-            $order->update(['payment_status' => $order->derivePaymentStatus()]);
-
-            DB::commit();
-
-            $paymentText = ucfirst(str_replace('_', ' ', $order->payment_status));
-            return redirect()->back()->with('success', "Purchase order {$order->po_number} marked as received. Payment: {$paymentText}. Items added to inventory.");
-        } catch (\Exception $e) {
-            DB::rollBack();
-            \Log::error('Mark received error: ' . $e->getMessage());
-            return redirect()->back()->with('error', 'Failed to mark order as received: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Cancel a purchase order.
-     */
-    public function cancel(PurchaseOrder $order)
-    {
-        if (in_array($order->status, ['received', 'cancelled'])) {
-            return redirect()->back()->with('error', 'Cannot cancel an order that is already ' . $order->status . '.');
-        }
-
-        if ($order->status === 'partial_received') {
-            return redirect()->back()->with('error', 'Cannot cancel an order that has already received some items.');
-        }
-
-        DB::beginTransaction();
-        try {
-            // Restore supplier stock for each item in the order
-            foreach ($order->items as $item) {
-                if ($item->supplier_product_id) {
-                    $product = SupplierProduct::find($item->supplier_product_id);
-                    if ($product) {
-                        $product->increment('stock_quantity', $item->quantity);
-                    }
-                }
-            }
-
-            $order->update(['status' => 'cancelled']);
-
-            // Notify supplier
-            if ($order->supplier && $order->supplier->user_id) {
-                Notification::create([
-                    'user_id' => $order->supplier->user_id,
-                    'type' => 'warning',
-                    'title' => 'Purchase Order Cancelled',
-                    'message' => "Purchase order {$order->po_number} has been cancelled by the admin.",
-                    'link' => '/supplier/orders',
-                ]);
-            }
-
-            DB::commit();
-            return redirect()->back()->with('success', "Purchase order {$order->po_number} has been cancelled and supplier stock restored.");
-        } catch (\Exception $e) {
-            DB::rollBack();
-            return redirect()->back()->with('error', 'Failed to cancel purchase order: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Update the specified purchase order.
-     */
-    public function update(Request $request, $id)
-    {
-        // TODO: Implement purchase order update
-        return redirect()->back()->with('success', 'Purchase order updated successfully!');
-    }
-    
-    /**
-     * Remove the specified purchase order.
-     */
-    public function destroy($id)
-    {
-        // TODO: Implement purchase order deletion
-        return redirect()->back()->with('success', 'Purchase order deleted successfully!');
+            'items' => $this->itemRows($po, true),
+            'receipts' => $po->receipts->sortByDesc('received_at')->values()->map(fn ($r) => [
+                'id' => $r->id,
+                'delivery_receipt_no' => $r->delivery_receipt_no,
+                'received_at' => $manila($r->received_at),
+                'received_by' => $r->receivedBy?->name ?? '—',
+                'notes' => $r->notes,
+                'lines' => $r->lines->map(fn ($l) => [
+                    'product_name' => $l->item?->product_name,
+                    'line_type' => $l->item?->line_type,
+                    'quantity' => (int) $l->quantity,
+                    'tank_ids' => $l->tank_ids ?? [],
+                ])->values(),
+            ]),
+            'payments' => $po->payments->sortByDesc('paid_at')->values()->map(fn ($p) => [
+                'id' => $p->id,
+                'amount' => (float) $p->amount,
+                'payment_method' => $p->payment_method,
+                'reference_number' => $p->reference_number ?? $p->gcash_reference,
+                'paid_at' => CarbonImmutable::parse($p->paid_at ?? $p->created_at)->setTimezone('Asia/Manila')->format('M j, Y'),
+                'recorded_by' => $p->recordedBy?->name ?? '—',
+                'notes' => $p->notes,
+                'proof_url' => $p->proof_image ? "/purchase-order/{$po->id}/payments/{$p->id}/proof" : null,
+            ]),
+            'activity' => $po->logs->sortByDesc('id')->values()->map(fn ($l) => [
+                'id' => $l->id,
+                'action' => PurchaseOrderLog::ACTIONS[$l->action] ?? ucfirst($l->action),
+                'user' => $l->user?->name ?? 'System',
+                'at' => $manila($l->created_at),
+                'old_value' => $l->old_value,
+                'new_value' => $l->new_value,
+                'reason' => $l->reason,
+            ]),
+        ];
     }
 }

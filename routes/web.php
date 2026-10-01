@@ -609,12 +609,21 @@ Route::middleware(['auth'])->group(function () {
     Route::post('inventory/maintenance/{maintenance}/complete', [InventoryController::class, 'completeMaintenance'])->name('inventory.maintenance.complete');
 
     // Purchase Order Routes
-    Route::get('purchase-order', [PurchaseOrderController::class, 'index'])->name('purchase-order.index');
-    Route::post('purchase-order', [PurchaseOrderController::class, 'store'])->name('purchase-order.store');
+    // Section H — Purchase Orders. Staff only; the supplier's one step is ship.
+    Route::middleware('staff')->group(function () {
+        Route::get('purchase-order', [PurchaseOrderController::class, 'index'])->name('purchase-order.index');
+        Route::post('purchase-order', [PurchaseOrderController::class, 'store'])->name('purchase-order.store');
+        Route::get('purchase-order/{order}', [PurchaseOrderController::class, 'show'])->name('purchase-order.show');
+        Route::get('purchase-order/{order}/print', [PurchaseOrderController::class, 'print'])->name('purchase-order.print');
+        Route::get('purchase-order/{order}/receive-options', [PurchaseOrderController::class, 'receiveOptions'])->name('purchase-order.receive-options');
+        Route::put('purchase-order/{order}', [PurchaseOrderController::class, 'update'])->name('purchase-order.update');
+        Route::post('purchase-order/{order}/issue', [PurchaseOrderController::class, 'issue'])->name('purchase-order.issue');
+        Route::post('purchase-order/{order}/receive', [PurchaseOrderController::class, 'receive'])->name('purchase-order.receive');
+        Route::post('purchase-order/{order}/payments', [PurchaseOrderController::class, 'recordPayment'])->name('purchase-order.payments');
+        Route::get('purchase-order/{order}/payments/{payment}/proof', [PurchaseOrderController::class, 'proof'])->name('purchase-order.payments.proof');
+        Route::post('purchase-order/{order}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-order.cancel');
+    });
     Route::post('purchase-order/{order}/ship', [PurchaseOrderController::class, 'ship'])->name('purchase-order.ship');
-    Route::post('purchase-order/{order}/receive', [PurchaseOrderController::class, 'receiveItems'])->name('purchase-order.receive');
-    Route::post('purchase-order/{order}/mark-received', [PurchaseOrderController::class, 'markReceived'])->name('purchase-order.mark-received');
-    Route::post('purchase-order/{order}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-order.cancel');
 
     // Supplier Order Routes (Admin)
     Route::get('admin/supplier-orders', [SupplierOrderController::class, 'index'])->name('admin.supplier-orders.index');

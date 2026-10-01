@@ -7,27 +7,55 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/**
+ * A purchase order to a supplier (Section H).
+ *
+ * `status` is the fulfillment status; `payment_status` is separate and is
+ * always derived from the recorded payments.
+ */
 class PurchaseOrder extends Model
 {
     use HasFactory;
 
+    public const DRAFT = 'draft';
+    public const AWAITING = 'awaiting_delivery';
+    public const PARTIAL = 'partially_received';
+    public const RECEIVED = 'fully_received';
+    public const CLOSED = 'closed';
+    public const CANCELLED = 'cancelled';
+
+    public const STATUS_LABELS = [
+        self::DRAFT => 'Draft',
+        self::AWAITING => 'Awaiting Delivery',
+        self::PARTIAL => 'Partially Received',
+        self::RECEIVED => 'Fully Received',
+        self::CLOSED => 'Closed',
+        self::CANCELLED => 'Cancelled',
+    ];
+
+    public const PAYMENT_LABELS = [
+        'unpaid' => 'Unpaid',
+        'partial_paid' => 'Partially Paid',
+        'paid' => 'Paid',
+    ];
+
     protected $fillable = [
-        'supplier_id',
-        'po_number',
-        'order_date',
-        'expected_delivery_date',
-        'total_amount',
-        'status',
-        'payment_method',
-        'payment_status',
-        'notes',
-        'created_by',
+        'supplier_id', 'po_number', 'order_date', 'expected_delivery_date',
+        'subtotal', 'additional_charges', 'total_amount',
+        'status', 'payment_method', 'payment_status', 'notes', 'created_by',
+        'issued_at', 'shipped_at', 'closed_at', 'cancelled_at', 'cancel_reason',
     ];
 
     protected $casts = [
         'order_date' => 'date',
         'expected_delivery_date' => 'date',
+        'subtotal' => 'decimal:2',
+        'additional_charges' => 'decimal:2',
         'total_amount' => 'decimal:2',
+        'issued_at' => 'datetime',
+        'shipped_at' => 'datetime',
+        'closed_at' => 'datetime',
+        'cancelled_at' => 'datetime',
     ];
 
     public function supplier(): BelongsTo
@@ -50,19 +78,31 @@ class PurchaseOrder extends Model
         return $this->hasMany(PurchaseOrderPayment::class);
     }
 
+    public function receipts(): HasMany
+    {
+        return $this->hasMany(PurchaseOrderReceipt::class);
+    }
+
+    public function logs(): HasMany
+    {
+        return $this->hasMany(PurchaseOrderLog::class);
+    }
+
     public function getSupplierNameAttribute(): string
     {
         return $this->supplier?->name ?? 'Unknown Supplier';
     }
 
+    /** Units ordered across all lines. */
     public function getItemsCountAttribute(): int
     {
-        return $this->items->sum('quantity');
+        return (int) $this->items->sum('quantity');
     }
 
+    /** Units received across all lines — never more than were ordered. */
     public function getReceivedCountAttribute(): int
     {
-        return $this->items->sum('received_quantity');
+        return (int) $this->items->sum(fn (PurchaseOrderItem $i) => min((int) $i->received_quantity, (int) $i->quantity));
     }
 
     public function getAmountPaidAttribute(): float
@@ -72,7 +112,51 @@ class PurchaseOrder extends Model
 
     public function getOutstandingBalanceAttribute(): float
     {
-        return max((float) $this->total_amount - $this->amount_paid, 0);
+        return max(round((float) $this->total_amount - $this->amount_paid, 2), 0);
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        return self::STATUS_LABELS[$this->status] ?? ucwords(str_replace('_', ' ', (string) $this->status));
+    }
+
+    public function getPaymentLabelAttribute(): string
+    {
+        return self::PAYMENT_LABELS[$this->payment_status] ?? 'Unpaid';
+    }
+
+    /** Days past the expected delivery date while items are still outstanding; 0 when not overdue. */
+    public function overdueDays(?\DateTimeInterface $today = null): int
+    {
+        if (! in_array($this->status, [self::AWAITING, self::PARTIAL], true)) {
+            return 0;
+        }
+        // Whole calendar days, both read as plain dates so time zones cannot shave one off.
+        $today = \Carbon\CarbonImmutable::parse(\Carbon\CarbonImmutable::parse($today ?? now('Asia/Manila'))->format('Y-m-d'));
+        $expected = \Carbon\CarbonImmutable::parse($this->expected_delivery_date->toDateString());
+
+        return $today->gt($expected) ? (int) $expected->diffInDays($today) : 0;
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->status === self::DRAFT;
+    }
+
+    public function canReceive(): bool
+    {
+        return in_array($this->status, [self::AWAITING, self::PARTIAL], true);
+    }
+
+    /** Only before anything has arrived: a draft, or issued with nothing received. */
+    public function canCancel(): bool
+    {
+        return $this->status === self::DRAFT || ($this->status === self::AWAITING && $this->received_count === 0);
+    }
+
+    public function canPay(): bool
+    {
+        return ! in_array($this->status, [self::DRAFT, self::CANCELLED], true) && $this->outstanding_balance > 0;
     }
 
     /**
