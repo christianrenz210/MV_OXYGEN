@@ -14,6 +14,7 @@ import { router } from '@inertiajs/react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 import { storageUrl } from '@/utils/storage';
 import { SecuritySettingsCard, type SecuritySettings } from '@/components/security-settings-card';
+import { AdminSettingsTabs } from '@/components/admin-settings-tabs';
 
 interface PageProps {
     breadcrumbs: BreadcrumbItem[];
@@ -165,6 +166,8 @@ export default function AdminSettings() {
                     <p className="text-gray-600 dark:text-gray-400">Manage system settings and data</p>
                 </div>
 
+                <AdminSettingsTabs active="general" />
+
                 {/* Profile Information */}
                 <Card className="animate-fadeInUp" style={{ animationDelay: '0.1s' }}>
                     <CardHeader>
@@ -291,6 +294,7 @@ export default function AdminSettings() {
                 </Card>
 
                 {props.security && <SecuritySettingsCard security={props.security} />}
+
 
                 {/* Backup Section */}
                 <Card className="animate-fadeInUp" style={{ animationDelay: '0.2s' }}>

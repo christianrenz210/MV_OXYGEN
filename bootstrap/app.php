@@ -51,9 +51,16 @@ $app = Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
+        // Admin → Security. On every request, not just matched pages, so a
+        // probe for a page that does not exist (/wp-admin, /.env…) is blocked
+        // and recorded too: blocked IPs stop first; visitor pages are logged last.
+        $middleware->prepend(\App\Http\Middleware\BlockListedIps::class);
+        $middleware->append(\App\Http\Middleware\LogVisitorPages::class);
+
         $middleware->alias([
             'otp.verified' => EnsureOtpVerified::class,
             'staff' => \App\Http\Middleware\EnsureStaff::class,
+            'admin' => \App\Http\Middleware\EnsureAdmin::class,
             'not.rider' => \App\Http\Middleware\KeepRidersOut::class,
         ]);
 

@@ -82,6 +82,7 @@ export function PrivacyNoticeContent() {
             <li><strong>Transaction Records:</strong> 7 years for legal and tax purposes</li>
             <li><strong>Support Communications:</strong> 2 years for quality assurance</li>
             <li><strong>Marketing Data:</strong> Until you withdraw consent</li>
+            <li><strong>Security Logs:</strong> For site security, the IP address, device/browser and pages opened by visitors who are not signed in are recorded and kept for 30 days, then deleted automatically</li>
             </ul>
             </div>
 

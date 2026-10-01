@@ -181,11 +181,11 @@ Route::get('/debug-mail', function () {
         'tests' => $tests,
         'send_test' => $sendTest,
     ]);
-})->name('debug.mail');
+})->middleware(['auth', 'admin'])->name('debug.mail');
 
 Route::middleware(['auth'])->group(function () {
     // Search Route
-    Route::get('/search', [SearchController::class, 'search'])->name('search');
+    Route::get('/search', [SearchController::class, 'search'])->middleware('staff')->name('search');
 
     // "Was this you?" — a customer account signed in on another device.
     Route::get('session/login-alert', [\App\Http\Controllers\LoginAlertController::class, 'show'])->name('login-alerts.show');
@@ -205,7 +205,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('user/dashboard', [UserDashboardController::class, 'index'])->name('user.dashboard');
         Route::get('user/dashboard-test', function () {
             return Inertia::render('user/dashboard-test');
-        })->name('user.dashboard.test');
+        })->middleware('admin')->name('user.dashboard.test');
     
         // User Rental Routes
         Route::get('user/rentals', [UserRentalController::class, 'index'])->name('user.rentals.index');
@@ -228,10 +228,11 @@ Route::middleware(['auth'])->group(function () {
     
     // Admin Dashboard Routes
     Route::get('dashboard', function () {
-        // Client feedback 23 Sep: a delivery rider could reach the admin
-        // dashboard. A rider has their own (Section K).
-        if (auth()->user()->isRider()) {
-            return redirect()->route('rider.dashboard');
+        // The admin dashboard is staff only (client feedback 23 Sep: a rider
+        // could reach it, and so could any customer). Everyone else goes to
+        // their own dashboard.
+        if (! auth()->user()->isStaff()) {
+            return redirect()->route(auth()->user()->getDashboardRoute());
         }
 
         $page = request()->get('rental_page', 1);
@@ -531,15 +532,17 @@ Route::middleware(['auth'])->group(function () {
         ]);
     })->name('dashboard');
     
-    // Customer Routes
-    Route::get('customer', [CustomerController::class, 'index'])->name('customer');
-    Route::get('customer/{id}', [CustomerController::class, 'show'])->name('customer.show');
-    Route::post('customer', [CustomerController::class, 'store'])->name('customer.store');
-    Route::get('customer/{id}/edit', [CustomerController::class, 'edit'])->name('customer.edit');
-    Route::put('customer/{id}', [CustomerController::class, 'update'])->name('customer.update');
-    Route::post('customer/{id}/archive', [CustomerController::class, 'archive'])->name('customer.archive');
-    Route::post('customer/{id}/restore', [CustomerController::class, 'restore'])->name('customer.restore');
-    Route::delete('customer/{id}', [CustomerController::class, 'destroy'])->name('customer.destroy');
+    // Customer Routes (staff)
+    Route::middleware('staff')->group(function () {
+        Route::get('customer', [CustomerController::class, 'index'])->name('customer');
+        Route::get('customer/{id}', [CustomerController::class, 'show'])->name('customer.show');
+        Route::post('customer', [CustomerController::class, 'store'])->name('customer.store');
+        Route::get('customer/{id}/edit', [CustomerController::class, 'edit'])->name('customer.edit');
+        Route::put('customer/{id}', [CustomerController::class, 'update'])->name('customer.update');
+        Route::post('customer/{id}/archive', [CustomerController::class, 'archive'])->name('customer.archive');
+        Route::post('customer/{id}/restore', [CustomerController::class, 'restore'])->name('customer.restore');
+        Route::delete('customer/{id}', [CustomerController::class, 'destroy'])->name('customer.destroy');
+    });
     
     // Cashier Routes
     Route::get('cashier', [CashierController::class, 'index'])->name('cashier.index');
@@ -554,59 +557,70 @@ Route::middleware(['auth'])->group(function () {
     
         
     // Activity Routes
-    Route::get('activity-logs', [ActivityController::class, 'index'])->name('activity-logs.index');
+    Route::get('activity-logs', [ActivityController::class, 'index'])->middleware('admin')->name('activity-logs.index');
     
     // Rental Routes
     Route::get('rentals', [RentalController::class, 'index'])->middleware('staff')->name('rentals.index');
     Route::get('rentals/{rentalRequest}', [RentalController::class, 'show'])->middleware('staff')->name('rentals.show');
 
     // Supplier Routes
-    Route::get('suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
+    Route::get('suppliers', [SupplierController::class, 'index'])->middleware('staff')->name('suppliers.index');
 
-    // Admin Settings Route
-    Route::get('admin/settings', [AdminController::class, 'settings'])->name('admin.settings');
-    Route::post('admin/settings/profile', [AdminController::class, 'updateProfile'])->name('admin.settings.profile');
-    Route::post('admin/settings/profile-image', [AdminController::class, 'updateProfileImage'])->name('admin.settings.profile.image');
-    Route::post('admin/backup', [AdminController::class, 'backup'])->name('admin.backup');
-    Route::post('admin/restore', [AdminController::class, 'restore'])->name('admin.restore');
-    Route::get('admin/backups', [AdminController::class, 'listBackups'])->name('admin.backups.list');
-    Route::get('admin/backups/{filename}/download', [AdminController::class, 'downloadBackup'])->name('admin.backups.download');
-    Route::delete('admin/backups/{filename}', [AdminController::class, 'deleteBackup'])->name('admin.backups.delete');
+    // Admin Settings, database backup/restore and user accounts: admin only.
+    Route::middleware('admin')->group(function () {
+        Route::get('admin/settings', [AdminController::class, 'settings'])->name('admin.settings');
+        Route::post('admin/settings/profile', [AdminController::class, 'updateProfile'])->name('admin.settings.profile');
+        Route::post('admin/settings/profile-image', [AdminController::class, 'updateProfileImage'])->name('admin.settings.profile.image');
+        Route::post('admin/backup', [AdminController::class, 'backup'])->name('admin.backup');
+        Route::post('admin/restore', [AdminController::class, 'restore'])->name('admin.restore');
+        Route::get('admin/backups', [AdminController::class, 'listBackups'])->name('admin.backups.list');
+        Route::get('admin/backups/{filename}/download', [AdminController::class, 'downloadBackup'])->name('admin.backups.download');
+        Route::delete('admin/backups/{filename}', [AdminController::class, 'deleteBackup'])->name('admin.backups.delete');
+        Route::get('users', [UserRentalController::class, 'usersIndex'])->name('users.index');
+        Route::post('users/{id}/archive', [UserRentalController::class, 'archiveUser'])->name('users.archive');
+        Route::post('users/{id}/restore', [UserRentalController::class, 'restoreUser'])->name('users.restore');
+        // Security: who is on the site now, visitor IPs, blocked IPs.
+        Route::get('admin/settings/security', [\App\Http\Controllers\AdminSecurityController::class, 'index'])->name('admin.security');
+        Route::post('admin/settings/security/blocked-ips', [\App\Http\Controllers\AdminSecurityController::class, 'block'])->name('admin.security.block');
+        Route::delete('admin/settings/security/blocked-ips/{blockedIp}', [\App\Http\Controllers\AdminSecurityController::class, 'unblock'])->name('admin.security.unblock');
+        Route::redirect('admin/security', '/admin/settings/security');
+    });
 
-    // User Management Routes
-    Route::get('users', [UserRentalController::class, 'usersIndex'])->name('users.index');
-    Route::post('users/{id}/archive', [UserRentalController::class, 'archiveUser'])->name('users.archive');
-    Route::post('users/{id}/restore', [UserRentalController::class, 'restoreUser'])->name('users.restore');
-    Route::get('suppliers/create', [SupplierController::class, 'create'])->name('suppliers.create');
-    Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
-    Route::get('suppliers/{supplier}/edit', [SupplierController::class, 'edit'])->name('suppliers.edit');
-    Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
-    Route::get('suppliers/{supplier}', [SupplierController::class, 'show'])->name('suppliers.show');
-    // Archive replaces delete: supplier_products cascades, so a hard delete
-    // took the supplier's whole catalogue with it. The destroy route is gone
-    // rather than merely unlinked from the UI.
-    Route::post('suppliers/{supplier}/archive', [SupplierController::class, 'archive'])->name('suppliers.archive');
-    Route::post('suppliers/{supplier}/restore', [SupplierController::class, 'restore'])->name('suppliers.restore');
-    Route::post('suppliers/{supplier}/invite', [SupplierController::class, 'invite'])->name('suppliers.invite');
+    // Supplier management (staff). Archive replaces delete: supplier_products cascades,
+    // so a hard delete took the supplier's whole catalogue with it.
+    Route::middleware('staff')->group(function () {
+        Route::get('suppliers/create', [SupplierController::class, 'create'])->name('suppliers.create');
+        Route::post('suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+        Route::get('suppliers/{supplier}/edit', [SupplierController::class, 'edit'])->name('suppliers.edit');
+        Route::put('suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
+        Route::get('suppliers/{supplier}', [SupplierController::class, 'show'])->name('suppliers.show');
+        Route::post('suppliers/{supplier}/archive', [SupplierController::class, 'archive'])->name('suppliers.archive');
+        Route::post('suppliers/{supplier}/restore', [SupplierController::class, 'restore'])->name('suppliers.restore');
+        Route::post('suppliers/{supplier}/invite', [SupplierController::class, 'invite'])->name('suppliers.invite');
+    });
 
     // Deposit Routes
-    Route::post('deposits', [DepositController::class, 'store'])->name('deposits.store');
-    Route::put('deposits/{deposit}', [DepositController::class, 'update'])->name('deposits.update');
-    Route::delete('deposits/{deposit}', [DepositController::class, 'destroy'])->name('deposits.destroy');
-    Route::post('rentals/{rental}/deposit', [DepositController::class, 'updateRentalDeposit'])->name('rentals.deposit.update');
+    Route::middleware('staff')->group(function () {
+        Route::post('deposits', [DepositController::class, 'store'])->name('deposits.store');
+        Route::put('deposits/{deposit}', [DepositController::class, 'update'])->name('deposits.update');
+        Route::delete('deposits/{deposit}', [DepositController::class, 'destroy'])->name('deposits.destroy');
+        Route::post('rentals/{rental}/deposit', [DepositController::class, 'updateRentalDeposit'])->name('rentals.deposit.update');
+    });
 
     // Inventory Routes
-    Route::get('inventory', [InventoryController::class, 'index'])->name('inventory.index');
-    // One record per physical cylinder. There is no route that sets a
-    // quantity, a status or a last-refilled date by hand: the old
-    // inventory.store / inventory.update let all three be typed over.
-    Route::post('inventory/types', [InventoryController::class, 'storeType'])->name('inventory.types.store');
-    Route::put('inventory/types/{tankType}', [InventoryController::class, 'updateType'])->name('inventory.types.update');
-    Route::post('inventory/units', [InventoryController::class, 'registerUnits'])->name('inventory.units.store');
-    Route::post('inventory/tanks/{tank}/refill', [InventoryController::class, 'recordRefill'])->name('inventory.tanks.refill');
-    Route::post('inventory/tanks/{tank}/retire', [InventoryController::class, 'retire'])->name('inventory.tanks.retire');
-    Route::post('inventory/maintenance', [InventoryController::class, 'sendToMaintenance'])->name('inventory.maintenance.store');
-    Route::post('inventory/maintenance/{maintenance}/complete', [InventoryController::class, 'completeMaintenance'])->name('inventory.maintenance.complete');
+    Route::middleware('staff')->group(function () {
+        Route::get('inventory', [InventoryController::class, 'index'])->name('inventory.index');
+        // One record per physical cylinder. There is no route that sets a
+        // quantity, a status or a last-refilled date by hand: the old
+        // inventory.store / inventory.update let all three be typed over.
+        Route::post('inventory/types', [InventoryController::class, 'storeType'])->name('inventory.types.store');
+        Route::put('inventory/types/{tankType}', [InventoryController::class, 'updateType'])->name('inventory.types.update');
+        Route::post('inventory/units', [InventoryController::class, 'registerUnits'])->name('inventory.units.store');
+        Route::post('inventory/tanks/{tank}/refill', [InventoryController::class, 'recordRefill'])->name('inventory.tanks.refill');
+        Route::post('inventory/tanks/{tank}/retire', [InventoryController::class, 'retire'])->name('inventory.tanks.retire');
+        Route::post('inventory/maintenance', [InventoryController::class, 'sendToMaintenance'])->name('inventory.maintenance.store');
+        Route::post('inventory/maintenance/{maintenance}/complete', [InventoryController::class, 'completeMaintenance'])->name('inventory.maintenance.complete');
+    });
 
     // Purchase Order Routes
     // Section H — Purchase Orders. Staff only; the supplier's one step is ship.
@@ -626,11 +640,13 @@ Route::middleware(['auth'])->group(function () {
     Route::post('purchase-order/{order}/ship', [PurchaseOrderController::class, 'ship'])->name('purchase-order.ship');
 
     // Supplier Order Routes (Admin)
-    Route::get('admin/supplier-orders', [SupplierOrderController::class, 'index'])->name('admin.supplier-orders.index');
-    Route::post('admin/supplier-orders', [SupplierOrderController::class, 'store'])->name('admin.supplier-orders.store');
-    Route::post('admin/supplier-orders/{order}/receive', [SupplierOrderController::class, 'receive'])->name('admin.supplier-orders.receive');
-    Route::post('admin/supplier-orders/{order}/cancel', [SupplierOrderController::class, 'cancel'])->name('admin.supplier-orders.cancel');
-    Route::put('admin/supplier-orders/{order}/payment', [SupplierOrderController::class, 'updatePayment'])->name('admin.supplier-orders.payment');
+    Route::middleware('staff')->group(function () {
+        Route::get('admin/supplier-orders', [SupplierOrderController::class, 'index'])->name('admin.supplier-orders.index');
+        Route::post('admin/supplier-orders', [SupplierOrderController::class, 'store'])->name('admin.supplier-orders.store');
+        Route::post('admin/supplier-orders/{order}/receive', [SupplierOrderController::class, 'receive'])->name('admin.supplier-orders.receive');
+        Route::post('admin/supplier-orders/{order}/cancel', [SupplierOrderController::class, 'cancel'])->name('admin.supplier-orders.cancel');
+        Route::put('admin/supplier-orders/{order}/payment', [SupplierOrderController::class, 'updatePayment'])->name('admin.supplier-orders.payment');
+    });
 
     // Supplier Order Routes (Supplier)
     Route::get('supplier/dashboard', [SupplierOrderController::class, 'supplierIndex'])->name('supplier.dashboard');
@@ -664,10 +680,12 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // Purchase Request Routes (manual staff step between a low-stock alert and a Purchase Order)
-    Route::get('purchase-requests', [\App\Http\Controllers\PurchaseRequestController::class, 'index'])->name('purchase-requests.index');
-    Route::post('purchase-requests', [\App\Http\Controllers\PurchaseRequestController::class, 'store'])->name('purchase-requests.store');
-    Route::post('purchase-requests/{purchaseRequest}/dismiss', [\App\Http\Controllers\PurchaseRequestController::class, 'dismiss'])->name('purchase-requests.dismiss');
-    Route::post('purchase-requests/{purchaseRequest}/convert', [\App\Http\Controllers\PurchaseRequestController::class, 'convert'])->name('purchase-requests.convert');
+    Route::middleware('staff')->group(function () {
+        Route::get('purchase-requests', [\App\Http\Controllers\PurchaseRequestController::class, 'index'])->name('purchase-requests.index');
+        Route::post('purchase-requests', [\App\Http\Controllers\PurchaseRequestController::class, 'store'])->name('purchase-requests.store');
+        Route::post('purchase-requests/{purchaseRequest}/dismiss', [\App\Http\Controllers\PurchaseRequestController::class, 'dismiss'])->name('purchase-requests.dismiss');
+        Route::post('purchase-requests/{purchaseRequest}/convert', [\App\Http\Controllers\PurchaseRequestController::class, 'convert'])->name('purchase-requests.convert');
+    });
 
     // Rider Delivery Routes
     Route::get('rider/dashboard', [\App\Http\Controllers\RiderController::class, 'index'])->name('rider.dashboard');
