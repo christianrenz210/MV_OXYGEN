@@ -1,0 +1,784 @@
+import { Link, router } from '@inertiajs/react';
+import { AlertTriangle, CheckCircle, MapPin, Package, Phone, User } from 'lucide-react';
+import TermsModal from '@/components/terms-modal';
+import { GcashPaymentField } from '@/components/gcash-payment-field';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { formatPhoneNumber, isValidPhilippinePhone, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
+
+/**
+ * Request a Rental (Section L), shared by submitting a new request and
+ * editing one still pending. Editing leaves out Payment and the terms
+ * checkbox: both were settled when the request was first submitted.
+ */
+
+export interface TankOption {
+    type: string;
+    price: number;
+    rate_label?: string;
+    quantity: number;
+    image?: string | null;
+}
+
+export interface RentalFormProfile {
+    name: string;
+    contact_number: string | null;
+    saved_address: string | null;
+}
+
+export interface RentalFormPricing {
+    rate_basis_days: number;
+    security_deposit: number;
+    delivery_fee_rate: number;
+}
+
+/** A pending request being edited. */
+export interface EditableRequest {
+    id: number;
+    recipient_name?: string | null;
+    tank_type: string;
+    tank_size?: string | null;
+    quantity: number;
+    start_date?: string | null;
+    end_date?: string | null;
+    purpose?: string | null;
+    contact_number?: string | null;
+    alternate_contact_number?: string | null;
+    address?: string | null;
+    fulfillment_method?: 'delivery' | 'pickup' | null;
+    landmark?: string | null;
+    preferred_delivery_at?: string | null;
+    amount_paid?: number | string | null;
+}
+
+interface Props {
+    tankTypes: TankOption[];
+    tankSizes: string[];
+    profile: RentalFormProfile;
+    pricing: RentalFormPricing;
+    today: string;
+    /** Present when editing a pending request. */
+    request?: EditableRequest;
+    onSubmitted?: () => void;
+}
+
+const BARANGAYS = [
+    'Padolina', 'Concepcion', 'Rio Chico', 'Pias', 'Nazareth', 'San Pedro', 'Poblacion West',
+    'Poblacion Central', 'Sampaguita', 'Bago', 'Poblacion East', 'Pulong Matong', 'Palale',
+];
+
+const PURPOSES = ['Medical Use', 'Industrial Use', 'Construction', 'Welding', 'Laboratory', 'Emergency', 'Others'];
+
+/** Dates travel as YYYY-MM-DD; working in UTC keeps a day a day whatever the browser's zone. */
+const addDays = (date: string, days: number) => {
+    const d = new Date(`${date}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+};
+const daysBetween = (start: string, end: string) =>
+    start && end ? Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) : 0;
+const peso = (n: number) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const autoPurpose = (tankType: string) => {
+    const t = tankType.toLowerCase();
+    if (t.includes('medical') || t.includes('oxygen')) return 'Medical Use';
+    if (t.includes('industrial')) return 'Industrial Use';
+    if (t.includes('welding') || t.includes('argon') || t.includes('acetylene')) return 'Welding';
+    if (t.includes('construction')) return 'Construction';
+    if (t.includes('laboratory') || t.includes('nitro')) return 'Laboratory';
+    return 'Others';
+};
+
+const input = (error?: string) =>
+    `w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+        error ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
+    }`;
+
+/** The tank's picture, or a plain icon when there is none or it fails to load (uploads do not survive on Vercel). */
+function TankPicture({ src }: { src?: string | null }) {
+    const [failed, setFailed] = useState(false);
+    return src && !failed ? (
+        <img src={src} alt="" className="w-full h-full object-contain" onError={() => setFailed(true)} />
+    ) : (
+        <Package className="w-10 h-10 text-gray-400" />
+    );
+}
+
+function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {
+    return (
+        <section className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 sm:p-5">
+            <h2 className="flex items-center gap-2 text-base font-semibold text-gray-800 dark:text-gray-100">
+                <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-blue-600 text-xs text-white">{n}</span>
+                {title}
+            </h2>
+            {hint && <p className="mt-1 ml-8 text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
+            <div className="mt-4 space-y-4">{children}</div>
+        </section>
+    );
+}
+
+function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+    return (
+        <label htmlFor={htmlFor} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+            {children}
+        </label>
+    );
+}
+
+function FieldError({ message }: { message?: string }) {
+    return message ? <p className="mt-1 text-sm text-red-600 dark:text-red-400">{message}</p> : null;
+}
+
+function PhoneInput({ id, value, onChange, error, required }: { id: string; value: string; onChange: (v: string) => void; error?: string; required?: boolean }) {
+    return (
+        <div className="relative">
+            <div className="absolute left-3 top-3 text-gray-600 dark:text-gray-400 font-medium">+63</div>
+            <Phone className="absolute left-14 top-3.5 w-4 h-4 text-gray-400 dark:text-gray-500" />
+            <input
+                id={id}
+                type="tel"
+                inputMode="numeric"
+                value={stripCountryCode(value)}
+                onChange={(e) => onChange(formatPhoneNumber(sanitizePhoneDigits(e.target.value)))}
+                className={`${input(error)} pl-20`}
+                placeholder="9XXXXXXXXX"
+                maxLength={10}
+                required={required}
+            />
+        </div>
+    );
+}
+
+/** "12 Rizal St, Bago (Near: church)" → "12 Rizal St, Bago": the landmark has its own field. */
+const withoutLandmark = (address: string) => address.replace(/\s*\(Near: [^)]*\)\s*$/, '');
+
+/** A stored UTC timestamp as the Manila wall-clock value a datetime-local input expects. */
+const toManilaInput = (iso?: string | null) => {
+    if (!iso) return '';
+    const d = new Date(new Date(iso).getTime() + 8 * 3600 * 1000);
+    return d.toISOString().slice(0, 16);
+};
+
+type AddressSource = 'saved' | 'other' | 'current';
+
+export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, today, request, onSubmitted }: Props) {
+    const editing = Boolean(request);
+    const profilePhone = formatPhoneNumber(profile.contact_number ?? '');
+    const profilePhoneOk = isValidPhilippinePhone(profilePhone);
+
+    // When editing, the request's own address is offered as it stands.
+    const currentAddress =
+        request && request.fulfillment_method !== 'pickup' && request.address && request.address !== 'Pickup at Store'
+            ? withoutLandmark(request.address)
+            : null;
+    const initialSource: AddressSource =
+        currentAddress && currentAddress !== profile.saved_address ? 'current' : profile.saved_address ? 'saved' : 'other';
+    const initialRecipient = request?.recipient_name ?? profile.name;
+    const initialContact = formatPhoneNumber(request?.contact_number ?? profile.contact_number ?? '');
+    const initialPurpose = request?.purpose ?? '';
+    const knownPurpose = PURPOSES.includes(initialPurpose) || initialPurpose === '';
+
+    const [form, setForm] = useState({
+        tank_type: request ? request.tank_type.split(',')[0].trim() : '',
+        tank_size: request ? (request.tank_size ?? '').split(',')[0].trim() : '',
+        quantity: String(request?.quantity ?? 1),
+        start_date: request?.start_date?.slice(0, 10) ?? today,
+        end_date: request?.end_date?.slice(0, 10) ?? addDays(today, pricing.rate_basis_days),
+        fulfillment_method: (request?.fulfillment_method ?? 'delivery') as 'delivery' | 'pickup',
+        recipient_different: Boolean(request) && (initialRecipient !== profile.name || initialContact !== profilePhone),
+        recipient_name: initialRecipient,
+        contact_number: initialContact,
+        alternate_contact_number: formatPhoneNumber(request?.alternate_contact_number ?? ''),
+        address_source: initialSource,
+        barangay: '',
+        street: '',
+        house_number: '',
+        landmark: request?.landmark ?? '',
+        preferred_delivery_at: toManilaInput(request?.preferred_delivery_at),
+        purpose: knownPurpose ? initialPurpose : 'Others',
+        purpose_other: knownPurpose ? '' : initialPurpose,
+        payment_type: 'partial',
+        payment_method: 'cash',
+        amount_paid: '',
+        cash_amount: '',
+        reference_number: '',
+        terms_accepted: false,
+    });
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [processing, setProcessing] = useState(false);
+    const [submitError, setSubmitError] = useState('');
+    const [showTerms, setShowTerms] = useState(false);
+
+    const set = <K extends keyof typeof form>(field: K, value: (typeof form)[K]) => {
+        setForm((prev) => ({ ...prev, [field]: value }));
+        if (errors[field as string]) setErrors((prev) => ({ ...prev, [field as string]: '' }));
+    };
+
+    const tank = tankTypes.find((t) => t.type === form.tank_type);
+    const quantity = Math.max(parseInt(form.quantity, 10) || 0, 0);
+    const available = tank?.quantity ?? 0;
+    const notEnoughStock = Boolean(tank) && quantity > available;
+    const delivery = form.fulfillment_method === 'delivery';
+
+    // A preview of what the server will charge (RentalQuote); the server recalculates on submit.
+    const quote = useMemo(() => {
+        const days = daysBetween(form.start_date, form.end_date);
+        const blocks = Math.max(Math.ceil(days / pricing.rate_basis_days), 1);
+        const rental = (tank?.price ?? 0) * Math.max(quantity, 1) * blocks;
+        const deliveryFee = delivery ? Math.round(rental * pricing.delivery_fee_rate * 100) / 100 : 0;
+        return { days, blocks, rental, deliveryFee, deposit: pricing.security_deposit, total: rental + pricing.security_deposit + deliveryFee };
+    }, [form.start_date, form.end_date, tank, quantity, delivery, pricing]);
+
+    // Full payment and GCash both settle the whole estimated total.
+    useEffect(() => {
+        if (!editing && (form.payment_type === 'full' || form.payment_method === 'gcash') && tank) {
+            setForm((prev) => ({ ...prev, amount_paid: quote.total.toFixed(2) }));
+        }
+    }, [editing, form.payment_type, form.payment_method, quote.total, tank]);
+
+    const amountPaid = parseFloat(form.amount_paid) || 0;
+    const cashAmount = parseFloat(form.cash_amount) || 0;
+    const datesOk = quote.days > 0;
+
+    const chooseTank = (type: string) => {
+        setForm((prev) => ({ ...prev, tank_type: type, purpose: autoPurpose(type), purpose_other: '' }));
+        setErrors((prev) => ({ ...prev, tank_type: '', quantity: '' }));
+    };
+
+    const changeStart = (value: string) => {
+        // Keep the period: moving the start moves the return date with it.
+        const length = Math.max(quote.days, 1);
+        setForm((prev) => ({ ...prev, start_date: value, end_date: value ? addDays(value, length) : prev.end_date }));
+        setErrors((prev) => ({ ...prev, start_date: '', end_date: '' }));
+    };
+
+    const toggleRecipient = (different: boolean) => {
+        setForm((prev) => ({
+            ...prev,
+            recipient_different: different,
+            // Back to the account holder: put the profile values back.
+            recipient_name: different ? '' : profile.name,
+            contact_number: different ? '' : profilePhone,
+        }));
+    };
+
+    const changePaymentMethod = (method: string) => {
+        setForm((prev) => ({
+            ...prev,
+            payment_method: method,
+            payment_type: method === 'gcash' ? 'full' : prev.payment_type,
+            cash_amount: method === 'gcash' ? '' : prev.cash_amount,
+            reference_number: method === 'gcash' ? prev.reference_number : '',
+        }));
+        setErrors((prev) => ({ ...prev, payment_method: '', cash_amount: '', reference_number: '' }));
+    };
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (notEnoughStock) {
+            setErrors((prev) => ({ ...prev, quantity: `Only ${available} of this tank are available.` }));
+            setSubmitError('There is not enough stock for the quantity you selected.');
+            return;
+        }
+        if (!editing && !form.terms_accepted) {
+            setErrors((prev) => ({ ...prev, terms_accepted: 'Please acknowledge the safety guidelines and rental terms.' }));
+            return;
+        }
+        if (!editing && form.payment_method === 'gcash' && !form.reference_number) {
+            setErrors((prev) => ({ ...prev, reference_number: 'Upload a GCash receipt screenshot showing the reference number before submitting.' }));
+            setSubmitError('Your GCash payment cannot be processed without a reference number.');
+            return;
+        }
+
+        const data: Record<string, string | number | boolean | null> = {
+            tank_type: form.tank_type,
+            tank_size: form.tank_size,
+            quantity,
+            start_date: form.start_date,
+            end_date: form.end_date,
+            fulfillment_method: form.fulfillment_method,
+            recipient_name: form.recipient_name,
+            contact_number: form.contact_number,
+            alternate_contact_number: form.alternate_contact_number || null,
+            purpose: form.purpose === 'Others' ? form.purpose_other : form.purpose,
+        };
+        if (delivery) {
+            data.address_source = form.address_source;
+            if (form.address_source === 'other') {
+                data.address = [form.house_number, form.street, form.barangay, 'General Tinio, Nueva Ecija'].filter(Boolean).join(', ');
+            }
+            data.landmark = form.landmark || null;
+            data.preferred_delivery_at = form.preferred_delivery_at || null;
+        }
+        if (!editing) {
+            Object.assign(data, {
+                terms_accepted: form.terms_accepted,
+                payment_type: form.payment_type,
+                payment_method: form.payment_method,
+                amount_paid: amountPaid,
+            });
+            if (form.payment_method === 'cash') data.cash_amount = cashAmount;
+            else data.reference_number = form.reference_number;
+        }
+
+        const options = {
+            onError: (errs: Record<string, string>) => {
+                setErrors(errs);
+                setSubmitError('Some details need your attention below. Please review and try again.');
+            },
+            onSuccess: () => onSubmitted?.(),
+            onFinish: () => setProcessing(false),
+        };
+        setSubmitError('');
+        setProcessing(true);
+        if (request) router.put(`/user/rentals/${request.id}`, data, options);
+        else router.post('/user/rentals', data, options);
+    };
+
+    const alreadyPaid = Number(request?.amount_paid ?? 0);
+
+    return (
+        <>
+                <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 space-y-5">
+                    {/* 1. Select Tank */}
+                    <Section n={1} title="Select Tank">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" role="radiogroup" aria-label="Tank type">
+                            {tankTypes.map((t) => (
+                                <button
+                                    type="button"
+                                    key={t.type}
+                                    role="radio"
+                                    aria-checked={form.tank_type === t.type}
+                                    onClick={() => chooseTank(t.type)}
+                                    className={`relative text-left rounded-lg border-2 p-4 transition-all ${
+                                        form.tank_type === t.type
+                                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                                            : 'border-gray-200 hover:border-gray-300 bg-white dark:border-gray-700 dark:hover:border-gray-600 dark:bg-gray-800'
+                                    }`}
+                                >
+                                    <div className="w-full h-28 bg-gray-100 dark:bg-gray-700 rounded-md mb-3 flex items-center justify-center overflow-hidden">
+                                        <TankPicture src={t.image} />
+                                    </div>
+                                    <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm">{t.type}</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">{t.rate_label ?? `${peso(t.price)} / ${pricing.rate_basis_days} days`}</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">{t.quantity} available</p>
+                                    {form.tank_type === t.type && (
+                                        <CheckCircle className="absolute top-2 right-2 w-6 h-6 text-blue-600" />
+                                    )}
+                                </button>
+                            ))}
+                        </div>
+                        {tankTypes.length === 0 && <p className="text-sm text-gray-500">No tanks are available right now.</p>}
+                        <FieldError message={errors.tank_type} />
+
+                        {tank && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <Label htmlFor="tank_size">Tank Size / Capacity *</Label>
+                                    <select id="tank_size" value={form.tank_size} onChange={(e) => set('tank_size', e.target.value)} className={input(errors.tank_size)} required>
+                                        <option value="">Select size</option>
+                                        {tankSizes.map((s) => (
+                                            <option key={s} value={s}>{s}</option>
+                                        ))}
+                                    </select>
+                                    <FieldError message={errors.tank_size} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="quantity">Quantity *</Label>
+                                    <input id="quantity" type="number" min={1} max={available} step={1} value={form.quantity} onChange={(e) => set('quantity', e.target.value)} className={input(errors.quantity)} required />
+                                    {notEnoughStock ? (
+                                        <div className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-900/25 px-3 py-2">
+                                            <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 flex-none mt-0.5" />
+                                            <p className="text-xs text-red-700 dark:text-red-300">
+                                                <span className="font-semibold">Not enough stock.</span> You asked for {quantity}, but only {available} {available === 1 ? 'tank is' : 'tanks are'} available.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{available} available in stock</p>
+                                    )}
+                                    <FieldError message={errors.quantity} />
+                                </div>
+                            </div>
+                        )}
+                    </Section>
+
+                    {/* 2. Rental Period */}
+                    <Section n={2} title="Rental Period" hint={`The rate covers ${pricing.rate_basis_days} days; each started ${pricing.rate_basis_days} days is charged as one period.`}>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <Label htmlFor="start_date">Start Date *</Label>
+                                <input id="start_date" type="date" min={today} value={form.start_date} onChange={(e) => changeStart(e.target.value)} className={input(errors.start_date)} required />
+                                <FieldError message={errors.start_date} />
+                            </div>
+                            <div>
+                                <Label htmlFor="end_date">Expected Return Date *</Label>
+                                <input
+                                    id="end_date"
+                                    type="date"
+                                    min={form.start_date ? addDays(form.start_date, 1) : today}
+                                    value={form.end_date}
+                                    onChange={(e) => set('end_date', e.target.value)}
+                                    className={input(errors.end_date)}
+                                    required
+                                />
+                                <FieldError message={errors.end_date} />
+                            </div>
+                            <div>
+                                <Label>Duration</Label>
+                                <div className="p-3 rounded-lg bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 font-medium">
+                                    {datesOk ? `${quote.days} ${quote.days === 1 ? 'day' : 'days'}` : '—'}
+                                    {datesOk && quote.blocks > 1 && <span className="ml-1 text-xs font-normal text-gray-500">({quote.blocks} rate periods)</span>}
+                                </div>
+                                {!datesOk && form.end_date && <p className="mt-1 text-xs text-red-600">The return date must be after the start date.</p>}
+                            </div>
+                        </div>
+                    </Section>
+
+                    {/* 3. Fulfillment Method */}
+                    <Section n={3} title="Fulfillment Method">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Fulfillment Method">
+                            {([
+                                ['delivery', 'Delivery', 'We deliver the tank to your address.'],
+                                ['pickup', 'Store Pickup', 'Pick it up at our store; no delivery fee.'],
+                            ] as const).map(([value, label, help]) => (
+                                <label
+                                    key={value}
+                                    className={`flex items-start gap-3 rounded-lg border-2 p-3 cursor-pointer ${
+                                        form.fulfillment_method === value ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-gray-700'
+                                    }`}
+                                >
+                                    <input type="radio" name="fulfillment_method" value={value} checked={form.fulfillment_method === value} onChange={() => set('fulfillment_method', value)} className="mt-1" />
+                                    <span>
+                                        <span className="block text-sm font-medium text-gray-800 dark:text-gray-100">{label}</span>
+                                        <span className="block text-xs text-gray-500 dark:text-gray-400">{help}</span>
+                                    </span>
+                                </label>
+                            ))}
+                        </div>
+                        <FieldError message={errors.fulfillment_method} />
+                    </Section>
+
+                    {/* 4. Recipient & Contact */}
+                    <Section n={4} title="Recipient & Contact">
+                        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                            <input type="checkbox" checked={form.recipient_different} onChange={(e) => toggleRecipient(e.target.checked)} />
+                            Recipient is different from account holder
+                        </label>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <Label htmlFor="recipient_name">Recipient Name *</Label>
+                                <div className="relative">
+                                    <User className="absolute left-3 top-3.5 w-4 h-4 text-gray-400 dark:text-gray-500" />
+                                    <input
+                                        id="recipient_name"
+                                        type="text"
+                                        value={form.recipient_name}
+                                        onChange={(e) => set('recipient_name', e.target.value)}
+                                        readOnly={!form.recipient_different}
+                                        className={`${input(errors.recipient_name)} pl-10 ${!form.recipient_different ? 'bg-gray-100 dark:bg-gray-800' : ''}`}
+                                        placeholder="Full name of the person receiving the tank"
+                                        required
+                                    />
+                                </div>
+                                <FieldError message={errors.recipient_name} />
+                            </div>
+                            <div>
+                                <Label htmlFor="contact_number">Contact Number *</Label>
+                                {!form.recipient_different && profilePhoneOk ? (
+                                    <div className="relative">
+                                        <Phone className="absolute left-3 top-3.5 w-4 h-4 text-gray-400 dark:text-gray-500" />
+                                        <input id="contact_number" type="text" value={form.contact_number} readOnly className={`${input(errors.contact_number)} pl-10 bg-gray-100 dark:bg-gray-800`} />
+                                    </div>
+                                ) : (
+                                    <PhoneInput id="contact_number" value={form.contact_number} onChange={(v) => set('contact_number', v)} error={errors.contact_number} required />
+                                )}
+                                <FieldError message={errors.contact_number} />
+                                {!form.recipient_different && !profilePhoneOk && (
+                                    <p className="mt-1 text-xs text-gray-500">Your profile has no mobile number yet; enter one here.</p>
+                                )}
+                            </div>
+                        </div>
+                        {!form.recipient_different && <p className="text-xs text-gray-500 dark:text-gray-400">Filled in from your profile.</p>}
+
+                        <div className="sm:w-1/2">
+                            <Label htmlFor="alternate_contact_number">Alternate Contact Number (optional)</Label>
+                            <PhoneInput id="alternate_contact_number" value={form.alternate_contact_number} onChange={(v) => set('alternate_contact_number', v)} error={errors.alternate_contact_number} />
+                            <FieldError message={errors.alternate_contact_number} />
+                        </div>
+                    </Section>
+
+                    {/* 5. Delivery Address — only for Delivery */}
+                    {delivery && (
+                        <Section n={5} title="Delivery Address">
+                            <div className="space-y-2" role="radiogroup" aria-label="Delivery address">
+                                <label className={`flex items-start gap-3 text-sm ${profile.saved_address ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}>
+                                    <input
+                                        type="radio"
+                                        name="address_source"
+                                        checked={form.address_source === 'saved'}
+                                        disabled={!profile.saved_address}
+                                        onChange={() => set('address_source', 'saved')}
+                                        className="mt-1"
+                                    />
+                                    <span>
+                                        <span className="block font-medium text-gray-800 dark:text-gray-100">Use Saved Address</span>
+                                        <span className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
+                                            <MapPin className="w-3.5 h-3.5" />
+                                            {profile.saved_address ?? 'No saved address on your profile yet'}
+                                        </span>
+                                    </span>
+                                </label>
+                                {currentAddress && currentAddress !== profile.saved_address && (
+                                    <label className="flex items-start gap-3 text-sm cursor-pointer">
+                                        <input type="radio" name="address_source" checked={form.address_source === 'current'} onChange={() => set('address_source', 'current')} className="mt-1" />
+                                        <span>
+                                            <span className="block font-medium text-gray-800 dark:text-gray-100">Keep This Request's Address</span>
+                                            <span className="flex items-center gap-1 text-gray-600 dark:text-gray-400">
+                                                <MapPin className="w-3.5 h-3.5" />
+                                                {currentAddress}
+                                            </span>
+                                        </span>
+                                    </label>
+                                )}
+                                <label className="flex items-center gap-3 text-sm cursor-pointer">
+                                    <input type="radio" name="address_source" checked={form.address_source === 'other'} onChange={() => set('address_source', 'other')} />
+                                    <span className="font-medium text-gray-800 dark:text-gray-100">Use Another Address</span>
+                                </label>
+                                <FieldError message={errors.address_source} />
+                            </div>
+
+                            {form.address_source === 'other' && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <Label htmlFor="barangay">Barangay *</Label>
+                                        <select id="barangay" value={form.barangay} onChange={(e) => set('barangay', e.target.value)} className={input(errors.address)} required>
+                                            <option value="">Select Barangay</option>
+                                            {BARANGAYS.map((b) => (
+                                                <option key={b} value={b}>{b}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="municipality">Municipality</Label>
+                                        <input id="municipality" type="text" value="General Tinio, Nueva Ecija" readOnly className={`${input()} bg-gray-100 dark:bg-gray-800`} />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="street">Street *</Label>
+                                        <input id="street" type="text" value={form.street} onChange={(e) => set('street', e.target.value)} className={input(errors.address)} placeholder="e.g., Rizal Street" required />
+                                    </div>
+                                    <div>
+                                        <Label htmlFor="house_number">House No. / Block / Lot *</Label>
+                                        <input id="house_number" type="text" value={form.house_number} onChange={(e) => set('house_number', e.target.value)} className={input(errors.address)} placeholder="e.g., Block 1 Lot 23" required />
+                                    </div>
+                                    <div className="sm:col-span-2">
+                                        <FieldError message={errors.address} />
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <Label htmlFor="landmark">Landmark (optional)</Label>
+                                    <input id="landmark" type="text" value={form.landmark} onChange={(e) => set('landmark', e.target.value)} className={input(errors.landmark)} placeholder="e.g., beside the church" />
+                                    <FieldError message={errors.landmark} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="preferred_delivery_at">Preferred Delivery Date / Time (optional)</Label>
+                                    <input
+                                        id="preferred_delivery_at"
+                                        type="datetime-local"
+                                        min={`${form.start_date || today}T00:00`}
+                                        value={form.preferred_delivery_at}
+                                        onChange={(e) => set('preferred_delivery_at', e.target.value)}
+                                        className={input(errors.preferred_delivery_at)}
+                                    />
+                                    <FieldError message={errors.preferred_delivery_at} />
+                                </div>
+                            </div>
+                        </Section>
+                    )}
+
+                    {/* 6. Purpose */}
+                    <Section n={delivery ? 6 : 5} title="Purpose">
+                        <div>
+                            <Label htmlFor="purpose">Purpose *</Label>
+                            <select id="purpose" value={form.purpose} onChange={(e) => set('purpose', e.target.value)} className={input(errors.purpose)} required>
+                                <option value="">Select Purpose</option>
+                                {PURPOSES.map((p) => (
+                                    <option key={p} value={p}>{p}</option>
+                                ))}
+                            </select>
+                            <FieldError message={errors.purpose} />
+                        </div>
+                        {form.purpose === 'Others' && (
+                            <div>
+                                <Label htmlFor="purpose_other">Please Specify *</Label>
+                                <textarea id="purpose_other" rows={3} value={form.purpose_other} onChange={(e) => set('purpose_other', e.target.value)} className={input()} required />
+                            </div>
+                        )}
+                    </Section>
+
+                    {/* 7. Estimated Charges */}
+                    <Section n={delivery ? 7 : 6} title="Estimated Charges">
+                        <dl className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-800 dark:bg-blue-900/20 space-y-2">
+                            <div className="flex justify-between gap-3">
+                                <dt className="text-gray-700 dark:text-gray-300">
+                                    Rental Charge
+                                    {tank && datesOk && (
+                                        <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                            {peso(tank.price)} × {Math.max(quantity, 1)} {quantity === 1 ? 'tank' : 'tanks'} × {quote.blocks} {quote.blocks === 1 ? 'period' : 'periods'} of {pricing.rate_basis_days} days
+                                        </span>
+                                    )}
+                                </dt>
+                                <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-3">
+                                <dt className="text-gray-700 dark:text-gray-300">
+                                    Security Deposit <span className="text-xs text-gray-500">(refundable)</span>
+                                    <span className="block text-xs text-gray-500 dark:text-gray-400">Returned when the tank comes back in good condition.</span>
+                                </dt>
+                                <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deposit)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-3">
+                                <dt className="text-gray-700 dark:text-gray-300">
+                                    Delivery Fee
+                                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                        {delivery ? `${Math.round(pricing.delivery_fee_rate * 100)}% of the rental charge` : 'None for Store Pickup'}
+                                    </span>
+                                </dt>
+                                <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deliveryFee)}</dd>
+                            </div>
+                            <div className="flex justify-between gap-3 border-t border-blue-300 pt-2 dark:border-blue-800">
+                                <dt className="text-base font-bold text-gray-800 dark:text-gray-100">Estimated Total</dt>
+                                <dd className="text-xl font-bold text-blue-600 dark:text-blue-400">{peso(quote.total)}</dd>
+                            </div>
+                            {editing && alreadyPaid > 0 && (
+                                <div className="flex justify-between gap-3 text-sm">
+                                    <dt className="text-gray-700 dark:text-gray-300">Already paid</dt>
+                                    <dd className="font-semibold text-green-700 dark:text-green-400">{peso(alreadyPaid)}</dd>
+                                </div>
+                            )}
+                        </dl>
+                    </Section>
+
+                    {/* 8. Payment */}
+                    {tank && !editing && (
+                        <Section n={delivery ? 8 : 7} title="Payment">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <Label>Payment Type *</Label>
+                                    <div className="space-y-2 text-sm">
+                                        <label className={`flex items-center gap-2 ${form.payment_method === 'gcash' ? 'opacity-50' : ''}`}>
+                                            <input type="radio" name="payment_type" checked={form.payment_type === 'partial'} disabled={form.payment_method === 'gcash'} onChange={() => set('payment_type', 'partial')} />
+                                            Partial Payment
+                                        </label>
+                                        <label className="flex items-center gap-2">
+                                            <input type="radio" name="payment_type" checked={form.payment_type === 'full'} onChange={() => set('payment_type', 'full')} />
+                                            Full Payment
+                                        </label>
+                                    </div>
+                                    <FieldError message={errors.payment_type} />
+                                </div>
+                                <div>
+                                    <Label>Payment Method *</Label>
+                                    <div className="space-y-2 text-sm">
+                                        <label className="flex items-center gap-2">
+                                            <input type="radio" name="payment_method" checked={form.payment_method === 'cash'} onChange={() => changePaymentMethod('cash')} />
+                                            Cash
+                                        </label>
+                                        <label className="flex items-center gap-2">
+                                            <input type="radio" name="payment_method" checked={form.payment_method === 'gcash'} onChange={() => changePaymentMethod('gcash')} />
+                                            GCash
+                                        </label>
+                                    </div>
+                                    <FieldError message={errors.payment_method} />
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <Label htmlFor="amount_paid">Amount Paid (₱) *</Label>
+                                    <input
+                                        id="amount_paid"
+                                        type="number"
+                                        step="0.01"
+                                        min={0}
+                                        max={quote.total}
+                                        value={form.amount_paid}
+                                        onChange={(e) => set('amount_paid', e.target.value)}
+                                        disabled={form.payment_type === 'full'}
+                                        className={`${input(errors.amount_paid)} ${form.payment_type === 'full' ? 'bg-gray-100 dark:bg-gray-800' : ''}`}
+                                        placeholder="0.00"
+                                        required
+                                    />
+                                    <FieldError message={errors.amount_paid} />
+                                </div>
+                                {form.payment_method === 'cash' && (
+                                    <div>
+                                        <Label htmlFor="cash_amount">Cash Amount *</Label>
+                                        <input id="cash_amount" type="number" step="0.01" min={0} value={form.cash_amount} onChange={(e) => set('cash_amount', e.target.value)} className={input(errors.cash_amount)} placeholder="Amount of cash you will bring" required />
+                                        <FieldError message={errors.cash_amount} />
+                                        {cashAmount > 0 && <p className="mt-1 text-xs text-gray-500">Change: {peso(Math.max(cashAmount - amountPaid, 0))}</p>}
+                                    </div>
+                                )}
+                            </div>
+
+                            {form.payment_method === 'gcash' && (
+                                <GcashPaymentField amount={amountPaid} value={form.reference_number} onChange={(ref) => set('reference_number', ref)} error={errors.reference_number} />
+                            )}
+
+                            <div className="flex justify-between border-t border-gray-200 pt-3 text-sm dark:border-gray-700">
+                                <span className="font-medium text-gray-700 dark:text-gray-300">Balance after this payment</span>
+                                <span className="font-bold text-amber-600 dark:text-amber-400">{peso(Math.max(quote.total - amountPaid, 0))}</span>
+                            </div>
+                        </Section>
+                    )}
+
+                    {/* 9. Acknowledgment */}
+                    {!editing && (
+                    <div className={`rounded-xl border p-4 ${errors.terms_accepted ? 'border-red-400 bg-red-50 dark:bg-red-900/20' : 'border-gray-200 dark:border-gray-700'}`}>
+                        <label className="flex items-start gap-3 text-sm text-gray-700 dark:text-gray-300">
+                            <input type="checkbox" checked={form.terms_accepted} onChange={(e) => set('terms_accepted', e.target.checked)} className="mt-0.5" />
+                            <span>
+                                I acknowledge the safety guidelines and the{' '}
+                                <button type="button" onClick={() => setShowTerms(true)} className="font-medium text-blue-600 underline dark:text-blue-400">
+                                    Rental Terms and Conditions
+                                </button>
+                                , and that the security deposit is refunded when the tank is returned.
+                            </span>
+                        </label>
+                        <FieldError message={errors.terms_accepted} />
+                    </div>
+                    )}
+
+                    {submitError && (
+                        <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 dark:bg-red-900/20 dark:border-red-800">
+                            <AlertTriangle className="w-5 h-5 flex-none text-red-600 dark:text-red-300" />
+                            <p className="text-sm text-red-700 dark:text-red-400">{submitError}</p>
+                        </div>
+                    )}
+
+                    <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+                        <Link
+                            href={request ? `/user/rentals/${request.id}` : '/user/dashboard'}
+                            className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                        >
+                            Cancel
+                        </Link>
+                        <button
+                            type="submit"
+                            disabled={processing || (!editing && !form.terms_accepted) || notEnoughStock || !tank}
+                            className="w-full sm:w-auto justify-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center disabled:opacity-60 disabled:cursor-not-allowed"
+                        >
+                            <Package className="w-4 h-4 mr-2" />
+                            {processing ? 'Saving…' : editing ? 'Save Changes' : 'Submit Rental Request'}
+                        </button>
+                    </div>
+                </form>
+
+                <TermsModal open={showTerms} onOpenChange={setShowTerms} />
+
+        </>
+    );
+}

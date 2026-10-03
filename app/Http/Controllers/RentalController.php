@@ -98,6 +98,12 @@ class RentalController extends Controller
             ? $rate * $cylinders
             : ($rentalRequest->product ? $rentalRequest->product->price : 0);
 
+        // A request made on the Request a Rental form carries its own quote
+        // (rental period, security deposit, delivery fee) — bill that.
+        if ($rentalRequest->estimated_total !== null) {
+            $totalAmount = (float) $rentalRequest->estimated_total;
+        }
+
         $rentalData = [
             'rental_request_id' => $rentalRequest->id,
             'customer_id' => $rentalRequest->customer_id,

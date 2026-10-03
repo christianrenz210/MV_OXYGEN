@@ -23,7 +23,14 @@ interface RentalRequest {
     end_date: string;
     purpose: string;
     contact_number: string;
+    alternate_contact_number?: string | null;
     address: string;
+    fulfillment_method?: 'delivery' | 'pickup' | null;
+    preferred_delivery_at?: string | null;
+    rental_charge?: string | number | null;
+    security_deposit?: string | number | null;
+    delivery_fee?: string | number | null;
+    estimated_total?: string | number | null;
     status: 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
     admin_notes?: string;
     rejected_reason?: string;
@@ -54,6 +61,9 @@ interface PageProps {
 export default function RentalShow() {
     const { props } = usePage<PageProps>();
     const { rentalRequest, breadcrumbs, auth, billingInfo } = props;
+    const isPickup = rentalRequest.fulfillment_method === 'pickup' || rentalRequest.address === 'Pickup at Store';
+    const peso = (value: string | number | null | undefined) =>
+        `₱${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     const [showPaymentModal, setShowPaymentModal] = React.useState(false);
     const [showReceiptModal, setShowReceiptModal] = React.useState(false);
@@ -297,8 +307,8 @@ export default function RentalShow() {
                             <CardContent className="space-y-4">
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
-                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Request Type</label>
-                                        <p className="text-lg font-semibold capitalize">{rentalRequest.request_type}</p>
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Fulfillment Method</label>
+                                        <p className="text-lg font-semibold">{isPickup ? 'Store Pickup' : 'Delivery'}</p>
                                     </div>
                                     <div>
                                         <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Tank Type</label>
@@ -346,7 +356,7 @@ export default function RentalShow() {
                                         <p className="text-lg font-semibold">{formatDate(rentalRequest.start_date)}</p>
                                     </div>
                                     <div>
-                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">End Date</label>
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Expected Return Date</label>
                                         <p className="text-lg font-semibold">{formatDate(rentalRequest.end_date)}</p>
                                     </div>
                                 </div>
@@ -358,6 +368,33 @@ export default function RentalShow() {
                                 </div>
                             </CardContent>
                         </Card>
+
+                        {/* Estimated Charges, quoted when the request was submitted */}
+                        {rentalRequest.estimated_total != null && (
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Estimated Charges</CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                    <dl className="space-y-2 text-sm">
+                                        {([
+                                            ['Rental Charge', rentalRequest.rental_charge],
+                                            ['Security Deposit (refundable)', rentalRequest.security_deposit],
+                                            ['Delivery Fee', rentalRequest.delivery_fee],
+                                        ] as const).map(([label, value]) => (
+                                            <div key={label} className="flex justify-between gap-3">
+                                                <dt className="text-gray-600 dark:text-gray-400">{label}</dt>
+                                                <dd className="font-medium">{peso(value)}</dd>
+                                            </div>
+                                        ))}
+                                        <div className="flex justify-between gap-3 border-t pt-2 dark:border-gray-700">
+                                            <dt className="font-semibold">Estimated Total</dt>
+                                            <dd className="font-bold text-blue-600 dark:text-blue-400">{peso(rentalRequest.estimated_total)}</dd>
+                                        </div>
+                                    </dl>
+                                </CardContent>
+                            </Card>
+                        )}
 
                         {/* Contact Information */}
                         <Card>
@@ -382,13 +419,22 @@ export default function RentalShow() {
                                     <div>
                                         <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Contact Number</label>
                                         <p className="text-gray-900 dark:text-gray-100">{rentalRequest.contact_number}</p>
+                                        {rentalRequest.alternate_contact_number && (
+                                            <p className="text-sm text-gray-500 dark:text-gray-400">Alternate: {rentalRequest.alternate_contact_number}</p>
+                                        )}
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <MapPin className="w-4 h-4 text-gray-400 dark:text-gray-500" />
                                     <div>
-                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Delivery Address</label>
-                                        <p className="text-gray-900 dark:text-gray-100">{rentalRequest.address}</p>
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">{isPickup ? 'Pickup' : 'Delivery Address'}</label>
+                                        <p className="text-gray-900 dark:text-gray-100">{isPickup ? 'Store Pickup at MV Oxygen Trading' : rentalRequest.address}</p>
+                                        {!isPickup && rentalRequest.preferred_delivery_at && (
+                                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                                                Preferred delivery:{' '}
+                                                {new Date(rentalRequest.preferred_delivery_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
                             </CardContent>

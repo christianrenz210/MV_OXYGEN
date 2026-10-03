@@ -20,6 +20,7 @@ interface RentalRequest {
     rejected_reason?: string;
     created_at: string;
     delivery_address?: string;
+    fulfillment_method?: 'delivery' | 'pickup' | null;
     pickup_address?: string;
     rental?: {
         id: number;
@@ -201,7 +202,8 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                 {activeRequests.map((request) => {
                                     const StatusIcon = getStatusIcon(request.status);
                                     const isTrackable = ['approved', 'preparing', 'in_transit', 'delivered'].includes(request.status);
-                                    const pickupType = request.delivery_address ? 'Delivery' : 'Pickup';
+                                    // Saved with the request since Section L; older rows only had the address.
+                                    const pickupType = (request.fulfillment_method ?? (request.address === 'Pickup at Store' ? 'pickup' : 'delivery')) === 'pickup' ? 'Store Pickup' : 'Delivery';
                                     return (
                                         <tr key={request.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
                                             <td className="py-3 px-4 text-gray-800 dark:text-gray-100">

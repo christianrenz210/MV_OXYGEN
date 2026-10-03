@@ -24,10 +24,18 @@ class RentalRequest extends Model
         'end_date',
         'purpose',
         'contact_number',
+        'alternate_contact_number',
         'address',
+        'fulfillment_method',
+        'landmark',
+        'preferred_delivery_at',
         'status',
         'priority',
         'delivery_fee',
+        'rental_charge',
+        'security_deposit',
+        'estimated_total',
+        'terms_accepted_at',
         'payment_type',
         'payment_method',
         'amount_paid',
@@ -59,7 +67,12 @@ class RentalRequest extends Model
         'amount_paid' => 'decimal:2',
         'cash_amount' => 'decimal:2',
         'delivery_fee' => 'decimal:2',
+        'rental_charge' => 'decimal:2',
+        'security_deposit' => 'decimal:2',
+        'estimated_total' => 'decimal:2',
         'paid_at' => 'datetime',
+        'preferred_delivery_at' => 'datetime',
+        'terms_accepted_at' => 'datetime',
     ];
 
     protected $appends = [
@@ -150,6 +163,11 @@ class RentalRequest extends Model
         if ($this->rental) {
             $totalAmount = (float) ($this->rental->total_amount ?? 0);
             $amountPaid = (float) ($this->rental->deposit_amount ?? 0);
+        } elseif ($this->estimated_total !== null) {
+            // Quoted when the customer submitted it (RentalQuote): rental
+            // charge for the period, security deposit and delivery fee.
+            $totalAmount = (float) $this->estimated_total;
+            $amountPaid = (float) ($this->amount_paid ?? 0);
         } else {
             // The rate belongs to the type, and a type can exist with no
             // cylinder on the shelf, so read it from there.

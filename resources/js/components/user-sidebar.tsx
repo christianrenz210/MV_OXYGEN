@@ -16,7 +16,7 @@ const mainNavItems: NavItem[] = [
         icon: Home,
     },
     {
-        title: 'New Request',
+        title: 'Request a Rental',
         url: '/user/rentals/create',
         icon: PlusCircle,
     },

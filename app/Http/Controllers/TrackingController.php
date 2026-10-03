@@ -92,7 +92,7 @@ class TrackingController extends Controller
             'tracking_number' => $rentalRequest->tracking_number,
             'tank_type' => $rentalRequest->tank_type,
             'status' => $rentalRequest->status,
-            'pickup_type' => $rentalRequest->delivery_address ? 'delivery' : 'pickup',
+            'pickup_type' => $rentalRequest->fulfillment_method ?? ($rentalRequest->delivery_address ? 'delivery' : 'pickup'),
             'created_at' => $rentalRequest->created_at,
             'activities' => $activities,
         ];

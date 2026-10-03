@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use App\Rules\UnusedGcashReference;
+use App\Services\RentalQuote;
+use Carbon\CarbonImmutable;
 
 class UserRentalController extends Controller
 {
@@ -134,10 +136,22 @@ class UserRentalController extends Controller
             'breadcrumbs' => [
                 ['title' => 'Dashboard', 'href' => '/user/dashboard'],
                 ['title' => 'My Rentals', 'href' => '/user/rentals'],
-                ['title' => 'New Request', 'href' => '/user/rentals/create']
+                ['title' => 'Request a Rental', 'href' => '/user/rentals/create']
             ],
             'tankTypes' => $tankTypes,
             'tankSizes' => config('tanks.sizes'),
+            // Recipient & Contact and the saved address start from the profile.
+            'profile' => [
+                'name' => $customer->name ?? $user->name,
+                'contact_number' => $customer?->contact_number ?: $user->phone,
+                'saved_address' => $this->savedAddress($customer),
+            ],
+            'pricing' => [
+                'rate_basis_days' => RentalQuote::basisDays(),
+                'security_deposit' => (float) config('tanks.minimum_deposit', 0),
+                'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
+            ],
+            'today' => $this->manilaToday(),
             'gcashMerchantKeywords' => config('gcash.merchant_keywords'),
             'gcashEnforceMerchant' => config('gcash.enforce_merchant'),
             'billingInfo' => $billingInfo,
@@ -150,17 +164,15 @@ class UserRentalController extends Controller
 
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'request_type' => 'required|in:rental',
-            'recipient_name' => 'required|string|max:255',
-            'tank_type' => 'required|string|max:255',
-            'tank_size' => 'required|string|max:255',
-            'quantity' => 'required|integer|min:1',
-            'purpose' => 'required|string|max:1000',
-            'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
-            'address' => 'required_if:pickup_type,delivery|string|max:500',
-            'pickup_type' => 'required|in:delivery,pickup',
-            'priority' => 'required|in:low,normal,high,urgent',
+        $user = Auth::user();
+        $customer = Customer::where('name', $user->name)->first();
+        $delivery = $request->input('fulfillment_method') === 'delivery';
+
+        $rules = $this->requestRules();
+        $rules['start_date'] .= '|after_or_equal:' . $this->manilaToday();
+
+        $validator = Validator::make($request->all(), $rules + [
+            'terms_accepted' => 'accepted',
             'payment_type' => 'required|in:partial,full',
             'payment_method' => 'required|in:cash,gcash',
             'amount_paid' => 'required|numeric|min:0',
@@ -173,9 +185,11 @@ class UserRentalController extends Controller
                 // A GCash reference identifies one transfer, so it can back only one payment.
                 new UnusedGcashReference(),
             ],
-        ], [
+        ], $this->requestMessages() + [
+            'terms_accepted.accepted' => 'Please acknowledge the safety guidelines and rental terms.',
             'reference_number.unique' => 'This GCash reference number has already been used for another order. Upload the receipt for a new payment.',
         ]);
+        $validator->after(fn ($v) => $this->checkAddressAndDelivery($v, $request, $customer));
 
         if ($validator->fails()) {
             return redirect()->back()
@@ -183,21 +197,20 @@ class UserRentalController extends Controller
                 ->withInput();
         }
 
-        $user = Auth::user();
+        $address = $this->resolveAddress($request, $customer);
 
         // Find or create customer record for this user
-        $customer = Customer::firstOrCreate(
+        $customer ??= Customer::firstOrCreate(
             ['name' => $user->name], // Use name as identifier since there's no user_id field
             [
                 'contact_number' => $request->contact_number,
-                'address' => $request->address ?? 'Pickup',
+                'address' => $delivery ? $address : 'Pickup',
                 'status' => 'active',
                 'total_rentals' => 0,
                 'join_date' => now(),
             ]
         );
 
-        // Resolve unit price to validate the claimed amount paid against the order total.
         $primaryTankType = trim(explode(',', (string) $request->tank_type)[0] ?? '');
         $tankType = \App\Models\TankType::where('name', $primaryTankType)->first();
         $quantity = max((int) $request->quantity, 1);
@@ -212,31 +225,24 @@ class UserRentalController extends Controller
             }
         }
 
-        $totalAmount = (float) ($tankType->rental_rate ?? 0) * $quantity;
+        // Every figure is worked out here; the page's totals are a preview only.
+        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method);
 
-        if ($totalAmount > 0 && (float) $request->amount_paid > $totalAmount) {
+        if ((float) $request->amount_paid > $quote['estimated_total']) {
             return redirect()->back()
-                ->withErrors(['amount_paid' => 'Amount paid cannot exceed the order total of PHP ' . number_format($totalAmount, 2) . '.'])
+                ->withErrors(['amount_paid' => 'Amount paid cannot exceed the estimated total of PHP ' . number_format($quote['estimated_total'], 2) . '.'])
                 ->withInput();
         }
 
-        // Prepare rental data with required fields
-        $rentalData = [
+        $rentalData = $this->requestFields($request, $address, $quote) + [
             'customer_id' => $customer->id,
-            'recipient_name' => $request->recipient_name,
-            'request_type' => $request->request_type,
+            // Not asked: a customer request is always a rental, and staff set the priority.
+            'request_type' => 'rental',
+            'priority' => 'normal',
             'product_id' => null,
-            'tank_type' => $request->tank_type,
-            'tank_size' => $request->tank_size,
             'quantity' => $quantity,
-            'start_date' => now()->format('Y-m-d'),
-            'end_date' => now()->addDays(7)->format('Y-m-d'),
-            'purpose' => $request->purpose,
-            'contact_number' => $request->contact_number,
-            'address' => $request->address ?? 'Pickup at Store',
             'status' => 'pending',
-            'priority' => $request->priority ?? 'normal',
-            'delivery_fee' => $request->pickup_type === 'delivery' ? ($request->delivery_fee ?? 0) : 0,
+            'terms_accepted_at' => now(),
             'payment_type' => $request->payment_type,
             'payment_method' => $request->payment_method,
             'amount_paid' => $request->amount_paid,
@@ -267,7 +273,7 @@ class UserRentalController extends Controller
                 'user_id' => $admin->id,
                 'type' => 'info',
                 'title' => 'New Rental Request',
-                'message' => "New {$request->request_type} request for {$request->tank_type} from {$customer->name}",
+                'message' => "New rental request for {$request->tank_type} from {$customer->name}",
                 'link' => "/rentals/{$rentalRequest->id}",
                 'read' => false,
             ]);
@@ -580,7 +586,7 @@ class UserRentalController extends Controller
             'tracking_number' => $rentalRequest->tracking_number,
             'tank_type' => $rentalRequest->tank_type,
             'status' => $rentalRequest->status,
-            'pickup_type' => $rentalRequest->delivery_address ? 'delivery' : 'pickup',
+            'pickup_type' => $rentalRequest->fulfillment_method ?? ($rentalRequest->delivery_address ? 'delivery' : 'pickup'),
             'created_at' => $rentalRequest->created_at,
             'activities' => $activities,
         ];
@@ -703,6 +709,17 @@ class UserRentalController extends Controller
             'rentalRequest' => $rentalRequest,
             'tankTypes' => $tankTypes,
             'tankSizes' => config('tanks.sizes'),
+            'profile' => [
+                'name' => $customer->name,
+                'contact_number' => $customer->contact_number ?: $user->phone,
+                'saved_address' => $this->savedAddress($customer),
+            ],
+            'pricing' => [
+                'rate_basis_days' => RentalQuote::basisDays(),
+                'security_deposit' => (float) config('tanks.minimum_deposit', 0),
+                'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
+            ],
+            'today' => $this->manilaToday(),
             'gcashMerchantKeywords' => config('gcash.merchant_keywords'),
             'gcashEnforceMerchant' => config('gcash.enforce_merchant'),
             'billingInfo' => $billingInfo,
@@ -731,16 +748,16 @@ class UserRentalController extends Controller
                 ->with('error', 'You can only update pending requests.');
         }
 
-        $validator = Validator::make($request->all(), [
-            'request_type' => 'required|in:rental',
-            'tank_type' => 'required|string|max:255',
-            'tank_size' => 'required|string|max:255',
-            'quantity' => 'required|integer|min:1',
-            'purpose' => 'required|string|max:1000',
-            'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
-            'address' => 'required_if:pickup_type,delivery|string|max:500',
-            'pickup_type' => 'required|in:delivery,pickup'
-        ]);
+        // Same fields and rules as Request a Rental. A start date already on
+        // the request may stay as it is; a new one cannot be in the past.
+        $rules = $this->requestRules();
+        // Editing may also keep the address already on the request.
+        $rules['address_source'] = 'required_if:fulfillment_method,delivery|nullable|in:saved,other,current';
+        if ($request->input('start_date') !== $rentalRequest->start_date?->toDateString()) {
+            $rules['start_date'] .= '|after_or_equal:' . $this->manilaToday();
+        }
+        $validator = Validator::make($request->all(), $rules, $this->requestMessages());
+        $validator->after(fn ($v) => $this->checkAddressAndDelivery($v, $request, $customer));
 
         if ($validator->fails()) {
             return redirect()->back()
@@ -748,18 +765,28 @@ class UserRentalController extends Controller
                 ->withInput();
         }
 
-        // Prepare rental data
-        $rentalData = [
-            'request_type' => $request->request_type,
-            'tank_type' => $request->tank_type,
-            'tank_size' => $request->tank_size,
-            'purpose' => $request->purpose,
-            'contact_number' => $request->contact_number,
-            'address' => $request->address ?? 'Pickup at Store',
-            'delivery_fee' => $request->pickup_type === 'delivery' ? ($request->delivery_fee ?? 0) : 0,
-        ];
+        $primaryTankType = trim(explode(',', (string) $request->tank_type)[0] ?? '');
+        $quantity = max((int) $request->quantity, 1);
+        if (\App\Models\TankType::where('name', $primaryTankType)->exists()) {
+            $onShelf = app(\App\Services\TankInventory::class)->available($primaryTankType);
+            if ($quantity > $onShelf) {
+                return redirect()->back()
+                    ->withErrors(['quantity' => "Only {$onShelf} of this tank are in stock."])
+                    ->withInput();
+            }
+        }
 
-        $rentalRequest->update($rentalData);
+        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method);
+        if ((float) $rentalRequest->amount_paid > $quote['estimated_total']) {
+            return redirect()->back()
+                ->withErrors(['quantity' => 'You have already paid ₱' . number_format((float) $rentalRequest->amount_paid, 2)
+                    . ', more than the new estimated total of ₱' . number_format($quote['estimated_total'], 2) . '.'])
+                ->withInput();
+        }
+
+        $rentalRequest->update($this->requestFields($request, $this->resolveAddress($request, $customer, $rentalRequest), $quote) + [
+            'quantity' => $quantity,
+        ]);
 
         return redirect()->route('user.rentals.show', $rentalRequest)
             ->with('success', 'Rental request updated successfully!');
@@ -959,5 +986,137 @@ class UserRentalController extends Controller
         ]);
 
         return back()->with('success', 'Payment recorded successfully!')->with('transaction_id', $transactionId);
+    }
+
+    /** Today in the shop's time zone; the app clock is UTC. */
+    private function manilaToday(): string
+    {
+        return now('Asia/Manila')->toDateString();
+    }
+
+    /**
+     * The address on the customer's profile, or null when there is none.
+     *
+     * Registration fills the structured fields; older records only have the
+     * one-line address, which held "Pickup" for customers who never had a
+     * delivery.
+     */
+    private function savedAddress(?Customer $customer): ?string
+    {
+        if (! $customer) {
+            return null;
+        }
+
+        if ($customer->street || $customer->barangay) {
+            return collect([
+                $customer->house_no,
+                $customer->street,
+                $customer->barangay,
+                $customer->municipality ?: 'General Tinio',
+                $customer->province ?: 'Nueva Ecija',
+            ])->filter()->implode(', ');
+        }
+
+        $address = trim((string) $customer->address);
+
+        return $address === '' || in_array($address, ['Pickup', 'Pickup at Store', 'Picked up at the counter'], true)
+            ? null
+            : $address;
+    }
+
+    /** Request a Rental fields shared by submitting and editing a request. */
+    private function requestRules(): array
+    {
+        return [
+            'recipient_name' => 'required|string|max:255',
+            'tank_type' => 'required|string|max:255',
+            'tank_size' => 'required|string|max:255',
+            'quantity' => 'required|integer|min:1',
+            'start_date' => 'required|date_format:Y-m-d',
+            'end_date' => 'required|date_format:Y-m-d|after:start_date',
+            'fulfillment_method' => 'required|in:delivery,pickup',
+            'purpose' => 'required|string|max:1000',
+            'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
+            'alternate_contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
+            'address_source' => 'required_if:fulfillment_method,delivery|nullable|in:saved,other',
+            'address' => 'required_if:address_source,other|nullable|string|max:500',
+            'landmark' => 'nullable|string|max:255',
+            'preferred_delivery_at' => 'nullable|date_format:Y-m-d\TH:i',
+        ];
+    }
+
+    private function requestMessages(): array
+    {
+        return [
+            'start_date.after_or_equal' => 'The start date cannot be in the past.',
+            'end_date.after' => 'The expected return date must be after the start date.',
+            'address_source.required_if' => 'Choose the saved address or enter another one.',
+            'address.required_if' => 'Enter the delivery address.',
+        ];
+    }
+
+    private function checkAddressAndDelivery($validator, Request $request, ?Customer $customer): void
+    {
+        if ($request->input('fulfillment_method') !== 'delivery') {
+            return;
+        }
+        if ($request->input('address_source') === 'saved' && ! $this->savedAddress($customer)) {
+            $validator->errors()->add('address_source', 'There is no saved address on your profile. Choose "Use Another Address".');
+        }
+        // A delivery cannot be wanted before the rental starts.
+        $preferred = (string) $request->input('preferred_delivery_at');
+        if ($preferred !== '' && substr($preferred, 0, 10) < (string) $request->input('start_date')) {
+            $validator->errors()->add('preferred_delivery_at', 'The preferred delivery date cannot be before the start date.');
+        }
+    }
+
+    /** The saved address is read from the profile here, never taken from the page. */
+    private function resolveAddress(Request $request, ?Customer $customer, ?RentalRequest $existing = null): string
+    {
+        if ($request->input('fulfillment_method') !== 'delivery') {
+            return 'Pickup at Store';
+        }
+
+        $address = match ($request->input('address_source')) {
+            'saved' => (string) $this->savedAddress($customer),
+            // The landmark is added again below, so drop the old one.
+            'current' => (string) preg_replace('/\s*\(Near: [^)]*\)\s*$/', '', (string) $existing?->address),
+            default => trim((string) $request->input('address')),
+        };
+
+        // Riders and staff read the address line, so the landmark rides along.
+        if ($request->filled('landmark')) {
+            $address .= ' (Near: ' . trim((string) $request->input('landmark')) . ')';
+        }
+
+        return $address;
+    }
+
+    /** The request columns the form fills, with the server's own quote. */
+    private function requestFields(Request $request, string $address, array $quote): array
+    {
+        $delivery = $request->input('fulfillment_method') === 'delivery';
+
+        return [
+            'recipient_name' => $request->recipient_name,
+            'tank_type' => $request->tank_type,
+            'tank_size' => $request->tank_size,
+            'start_date' => $request->start_date,
+            'end_date' => $request->end_date,
+            'purpose' => $request->purpose,
+            'contact_number' => $request->contact_number,
+            'alternate_contact_number' => $request->alternate_contact_number ?: null,
+            'address' => $address,
+            'fulfillment_method' => $request->fulfillment_method,
+            'landmark' => $delivery && $request->filled('landmark') ? trim((string) $request->landmark) : null,
+            // Typed in Manila time, stored in UTC like every other timestamp.
+            'preferred_delivery_at' => $delivery && $request->filled('preferred_delivery_at')
+                ? CarbonImmutable::parse($request->preferred_delivery_at, 'Asia/Manila')->utc()
+                : null,
+            'delivery_fee' => $quote['delivery_fee'],
+            'rental_charge' => $quote['rental_charge'],
+            'security_deposit' => $quote['security_deposit'],
+            'estimated_total' => $quote['estimated_total'],
+        ];
     }
 }

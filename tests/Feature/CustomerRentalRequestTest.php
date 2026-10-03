@@ -1,0 +1,258 @@
+<?php
+
+use App\Models\Customer;
+use App\Models\Rental;
+use App\Models\RentalRequest;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia;
+
+/**
+ * Section L — the customer's dashboard and Request a Rental form.
+ */
+
+beforeEach(function () {
+    // 10:00 in Manila, 3 Oct 2026.
+    $this->travelTo('2026-10-03 02:00:00');
+    config(['tanks.minimum_deposit' => 1000, 'tanks.rate_basis_days' => 7]);
+
+    $this->user = User::factory()->create(['role' => 'user', 'name' => 'Diego Santos', 'first_name' => 'Diego', 'phone' => '+639171234567']);
+    $this->customer = Customer::create([
+        'name' => 'Diego Santos',
+        'contact_number' => '+639171234567',
+        'address' => '12 Rizal St, Bago, General Tinio, Nueva Ecija',
+        'house_no' => '12',
+        'street' => 'Rizal St',
+        'barangay' => 'Bago',
+        'status' => 'active',
+        'total_rentals' => 0,
+        'join_date' => now(),
+    ]);
+    cylinders('Medical Oxygen Medium', 5, 'available', 1100);
+});
+
+function rentalPayload(array $overrides = []): array
+{
+    return array_merge([
+        'tank_type' => 'Medical Oxygen Medium',
+        'tank_size' => '20,000 mL (20 L)',
+        'quantity' => 1,
+        'start_date' => '2026-10-03',
+        'end_date' => '2026-10-10',
+        'fulfillment_method' => 'delivery',
+        'recipient_name' => 'Diego Santos',
+        'contact_number' => '+639171234567',
+        'address_source' => 'saved',
+        'purpose' => 'Medical Use',
+        'terms_accepted' => true,
+        'payment_type' => 'partial',
+        'payment_method' => 'cash',
+        'amount_paid' => 1000,
+        'cash_amount' => 1000,
+    ], $overrides);
+}
+
+function submitRental(array $overrides = [])
+{
+    return test()->actingAs(test()->user)->post('/user/rentals', rentalPayload($overrides));
+}
+
+it('shows the dashboard wording, the four KPIs and the last five requests', function () {
+    foreach (range(1, 6) as $i) {
+        RentalRequest::create([
+            'customer_id' => $this->customer->id, 'tank_type' => 'Medical Oxygen Medium', 'quantity' => 1,
+            'contact_number' => '+639171234567', 'address' => 'x', 'status' => 'pending',
+            'tracking_number' => "MV-TEST000{$i}", 'start_date' => '2026-10-03', 'end_date' => '2026-10-10',
+        ]);
+    }
+    // Out with the customer: one due back in two days, one already late.
+    RentalRequest::create(['customer_id' => $this->customer->id, 'tank_type' => 'X', 'quantity' => 1, 'contact_number' => 'x', 'address' => 'x',
+        'status' => 'delivered', 'start_date' => '2026-09-28', 'end_date' => '2026-10-05']);
+    RentalRequest::create(['customer_id' => $this->customer->id, 'tank_type' => 'X', 'quantity' => 1, 'contact_number' => 'x', 'address' => 'x',
+        'status' => 'delivered', 'start_date' => '2026-09-20', 'end_date' => '2026-09-27']);
+
+    $this->actingAs($this->user)->get('/user/dashboard')->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('user/dashboard')
+        ->where('firstName', 'Diego')
+        ->where('stats.pending_requests', 6)
+        ->where('stats.due_soon', 1)
+        ->where('stats.overdue', 1)
+        ->where('stats.due_soon_overdue', 2)
+        ->has('stats.active_rentals')
+        ->has('stats.completed_rentals')
+        ->missing('stats.approved_requests')
+        ->has('recentRentals', 5)
+    );
+
+    $page = file_get_contents(resource_path('js/pages/user/dashboard.tsx'));
+    expect($page)
+        ->toContain('Manage your rental requests, active rentals, payments, and returns.')
+        ->toContain('Due Soon / Overdue')
+        ->toContain('Completed Rentals')
+        ->toContain('Request a Rental')
+        ->toContain('View My Rentals')
+        ->toContain('Recent Rental Activity')
+        ->not->toContain('New Request')
+        ->not->toContain('View All Rentals');
+});
+
+it('fills the form from the profile', function () {
+    $this->actingAs($this->user)->get('/user/rentals/create')->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('user/rentals/create')
+        ->where('profile.name', 'Diego Santos')
+        ->where('profile.contact_number', '+639171234567')
+        ->where('profile.saved_address', '12, Rizal St, Bago, General Tinio, Nueva Ecija')
+        ->where('pricing.security_deposit', 1000)
+        ->where('pricing.rate_basis_days', 7)
+        ->where('today', '2026-10-03')
+    );
+});
+
+it('saves a delivery to the saved address with the server\'s own totals', function () {
+    submitRental([
+        'landmark' => 'beside the church',
+        'alternate_contact_number' => '+639181112222',
+        'preferred_delivery_at' => '2026-10-04T09:30',
+        // Whatever the page claims is ignored.
+        'estimated_total' => 1, 'delivery_fee' => 0, 'priority' => 'urgent', 'request_type' => 'refill',
+    ])->assertSessionHas('success');
+
+    $r = RentalRequest::sole();
+    expect($r->fulfillment_method)->toBe('delivery')
+        ->and($r->address)->toBe('12, Rizal St, Bago, General Tinio, Nueva Ecija (Near: beside the church)')
+        ->and($r->landmark)->toBe('beside the church')
+        ->and($r->alternate_contact_number)->toBe('+639181112222')
+        ->and($r->preferred_delivery_at->toDateTimeString())->toBe('2026-10-04 01:30:00') // 09:30 Manila
+        ->and($r->start_date->toDateString())->toBe('2026-10-03')
+        ->and($r->end_date->toDateString())->toBe('2026-10-10')
+        ->and((float) $r->rental_charge)->toBe(1100.0)
+        ->and((float) $r->security_deposit)->toBe(1000.0)
+        ->and((float) $r->delivery_fee)->toBe(110.0)
+        ->and((float) $r->estimated_total)->toBe(2210.0)
+        ->and($r->priority)->toBe('normal')
+        ->and($r->request_type)->toBe('rental')
+        ->and($r->terms_accepted_at)->not->toBeNull();
+});
+
+it('takes another address when chosen', function () {
+    submitRental(['address_source' => 'other', 'address' => '5, Mabini St, Pias, General Tinio, Nueva Ecija'])->assertSessionHas('success');
+
+    expect(RentalRequest::sole()->address)->toBe('5, Mabini St, Pias, General Tinio, Nueva Ecija');
+
+    submitRental(['address_source' => 'other', 'address' => ''])->assertSessionHasErrors('address');
+});
+
+it('needs no address and charges no delivery fee for Store Pickup', function () {
+    submitRental(['fulfillment_method' => 'pickup', 'address_source' => null, 'landmark' => 'ignored'])->assertSessionHas('success');
+
+    $r = RentalRequest::sole();
+    expect($r->fulfillment_method)->toBe('pickup')
+        ->and($r->address)->toBe('Pickup at Store')
+        ->and($r->landmark)->toBeNull()
+        ->and((float) $r->delivery_fee)->toBe(0.0)
+        ->and((float) $r->estimated_total)->toBe(2100.0);
+});
+
+it('refuses a saved address when the profile has none', function () {
+    $this->customer->update(['address' => 'Pickup', 'house_no' => null, 'street' => null, 'barangay' => null]);
+
+    submitRental()->assertSessionHasErrors('address_source');
+    expect(RentalRequest::count())->toBe(0);
+});
+
+it('charges every started seven days as one more period', function () {
+    submitRental(['end_date' => '2026-10-13', 'quantity' => 2])->assertSessionHas('success');
+
+    // 10 days = 2 periods × 2 tanks × ₱1,100.
+    $r = RentalRequest::sole();
+    expect((float) $r->rental_charge)->toBe(4400.0)
+        ->and((float) $r->delivery_fee)->toBe(440.0)
+        ->and((float) $r->estimated_total)->toBe(5840.0);
+});
+
+it('checks the rental period', function () {
+    submitRental(['start_date' => '2026-10-02'])->assertSessionHasErrors(['start_date' => 'The start date cannot be in the past.']);
+    submitRental(['end_date' => '2026-10-03'])->assertSessionHasErrors('end_date');
+    submitRental(['preferred_delivery_at' => '2026-10-02T09:00', 'start_date' => '2026-10-05', 'end_date' => '2026-10-12'])
+        ->assertSessionHasErrors('preferred_delivery_at');
+
+    expect(RentalRequest::count())->toBe(0);
+});
+
+it('needs the terms acknowledged', function () {
+    submitRental(['terms_accepted' => false])->assertSessionHasErrors('terms_accepted');
+    expect(RentalRequest::count())->toBe(0);
+});
+
+it('refuses a payment above the estimated total', function () {
+    submitRental(['payment_type' => 'full', 'amount_paid' => 2210.01, 'cash_amount' => 2300])->assertSessionHasErrors('amount_paid');
+    submitRental(['payment_type' => 'full', 'amount_paid' => 2210, 'cash_amount' => 2300])->assertSessionHas('success');
+});
+
+it('still refuses more tanks than are on the shelf', function () {
+    submitRental(['quantity' => 6])->assertSessionHasErrors('quantity');
+});
+
+it('bills the quoted total on approval and in the billing summary', function () {
+    submitRental()->assertSessionHas('success');
+    $r = RentalRequest::sole();
+    expect($r->getBillingSummary()['total_amount'])->toBe(2210.0);
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($admin)->post("/rentals/{$r->id}/approve");
+
+    expect((float) Rental::sole()->total_amount)->toBe(2210.0);
+});
+
+it('bills older requests exactly as before', function () {
+    $old = RentalRequest::create([
+        'customer_id' => $this->customer->id, 'tank_type' => 'Medical Oxygen Medium', 'quantity' => 2,
+        'contact_number' => 'x', 'address' => 'x', 'status' => 'pending', 'amount_paid' => 0,
+    ]);
+
+    expect($old->getBillingSummary()['total_amount'])->toBe(2200.0);
+});
+
+it('edits a pending request with the same rules and a fresh quote', function () {
+    submitRental()->assertSessionHas('success');
+    $r = RentalRequest::sole();
+
+    $this->actingAs($this->user)->put("/user/rentals/{$r->id}", rentalPayload([
+        'fulfillment_method' => 'delivery', 'address_source' => 'current', 'landmark' => 'near the plaza',
+        'end_date' => '2026-10-17', 'quantity' => 2,
+    ]))->assertRedirect("/user/rentals/{$r->id}");
+
+    $r->refresh();
+    // The old landmark is replaced, not stacked.
+    expect($r->address)->toBe('12, Rizal St, Bago, General Tinio, Nueva Ecija (Near: near the plaza)')
+        ->and($r->quantity)->toBe(2)
+        ->and((float) $r->rental_charge)->toBe(4400.0)
+        ->and((float) $r->estimated_total)->toBe(5840.0);
+
+    // New sign-ups cannot use "current"; it only exists when editing.
+    submitRental(['address_source' => 'current'])->assertSessionHasErrors('address_source');
+});
+
+it('uses the new wording on the form', function () {
+    $form = file_get_contents(resource_path('js/components/rentals/rental-request-form.tsx'));
+
+    expect($form)
+        ->toContain('Submit Rental Request')
+        ->toContain('Fulfillment Method')
+        ->toContain('Store Pickup')
+        ->toContain('Recipient is different from account holder')
+        ->toContain('Use Saved Address')
+        ->toContain('Use Another Address')
+        ->toContain('Preferred Delivery Date / Time')
+        ->toContain('Security Deposit')
+        ->toContain('Estimated Total')
+        ->toContain('I acknowledge the safety guidelines')
+        ->not->toContain('Priority Level')
+        ->not->toContain('Request Type')
+        ->not->toContain('Pickup Type');
+
+    foreach (['app-sidebar.tsx', 'user-sidebar.tsx'] as $sidebar) {
+        expect(file_get_contents(resource_path("js/components/{$sidebar}")))
+            ->toContain("title: 'Request a Rental'")
+            ->not->toContain("title: 'New Request'");
+    }
+});
