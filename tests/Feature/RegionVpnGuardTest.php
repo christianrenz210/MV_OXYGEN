@@ -115,7 +115,7 @@ it('lets visitors in when the lookup fails, times out, or the day\'s lookups are
     Http::fake(['proxycheck.io/*' => fn () => throw new \Illuminate\Http\Client\ConnectionException('timed out')]);
     from('146.70.243.84', 'PH')->assertOk();
 
-    \Illuminate\Support\Facades\Cache::put('proxycheck-lookups:' . now('UTC')->toDateString(), IpReputation::DAILY_LIMIT);
+    \Illuminate\Support\Facades\Cache::put('proxycheck-lookups:' . now('UTC')->toDateString(), IpReputation::dailyLimit());
     proxycheckSays(['146.70.243.85' => ['proxy' => 'yes', 'type' => 'VPN']]);
     from('146.70.243.85', 'PH')->assertOk();
     Http::assertNothingSent();
@@ -157,6 +157,20 @@ it('never refuses a staff device, the payment webhook, or a real search engine',
     from('146.70.243.83', 'DE', '/', null, $googlebot)->assertForbidden();
 });
 
+it('works without a proxycheck.io account, at 100 lookups a day', function () {
+    config(['services.proxycheck.key' => null]);
+    SecuritySetting::set(SecuritySetting::BLOCK_VPN, true, null);
+    proxycheckSays(['146.70.243.83' => ['proxy' => 'yes', 'type' => 'VPN', 'isocode' => 'DE']]);
+
+    from('146.70.243.83', 'PH')->assertForbidden()->assertSee('Please turn off your VPN or proxy');
+
+    Http::assertSent(fn ($request) => ! str_contains($request->url(), 'key='));
+    expect(IpReputation::dailyLimit())->toBe(100);
+
+    config(['services.proxycheck.key' => 'test-key']);
+    expect(IpReputation::dailyLimit())->toBe(1000);
+});
+
 it('lets manual blocks win over everything, staff devices included', function () {
     StaffDevice::create(['device_id' => ADMIN_LAPTOP]);
     BlockedDevice::create(['device_id' => ADMIN_LAPTOP, 'source' => 'manual']);
@@ -164,7 +178,7 @@ it('lets manual blocks win over everything, staff devices included', function ()
     from('124.217.86.82', 'PH', '/faq', ADMIN_LAPTOP)->assertForbidden()->assertSee('Access blocked');
 });
 
-it('switches protection on and off, and needs the key for the VPN switch', function () {
+it('switches protection on and off', function () {
     $this->flushDeviceCookie()->withUnencryptedCookie(DeviceId::COOKIE, ADMIN_LAPTOP);
     $this->actingAs($this->admin)->withHeaders(['x-vercel-forwarded-for' => '124.217.86.82']);
 
@@ -173,9 +187,10 @@ it('switches protection on and off, and needs the key for the VPN switch', funct
     // Whoever turns it on is remembered as staff, so cannot be locked out.
     expect(StaffDevice::where('device_id', ADMIN_LAPTOP)->exists())->toBeTrue();
 
+    // No proxycheck.io account needed.
     config(['services.proxycheck.key' => null]);
-    $this->post('/admin/settings/security/protection', ['block_vpn' => true])->assertSessionHas('error');
-    expect(SecuritySetting::isOn(SecuritySetting::BLOCK_VPN))->toBeFalse();
+    $this->post('/admin/settings/security/protection', ['block_vpn' => true])->assertSessionHas('success');
+    expect(SecuritySetting::isOn(SecuritySetting::BLOCK_VPN))->toBeTrue();
 
     $this->post('/admin/settings/security/protection', ['philippines_only' => false])->assertSessionHas('success');
     expect(SecuritySetting::isOn(SecuritySetting::PHILIPPINES_ONLY))->toBeFalse();
@@ -196,7 +211,7 @@ it('shows the switches, what they refused, and tags refused visits', function ()
             ->where('protection.block_vpn', false)
             ->where('protection.has_key', true)
             ->where('protection.refused_outside_ph', 1)
-            ->where('protection.lookup_limit', 1000)
+            ->where('protection.lookup_limit', 1000) // a key is set in these tests
             ->where('visits.data.0.refused_reason', 'outside_ph')
         );
 });

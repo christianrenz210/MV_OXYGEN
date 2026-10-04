@@ -92,7 +92,7 @@ class AdminSecurityController extends Controller
             'refused_vpn' => (int) ($refused['vpn'] ?? 0),
             'refused_attack' => (int) ($refused['attack'] ?? 0),
             'lookups_today' => IpReputation::lookupsToday(),
-            'lookup_limit' => IpReputation::DAILY_LIMIT,
+            'lookup_limit' => IpReputation::dailyLimit(),
         ];
     }
 
@@ -103,10 +103,6 @@ class AdminSecurityController extends Controller
             'philippines_only' => 'sometimes|boolean',
             'block_vpn' => 'sometimes|boolean',
         ]);
-
-        if (! empty($data['block_vpn']) && ! IpReputation::hasKey()) {
-            return back()->with('error', 'Add the proxycheck.io key (PROXYCHECK_KEY) before turning on "Block VPN and server IPs".');
-        }
 
         // Whoever switches these on is never locked out by them.
         StaffDevice::remember(DeviceId::of($request), $request->user());

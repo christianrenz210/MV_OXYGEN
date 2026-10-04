@@ -479,10 +479,8 @@ function ProtectionCard({ protection: p }: { protection: Protection }) {
                     text="Visitors on a VPN, proxy or server connection see “Please turn off your VPN or proxy”. Each new IP is checked once with proxycheck.io and remembered for 30 days."
                     on={p.block_vpn}
                     busy={busy === 'block_vpn'}
-                    disabled={!p.has_key && !p.block_vpn}
                     onChange={(on) => toggle('block_vpn', on)}
                     stat={`${p.refused_vpn} refused in the last 24 hours · ${p.lookups_today} / ${p.lookup_limit} lookups today`}
-                    warning={p.has_key ? undefined : 'Needs the proxycheck.io key (PROXYCHECK_KEY) before it can be turned on.'}
                 />
             </div>
             <p className="mx-5 mb-3 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">

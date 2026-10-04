@@ -185,7 +185,7 @@ class VisitorGuard
     private function regionOrVpn(Request $request, string $device, bool $known, string $ip): ?string
     {
         $philippinesOnly = SecuritySetting::isOn(SecuritySetting::PHILIPPINES_ONLY);
-        $blockVpn = SecuritySetting::isOn(SecuritySetting::BLOCK_VPN) && IpReputation::hasKey();
+        $blockVpn = SecuritySetting::isOn(SecuritySetting::BLOCK_VPN);
         if (! $philippinesOnly && ! $blockVpn) {
             return null;
         }

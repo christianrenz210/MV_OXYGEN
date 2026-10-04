@@ -11,14 +11,20 @@ use Throwable;
 /**
  * Is this IP a VPN, proxy or server (rather than a home or mobile
  * connection)? Asked of proxycheck.io once per IP and remembered for
- * IpCheck::KEEP_DAYS. Anything that goes wrong — no key, the service down or
- * slow, the day's free lookups used up — answers "not a VPN": the site must
- * never refuse real customers because a lookup failed.
+ * IpCheck::KEEP_DAYS. Anything that goes wrong — the service down or slow,
+ * the day's free lookups used up — answers "not a VPN": the site must never
+ * refuse real customers because a lookup failed.
+ *
+ * Works without an account (100 lookups a day); PROXYCHECK_KEY, if set,
+ * raises that to 1,000. Each IP is looked up once a month, so 100 is plenty
+ * for this site (its busiest day so far had 13 different IPs).
  */
 class IpReputation
 {
-    /** proxycheck.io's free plan. */
-    public const DAILY_LIMIT = 1000;
+    /** proxycheck.io's free lookups a day: without an account, and with a free key. */
+    public const DAILY_LIMIT_WITHOUT_KEY = 100;
+
+    public const DAILY_LIMIT_WITH_KEY = 1000;
 
     /** Connection types refused by "Block VPN and server IPs". */
     private const SERVER_TYPES = ['VPN', 'OpenVPN', 'Hosting', 'TOR', 'SOCKS', 'SOCKS4', 'SOCKS5', 'HTTP', 'HTTPS', 'Compromised Server'];
@@ -26,6 +32,11 @@ class IpReputation
     public static function hasKey(): bool
     {
         return filled(config('services.proxycheck.key'));
+    }
+
+    public static function dailyLimit(): int
+    {
+        return self::hasKey() ? self::DAILY_LIMIT_WITH_KEY : self::DAILY_LIMIT_WITHOUT_KEY;
     }
 
     public function isVpn(string $ip): bool
@@ -39,7 +50,7 @@ class IpReputation
         if ($known?->isFresh()) {
             return $known;
         }
-        if (! self::hasKey() || self::lookupsToday() >= self::DAILY_LIMIT) {
+        if (self::lookupsToday() >= self::dailyLimit()) {
             return $known;
         }
 
@@ -48,7 +59,7 @@ class IpReputation
             Cache::increment(self::counterKey());
 
             $response = Http::timeout(2)->connectTimeout(2)->acceptJson()
-                ->get("https://proxycheck.io/v2/{$ip}", ['key' => config('services.proxycheck.key'), 'vpn' => 1, 'asn' => 1]);
+                ->get("https://proxycheck.io/v2/{$ip}", array_filter(['key' => config('services.proxycheck.key'), 'vpn' => 1, 'asn' => 1]));
             // Not $response->json($ip): the dots in an IP would be read as nested keys.
             $answer = ($response->json() ?? [])[$ip] ?? null;
 

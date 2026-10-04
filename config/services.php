@@ -38,7 +38,8 @@ return [
     ],
 
     // Admin → Security → "Block VPN and server IPs": each new IP is looked up
-    // once (free plan: 1,000 a day). The switch cannot be turned on without it.
+    // once. Optional: without a key proxycheck.io allows 100 lookups a day,
+    // with a free account key 1,000.
     'proxycheck' => [
         'key' => env('PROXYCHECK_KEY'),
     ],
