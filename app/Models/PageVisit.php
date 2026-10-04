@@ -11,7 +11,7 @@ class PageVisit extends Model
 
     public const UPDATED_AT = null;
 
-    protected $fillable = ['ip', 'session_id', 'method', 'path', 'status', 'user_agent', 'referer', 'is_bot', 'created_at'];
+    protected $fillable = ['ip', 'session_id', 'device_id', 'method', 'path', 'status', 'refused_reason', 'user_agent', 'referer', 'is_bot', 'created_at'];
 
     protected $casts = ['is_bot' => 'boolean', 'created_at' => 'datetime'];
 

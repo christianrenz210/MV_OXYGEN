@@ -6,12 +6,26 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Cache;
 
-/** An IP address refused on every page (Admin → Security). */
+/**
+ * An IP address — or a range such as 45.128.37.0/24 — refused on every page
+ * (Admin → Security). `source` says whether the admin blocked it or it was
+ * blocked automatically (flooding, or used by a blocked device).
+ */
 class BlockedIp extends Model
 {
     public const CACHE_KEY = 'blocked-ips';
 
-    protected $fillable = ['ip', 'reason', 'blocked_by'];
+    public const MANUAL = 'manual';
+
+    public const AUTO_FLOOD = 'auto_flood';
+
+    public const AUTO_DEVICE = 'auto_device';
+
+    public const AUTO_SCAN = 'auto_scan';
+
+    protected $fillable = ['ip', 'reason', 'source', 'device_id', 'blocked_by'];
+
+    protected $attributes = ['source' => self::MANUAL];
 
     protected static function booted(): void
     {
@@ -25,9 +39,26 @@ class BlockedIp extends Model
         return $this->belongsTo(User::class, 'blocked_by');
     }
 
-    /** @return array<int, string> */
-    public static function list(): array
+    public function isRange(): bool
+    {
+        return str_contains($this->ip, '/');
+    }
+
+    /** Every blocked address and range, as stored. @return array<int, string> */
+    public static function allValues(): array
     {
         return Cache::remember(self::CACHE_KEY, 60, fn () => static::pluck('ip')->all());
+    }
+
+    /** Single addresses. @return array<int, string> */
+    public static function list(): array
+    {
+        return array_values(array_filter(self::allValues(), fn ($v) => ! str_contains($v, '/')));
+    }
+
+    /** Ranges such as 45.128.37.0/24. @return array<int, string> */
+    public static function ranges(): array
+    {
+        return array_values(array_filter(self::allValues(), fn ($v) => str_contains($v, '/')));
     }
 }

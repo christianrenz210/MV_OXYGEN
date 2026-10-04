@@ -52,6 +52,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'google_id',
     ];
 
     /**
@@ -182,6 +183,16 @@ class User extends Authenticatable
         
         // Customer users go to user dashboard
         return 'user.dashboard';
+    }
+
+    /**
+     * A customer account: the roles that shop on the customer pages. Spelled
+     * out rather than "whatever is not staff", so an unexpected role is never
+     * treated as a customer (Continue with Google is for customers only).
+     */
+    public function isCustomer(): bool
+    {
+        return in_array($this->role, ['user', 'customer'], true);
     }
 
     /**

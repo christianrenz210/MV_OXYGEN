@@ -12,6 +12,7 @@ export function PrivacyNoticeContent() {
             <ul className="list-disc pl-6 space-y-2">
             <li><strong>Personal Information:</strong> Name, email, phone number, address</li>
             <li><strong>Account Information:</strong> Username, password (encrypted)</li>
+            <li><strong>Google Sign-In:</strong> If you continue with Google, we receive your name, email address and profile picture from Google. We never see your Google password.</li>
             <li><strong>Usage Data:</strong> Rental history, tank usage patterns</li>
             <li><strong>Payment Information:</strong> Payment method, billing address</li>
             <li><strong>Technical Data:</strong> IP address, browser type, device information</li>
@@ -83,6 +84,7 @@ export function PrivacyNoticeContent() {
             <li><strong>Support Communications:</strong> 2 years for quality assurance</li>
             <li><strong>Marketing Data:</strong> Until you withdraw consent</li>
             <li><strong>Security Logs:</strong> For site security, the IP address, device/browser and pages opened by visitors who are not signed in are recorded and kept for 30 days, then deleted automatically</li>
+            <li><strong>Device Identifier:</strong> A random device identifier is stored in your browser (a cookie and browser storage) to protect the site from abuse; it is used only to block devices that misuse the site</li>
             </ul>
             </div>
 

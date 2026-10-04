@@ -37,6 +37,21 @@ return [
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),
     ],
 
+    // Admin → Security → "Block VPN and server IPs": each new IP is looked up
+    // once (free plan: 1,000 a day). The switch cannot be turned on without it.
+    'proxycheck' => [
+        'key' => env('PROXYCHECK_KEY'),
+    ],
+
+    // "Continue with Google" for customers. The button stays hidden until
+    // both keys are set. A relative redirect is made absolute from the
+    // current host, so the same value works locally and on Vercel.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
+    ],
+
     'airwallex' => [
         // Sandbox: https://api.sandbox.airwallex.com  ·  Live: https://api.airwallex.com
         'base_url' => env('AIRWALLEX_BASE_URL', 'https://api.sandbox.airwallex.com'),

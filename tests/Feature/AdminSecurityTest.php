@@ -76,11 +76,15 @@ it('records pages opened by visitors who are not signed in, with their IP', func
 });
 
 it('records probes for pages that do not exist', function () {
-    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.40'])->get('/wp-admin/setup.php')->assertNotFound();
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.40'])->get('/old-admin/setup.php')->assertNotFound();
 
     $visit = PageVisit::sole();
-    expect($visit->path)->toBe('/wp-admin/setup.php');
+    expect($visit->path)->toBe('/old-admin/setup.php');
     expect($visit->status)->toBe(404);
+
+    // A hacker's favourite (/wp-admin) is a trap path now: refused as an attack, and logged as one.
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.40'])->get('/wp-admin/setup.php')->assertForbidden();
+    expect(PageVisit::latest('id')->first()->refused_reason)->toBe('attack');
 });
 
 it('flags bots', function () {

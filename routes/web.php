@@ -60,6 +60,12 @@ Route::get('/privacy', function () {
     return Inertia::render('privacy');
 })->name('privacy');
 
+// A browser that restored its device id from storage asks once whether that
+// device is blocked: the gatekeeper (BlockListedIps) answers 403 before this runs.
+Route::get('session/device-check', fn () => response()->noContent())
+    ->middleware('throttle:30,1')
+    ->name('device.check');
+
 // Linkable Rental Terms & Conditions; registration shows the same text in a modal.
 Route::get('/terms', function () {
     return Inertia::render('terms');
@@ -583,6 +589,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('admin/settings/security', [\App\Http\Controllers\AdminSecurityController::class, 'index'])->name('admin.security');
         Route::post('admin/settings/security/blocked-ips', [\App\Http\Controllers\AdminSecurityController::class, 'block'])->name('admin.security.block');
         Route::delete('admin/settings/security/blocked-ips/{blockedIp}', [\App\Http\Controllers\AdminSecurityController::class, 'unblock'])->name('admin.security.unblock');
+        Route::post('admin/settings/security/blocked-devices', [\App\Http\Controllers\AdminSecurityController::class, 'blockDevice'])->name('admin.security.block-device');
+        Route::delete('admin/settings/security/blocked-devices/{blockedDevice}', [\App\Http\Controllers\AdminSecurityController::class, 'unblockDevice'])->name('admin.security.unblock-device');
+        Route::post('admin/settings/security/protection', [\App\Http\Controllers\AdminSecurityController::class, 'protect'])->name('admin.security.protection');
         Route::redirect('admin/security', '/admin/settings/security');
     });
 

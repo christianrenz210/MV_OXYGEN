@@ -4,16 +4,23 @@ import { Dialog, Field, fieldClass, useFlashToasts } from '@/components/purchase
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { Ban, Bot, Eye, Globe, RefreshCw, Search, ShieldAlert, ShieldCheck, Unlock, UserCheck, Users } from 'lucide-react';
+import { AlertTriangle, Ban, Bot, Eye, Globe, MapPin, RefreshCw, Search, ShieldAlert, ShieldCheck, Smartphone, Unlock, UserCheck, Users, Wifi } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 /**
  * Admin → Security: who is on the site now (signed in or not) with their real
- * IP address, every page opened by visitors who are not signed in, and blocked
- * IP addresses. Visits are kept for {keepDays} days.
+ * IP address and device, every page opened by visitors who are not signed in,
+ * and blocking by device, IP address or IP range — by hand, or automatically
+ * for flooding. Visits are kept for {keepDays} days.
  */
 
-interface OnlineRow {
+interface DeviceFields {
+    device_id: string | null;
+    device_label: string | null;
+    device_blocked: boolean;
+}
+
+interface OnlineRow extends DeviceFields {
     id: string;
     who: string;
     email: string | null;
@@ -28,7 +35,7 @@ interface OnlineRow {
     blocked: boolean;
 }
 
-interface VisitRow {
+interface VisitRow extends DeviceFields {
     id: number;
     at: string;
     ip: string;
@@ -37,27 +44,55 @@ interface VisitRow {
     device: string;
     is_bot: boolean;
     referer: string | null;
+    refused_reason: 'outside_ph' | 'vpn' | 'attack' | null;
     blocked: boolean;
 }
 
+interface Protection {
+    philippines_only: boolean;
+    block_vpn: boolean;
+    has_key: boolean;
+    refused_outside_ph: number;
+    refused_vpn: number;
+    refused_attack: number;
+    lookups_today: number;
+    lookup_limit: number;
+}
+
 interface BlockedRow {
+    key: string;
     id: number;
-    ip: string;
+    type: 'ip' | 'range' | 'device';
+    value: string;
+    detail: string | null;
     reason: string | null;
+    source: 'manual' | 'auto_flood' | 'auto_device' | 'auto_scan';
+    source_label: string;
     blocked_by: string;
     blocked_at: string;
+    unblock_url: string;
+}
+
+/** What the Block dialog starts with: an IP, and the device seen with it if any. */
+interface BlockTarget {
+    ip: string;
+    deviceId?: string | null;
+    deviceLabel?: string | null;
 }
 
 interface Props {
     tab: 'online' | 'visits' | 'blocked';
     myIp: string;
+    myDevice: string;
+    floodPerMinute: number;
     onlineMinutes: number;
     keepDays: number;
     kpis: { online_users: number; online_visitors: number; visits_today: number; visitor_ips_today: number; blocked: number };
     online: OnlineRow[];
     visits: { data: VisitRow[]; links: { url: string | null; label: string; active: boolean }[]; total: number; from: number | null; to: number | null };
-    filters: { ip: string; bots: boolean };
+    filters: { ip: string; device: string; bots: boolean };
     blocked: BlockedRow[];
+    protection: Protection;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -68,9 +103,10 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 const ago = (s: number) => (s < 60 ? `${s}s ago` : `${Math.floor(s / 60)} min ago`);
 
-export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis, online, visits, filters, blocked }: Props) {
+export default function AdminSecurity({ tab, myIp, myDevice, floodPerMinute, onlineMinutes, keepDays, kpis, online, visits, filters, blocked, protection }: Props) {
     useFlashToasts();
-    const [blocking, setBlocking] = useState<string | null>(null);
+    const [blocking, setBlocking] = useState<BlockTarget | null>(null);
+    const [blockingDevice, setBlockingDevice] = useState<{ id: string; label: string } | null>(null);
     const [ipFilter, setIpFilter] = useState(filters.ip);
 
     // Online Now refreshes itself.
@@ -86,7 +122,7 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
     const TABS = [
         { key: 'online', label: `Online Now (${kpis.online_users + kpis.online_visitors})`, icon: <Users className="h-4 w-4" /> },
         { key: 'visits', label: 'Visitor Log', icon: <Eye className="h-4 w-4" /> },
-        { key: 'blocked', label: `Blocked IPs (${kpis.blocked})`, icon: <Ban className="h-4 w-4" /> },
+        { key: 'blocked', label: `Blocked (${kpis.blocked})`, icon: <Ban className="h-4 w-4" /> },
     ] as const;
 
     return (
@@ -103,7 +139,7 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
                             <ShieldCheck className="h-7 w-7 text-blue-600" /> Security
                         </h1>
                         <p className="mt-1 text-gray-600 dark:text-gray-400">
-                            Who is on the site and from which IP address — signed in or not. Visitor pages are kept for {keepDays} days.
+                            Who is on the site, from which IP address and device — signed in or not. Visitor pages are kept for {keepDays} days.
                         </p>
                     </div>
                     <div className="self-start rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm dark:border-gray-700 dark:bg-gray-800">
@@ -117,7 +153,7 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
                     <Kpi icon={<Globe className="h-5 w-5" />} tone="bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300" label="Visitors now (not signed in)" value={kpis.online_visitors} />
                     <Kpi icon={<Eye className="h-5 w-5" />} tone="bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-300" label="Visitor pages today" value={kpis.visits_today} />
                     <Kpi icon={<Users className="h-5 w-5" />} tone="bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300" label="Visitor IPs today" value={kpis.visitor_ips_today} />
-                    <Kpi icon={<ShieldAlert className="h-5 w-5" />} tone="bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300" label="Blocked IPs" value={kpis.blocked} />
+                    <Kpi icon={<ShieldAlert className="h-5 w-5" />} tone="bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-300" label="Blocked (devices + IPs)" value={kpis.blocked} />
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
@@ -163,6 +199,7 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
                                         </td>
                                         <td className="px-3 py-3 text-gray-700 dark:text-gray-200">
                                             {o.device} {o.is_bot && <BotBadge />}
+                                            <DeviceTag row={o} myDevice={myDevice} />
                                         </td>
                                         <td className="max-w-[220px] truncate px-3 py-3 font-mono text-xs text-gray-600 dark:text-gray-300" title={o.page ?? ''}>
                                             {o.page ?? (o.signed_in ? '—' : '')}
@@ -171,7 +208,7 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
                                             {ago(o.seconds_ago)}
                                         </td>
                                         <td className="px-5 py-3 text-right">
-                                            <BlockButton ip={o.ip} mine={o.ip === myIp} blocked={o.blocked} onBlock={setBlocking} />
+                                            <RowActions row={o} myIp={myIp} myDevice={myDevice} onBlockIp={setBlocking} onBlockDevice={setBlockingDevice} />
                                         </td>
                                     </tr>
                                 ))}
@@ -189,7 +226,7 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
                                 className="flex flex-wrap items-center gap-2"
                                 onSubmit={(e) => {
                                     e.preventDefault();
-                                    go({ tab: 'visits', ip: ipFilter, bots: filters.bots });
+                                    go({ tab: 'visits', ip: ipFilter, device: filters.device, bots: filters.bots });
                                 }}
                             >
                                 <label className="relative">
@@ -197,14 +234,23 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
                                     <input value={ipFilter} onChange={(e) => setIpFilter(e.target.value)} placeholder="Search IP address…" className={`${fieldClass} w-48 py-1.5 pl-8`} />
                                 </label>
                                 <label className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
-                                    <input type="checkbox" checked={filters.bots} onChange={(e) => go({ tab: 'visits', ip: ipFilter, bots: e.target.checked })} />
+                                    <input type="checkbox" checked={filters.bots} onChange={(e) => go({ tab: 'visits', ip: ipFilter, device: filters.device, bots: e.target.checked })} />
                                     Show bots
                                 </label>
+                                {filters.device && (
+                                    <button
+                                        type="button"
+                                        onClick={() => go({ tab: 'visits', ip: ipFilter, bots: filters.bots })}
+                                        className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+                                    >
+                                        Device D-{filters.device.slice(0, 6).toUpperCase()} ✕
+                                    </button>
+                                )}
                             </form>
                         }
                     >
                         {visits.data.length === 0 ? (
-                            <Empty text={filters.ip ? 'No visit from that IP.' : 'No visitor pages recorded yet.'} />
+                            <Empty text={filters.ip || filters.device ? 'No visit matches that filter.' : 'No visitor pages recorded yet.'} />
                         ) : (
                             <Table head={['Time', 'IP Address', 'Page', 'Result', 'Device', '']}>
                                 {visits.data.map((v) => (
@@ -225,12 +271,28 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
                                         </td>
                                         <td className="px-3 py-2.5">
                                             <StatusChip status={v.status} />
+                                            {v.refused_reason && (
+                                                <span
+                                                    className={`mt-1 block w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                                        v.refused_reason === 'attack'
+                                                            ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300'
+                                                            : 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200'
+                                                    }`}
+                                                >
+                                                    {v.refused_reason === 'attack' ? 'Attack' : v.refused_reason === 'vpn' ? 'VPN' : 'Outside PH'}
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="px-3 py-2.5 text-gray-700 dark:text-gray-200">
                                             {v.device} {v.is_bot && <BotBadge />}
+                                            <DeviceTag
+                                                row={v}
+                                                myDevice={myDevice}
+                                                onFilter={v.device_id ? () => go({ tab: 'visits', device: v.device_id ?? '', bots: filters.bots }) : undefined}
+                                            />
                                         </td>
                                         <td className="px-5 py-2.5 text-right">
-                                            <BlockButton ip={v.ip} mine={v.ip === myIp} blocked={v.blocked} onBlock={setBlocking} />
+                                            <RowActions row={v} myIp={myIp} myDevice={myDevice} onBlockIp={setBlocking} onBlockDevice={setBlockingDevice} />
                                         </td>
                                     </tr>
                                 ))}
@@ -261,29 +323,48 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
                     </Card>
                 )}
 
+                {tab === 'blocked' && <ProtectionCard protection={protection} />}
+
                 {tab === 'blocked' && (
                     <Card
-                        title="Blocked IP addresses"
+                        title="Blocked devices, IP addresses and ranges"
                         action={
-                            <button type="button" onClick={() => setBlocking('')} className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700">
-                                <Ban className="h-4 w-4" /> Block an IP
+                            <button type="button" onClick={() => setBlocking({ ip: '' })} className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-red-700">
+                                <Ban className="h-4 w-4" /> Block an IP or range
                             </button>
                         }
                     >
                         {blocked.length === 0 ? (
-                            <Empty text="No IP address is blocked." />
+                            <Empty text="Nothing is blocked." />
                         ) : (
-                            <Table head={['IP Address', 'Reason', 'Blocked by', 'Since', '']}>
+                            <Table head={['Blocked', 'Source', 'Reason', 'Blocked by', 'Since', '']}>
                                 {blocked.map((b) => (
-                                    <tr key={b.id}>
-                                        <td className="px-5 py-3 font-mono font-semibold text-gray-900 dark:text-gray-100">{b.ip}</td>
+                                    <tr key={b.key} className="align-top">
+                                        <td className="px-5 py-3">
+                                            <span className="inline-flex items-center gap-1.5">
+                                                <TypeChip type={b.type} />
+                                                <span className="font-mono font-semibold text-gray-900 dark:text-gray-100">{b.value}</span>
+                                            </span>
+                                            {b.detail && <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">{b.detail}</span>}
+                                        </td>
+                                        <td className="px-3 py-3">
+                                            <span
+                                                className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${
+                                                    b.source === 'manual'
+                                                        ? 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200'
+                                                        : 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200'
+                                                }`}
+                                            >
+                                                {b.source_label}
+                                            </span>
+                                        </td>
                                         <td className="px-3 py-3 text-gray-700 dark:text-gray-200">{b.reason ?? '—'}</td>
                                         <td className="px-3 py-3 text-gray-600 dark:text-gray-300">{b.blocked_by}</td>
                                         <td className="px-3 py-3 whitespace-nowrap text-gray-600 dark:text-gray-300">{b.blocked_at}</td>
                                         <td className="px-5 py-3 text-right">
                                             <button
                                                 type="button"
-                                                onClick={() => router.delete(`/admin/settings/security/blocked-ips/${b.id}`, { preserveScroll: true })}
+                                                onClick={() => router.delete(b.unblock_url, { preserveScroll: true })}
                                                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-green-200 hover:bg-green-50 dark:text-green-300 dark:ring-green-800"
                                             >
                                                 <Unlock className="h-3.5 w-3.5" /> Unblock
@@ -293,31 +374,199 @@ export default function AdminSecurity({ tab, myIp, onlineMinutes, keepDays, kpis
                                 ))}
                             </Table>
                         )}
-                        <p className="px-5 pb-4 text-xs text-gray-400">A blocked address sees an “Access blocked” page on every page of the site, including login.</p>
+                        <div className="space-y-1 px-5 pb-4 text-xs text-gray-400">
+                            <p>Blocked devices, addresses and ranges see an “Access blocked” page on every page of the site, including login.</p>
+                            <p>
+                                A blocked <strong>device</strong> stays blocked on any IP (mobile data, Wi-Fi, VPN), and every new IP it turns up on is blocked too. Unblocking the device
+                                also unblocks those IPs.
+                            </p>
+                            <p>Automatic: more than {floodPerMinute} pages in one minute from one device or IP is blocked until you unblock it.</p>
+                        </div>
                     </Card>
                 )}
             </div>
 
-            {blocking !== null && <BlockDialog initialIp={blocking} myIp={myIp} onClose={() => setBlocking(null)} />}
+            {blocking !== null && <BlockDialog target={blocking} myIp={myIp} myDevice={myDevice} onClose={() => setBlocking(null)} />}
+            {blockingDevice !== null && <BlockDeviceDialog device={blockingDevice} onClose={() => setBlockingDevice(null)} />}
         </AppLayout>
     );
 }
 
-function BlockDialog({ initialIp, myIp, onClose }: { initialIp: string; myIp: string; onClose: () => void }) {
-    const [ip, setIp] = useState(initialIp);
+function BlockDialog({ target, myIp, myDevice, onClose }: { target: BlockTarget; myIp: string; myDevice: string; onClose: () => void }) {
+    const [ip, setIp] = useState(target.ip);
     const [reason, setReason] = useState('');
+    const canAlsoBlockDevice = !!target.deviceId && target.deviceId !== myDevice;
+    const [alsoDevice, setAlsoDevice] = useState(canAlsoBlockDevice);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
-    const mine = ip.trim() === myIp;
+    const value = ip.trim();
+    const mine = value === myIp;
+    const isRange = value.includes('/');
 
     return (
-        <Dialog title="Block an IP address" subtitle="Every page will show “Access blocked” to this address until you unblock it." onClose={onClose}>
+        <Dialog title="Block an IP address or range" subtitle="Every page will show “Access blocked” to it until you unblock it." onClose={onClose}>
             <div className="space-y-4">
-                <Field label="IP Address" required error={errors.ip || (mine ? 'This is your own current IP — blocking it would lock you out.' : undefined)}>
-                    <input value={ip} onChange={(e) => setIp(e.target.value)} className={`${fieldClass} font-mono`} placeholder="e.g. 203.177.12.45" />
+                <Field label="IP address or range" required error={errors.ip || (mine ? 'This is your own current IP — blocking it would lock you out.' : undefined)}>
+                    <input value={ip} onChange={(e) => setIp(e.target.value)} className={`${fieldClass} font-mono`} placeholder="e.g. 203.177.12.45 or 45.128.37.0/24" />
                 </Field>
+                {isRange && (
+                    <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" />
+                        A range blocks every address in it. Mobile networks share their addresses between many customers, so a range from a mobile network (like 139.135.192.0/24)
+                        can block real customers too. Ranges are best for VPN or server addresses.
+                    </p>
+                )}
                 <Field label="Reason" error={errors.reason}>
                     <input value={reason} onChange={(e) => setReason(e.target.value)} className={fieldClass} placeholder="e.g. Repeated suspicious visits" />
+                </Field>
+                {canAlsoBlockDevice && (
+                    <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-200">
+                        <input type="checkbox" className="mt-0.5" checked={alsoDevice} onChange={(e) => setAlsoDevice(e.target.checked)} />
+                        <span>
+                            Also block device <span className="font-mono font-semibold">{target.deviceLabel}</span> on any IP
+                            <span className="block text-xs text-gray-500 dark:text-gray-400">Recommended: phones change IP often (mobile data, VPN).</span>
+                        </span>
+                    </label>
+                )}
+                <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end dark:border-gray-700">
+                    <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200">
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        disabled={!value || mine || busy}
+                        onClick={() => {
+                            setBusy(true);
+                            router.post(
+                                '/admin/settings/security/blocked-ips',
+                                { ip: value, reason, device_id: alsoDevice && canAlsoBlockDevice ? target.deviceId : null },
+                                { preserveScroll: true, onError: (e) => setErrors(e), onSuccess: onClose, onFinish: () => setBusy(false) },
+                            );
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
+                    >
+                        <Ban className="h-4 w-4" /> {busy ? 'Blocking…' : isRange ? 'Block range' : 'Block IP'}
+                    </button>
+                </div>
+            </div>
+        </Dialog>
+    );
+}
+
+/** "Philippines only" and "Block VPN and server IPs": off until the admin turns them on. */
+function ProtectionCard({ protection: p }: { protection: Protection }) {
+    const [busy, setBusy] = useState<string | null>(null);
+    const toggle = (key: 'philippines_only' | 'block_vpn', on: boolean) => {
+        setBusy(key);
+        router.post('/admin/settings/security/protection', { [key]: on }, { preserveScroll: true, onFinish: () => setBusy(null) });
+    };
+
+    return (
+        <Card title="Protection">
+            <div className="grid gap-4 p-5 md:grid-cols-2">
+                <ProtectionSwitch
+                    icon={<MapPin className="h-5 w-5" />}
+                    title="Philippines only"
+                    text="Visitors from outside the Philippines see “MV Oxygen Trading is only available in the Philippines”. Customers abroad (e.g. OFWs) are refused too."
+                    on={p.philippines_only}
+                    busy={busy === 'philippines_only'}
+                    onChange={(on) => toggle('philippines_only', on)}
+                    stat={`${p.refused_outside_ph} refused in the last 24 hours`}
+                />
+                <ProtectionSwitch
+                    icon={<Wifi className="h-5 w-5" />}
+                    title="Block VPN and server IPs"
+                    text="Visitors on a VPN, proxy or server connection see “Please turn off your VPN or proxy”. Each new IP is checked once with proxycheck.io and remembered for 30 days."
+                    on={p.block_vpn}
+                    busy={busy === 'block_vpn'}
+                    disabled={!p.has_key && !p.block_vpn}
+                    onChange={(on) => toggle('block_vpn', on)}
+                    stat={`${p.refused_vpn} refused in the last 24 hours · ${p.lookups_today} / ${p.lookup_limit} lookups today`}
+                    warning={p.has_key ? undefined : 'Needs the proxycheck.io key (PROXYCHECK_KEY) before it can be turned on.'}
+                />
+            </div>
+            <p className="mx-5 mb-3 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+                <ShieldAlert className="h-4 w-4 flex-none" />
+                Attack scans blocked in the last 24 hours: <strong>{p.refused_attack}</strong>
+                <span className="text-xs text-red-700/80 dark:text-red-300/80">· always on: scanner tools (OWASP ZAP, sqlmap…), attack payloads and trap paths</span>
+            </p>
+            <p className="px-5 pb-4 text-xs text-gray-400">
+                Never refused by these switches: staff devices (any browser that has signed in to a staff account, including this one), real Google and Bing
+                crawlers, and the payment webhook. If a lookup fails or the day’s free lookups run out, visitors are let in.
+            </p>
+        </Card>
+    );
+}
+
+function ProtectionSwitch({
+    icon,
+    title,
+    text,
+    on,
+    busy,
+    disabled = false,
+    onChange,
+    stat,
+    warning,
+}: {
+    icon: React.ReactNode;
+    title: string;
+    text: string;
+    on: boolean;
+    busy: boolean;
+    disabled?: boolean;
+    onChange: (on: boolean) => void;
+    stat: string;
+    warning?: string;
+}) {
+    return (
+        <div className={`rounded-xl border p-4 ${on ? 'border-green-300 bg-green-50/60 dark:border-green-800 dark:bg-green-900/20' : 'border-gray-200 dark:border-gray-700'}`}>
+            <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                    <span className={`flex h-9 w-9 flex-none items-center justify-center rounded-lg ${on ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300'}`}>
+                        {icon}
+                    </span>
+                    <div>
+                        <p className="font-semibold text-gray-900 dark:text-gray-100">{title}</p>
+                        <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">{text}</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={on}
+                    aria-label={title}
+                    disabled={busy || disabled}
+                    onClick={() => onChange(!on)}
+                    className={`relative inline-flex h-6 w-11 flex-none items-center rounded-full transition-colors disabled:opacity-50 ${on ? 'bg-green-600' : 'bg-gray-300 dark:bg-gray-600'}`}
+                >
+                    <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : 'translate-x-0.5'}`} />
+                </button>
+            </div>
+            <p className="mt-3 text-xs font-medium text-gray-500 dark:text-gray-400">
+                {on ? 'ON' : 'OFF'} · {stat}
+            </p>
+            {warning && (
+                <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-none" /> {warning}
+                </p>
+            )}
+        </div>
+    );
+}
+
+function BlockDeviceDialog({ device, onClose }: { device: { id: string; label: string }; onClose: () => void }) {
+    const [reason, setReason] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    return (
+        <Dialog title={`Block device ${device.label}`} subtitle="This browser is blocked on every IP — mobile data, Wi-Fi or VPN." onClose={onClose}>
+            <div className="space-y-4">
+                <p className="text-sm text-gray-600 dark:text-gray-300">
+                    Every new IP this device turns up on is blocked as well. Unblocking the device later also unblocks those IPs.
+                </p>
+                <Field label="Reason">
+                    <input value={reason} onChange={(e) => setReason(e.target.value)} className={fieldClass} placeholder="e.g. Came back on another IP after being blocked" />
                 </Field>
                 <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end dark:border-gray-700">
                     <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200">
@@ -325,18 +574,18 @@ function BlockDialog({ initialIp, myIp, onClose }: { initialIp: string; myIp: st
                     </button>
                     <button
                         type="button"
-                        disabled={!ip.trim() || mine || busy}
+                        disabled={busy}
                         onClick={() => {
                             setBusy(true);
                             router.post(
-                                '/admin/settings/security/blocked-ips',
-                                { ip: ip.trim(), reason },
-                                { preserveScroll: true, onError: (e) => setErrors(e), onSuccess: onClose, onFinish: () => setBusy(false) },
+                                '/admin/settings/security/blocked-devices',
+                                { device_id: device.id, reason },
+                                { preserveScroll: true, onSuccess: onClose, onFinish: () => setBusy(false) },
                             );
                         }}
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                     >
-                        <Ban className="h-4 w-4" /> {busy ? 'Blocking…' : 'Block IP'}
+                        <Smartphone className="h-4 w-4" /> {busy ? 'Blocking…' : 'Block device'}
                     </button>
                 </div>
             </div>
@@ -360,13 +609,78 @@ function IpCell({ ip, mine, blocked, onFilter }: { ip: string; mine: boolean; bl
     );
 }
 
-function BlockButton({ ip, mine, blocked, onBlock }: { ip: string; mine: boolean; blocked: boolean; onBlock: (ip: string) => void }) {
-    if (mine || blocked) return null;
+/** Block IP (with the device ticked) and Block device, hidden for the admin's own and anything already blocked. */
+function RowActions({
+    row,
+    myIp,
+    myDevice,
+    onBlockIp,
+    onBlockDevice,
+}: {
+    row: { ip: string; blocked: boolean } & DeviceFields;
+    myIp: string;
+    myDevice: string;
+    onBlockIp: (t: BlockTarget) => void;
+    onBlockDevice: (d: { id: string; label: string }) => void;
+}) {
+    const ipButton = row.ip !== myIp && !row.blocked;
+    const deviceButton = !!row.device_id && row.device_id !== myDevice && !row.device_blocked;
+    if (!ipButton && !deviceButton) return null;
+
     return (
-        <button type="button" onClick={() => onBlock(ip)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap text-red-700 ring-1 ring-red-200 hover:bg-red-50 dark:text-red-300 dark:ring-red-800">
-            <Ban className="h-3.5 w-3.5" /> Block IP
-        </button>
+        <span className="inline-flex flex-wrap justify-end gap-1.5">
+            {ipButton && (
+                <button
+                    type="button"
+                    onClick={() => onBlockIp({ ip: row.ip, deviceId: row.device_blocked ? null : row.device_id, deviceLabel: row.device_label })}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap text-red-700 ring-1 ring-red-200 hover:bg-red-50 dark:text-red-300 dark:ring-red-800"
+                >
+                    <Ban className="h-3.5 w-3.5" /> Block IP
+                </button>
+            )}
+            {deviceButton && (
+                <button
+                    type="button"
+                    onClick={() => onBlockDevice({ id: row.device_id as string, label: row.device_label ?? '' })}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap text-red-700 ring-1 ring-red-200 hover:bg-red-50 dark:text-red-300 dark:ring-red-800"
+                >
+                    <Smartphone className="h-3.5 w-3.5" /> Block device
+                </button>
+            )}
+        </span>
     );
+}
+
+function DeviceTag({ row, myDevice, onFilter }: { row: DeviceFields; myDevice: string; onFilter?: () => void }) {
+    if (!row.device_label) return null;
+    const label = (
+        <span className="font-mono text-xs">{row.device_label}</span>
+    );
+
+    return (
+        <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
+            {onFilter ? (
+                <button type="button" onClick={onFilter} title="Show only this device" className="text-blue-700 hover:underline dark:text-blue-300">
+                    {label}
+                </button>
+            ) : (
+                <span className="text-gray-500 dark:text-gray-400">{label}</span>
+            )}
+            {row.device_id === myDevice && <span className="rounded-full bg-blue-50 px-1.5 text-[10px] font-semibold text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">YOU</span>}
+            {row.device_blocked && <span className="rounded-full bg-red-50 px-1.5 text-[10px] font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-300">BLOCKED</span>}
+        </span>
+    );
+}
+
+function TypeChip({ type }: { type: BlockedRow['type'] }) {
+    const label = type === 'device' ? 'Device' : type === 'range' ? 'Range' : 'IP';
+    const tone =
+        type === 'device'
+            ? 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300'
+            : type === 'range'
+              ? 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300'
+              : 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300';
+    return <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold tracking-wide uppercase ${tone}`}>{label}</span>;
 }
 
 function BotBadge() {

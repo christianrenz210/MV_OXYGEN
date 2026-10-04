@@ -3,6 +3,7 @@ import { LoaderCircle, Eye, EyeOff, ArrowLeft, AlertCircle, XCircle } from 'luci
 import { FormEventHandler, useState, useEffect } from 'react';
 
 import InputError from '@/components/input-error';
+import { GoogleButton } from '@/components/google-button';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,9 +23,10 @@ interface LoginProps {
     canResetPassword: boolean;
     error?: string;
     recaptchaSiteKey?: string;
+    googleEnabled?: boolean;
 }
 
-export default function Login({ status, canResetPassword, error, recaptchaSiteKey }: LoginProps) {
+export default function Login({ status, canResetPassword, error, recaptchaSiteKey, googleEnabled = false }: LoginProps) {
     const { data, setData, post, processing, errors, reset } = useForm<LoginForm>({
         email: '',
         password: '',
@@ -302,6 +304,8 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                                         Don't have an account? Register
                                     </a>
                                 </form>
+
+                                {googleEnabled && <GoogleButton />}
                             </div>
                         </div>
                     </div>

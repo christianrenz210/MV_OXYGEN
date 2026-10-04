@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
+use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\OtpController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -28,6 +29,20 @@ Route::middleware('guest')->group(function () {
 
     Route::post('login/resend-otp', [AuthenticatedSessionController::class, 'resendLoginOtp'])
         ->name('login.resend-otp');
+
+    // Continue with Google (customers only).
+    Route::get('auth/google/redirect', [GoogleAuthController::class, 'redirect'])
+        ->middleware('throttle:20,1')
+        ->name('google.redirect');
+    Route::get('auth/google/callback', [GoogleAuthController::class, 'callback'])
+        ->middleware('throttle:20,1')
+        ->name('google.callback');
+    Route::get('auth/google/complete', [GoogleAuthController::class, 'showComplete'])
+        ->name('google.complete');
+    Route::post('auth/google/complete', [GoogleAuthController::class, 'complete'])
+        ->middleware('throttle:10,1');
+    Route::delete('auth/google/complete', [GoogleAuthController::class, 'cancel'])
+        ->name('google.cancel');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');

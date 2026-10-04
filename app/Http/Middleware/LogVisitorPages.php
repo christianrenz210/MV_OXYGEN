@@ -17,8 +17,8 @@ use Throwable;
  */
 class LogVisitorPages
 {
-    /** Background calls and files, not pages. */
-    private const SKIP = ['up', 'storage/*', 'build/*', 'favicon.ico', 'robots.txt', 'session/*', 'payments/*', 'webhooks/*'];
+    /** Background calls and files, not pages (also not counted as flooding). */
+    public const NOT_PAGES = ['up', 'storage/*', 'build/*', 'favicon.ico', 'robots.txt', 'session/*', 'payments/*', 'webhooks/*'];
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -29,17 +29,22 @@ class LogVisitorPages
     public function terminate(Request $request, Response $response): void
     {
         try {
-            if ($request->user() || ! $request->isMethod('GET') || $request->expectsJson()
-                || $request->header('Purpose') === 'prefetch' || $request->is(...self::SKIP)) {
+            // Refused requests (attack scan, outside PH, VPN) are always logged,
+            // form posts included, so the admin sees what a scanner tried.
+            $refused = \App\Services\VisitorGuard::refusedReason($request);
+            if ($refused === null && ($request->user() || ! $request->isMethod('GET') || $request->expectsJson()
+                || $request->header('Purpose') === 'prefetch' || $request->is(...self::NOT_PAGES))) {
                 return;
             }
 
             PageVisit::create([
                 'ip' => ClientIp::of($request),
                 'session_id' => $request->hasSession() ? $request->session()->getId() : null,
-                'method' => 'GET',
+                'device_id' => \App\Support\DeviceId::of($request),
+                'method' => substr($request->method(), 0, 10),
                 'path' => Str::limit('/' . ltrim($request->getRequestUri(), '/'), 490, ''),
                 'status' => $response->getStatusCode(),
+                'refused_reason' => $refused,
                 'user_agent' => Str::limit((string) $request->userAgent(), 1000, ''),
                 'referer' => Str::limit((string) $request->headers->get('referer'), 490, '') ?: null,
                 'is_bot' => \App\Support\ClientIp::isBot($request->userAgent()),

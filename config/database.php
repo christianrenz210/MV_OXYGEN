@@ -95,6 +95,16 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => 'prefer',
+            // Production reaches Supabase through its pooler, which shares a few
+            // server connections between all requests. pdo_pgsql's named prepared
+            // statements (pdo_stmt_00000001…) then collide between concurrent requests
+            // ("does not exist" / "already exists") and pages fail with 500 under
+            // bursts of a few requests a second. This sends each query with its values
+            // as one unnamed statement instead. (Not ATTR_EMULATE_PREPARES: Laravel
+            // binds booleans as integers, which Postgres rejects when inlined.)
+            'options' => defined('PDO::PGSQL_ATTR_DISABLE_PREPARES') && env('DB_PGSQL_DISABLE_PREPARES', true)
+                ? [PDO::PGSQL_ATTR_DISABLE_PREPARES => true]
+                : [],
         ],
 
         'sqlsrv' => [

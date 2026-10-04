@@ -25,6 +25,9 @@ class RegisteredUserController extends Controller
     {
         return Inertia::render('auth/register', [
             'recaptchaSiteKey' => config('services.recaptcha.site_key'),
+            'googleEnabled' => GoogleAuthController::enabled(),
+            // Came from "Continue with Google" on Login with no account yet.
+            'googleNoAccount' => session(GoogleAuthController::NO_ACCOUNT),
         ]);
     }
 

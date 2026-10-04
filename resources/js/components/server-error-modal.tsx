@@ -1,6 +1,11 @@
 import { router } from '@inertiajs/react';
 import { AlertTriangle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { showAlert } from '@/lib/toast';
+
+/** How many times a page is fetched again when the server says it is busy. */
+const BUSY_RETRIES = 3;
+const BUSY_RETRY_MS = 3000;
 
 /**
  * "Something went wrong on our side" — shown when a click or form submit gets
@@ -77,11 +82,13 @@ export function ServerErrorModal({ destinations }: { destinations?: ServerErrorD
     const [seconds, setSeconds] = useState(COUNTDOWN);
     const [autoRedirect, setAutoRedirect] = useState(false);
     const where = useRef(destinations);
+    const busyRetries = useRef(0);
 
     // The shared prop follows the signed-in user from page to page.
     useEffect(
         () =>
             router.on('navigate', (event) => {
+                busyRetries.current = 0;
                 const shared = (event.detail.page.props as { serverError?: ServerErrorDestinations }).serverError;
                 if (shared) where.current = shared;
             }),
@@ -104,6 +111,21 @@ export function ServerErrorModal({ destinations }: { destinations?: ServerErrorD
 
             const headers = (response.headers ?? {}) as Record<string, string | undefined>;
             const failingUrl: string = response.request?.responseURL || response.config?.url || window.location.href;
+
+            // "We're a bit busy" (database overloaded): not a broken page. Open
+            // pages are fetched again a few times; a form is left as typed so
+            // nothing is lost and nothing is sent twice.
+            if (headers['x-mv-busy'] === '1') {
+                const isGet = (response.config?.method ?? 'get').toLowerCase() === 'get';
+                if (isGet && busyRetries.current < BUSY_RETRIES) {
+                    busyRetries.current += 1;
+                    showAlert('A bit busy', 'The server is busy — trying again in a few seconds…', 'warning');
+                    window.setTimeout(() => router.visit(failingUrl, { preserveScroll: true }), BUSY_RETRY_MS);
+                } else {
+                    showAlert('A bit busy', isGet ? 'The server is still busy. Please try again in a minute.' : 'The server is busy. Your form is still here — please submit again in a few seconds.', 'warning');
+                }
+                return;
+            }
             const redirect = headers['x-error-redirect'];
             const target = redirect !== undefined ? redirect || null : pickTarget(failingUrl, where.current);
 

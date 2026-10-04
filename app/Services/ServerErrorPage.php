@@ -29,6 +29,54 @@ class ServerErrorPage
     public const HEADER_REDIRECT = 'X-Error-Redirect';
     public const HEADER_DETAILS = 'X-Error-Details';
 
+    /** Set on the "busy" answer, so the app retries instead of showing the error modal. */
+    public const HEADER_BUSY = 'X-MV-Busy';
+
+    public const BUSY_RETRY_SECONDS = 10;
+
+    /**
+     * The database could not take the request: out of connections, refused
+     * or timed out — what a flood or a scan causes. Not a bug in the page.
+     */
+    public static function databaseBusy(Throwable $e): bool
+    {
+        for ($x = $e; $x !== null; $x = $x->getPrevious()) {
+            if (! $x instanceof \PDOException && ! $x instanceof \Illuminate\Database\QueryException) {
+                continue;
+            }
+            $sqlState = (string) ($x->errorInfo[0] ?? '');
+            $driverCode = (int) ($x->errorInfo[1] ?? 0);
+
+            // 08xxx: connection failures; 53300: Postgres too_many_connections;
+            // 1040 / 2002 / 2006: MySQL too many connections, can't connect, gone away.
+            if (str_starts_with($sqlState, '08') || $sqlState === '53300' || in_array($driverCode, [1040, 2002, 2006], true)) {
+                return true;
+            }
+            if (preg_match(self::BUSY_MESSAGES, $x->getMessage())) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private const BUSY_MESSAGES = '/too many (connections|clients)|remaining connection slots|max client connections|MaxClientsInSessionMode|'
+        . 'connection (refused|timed out)|could not connect to server|server closed the connection unexpectedly|timeout expired|server has gone away|'
+        // The pooler mixing up two requests' prepared statements, and what follows it.
+        . 'prepared statement "pdo_stmt_[0-9a-f]+" (does not exist|already exists)|current transaction is aborted/i';
+
+    /** "We're a bit busy": no database, reloads itself; the app retries a click. */
+    public static function busy(): Response
+    {
+        $headers = [self::HEADER_BUSY => '1', 'Retry-After' => (string) self::BUSY_RETRY_SECONDS];
+
+        try {
+            return response()->view('errors.busy', ['retryAfter' => self::BUSY_RETRY_SECONDS], 503, $headers);
+        } catch (Throwable) {
+            return response('We are a bit busy. Please try again in a few seconds.', 503, $headers);
+        }
+    }
+
     /**
      * One reference per request: the log entry and the modal show the same one.
      */
@@ -92,6 +140,11 @@ class ServerErrorPage
     {
         if ($response->getStatusCode() < 500) {
             return $response;
+        }
+
+        // Already logged by the handler; the visitor just needs to wait a moment.
+        if (self::databaseBusy($e)) {
+            return self::busy();
         }
 
         $reference = self::reference($request);

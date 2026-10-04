@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-{{-- Shown to an IP address the admin has blocked (Admin → Security). Self-contained on purpose. --}}
+{{-- Shown to a blocked device, IP address or range (Admin → Security). Self-contained on purpose. --}}
 <html lang="en">
 <head>
     <meta charset="utf-8">
@@ -21,7 +21,7 @@
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>
         </div>
         <h1>Access blocked</h1>
-        <p>Access to MV Oxygen Trading from your network has been blocked. If you think this is a mistake, please contact the store.</p>
+        <p>Access to MV Oxygen Trading from this device or network has been blocked. If you think this is a mistake, please contact the store.</p>
     </div>
 </body>
 </html>

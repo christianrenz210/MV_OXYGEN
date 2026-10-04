@@ -53,9 +53,16 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         // Admin → Security. On every request, not just matched pages, so a
         // probe for a page that does not exist (/wp-admin, /.env…) is blocked
-        // and recorded too: blocked IPs stop first; visitor pages are logged last.
+        // and recorded too: blocked devices and IPs stop first (and flooding is
+        // counted there); visitor pages are logged last.
         $middleware->prepend(\App\Http\Middleware\BlockListedIps::class);
+        // Outermost, so blocked and refused answers carry the headers too.
+        $middleware->prepend(\App\Http\Middleware\SecurityHeaders::class);
         $middleware->append(\App\Http\Middleware\LogVisitorPages::class);
+
+        // The random device id is read before cookies are decrypted, and the
+        // page reads it to keep a copy in storage (App\Support\DeviceId).
+        $middleware->encryptCookies(except: [\App\Support\DeviceId::COOKIE]);
 
         $middleware->alias([
             'otp.verified' => EnsureOtpVerified::class,

@@ -7,6 +7,7 @@ import { route as routeFn } from 'ziggy-js';
 import { initializeTheme } from './hooks/use-appearance';
 import { Toaster } from '@/components/ui/sonner';
 import { ServerErrorModal, type ServerErrorDestinations } from '@/components/server-error-modal';
+import { keepDeviceId } from '@/lib/device-id';
 
 declare global {
     const route: typeof routeFn;
@@ -66,3 +67,6 @@ createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// Admin → Security: keep this browser's device id in its cookie and its storage.
+keepDeviceId();

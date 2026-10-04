@@ -29,6 +29,20 @@ class ClientIp
         return (string) $request->ip();
     }
 
+    /**
+     * The visitor's country ("PH"), from Vercel's x-vercel-ip-country header —
+     * set by Vercel and trusted only there, like the IP. Null elsewhere.
+     */
+    public static function country(Request $request): ?string
+    {
+        if (! getenv('VERCEL')) {
+            return null;
+        }
+        $code = strtoupper(trim((string) $request->header('x-vercel-ip-country')));
+
+        return preg_match('/^[A-Z]{2}$/', $code) ? $code : null;
+    }
+
     /** Browser and system in words, e.g. "Chrome on Android". */
     public static function device(?string $agent): string
     {
