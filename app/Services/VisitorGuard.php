@@ -116,6 +116,9 @@ class VisitorGuard
      */
     private function attackScan(Request $request, string $device, bool $known, string $ip): bool
     {
+        if (! config('security.scan_shield', true)) {
+            return false;
+        }
         if ($request->is(...self::ALWAYS_THROUGH) || ($known && in_array($device, StaffDevice::list(), true))) {
             return false;
         }
@@ -145,7 +148,7 @@ class VisitorGuard
      */
     public function noteResponse(Request $request, Response $response): void
     {
-        if ($response->getStatusCode() !== 404 || $request->is(...self::ALWAYS_THROUGH)) {
+        if (! config('security.scan_shield', true) || $response->getStatusCode() !== 404 || $request->is(...self::ALWAYS_THROUGH)) {
             return;
         }
         [$device, $known] = DeviceId::resolve($request);

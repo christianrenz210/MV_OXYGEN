@@ -25,7 +25,7 @@
         <p>Too many people are using MV Oxygen Trading at the moment. This page will try again by itself in <span id="s">{{ $retryAfter ?? 10 }}</span> seconds.</p>
         <p><a href="{{ url()->current() }}">Try again now</a></p>
     </div>
-    <script>
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         (function () {
             var s = {{ (int) ($retryAfter ?? 10) }}, el = document.getElementById('s');
             setInterval(function () { if (s > 0) { s--; el.textContent = s; } }, 1000);

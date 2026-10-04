@@ -140,7 +140,7 @@ it('adds the security headers ZAP looks for, on every answer', function () {
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->assertHeaderMissing('X-Powered-By');
         expect($response->headers->get('Permissions-Policy'))->toContain('geolocation=(self)')->toContain('camera=(self)');
-        expect($response->headers->get('Content-Security-Policy-Report-Only'))->toContain("frame-ancestors 'self'");
+        expect($response->headers->get('Content-Security-Policy'))->toContain("frame-ancestors 'self'");
     }
 });
 

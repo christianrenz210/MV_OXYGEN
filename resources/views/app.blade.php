@@ -15,7 +15,8 @@
         <!-- Handwritten face, used only for the hero tagline. -->
         <link href="https://fonts.bunny.net/css?family=caveat:600" rel="stylesheet" />
         
-        @routes
+        {{-- The route list is an inline script: it carries this page's CSP nonce. --}}
+        @routes(null, \Illuminate\Support\Facades\Vite::cspNonce())
         @viteReactRefresh
         @vite(['resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         @inertiaHead

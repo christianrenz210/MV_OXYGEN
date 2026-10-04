@@ -73,7 +73,7 @@
             @if ($target)
                 <a class="btn primary" id="go" href="{{ $target }}">{{ $signedIn && $target !== $home ? 'Go to Dashboard now' : 'Go to Home now' }}</a>
             @endif
-            <button type="button" class="btn secondary" onclick="window.location.reload()">Try again</button>
+            <button type="button" class="btn secondary" id="retry">Try again</button>
         </div>
 
         @if ($details)
@@ -89,8 +89,12 @@
     </div>
 </div>
 
+{{-- Inline scripts carry the page's CSP nonce; an onclick= attribute would be refused. --}}
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
+    document.getElementById('retry').addEventListener('click', function () { window.location.reload(); });
+</script>
 @if ($target)
-<script>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
     (function () {
         var target = @json($target);
         // Same guard as the React modal: at most two automatic redirects in
