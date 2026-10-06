@@ -12,8 +12,9 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Route;
 
 /**
- * Admin → Security: OWASP ZAP and other scanners are answered cheaply and
- * blocked; an overloaded database gives a "busy" page instead of a 500.
+ * Admin → Security: OWASP ZAP and other scanners are answered cheaply, with a
+ * fake Vercel "deployment paused", and blocked; an overloaded database gives
+ * a "busy" page instead of a 500.
  */
 
 const SCANNER = 'ScannerDDDDDDDDDDDDDDDDDDDDDDDDD';
@@ -35,11 +36,11 @@ function scanFrom(?string $device, string $ip, string $method, string $url, arra
 }
 
 it('blocks a scanner that names itself on its first request', function (string $agent) {
-    scanFrom(SCANNER, '45.128.37.35', 'GET', '/', [], $agent)->assertForbidden();
+    scanFrom(SCANNER, '45.128.37.35', 'GET', '/', [], $agent)->assertFakePaused();
 
     expect(BlockedDevice::where('device_id', SCANNER)->value('source'))->toBe(BlockedIp::AUTO_SCAN)
         ->and(BlockedIp::where('ip', '45.128.37.35')->value('reason'))->toContain('Automatic: attack scan');
-    scanFrom(SCANNER, '146.70.243.83', 'GET', '/faq')->assertForbidden();
+    scanFrom(SCANNER, '146.70.243.83', 'GET', '/faq')->assertFakePaused();
 })->with([
     'OWASP ZAP' => 'Mozilla/5.0 (Windows NT 10.0) OWASP ZAP/2.15.0',
     'sqlmap' => 'sqlmap/1.8#stable (https://sqlmap.org)',
@@ -47,13 +48,13 @@ it('blocks a scanner that names itself on its first request', function (string $
     'Nuclei' => 'Mozilla/5.0 Nuclei - Open-source project (github.com/projectdiscovery/nuclei)',
 ]);
 
-it('answers attack payloads with a bare 403 and blocks after 3 strikes in 10 minutes', function () {
+it('answers attack payloads with the fake "paused" page and blocks after 3 strikes in 10 minutes', function () {
     // What a ZAP active scan sends: the browser user agent, with payloads in the address and forms.
-    scanFrom(SCANNER, '45.128.37.35', 'GET', "/faq?q=' OR '1'='1")->assertForbidden()->assertSee('Forbidden');
-    scanFrom(SCANNER, '45.128.37.35', 'POST', '/login', ['email' => '<script>alert(1)</script>', 'password' => 'x'])->assertForbidden();
+    scanFrom(SCANNER, '45.128.37.35', 'GET', "/faq?q=' OR '1'='1")->assertFakePaused();
+    scanFrom(SCANNER, '45.128.37.35', 'POST', '/login', ['email' => '<script>alert(1)</script>', 'password' => 'x'])->assertFakePaused();
     expect(BlockedDevice::count())->toBe(0);
 
-    scanFrom(SCANNER, '45.128.37.35', 'GET', '/track?tracking_number=../../../../etc/passwd')->assertForbidden();
+    scanFrom(SCANNER, '45.128.37.35', 'GET', '/track?tracking_number=../../../../etc/passwd')->assertFakePaused();
 
     $device = BlockedDevice::sole();
     expect($device->device_id)->toBe(SCANNER)
@@ -66,7 +67,7 @@ it('answers attack payloads with a bare 403 and blocks after 3 strikes in 10 min
 });
 
 it('recognises the usual payloads and trap paths', function (string $url) {
-    scanFrom(null, '111.90.196.120', 'GET', $url)->assertForbidden();
+    scanFrom(null, '111.90.196.120', 'GET', $url)->assertFakePaused();
     expect(PageVisit::latest('id')->first()->refused_reason)->toBe('attack');
 })->with([
     'SQL union' => '/faq?id=1 UNION SELECT username,password FROM users--',
@@ -93,7 +94,7 @@ it('leaves normal customers and their words alone', function () {
     ] as $url) {
         $status = scanFrom(CUSTOMER_PHONE, '124.217.86.82', 'GET', $url, [], 'Mozilla/5.0 (Linux; Android 14) Chrome/120.0 Mobile Safari/537.36')->status();
         // Answered normally (Track redirects to its result page), never refused.
-        expect([$url, $status === 403])->toBe([$url, false]);
+        expect([$url, in_array($status, [403, 503], true)])->toBe([$url, false]);
     }
 
     expect(BlockedDevice::count() + BlockedIp::count())->toBe(0);
@@ -107,7 +108,7 @@ it('blocks hunting for hidden pages after 30 not-found pages in a minute', funct
 
     scanFrom(SCANNER, '185.230.125.99', 'GET', '/hidden-page-31')->assertNotFound();
     expect(BlockedDevice::sole()->reason)->toContain('hunting for hidden pages, 31 not found in 1 minute');
-    scanFrom(SCANNER, '185.230.125.99', 'GET', '/faq')->assertForbidden();
+    scanFrom(SCANNER, '185.230.125.99', 'GET', '/faq')->assertFakePaused();
 });
 
 it('never traps staff devices, the payment webhook, or a local address', function () {
@@ -122,17 +123,18 @@ it('never traps staff devices, the payment webhook, or a local address', functio
     $webhook = scanFrom(null, '146.70.243.83', 'POST', '/webhooks/airwallex', ['note' => "' OR '1'='1"]);
     expect($webhook->status())->not->toBe(403);
 
-    // 127.0.0.1 is answered with 403 but never put on the block list.
+    // 127.0.0.1 is refused but never put on the block list.
     foreach (range(1, 5) as $i) {
-        scanFrom(null, '127.0.0.1', 'GET', '/.env')->assertForbidden();
+        scanFrom(null, '127.0.0.1', 'GET', '/.env')->assertFakePaused();
     }
     expect(BlockedDevice::count() + BlockedIp::count())->toBe(0);
 });
 
-it('adds the security headers ZAP looks for, on every answer', function () {
+it('adds the security headers ZAP looks for, on every page and on "Access blocked"', function () {
     putenv('APP_ENV_FORCE=1');
     $page = scanFrom(CUSTOMER_PHONE, '124.217.86.82', 'GET', '/faq', [], 'Mozilla/5.0 Chrome/120.0');
-    $blocked = scanFrom(null, '111.90.196.120', 'GET', '/.env');
+    BlockedIp::create(['ip' => '111.90.196.120', 'source' => BlockedIp::MANUAL]);
+    $blocked = scanFrom(null, '111.90.196.120', 'GET', '/faq')->assertForbidden();
 
     foreach ([$page, $blocked] as $response) {
         $response->assertHeader('X-Content-Type-Options', 'nosniff')

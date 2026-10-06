@@ -83,7 +83,7 @@ it('records probes for pages that do not exist', function () {
     expect($visit->status)->toBe(404);
 
     // A hacker's favourite (/wp-admin) is a trap path now: refused as an attack, and logged as one.
-    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.40'])->get('/wp-admin/setup.php')->assertForbidden();
+    $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.40'])->get('/wp-admin/setup.php')->assertFakePaused();
     expect(PageVisit::latest('id')->first()->refused_reason)->toBe('attack');
 });
 

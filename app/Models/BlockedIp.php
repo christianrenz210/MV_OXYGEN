@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Cache;
  */
 class BlockedIp extends Model
 {
-    public const CACHE_KEY = 'blocked-ips';
+    public const CACHE_KEY = 'blocked-ip-sources';
 
     public const MANUAL = 'manual';
 
@@ -44,10 +44,24 @@ class BlockedIp extends Model
         return str_contains($this->ip, '/');
     }
 
+    /** Every blocked address and range, and who blocked it. @return array<string, string> value => source */
+    public static function sources(): array
+    {
+        return Cache::remember(self::CACHE_KEY, 60, fn () => static::pluck('source', 'ip')->all());
+    }
+
     /** Every blocked address and range, as stored. @return array<int, string> */
     public static function allValues(): array
     {
-        return Cache::remember(self::CACHE_KEY, 60, fn () => static::pluck('ip')->all());
+        return array_map('strval', array_keys(self::sources()));
+    }
+
+    /** Put on the list by an automatic rule (flooding, attack scan, a blocked device's new IP)? */
+    public static function isAutomatic(string $ip): bool
+    {
+        $source = self::sources()[$ip] ?? self::MANUAL;
+
+        return $source !== self::MANUAL;
     }
 
     /** Single addresses. @return array<int, string> */

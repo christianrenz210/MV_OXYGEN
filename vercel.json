@@ -18,11 +18,15 @@
                 {
                     "type": "header",
                     "key": "user-agent",
-                    "value": ".*([Pp]ython|aiohttp|httpx|Go-http-client|curl/|[Ww]get/|ApacheBench|wrk/|hey/|k6/|[Ll]ocust|JMeter|[Ss]iege|autocannon|[Aa]rtillery|node-fetch|axios/|undici|libwww-perl|Scrapy|okhttp|Bombardier|vegeta|oha/).*"
+                    "value": ".*([Pp]ython|aiohttp|httpx|[Gg]o-http-client|[Cc]url/|[Ww]get/|ApacheBench|wrk/|hey/|k6/|[Ll]ocust|JMeter|[Ss]iege|autocannon|[Aa]rtillery|node-fetch|axios/|undici|libwww-perl|Scrapy|okhttp|[Bb]ombardier|vegeta|oha/|[Dd]art/|[Jj]ava/|PowerShell|[Tt]ermux).*"
                 }
             ],
-            "mitigate": {
-                "action": "deny"
+            "dest": "/paused.txt",
+            "status": 503,
+            "headers": {
+                "Content-Type": "text/plain; charset=utf-8",
+                "Cache-Control": "public, max-age=0, must-revalidate",
+                "X-Vercel-Error": "DEPLOYMENT_PAUSED"
             }
         },
         {
@@ -33,8 +37,12 @@
                     "key": "user-agent"
                 }
             ],
-            "mitigate": {
-                "action": "deny"
+            "dest": "/paused.txt",
+            "status": 503,
+            "headers": {
+                "Content-Type": "text/plain; charset=utf-8",
+                "Cache-Control": "public, max-age=0, must-revalidate",
+                "X-Vercel-Error": "DEPLOYMENT_PAUSED"
             }
         },
         {

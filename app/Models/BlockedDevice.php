@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Cache;
 /** A browser refused on every page, whatever IP it comes from (Admin → Security). */
 class BlockedDevice extends Model
 {
-    public const CACHE_KEY = 'blocked-devices';
+    public const CACHE_KEY = 'blocked-device-sources';
 
     protected $fillable = ['device_id', 'reason', 'source', 'blocked_by', 'last_ip', 'user_agent'];
 
@@ -31,9 +31,23 @@ class BlockedDevice extends Model
         return (string) DeviceId::label($this->device_id);
     }
 
+    /** Every blocked device, and who blocked it. @return array<string, string> device id => source */
+    public static function sources(): array
+    {
+        return Cache::remember(self::CACHE_KEY, 60, fn () => static::pluck('source', 'device_id')->all());
+    }
+
     /** @return array<int, string> */
     public static function list(): array
     {
-        return Cache::remember(self::CACHE_KEY, 60, fn () => static::pluck('device_id')->all());
+        return array_map('strval', array_keys(self::sources()));
+    }
+
+    /** Blocked by an automatic rule (flooding, attack scan) rather than by the admin? */
+    public static function isAutomatic(string $device): bool
+    {
+        $source = self::sources()[$device] ?? BlockedIp::MANUAL;
+
+        return $source !== BlockedIp::MANUAL;
     }
 }

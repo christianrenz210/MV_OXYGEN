@@ -88,8 +88,9 @@ it('blocks the new IPs a blocked device turns up on, and lets them go with the d
         ->and($auto->first()->reason)->toBe('Automatic: used by blocked device D-PH0NEA');
     expect(BlockedDevice::sole()->last_ip)->toBe('45.128.37.35');
 
-    // Another browser on that IP is now blocked too (cookie cleared, same connection).
-    visitAs(LAPTOP, '45.128.37.35')->assertForbidden();
+    // Another browser on that IP is now blocked too (cookie cleared, same connection),
+    // and is shown the fake "paused": the IP was blocked automatically.
+    visitAs(LAPTOP, '45.128.37.35')->assertFakePaused();
 
     $this->actingAs($this->admin)->withServerVariables(['REMOTE_ADDR' => '8.8.4.4'])
         ->delete('/admin/settings/security/blocked-devices/' . BlockedDevice::sole()->id)->assertSessionHas('success');
@@ -104,7 +105,8 @@ it('blocks flooding automatically by device, and by IP for browsers without one'
     foreach (range(1, 10) as $i) {
         visitAs(PHONE, '45.128.37.35')->assertOk();
     }
-    visitAs(PHONE, '45.128.37.35')->assertForbidden();
+    // Not told it was caught: the site looks paused.
+    visitAs(PHONE, '45.128.37.35')->assertFakePaused();
 
     $device = BlockedDevice::sole();
     expect($device->device_id)->toBe(PHONE)
@@ -116,7 +118,7 @@ it('blocks flooding automatically by device, and by IP for browsers without one'
     foreach (range(1, 10) as $i) {
         visitAs(null, '111.90.196.120')->assertOk();
     }
-    visitAs(null, '111.90.196.120')->assertForbidden();
+    visitAs(null, '111.90.196.120')->assertFakePaused();
     expect(BlockedIp::where('ip', '111.90.196.120')->value('device_id'))->toBeNull();
 });
 
@@ -189,4 +191,135 @@ it('shows devices and every kind of block on the Security page', function () {
 
 it('says so in the Privacy Notice', function () {
     expect(file_get_contents(resource_path('js/components/privacy-notice-content.tsx')))->toContain('A random device identifier is stored in your browser');
+});
+
+/*
+ * 5 Oct: the admin's own provider IPs were flood-blocked. A browser extension
+ * on the admin's laptop kept retrying /ws/ws, and the flood rule did not
+ * spare staff. These keep staff from ever being locked out automatically.
+ */
+
+it('never flood-blocks a staff device', function () {
+    \App\Models\StaffDevice::create(['device_id' => LAPTOP, 'user_id' => $this->admin->id]);
+
+    foreach (range(1, 25) as $i) {
+        visitAs(LAPTOP, '139.135.192.182')->assertOk();
+    }
+
+    expect(BlockedDevice::count() + BlockedIp::count())->toBe(0);
+});
+
+it('never puts an IP a staff device uses on the block list automatically', function () {
+    \App\Models\StaffDevice::create(['device_id' => LAPTOP, 'user_id' => $this->admin->id]);
+    visitAs(LAPTOP, '139.135.192.62')->assertOk(); // the admin is on this provider address
+
+    // Someone else on the same shared address, flooding without cookies:
+    // the excess is refused, but the address is not blocked for everyone.
+    foreach (range(1, 10) as $i) {
+        visitAs(null, '139.135.192.62')->assertOk();
+    }
+    visitAs(null, '139.135.192.62')->assertFakePaused();
+    expect(BlockedIp::count())->toBe(0);
+
+    // A blocked phone turning up there is still blocked itself; the address is not.
+    BlockedDevice::create(['device_id' => PHONE, 'source' => 'manual']);
+    visitAs(PHONE, '139.135.192.62')->assertForbidden();
+    expect(BlockedIp::count())->toBe(0);
+    visitAs(LAPTOP, '139.135.192.62')->assertOk();
+});
+
+it('does not count browser live-connection retries as pages', function () {
+    foreach (range(1, 40) as $i) {
+        $this->flushDeviceCookie()->withUnencryptedCookie(DeviceId::COOKIE, PHONE)
+            ->withServerVariables(['REMOTE_ADDR' => '124.217.86.82'])
+            ->get($i % 2 ? '/ws/ws' : '/admin/settings/ws/ws');
+    }
+    $this->flushDeviceCookie()->withServerVariables(['REMOTE_ADDR' => '124.217.86.82'])
+        ->withHeaders(['Upgrade' => 'websocket', 'Connection' => 'Upgrade'])->get('/socket');
+
+    expect(BlockedDevice::count() + BlockedIp::count())->toBe(0);
+    visitAs(PHONE, '124.217.86.82')->assertOk();
+});
+
+/*
+ * 6 Oct: a load-testing script (2,000 requests, 1,000 at a time). Attackers
+ * get a copy of Vercel's "deployment paused" error, so they think the site is
+ * down; people the admin blocked by hand still see "Access blocked".
+ */
+
+it('answers a flood with a fake "deployment paused", with nothing that shows the site is alive', function () {
+    foreach (range(1, 10) as $i) {
+        visitAs(null, '45.128.37.35')->assertOk();
+    }
+
+    $response = visitAs(null, '45.128.37.35', '/?fbclid=IwY2xjaw')->assertFakePaused();
+
+    expect($response->headers->get('Content-Type'))->toBe('text/plain; charset=utf-8')
+        ->and($response->getContent())->toMatch('/^This deployment is temporarily paused
+
+DEPLOYMENT_PAUSED
+
+sin1::[a-z0-9]{5}-\d{13}-[a-f0-9]{12}
+$/')
+        ->and($response->headers->getCookies())->toBeEmpty()
+        ->and($response->headers->has('Content-Security-Policy'))->toBeFalse()
+        ->and($response->headers->has('X-Frame-Options'))->toBeFalse();
+
+    // Still refused on later requests, and logged for the admin.
+    visitAs(null, '45.128.37.35', '/login')->assertFakePaused();
+    expect(PageVisit::where('refused_reason', 'decoy')->count())->toBe(2);
+});
+
+it('prints the request id Vercel gave the request in the fake page', function () {
+    BlockedIp::create(['ip' => '45.128.37.35', 'source' => BlockedIp::AUTO_FLOOD]);
+
+    $this->withHeaders(['x-vercel-id' => 'sin1::hnd1::f56kw-1791254113782-ac31927b21e9']);
+    visitAs(null, '45.128.37.35')->assertFakePaused()->assertSee('sin1::f56kw-1791254113782-ac31927b21e9');
+});
+
+it('shows "Access blocked" to devices and IPs the admin blocked by hand, and the fake page to automatic blocks', function () {
+    BlockedDevice::create(['device_id' => PHONE, 'source' => 'manual']);
+    BlockedDevice::create(['device_id' => LAPTOP, 'source' => BlockedIp::AUTO_SCAN]);
+    BlockedIp::create(['ip' => '124.217.86.82', 'source' => 'manual']);
+    BlockedIp::create(['ip' => '111.90.196.120', 'source' => BlockedIp::AUTO_FLOOD]);
+    BlockedIp::create(['ip' => '45.128.37.0/24', 'source' => 'manual']);
+
+    visitAs(PHONE, '8.8.8.8')->assertForbidden()->assertSee('Access blocked');
+    visitAs(LAPTOP, '8.8.4.4')->assertFakePaused();
+    visitAs(null, '124.217.86.82')->assertForbidden()->assertSee('Access blocked');
+    visitAs(null, '111.90.196.120')->assertFakePaused();
+    visitAs(null, '45.128.37.9')->assertForbidden()->assertSee('Access blocked');
+});
+
+it('serves scripting tools the same fake page from the Vercel edge, before PHP starts', function () {
+    $config = json_decode(file_get_contents(base_path('vercel.json')), true);
+    $first = $config['routes'][0];
+    $second = $config['routes'][1];
+
+    expect(file_get_contents(public_path('paused.txt')))->toStartWith("This deployment is temporarily paused
+
+DEPLOYMENT_PAUSED
+
+sin1::");
+    foreach ([$first, $second] as $route) {
+        expect($route['dest'])->toBe('/paused.txt')
+            ->and($route['status'])->toBe(503)
+            ->and($route['headers']['X-Vercel-Error'])->toBe('DEPLOYMENT_PAUSED')
+            ->and(preg_match('#' . $route['src'] . '#', '/webhooks/airwallex'))->toBe(0)
+            ->and(preg_match('#' . $route['src'] . '#', '/?fbclid=x'))->toBe(1);
+    }
+    expect($second['missing'][0]['key'])->toBe('user-agent');
+
+    $scripts = '#^' . $first['has'][0]['value'] . '$#';
+    foreach (['python-requests/2.34.2', 'Dart/3.9 (dart:io)', 'curl/8.5.0', 'Python/3.12 aiohttp/3.9', 'k6/0.49.0 (https://k6.io/)', 'Go-http-client/2.0'] as $agent) {
+        expect([$agent, preg_match($scripts, $agent)])->toBe([$agent, 1]);
+    }
+    foreach ([
+        'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36',
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 [FBAN/FBIOS;FBAV/450.0]',
+        'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+        'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+    ] as $agent) {
+        expect([$agent, preg_match($scripts, $agent)])->toBe([$agent, 0]);
+    }
 });

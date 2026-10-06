@@ -10,6 +10,7 @@ use App\Models\StaffDevice;
 use App\Support\ClientIp;
 use App\Support\DeviceId;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\IpUtils;
@@ -31,6 +32,17 @@ use Symfony\Component\HttpFoundation\Response;
  * Security scanners (OWASP ZAP and the like) are answered with a bare 403
  * and blocked: at once when the tool names itself, after STRIKES attack
  * requests in 10 minutes, or after NOT_FOUND_PER_MINUTE "page not found"s.
+ *
+ * Staff can never be locked out automatically: their devices are not counted
+ * for flooding, and an IP a staff device used in the last day is never put on
+ * the block list by an automatic rule (a provider shares its addresses
+ * between many customers — on 5 Oct the admin's own provider IPs were
+ * flood-blocked). Browser live-connection retries (WebSocket) are not pages.
+ *
+ * Attackers are not told they were caught: floods, attack scans and
+ * automatically blocked devices and IPs get DECOY or ATTACK, answered with a
+ * copy of Vercel's "deployment paused" error (App\Support\PausedDecoy).
+ * Someone the admin blocked by hand still sees "Access blocked".
  */
 class VisitorGuard
 {
@@ -41,6 +53,9 @@ class VisitorGuard
     public const VPN = 'vpn';
 
     public const ATTACK = 'attack';
+
+    /** Flooding or automatically blocked: answered with the fake "paused" page. */
+    public const DECOY = 'decoy';
 
     /** Attack requests (payloads, trap paths) allowed in 10 minutes before the block. */
     public const STRIKES = 3;
@@ -67,19 +82,27 @@ class VisitorGuard
         return $this->verdict($request) !== null;
     }
 
-    /** Why this request is refused (BLOCKED, OUTSIDE_PH or VPN), or null to let it through. */
+    /** Why this request is refused (BLOCKED, DECOY, ATTACK, OUTSIDE_PH or VPN), or null to let it through. */
     public function verdict(Request $request): ?string
     {
         [$device, $known] = DeviceId::resolve($request);
         $ip = ClientIp::of($request);
 
+        $staff = $known && in_array($device, StaffDevice::list(), true);
+        if ($staff) {
+            $this->rememberStaffIp($ip);
+        }
+
         if ($known && in_array($device, BlockedDevice::list(), true)) {
             $this->followDevice($request, $device, $ip);
 
-            return $this->refuse($request, self::BLOCKED);
+            return $this->refuse($request, BlockedDevice::isAutomatic($device) ? self::DECOY : self::BLOCKED);
         }
 
-        if (in_array($ip, BlockedIp::list(), true) || $this->inBlockedRange($ip)) {
+        if (in_array($ip, BlockedIp::list(), true)) {
+            return $this->refuse($request, BlockedIp::isAutomatic($ip) ? self::DECOY : self::BLOCKED);
+        }
+        if ($this->inBlockedRange($ip)) {
             return $this->refuse($request, self::BLOCKED);
         }
 
@@ -91,7 +114,36 @@ class VisitorGuard
             return $this->refuse($request, $reason);
         }
 
-        return $this->flooding($request, $device, $known, $ip) ? $this->refuse($request, self::BLOCKED) : null;
+        return $this->flooding($request, $device, $known, $staff, $ip) ? $this->refuse($request, self::DECOY) : null;
+    }
+
+    /** An IP a staff device used in the last day: automatic rules never block it. */
+    public static function isStaffIp(string $ip): bool
+    {
+        return Cache::has("staff-ip:{$ip}");
+    }
+
+    private function rememberStaffIp(string $ip): void
+    {
+        if (! self::isStaffIp($ip)) {
+            Cache::put("staff-ip:{$ip}", true, now()->addDay());
+        }
+    }
+
+    /** An IP an automatic rule may block: public, and not one staff are using. */
+    private static function autoBlockableIp(string $ip): bool
+    {
+        return self::blockableIp($ip) && ! self::isStaffIp($ip);
+    }
+
+    /**
+     * A browser (or one of its extensions) retrying a live WebSocket
+     * connection — /ws/ws over and over. Not a page someone opened.
+     */
+    private static function liveConnection(Request $request): bool
+    {
+        return strtolower((string) $request->header('Upgrade')) === 'websocket'
+            || $request->is('ws', 'ws/*', '*/ws', '*/ws/*');
     }
 
     /** The reason this request was refused, for the visitor log. */
@@ -99,7 +151,7 @@ class VisitorGuard
     {
         $reason = $request->attributes->get(self::REASON);
 
-        return in_array($reason, [self::OUTSIDE_PH, self::VPN, self::ATTACK], true) ? $reason : null;
+        return in_array($reason, [self::OUTSIDE_PH, self::VPN, self::ATTACK, self::DECOY], true) ? $reason : null;
     }
 
     private function refuse(Request $request, string $reason): string
@@ -148,7 +200,8 @@ class VisitorGuard
      */
     public function noteResponse(Request $request, Response $response): void
     {
-        if (! config('security.scan_shield', true) || $response->getStatusCode() !== 404 || $request->is(...self::ALWAYS_THROUGH)) {
+        if (! config('security.scan_shield', true) || $response->getStatusCode() !== 404
+            || $request->is(...self::ALWAYS_THROUGH) || self::liveConnection($request)) {
             return;
         }
         [$device, $known] = DeviceId::resolve($request);
@@ -175,7 +228,7 @@ class VisitorGuard
                 'user_agent' => Str::limit((string) $request->userAgent(), 1000, ''),
             ]);
         }
-        if (self::blockableIp($ip)) {
+        if (self::autoBlockableIp($ip)) {
             BlockedIp::firstOrCreate(['ip' => $ip], [
                 'source' => BlockedIp::AUTO_SCAN,
                 'device_id' => $known ? $device : null,
@@ -228,7 +281,7 @@ class VisitorGuard
     /** The blocked device is on an IP we have not seen it on: block that IP too. */
     private function followDevice(Request $request, string $device, string $ip): void
     {
-        if (! self::blockableIp($ip) || in_array($ip, BlockedIp::list(), true)) {
+        if (! self::autoBlockableIp($ip) || in_array($ip, BlockedIp::list(), true)) {
             return;
         }
 
@@ -243,11 +296,13 @@ class VisitorGuard
 
     /**
      * Pages opened in the last minute, by device when the browser sent its id,
-     * otherwise by IP (scripts that never keep cookies).
+     * otherwise by IP (scripts that never keep cookies). Staff devices and
+     * live-connection retries are not counted.
      */
-    private function flooding(Request $request, string $device, bool $known, string $ip): bool
+    private function flooding(Request $request, string $device, bool $known, bool $staff, string $ip): bool
     {
-        if ($request->is(...LogVisitorPages::NOT_PAGES) || $request->header('Purpose') === 'prefetch') {
+        if ($staff || $request->is(...LogVisitorPages::NOT_PAGES) || $request->header('Purpose') === 'prefetch'
+            || self::liveConnection($request)) {
             return false;
         }
 
@@ -270,12 +325,15 @@ class VisitorGuard
             $blocked = true;
         }
 
-        if (self::blockableIp($ip)) {
+        if (self::autoBlockableIp($ip)) {
             BlockedIp::firstOrCreate(['ip' => $ip], [
                 'source' => BlockedIp::AUTO_FLOOD,
                 'device_id' => $known ? $device : null,
                 'reason' => $reason,
             ]);
+            $blocked = true;
+        } elseif (self::isStaffIp($ip)) {
+            // Shared with staff: refuse the excess, but put nothing on the list.
             $blocked = true;
         }
 

@@ -44,7 +44,7 @@ interface VisitRow extends DeviceFields {
     device: string;
     is_bot: boolean;
     referer: string | null;
-    refused_reason: 'outside_ph' | 'vpn' | 'attack' | null;
+    refused_reason: 'outside_ph' | 'vpn' | 'attack' | 'decoy' | null;
     blocked: boolean;
 }
 
@@ -55,6 +55,7 @@ interface Protection {
     refused_outside_ph: number;
     refused_vpn: number;
     refused_attack: number;
+    refused_decoy: number;
     lookups_today: number;
     lookup_limit: number;
 }
@@ -270,16 +271,22 @@ export default function AdminSecurity({ tab, myIp, myDevice, floodPerMinute, onl
                                             )}
                                         </td>
                                         <td className="px-3 py-2.5">
-                                            <StatusChip status={v.status} />
+                                            <StatusChip status={v.status} decoy={v.refused_reason === 'attack' || v.refused_reason === 'decoy'} />
                                             {v.refused_reason && (
                                                 <span
                                                     className={`mt-1 block w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                                        v.refused_reason === 'attack'
+                                                        v.refused_reason === 'attack' || v.refused_reason === 'decoy'
                                                             ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                                                             : 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200'
                                                     }`}
                                                 >
-                                                    {v.refused_reason === 'attack' ? 'Attack' : v.refused_reason === 'vpn' ? 'VPN' : 'Outside PH'}
+                                                    {v.refused_reason === 'attack'
+                                                        ? 'Attack'
+                                                        : v.refused_reason === 'decoy'
+                                                          ? 'Flood / auto-blocked'
+                                                          : v.refused_reason === 'vpn'
+                                                            ? 'VPN'
+                                                            : 'Outside PH'}
                                                 </span>
                                             )}
                                         </td>
@@ -488,6 +495,14 @@ function ProtectionCard({ protection: p }: { protection: Protection }) {
                 Attack scans blocked in the last 24 hours: <strong>{p.refused_attack}</strong>
                 <span className="text-xs text-red-700/80 dark:text-red-300/80">· always on: scanner tools (OWASP ZAP, sqlmap…), attack payloads and trap paths</span>
             </p>
+            <p className="mx-5 mb-3 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-200">
+                <ShieldAlert className="h-4 w-4 flex-none" />
+                Fake “site paused” answers in the last 24 hours: <strong>{p.refused_decoy}</strong>
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                    · floods, attack scans and automatically blocked devices see Vercel’s “deployment paused” error instead of “Access blocked”, so they think the
+                    site is down. Devices you block by hand still see “Access blocked”.
+                </span>
+            </p>
             <p className="px-5 pb-4 text-xs text-gray-400">
                 Never refused by these switches: staff devices (any browser that has signed in to a staff account, including this one), real Google and Bing
                 crawlers, and the payment webhook. If a lookup fails or the day’s free lookups run out, visitors are let in.
@@ -689,7 +704,11 @@ function BotBadge() {
     );
 }
 
-function StatusChip({ status }: { status: number }) {
+/** decoy: the attacker was shown a fake Vercel "deployment paused" (503) instead of being told they were blocked. */
+function StatusChip({ status, decoy = false }: { status: number; decoy?: boolean }) {
+    if (decoy && status === 503) {
+        return <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-red-700">503 Fake “paused”</span>;
+    }
     const tone = status >= 500 ? 'bg-red-50 text-red-700' : status >= 400 ? 'bg-amber-50 text-amber-700' : status >= 300 ? 'bg-gray-100 text-gray-600' : 'bg-green-50 text-green-700';
     const label = status === 404 ? '404 Not found' : status === 403 ? '403 Blocked' : status >= 300 && status < 400 ? `${status} Redirect` : status >= 500 ? `${status} Error` : `${status} OK`;
     return <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${tone}`}>{label}</span>;

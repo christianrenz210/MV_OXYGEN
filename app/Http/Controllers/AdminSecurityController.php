@@ -91,6 +91,7 @@ class AdminSecurityController extends Controller
             'refused_outside_ph' => (int) ($refused['outside_ph'] ?? 0),
             'refused_vpn' => (int) ($refused['vpn'] ?? 0),
             'refused_attack' => (int) ($refused['attack'] ?? 0),
+            'refused_decoy' => (int) ($refused['decoy'] ?? 0),
             'lookups_today' => IpReputation::lookupsToday(),
             'lookup_limit' => IpReputation::dailyLimit(),
         ];

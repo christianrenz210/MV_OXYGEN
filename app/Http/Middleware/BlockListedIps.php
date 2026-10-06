@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Services\VisitorGuard;
 use App\Support\DeviceId;
+use App\Support\PausedDecoy;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,7 +14,7 @@ use Throwable;
  * Admin → Security: blocked devices, IPs and IP ranges get an "Access
  * blocked" page, and flooding is blocked automatically; with the switches
  * on, visitors from outside the Philippines or on a VPN get a page saying so
- * (App\Services\VisitorGuard).
+ * (App\Services\VisitorGuard). Attackers get a fake "deployment paused".
  * Every browser is given its device id here.
  */
 class BlockListedIps
@@ -34,8 +35,9 @@ class BlockListedIps
         $response = match ($verdict) {
             null => $next($request),
             VisitorGuard::BLOCKED => response()->view('errors.blocked', [], 403),
-            // A scanner's request: the cheapest possible answer, no page, no session.
-            VisitorGuard::ATTACK => response('Forbidden', 403, ['Content-Type' => 'text/plain; charset=UTF-8']),
+            // A flood or a scanner: the cheapest possible answer, no page, no
+            // session, and it looks like the site is down.
+            VisitorGuard::ATTACK, VisitorGuard::DECOY => PausedDecoy::response($request),
             // "Philippines only" / "Block VPN": say why, so a real customer knows what to do.
             default => response()->view('errors.region', ['reason' => $verdict], 403),
         };
@@ -50,6 +52,10 @@ class BlockListedIps
         }
 
         // Keep the device id even on the blocked page, so it stays blocked.
+        // Not on the decoy: a new cookie would show the site is alive.
+        if (PausedDecoy::is($request)) {
+            return $response;
+        }
         try {
             DeviceId::attach($request, $response);
         } catch (Throwable) {

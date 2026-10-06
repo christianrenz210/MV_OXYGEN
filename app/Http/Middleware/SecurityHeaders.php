@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use App\Support\PausedDecoy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +38,12 @@ class SecurityHeaders
         $nonce = Vite::useCspNonce();
 
         $response = $next($request);
+        // The fake "deployment paused" must look exactly like Vercel's own.
+        if (PausedDecoy::is($request)) {
+            header_remove('X-Powered-By');
+
+            return $response;
+        }
         $headers = $response->headers;
 
         $headers->set('X-Content-Type-Options', 'nosniff');
