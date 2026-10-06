@@ -19,6 +19,29 @@
                     "type": "header",
                     "key": "user-agent",
                     "value": ".*([Pp]ython|aiohttp|httpx|[Gg]o-http-client|[Cc]url/|[Ww]get/|ApacheBench|wrk/|hey/|k6/|[Ll]ocust|JMeter|[Ss]iege|autocannon|[Aa]rtillery|node-fetch|axios/|undici|libwww-perl|Scrapy|okhttp|[Bb]ombardier|vegeta|oha/|[Dd]art/|[Jj]ava/|PowerShell|[Tt]ermux).*"
+                },
+                {
+                    "type": "header",
+                    "key": "accept",
+                    "value": ".*text/html.*"
+                }
+            ],
+            "dest": "/paused.html",
+            "status": 503,
+            "headers": {
+                "Content-Type": "text/html; charset=utf-8",
+                "Cache-Control": "public, max-age=0, must-revalidate",
+                "X-Vercel-Error": "DEPLOYMENT_PAUSED",
+                "Content-Disposition": "inline"
+            }
+        },
+        {
+            "src": "^/(?!webhooks/).*$",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*([Pp]ython|aiohttp|httpx|[Gg]o-http-client|[Cc]url/|[Ww]get/|ApacheBench|wrk/|hey/|k6/|[Ll]ocust|JMeter|[Ss]iege|autocannon|[Aa]rtillery|node-fetch|axios/|undici|libwww-perl|Scrapy|okhttp|[Bb]ombardier|vegeta|oha/|[Dd]art/|[Jj]ava/|PowerShell|[Tt]ermux).*"
                 }
             ],
             "dest": "/paused.txt",
@@ -26,7 +49,8 @@
             "headers": {
                 "Content-Type": "text/plain; charset=utf-8",
                 "Cache-Control": "public, max-age=0, must-revalidate",
-                "X-Vercel-Error": "DEPLOYMENT_PAUSED"
+                "X-Vercel-Error": "DEPLOYMENT_PAUSED",
+                "Content-Disposition": "inline"
             }
         },
         {
@@ -42,8 +66,13 @@
             "headers": {
                 "Content-Type": "text/plain; charset=utf-8",
                 "Cache-Control": "public, max-age=0, must-revalidate",
-                "X-Vercel-Error": "DEPLOYMENT_PAUSED"
+                "X-Vercel-Error": "DEPLOYMENT_PAUSED",
+                "Content-Disposition": "inline"
             }
+        },
+        {
+            "src": "^/paused\\.(html|txt)$",
+            "dest": "/api/index.php"
         },
         {
             "handle": "filesystem"

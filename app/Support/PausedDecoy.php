@@ -8,10 +8,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * What an attacker is answered with: a copy of Vercel's own "deployment
- * paused" error (plain text, 503), so a flood or a scan looks like it has
- * nothing left to hit. No cookie, no security headers, nothing that says
- * Laravel is behind it. The same text is served from Vercel's edge to
- * scripting tools by vercel.json (public/paused.txt).
+ * paused" error (503), so a flood or a scan looks like it has nothing left to
+ * hit. Like Vercel's, it is a page in Vercel's design for a browser and plain
+ * text for a script. No cookie, no security headers, nothing that says
+ * Laravel is behind it. vercel.json serves the same two answers to scripting
+ * tools from Vercel's edge (public/paused.html and public/paused.txt).
  */
 class PausedDecoy
 {
@@ -22,17 +23,31 @@ class PausedDecoy
     public static function response(Request $request): Response
     {
         $request->attributes->set(self::MARK, true);
+        $id = self::requestId($request);
 
-        return new Response(self::body(self::requestId($request)), self::STATUS, [
-            'Content-Type' => 'text/plain; charset=utf-8',
-            'Cache-Control' => 'public, max-age=0, must-revalidate',
-            'X-Vercel-Error' => 'DEPLOYMENT_PAUSED',
-        ]);
+        $headers = ['Cache-Control' => 'public, max-age=0, must-revalidate', 'X-Vercel-Error' => 'DEPLOYMENT_PAUSED'];
+        if (self::wantsPage($request)) {
+            return new Response(self::page($id), self::STATUS, $headers + ['Content-Type' => 'text/html; charset=utf-8']);
+        }
+
+        return new Response(self::body($id), self::STATUS, $headers + ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 
+    /** Vercel's "paused by the owner" page, for a browser. */
+    public static function page(string $requestId): string
+    {
+        return view('errors.paused', ['requestId' => $requestId])->render();
+    }
+
+    private static function wantsPage(Request $request): bool
+    {
+        return str_contains(strtolower((string) $request->header('Accept')), 'text/html');
+    }
+
+    /** The plain-text version, for a script: as long as Vercel's own, to the byte. */
     public static function body(string $requestId): string
     {
-        return "This deployment is temporarily paused\n\nDEPLOYMENT_PAUSED\n\n{$requestId}\n";
+        return "This deployment is paused by the owner.\n\nDEPLOYMENT_PAUSED\n\n{$requestId}\n";
     }
 
     /** Is this answer the decoy? Then nothing may be added to it. */

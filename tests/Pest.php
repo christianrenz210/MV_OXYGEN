@@ -46,14 +46,12 @@ function something()
     // ..
 }
 
-/** The attacker's answer: a copy of Vercel's "deployment paused" error (App\Support\PausedDecoy). */
+/** The attacker's answer: a copy of Vercel's "deployment paused" error, page or text (App\Support\PausedDecoy). */
 \Illuminate\Testing\TestResponse::macro('assertFakePaused', function () {
     /** @var \Illuminate\Testing\TestResponse $this */
     return $this->assertStatus(503)
         ->assertHeader('X-Vercel-Error', 'DEPLOYMENT_PAUSED')
-        ->assertSee("This deployment is temporarily paused
-
-DEPLOYMENT_PAUSED", false);
+        ->assertSee('DEPLOYMENT_PAUSED', false);
 });
 
 /*

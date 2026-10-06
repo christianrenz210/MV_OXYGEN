@@ -97,6 +97,17 @@ class AdminSecurityController extends Controller
         ];
     }
 
+    /**
+     * What attackers see: the fake Vercel "deployment paused" page. The files
+     * behind it (public/paused.*) cannot be opened directly, so this is where
+     * the admin can look at it.
+     */
+    public function pausedPreview(Request $request)
+    {
+        return response(\App\Support\PausedDecoy::page('sin1::q7k2m-1791254113782-a41c9e07b3d5'))
+            ->header('X-Robots-Tag', 'noindex');
+    }
+
     /** Switch "Philippines only" or "Block VPN and server IPs" on or off. */
     public function protect(Request $request)
     {

@@ -252,15 +252,14 @@ it('answers a flood with a fake "deployment paused", with nothing that shows the
         visitAs(null, '45.128.37.35')->assertOk();
     }
 
+    // A script (Accept: */*) gets Vercel's plain-text version.
+    $this->withHeaders(['Accept' => '*/*']);
     $response = visitAs(null, '45.128.37.35', '/?fbclid=IwY2xjaw')->assertFakePaused();
 
     expect($response->headers->get('Content-Type'))->toBe('text/plain; charset=utf-8')
-        ->and($response->getContent())->toMatch('/^This deployment is temporarily paused
-
-DEPLOYMENT_PAUSED
-
-sin1::[a-z0-9]{5}-\d{13}-[a-f0-9]{12}
-$/')
+        ->and($response->getContent())->toMatch('/^This deployment is paused by the owner\.\n\nDEPLOYMENT_PAUSED\n\nsin1::[a-z0-9]{5}-\d{13}-[a-f0-9]{12}\n$/')
+        // The same length as Vercel's own answer (99 bytes).
+        ->and(strlen($response->getContent()))->toBe(99)
         ->and($response->headers->getCookies())->toBeEmpty()
         ->and($response->headers->has('Content-Security-Policy'))->toBeFalse()
         ->and($response->headers->has('X-Frame-Options'))->toBeFalse();
@@ -293,16 +292,18 @@ it('shows "Access blocked" to devices and IPs the admin blocked by hand, and the
 
 it('serves scripting tools the same fake page from the Vercel edge, before PHP starts', function () {
     $config = json_decode(file_get_contents(base_path('vercel.json')), true);
-    $first = $config['routes'][0];
-    $second = $config['routes'][1];
+    [$page, $first, $second] = array_slice($config['routes'], 0, 3);
 
-    expect(file_get_contents(public_path('paused.txt')))->toStartWith("This deployment is temporarily paused
-
-DEPLOYMENT_PAUSED
-
-sin1::");
-    foreach ([$first, $second] as $route) {
-        expect($route['dest'])->toBe('/paused.txt')
+    expect(file_get_contents(public_path('paused.txt')))->toBe(\App\Support\PausedDecoy::body('sin1::q7k2m-1791254113782-a41c9e07b3d5'));
+    // A browser (Accept: text/html) gets Vercel's error page instead, as from Vercel.
+    expect($page['dest'])->toBe('/paused.html')
+        ->and($page['has'][0])->toBe($first['has'][0])
+        ->and($page['has'][1])->toBe(['type' => 'header', 'key' => 'accept', 'value' => '.*text/html.*'])
+        ->and($page['headers']['Content-Type'])->toBe('text/html; charset=utf-8');
+    // The edge copy is exactly the app's page.
+    expect(file_get_contents(public_path('paused.html')))->toBe(\App\Support\PausedDecoy::page('sin1::q7k2m-1791254113782-a41c9e07b3d5'));
+    foreach ([$page, $first, $second] as $route) {
+        expect($route['dest'])->toBe($route === $page ? '/paused.html' : '/paused.txt')
             ->and($route['status'])->toBe(503)
             ->and($route['headers']['X-Vercel-Error'])->toBe('DEPLOYMENT_PAUSED')
             ->and(preg_match('#' . $route['src'] . '#', '/webhooks/airwallex'))->toBe(0)
@@ -322,4 +323,53 @@ sin1::");
     ] as $agent) {
         expect([$agent, preg_match($scripts, $agent)])->toBe([$agent, 0]);
     }
+});
+
+it('shows a browser the fake page in the Vercel design, and a script the plain text', function () {
+    BlockedIp::create(['ip' => '45.128.37.35', 'source' => BlockedIp::AUTO_FLOOD]);
+
+    $this->withHeaders(['Accept' => 'text/html,application/xhtml+xml', 'x-vercel-id' => 'sin1::hnd1::f56kw-1791254113782-ac31927b21e9']);
+    $page = visitAs(null, '45.128.37.35')->assertStatus(503)->assertHeader('X-Vercel-Error', 'DEPLOYMENT_PAUSED');
+
+    expect($page->headers->get('Content-Type'))->toBe('text/html; charset=utf-8')
+        ->and($page->getContent())->toStartWith('<!DOCTYPE html>')
+        ->toContain('<title>503: SERVICE_UNAVAILABLE</title>')
+        ->toContain('<strong>This Deployment</strong> is paused by the owner.')
+        ->toContain('<strong>503</strong>: SERVICE_UNAVAILABLE')
+        ->toContain('ID: <code>`sin1::f56kw-1791254113782-ac31927b21e9`</code>')
+        ->toContain('https://vercel.com/docs/errors/DEPLOYMENT_PAUSED')
+        ->not->toContain('MV Oxygen')
+        ->not->toContain('nonce=');
+    expect($page->headers->getCookies())->toBeEmpty()
+        ->and($page->headers->has('Content-Security-Policy'))->toBeFalse();
+
+    $this->withHeaders(['Accept' => '*/*']);
+    visitAs(null, '45.128.37.35')->assertFakePaused();
+});
+
+it('hides the files behind the fake page: no direct link, no file name', function () {
+    $routes = json_decode(file_get_contents(base_path('vercel.json')), true)['routes'];
+    $filesystem = array_search(['handle' => 'filesystem'], $routes, true);
+    $hide = array_search(['src' => '^/paused\.(html|txt)$', 'dest' => '/api/index.php'], $routes, true);
+
+    // Opening /paused.html or /paused.txt goes to the app, before Vercel would serve the file...
+    expect($hide)->toBeInt()->toBeLessThan($filesystem);
+    expect(preg_match('#' . $routes[$hide]['src'] . '#', '/paused.html'))->toBe(1);
+    // ...and the app has no such page.
+    visitAs(LAPTOP, '124.217.86.82', '/paused.html')->assertNotFound();
+    visitAs(LAPTOP, '124.217.86.82', '/paused.txt')->assertNotFound();
+
+    // The fake answers do not name the file (Vercel would send filename="paused.txt").
+    foreach (array_slice($routes, 0, 3) as $route) {
+        expect($route['headers']['Content-Disposition'])->toBe('inline');
+    }
+});
+
+it('lets only the admin preview the fake page', function () {
+    $this->actingAs($this->admin)->withServerVariables(['REMOTE_ADDR' => '8.8.4.4'])
+        ->get('/admin/settings/security/paused-preview')
+        ->assertOk()->assertSee('`DEPLOYMENT_PAUSED`', false)->assertSee('is paused by the owner.', false);
+
+    $this->actingAs(User::factory()->create(['role' => 'user']))
+        ->get('/admin/settings/security/paused-preview')->assertForbidden();
 });

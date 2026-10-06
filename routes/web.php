@@ -592,6 +592,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('admin/settings/security/blocked-devices', [\App\Http\Controllers\AdminSecurityController::class, 'blockDevice'])->name('admin.security.block-device');
         Route::delete('admin/settings/security/blocked-devices/{blockedDevice}', [\App\Http\Controllers\AdminSecurityController::class, 'unblockDevice'])->name('admin.security.unblock-device');
         Route::post('admin/settings/security/protection', [\App\Http\Controllers\AdminSecurityController::class, 'protect'])->name('admin.security.protection');
+        Route::get('admin/settings/security/paused-preview', [\App\Http\Controllers\AdminSecurityController::class, 'pausedPreview'])->name('admin.security.paused-preview');
         Route::redirect('admin/security', '/admin/settings/security');
     });
 

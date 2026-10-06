@@ -500,7 +500,10 @@ function ProtectionCard({ protection: p }: { protection: Protection }) {
                 Fake “site paused” answers in the last 24 hours: <strong>{p.refused_decoy}</strong>
                 <span className="text-xs text-gray-500 dark:text-gray-400">
                     · floods, attack scans and automatically blocked devices see Vercel’s “deployment paused” error instead of “Access blocked”, so they think the
-                    site is down. Devices you block by hand still see “Access blocked”.
+                    site is down. Devices you block by hand still see “Access blocked”.{' '}
+                    <a href="/admin/settings/security/paused-preview" target="_blank" rel="noreferrer" className="font-medium text-blue-600 hover:underline dark:text-blue-400">
+                        See what they see
+                    </a>
                 </span>
             </p>
             <p className="px-5 pb-4 text-xs text-gray-400">

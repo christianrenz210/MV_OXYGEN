@@ -1,4 +1,4 @@
-This deployment is temporarily paused
+This deployment is paused by the owner.
 
 DEPLOYMENT_PAUSED
 
