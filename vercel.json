@@ -1,7 +1,9 @@
 {
     "version": 2,
     "framework": null,
-    "regions": ["hnd1"],
+    "regions": [
+        "hnd1"
+    ],
     "buildCommand": "npm run build",
     "outputDirectory": "public",
     "functions": {
@@ -10,8 +12,41 @@
         }
     },
     "routes": [
-        { "handle": "filesystem" },
-        { "src": "/build/.*", "status": 404 },
-        { "src": "/(.*)", "dest": "/api/index.php" }
+        {
+            "src": "^/(?!webhooks/).*$",
+            "has": [
+                {
+                    "type": "header",
+                    "key": "user-agent",
+                    "value": ".*([Pp]ython|aiohttp|httpx|Go-http-client|curl/|[Ww]get/|ApacheBench|wrk/|hey/|k6/|[Ll]ocust|JMeter|[Ss]iege|autocannon|[Aa]rtillery|node-fetch|axios/|undici|libwww-perl|Scrapy|okhttp|Bombardier|vegeta|oha/).*"
+                }
+            ],
+            "mitigate": {
+                "action": "deny"
+            }
+        },
+        {
+            "src": "^/(?!webhooks/).*$",
+            "missing": [
+                {
+                    "type": "header",
+                    "key": "user-agent"
+                }
+            ],
+            "mitigate": {
+                "action": "deny"
+            }
+        },
+        {
+            "handle": "filesystem"
+        },
+        {
+            "src": "/build/.*",
+            "status": 404
+        },
+        {
+            "src": "/(.*)",
+            "dest": "/api/index.php"
+        }
     ]
 }
