@@ -26,9 +26,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up the Android SDK
-        uses: android-actions/setup-android@v3
-
+      # The ubuntu-latest runner ships with the Android SDK (ANDROID_SDK_ROOT)
+      # and accepted licenses; Gradle auto-downloads the rest.
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
