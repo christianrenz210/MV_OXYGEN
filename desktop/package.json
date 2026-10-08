@@ -1,0 +1,37 @@
+{
+    "name": "mv-oxygen-trading-desktop",
+    "productName": "MV Oxygen Trading",
+    "version": "1.0.0",
+    "description": "MV Oxygen Trading desktop app (Windows)",
+    "main": "main.js",
+    "author": "MV Oxygen Trading",
+    "license": "UNLICENSED",
+    "private": true,
+    "scripts": {
+        "start": "electron .",
+        "dist": "electron-builder --win portable --publish never"
+    },
+    "devDependencies": {
+        "electron": "31.7.7",
+        "electron-builder": "24.13.3"
+    },
+    "build": {
+        "appId": "com.mvoxygen.desktop",
+        "productName": "MV Oxygen Trading",
+        "directories": {
+            "output": "release"
+        },
+        "files": [
+            "main.js",
+            "package.json",
+            "build/**"
+        ],
+        "win": {
+            "target": "portable",
+            "icon": "build/icon.ico"
+        },
+        "portable": {
+            "artifactName": "MV-Oxygen-Trading.exe"
+        }
+    }
+}

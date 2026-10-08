@@ -1,0 +1,53 @@
+name: Build Windows EXE
+
+# Builds the MV Oxygen Trading desktop app (desktop/) into a portable .exe
+# and publishes it to the repo's Releases page. Runs on a push that touches
+# the desktop app, or on demand from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/windows-exe.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Build the portable .exe
+        working-directory: desktop
+        run: npm run dist
+
+      - name: Upload the .exe as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mv-oxygen-trading-exe
+          path: desktop/release/MV-Oxygen-Trading.exe
+
+      - name: Publish the .exe to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: exe-build-${{ github.run_number }}
+          name: MV Oxygen Trading Windows app (build ${{ github.run_number }})
+          body: |
+            Portable Windows app for mv-oxygen-trading.vercel.app.
+
+            **Run:** download `MV-Oxygen-Trading.exe` and double-click it. If
+            Windows SmartScreen appears, click "More info" then "Run anyway"
+            (the app is unsigned).
+          files: desktop/release/MV-Oxygen-Trading.exe
