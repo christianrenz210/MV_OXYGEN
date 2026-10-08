@@ -44,8 +44,22 @@ interface VisitRow extends DeviceFields {
     device: string;
     is_bot: boolean;
     referer: string | null;
-    refused_reason: 'outside_ph' | 'vpn' | 'attack' | 'decoy' | null;
+    refused_reason: 'outside_ph' | 'vpn' | 'attack' | 'decoy' | 'flood_network' | null;
     blocked: boolean;
+}
+
+/** Vercel's Attack Challenge Mode, switched on by the app during a flood (App\Services\AttackShield). */
+interface Shield {
+    configured: boolean;
+    checked_live: boolean;
+    on: boolean;
+    until: string | null;
+    automatic: boolean;
+    by: string | null;
+    reason: string | null;
+    minutes: number;
+    refused_per_5_minutes: number;
+    auto_blocks_per_5_minutes: number;
 }
 
 interface Protection {
@@ -56,6 +70,10 @@ interface Protection {
     refused_vpn: number;
     refused_attack: number;
     refused_decoy: number;
+    refused_network: number;
+    network_per_minute: number;
+    network_slow_minutes: number;
+    shield: Shield;
     lookups_today: number;
     lookup_limit: number;
 }
@@ -271,11 +289,14 @@ export default function AdminSecurity({ tab, myIp, myDevice, floodPerMinute, onl
                                             )}
                                         </td>
                                         <td className="px-3 py-2.5">
-                                            <StatusChip status={v.status} decoy={v.refused_reason === 'attack' || v.refused_reason === 'decoy'} />
+                                            <StatusChip
+                                                status={v.status}
+                                                decoy={v.refused_reason === 'attack' || v.refused_reason === 'decoy' || v.refused_reason === 'flood_network'}
+                                            />
                                             {v.refused_reason && (
                                                 <span
                                                     className={`mt-1 block w-fit rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                                        v.refused_reason === 'attack' || v.refused_reason === 'decoy'
+                                                        v.refused_reason === 'attack' || v.refused_reason === 'decoy' || v.refused_reason === 'flood_network'
                                                             ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300'
                                                             : 'bg-amber-50 text-amber-800 dark:bg-amber-900/30 dark:text-amber-200'
                                                     }`}
@@ -284,7 +305,9 @@ export default function AdminSecurity({ tab, myIp, myDevice, floodPerMinute, onl
                                                         ? 'Attack'
                                                         : v.refused_reason === 'decoy'
                                                           ? 'Flood / auto-blocked'
-                                                          : v.refused_reason === 'vpn'
+                                                          : v.refused_reason === 'flood_network'
+                                                            ? 'Flood (network)'
+                                                            : v.refused_reason === 'vpn'
                                                             ? 'VPN'
                                                             : 'Outside PH'}
                                                 </span>
@@ -490,6 +513,15 @@ function ProtectionCard({ protection: p }: { protection: Protection }) {
                     stat={`${p.refused_vpn} refused in the last 24 hours · ${p.lookups_today} / ${p.lookup_limit} lookups today`}
                 />
             </div>
+            <ShieldPanel shield={p.shield} />
+            <p className="mx-5 mb-3 flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700 dark:bg-gray-900/40 dark:text-gray-200">
+                <Wifi className="h-4 w-4 flex-none" />
+                Flooding networks slowed in the last 24 hours: <strong>{p.refused_network}</strong> pages refused
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                    · over {p.network_per_minute} pages a minute from one network (e.g. 139.135.192.x) gets the fake “site paused” for {p.network_slow_minutes}{' '}
+                    minutes, then it ends by itself. Staff devices always pass.
+                </span>
+            </p>
             <p className="mx-5 mb-3 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
                 <ShieldAlert className="h-4 w-4 flex-none" />
                 Attack scans blocked in the last 24 hours: <strong>{p.refused_attack}</strong>
@@ -511,6 +543,78 @@ function ProtectionCard({ protection: p }: { protection: Protection }) {
                 crawlers, and the payment webhook. If a lookup fails or the day’s free lookups run out, visitors are let in.
             </p>
         </Card>
+    );
+}
+
+/** The flood shield: Vercel's Attack Challenge Mode, on by itself during a flood, or by hand from here. */
+function ShieldPanel({ shield: s }: { shield: Shield }) {
+    const [busy, setBusy] = useState(false);
+    const send = (on: boolean, hours?: number) => {
+        setBusy(true);
+        router.post('/admin/settings/security/shield', on ? { on, hours } : { on }, { preserveScroll: true, onFinish: () => setBusy(false) });
+    };
+    const button =
+        'rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-50 border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50';
+
+    return (
+        <div
+            className={`mx-5 mb-3 rounded-xl border p-4 ${s.on ? 'border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-900/20' : 'border-gray-200 dark:border-gray-700'}`}
+        >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 items-start gap-3">
+                    <span
+                        className={`flex h-9 w-9 flex-none items-center justify-center rounded-lg ${s.on ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300'}`}
+                    >
+                        <ShieldCheck className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                        <p className="font-semibold text-gray-900 dark:text-gray-100">
+                            Flood shield (Vercel Attack Challenge Mode):{' '}
+                            <span className={s.on ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-gray-400'}>{s.on ? 'ON' : 'OFF'}</span>
+                        </p>
+                        <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">
+                            {s.on
+                                ? `${s.automatic ? 'On automatically' : `Turned on by ${s.by}`} until ${s.until} — every visitor gets a browser check for about a second; scripts are stopped at Vercel’s edge.`
+                                : `Turns on by itself for ${s.minutes} minutes when there are over ${s.refused_per_5_minutes} refused requests, or ${s.auto_blocks_per_5_minutes} automatic blocks, in 5 minutes. Admins are emailed.`}
+                        </p>
+                        {s.reason && <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-200">Set off by: {s.reason}</p>}
+                        {!s.configured && (
+                            <p className="mt-1 flex items-center gap-1.5 text-xs text-red-700 dark:text-red-300">
+                                <AlertTriangle className="h-3.5 w-3.5 flex-none" />
+                                Not connected to Vercel yet: add VERCEL_API_TOKEN and VERCEL_PROJECT_ID in Vercel’s environment settings. Until then a flood
+                                only emails the admins.
+                            </p>
+                        )}
+                        {s.configured && !s.checked_live && (
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Could not ask Vercel just now; showing what this site last set.</p>
+                        )}
+                    </div>
+                </div>
+                {s.configured && (
+                    <div className="flex flex-wrap gap-2">
+                        {s.on ? (
+                            <>
+                                <button type="button" disabled={busy} onClick={() => send(true, 24)} className={button}>
+                                    Keep on 24 h
+                                </button>
+                                <button type="button" disabled={busy} onClick={() => send(false)} className={button}>
+                                    Turn off now
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <button type="button" disabled={busy} onClick={() => send(true, 1)} className={button}>
+                                    Turn on for 1 hour
+                                </button>
+                                <button type="button" disabled={busy} onClick={() => send(true, 24)} className={button}>
+                                    Turn on for 24 h
+                                </button>
+                            </>
+                        )}
+                    </div>
+                )}
+            </div>
+        </div>
     );
 }
 

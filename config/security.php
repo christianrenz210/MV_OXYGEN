@@ -18,6 +18,54 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Flooding from one network
+    |--------------------------------------------------------------------------
+    |
+    | A script that drops cookies and gets a new IP on every connection
+    | (on 5 Oct: 139.135.192.62, .182, .242 within seconds) never trips the
+    | per-IP limit. More than this many pages a minute from one network
+    | (an IPv4 /24 or IPv6 /64) answers the whole network with the fake
+    | "paused" page for a few minutes. Never a lasting block: mobile networks
+    | share their addresses between many customers. Staff devices pass.
+    |
+    */
+
+    'network_per_minute' => (int) env('SECURITY_NETWORK_PER_MINUTE', 300),
+
+    'network_slow_minutes' => (int) env('SECURITY_NETWORK_SLOW_MINUTES', 10),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Flood shield (Vercel Attack Challenge Mode)
+    |--------------------------------------------------------------------------
+    |
+    | During a flood the app switches on Vercel's Attack Challenge Mode by
+    | itself (App\Services\AttackShield), so the flood is answered at Vercel's
+    | edge instead of using up the Hobby allowance: more than
+    | refused_per_5_minutes refused requests, or auto_blocks_per_5_minutes
+    | devices or IPs blocked automatically, in 5 minutes. It stays on for
+    | `minutes` and switches itself off; a flood still going turns it on
+    | again, for at most max_hours in a row. Admins are emailed.
+    |
+    | Needs a Vercel access token (Vercel → Account Settings → Tokens) and the
+    | project id, set only in Vercel's environment settings, never in the
+    | repo. Without them the admins are still emailed, so they can turn
+    | Attack Challenge Mode on by hand.
+    |
+    */
+
+    'shield' => [
+        'token' => env('VERCEL_API_TOKEN'),
+        'project' => env('VERCEL_PROJECT_ID'),
+        'team' => env('VERCEL_TEAM_ID'),
+        'refused_per_5_minutes' => (int) env('SHIELD_REFUSED_PER_5_MINUTES', 500),
+        'auto_blocks_per_5_minutes' => (int) env('SHIELD_AUTO_BLOCKS_PER_5_MINUTES', 3),
+        'minutes' => (int) env('SHIELD_MINUTES', 60),
+        'max_hours' => (int) env('SHIELD_MAX_HOURS', 24),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Attack-scan shield
     |--------------------------------------------------------------------------
     |

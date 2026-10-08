@@ -27,13 +27,24 @@ class SecuritySetting extends Model
 
     public static function isOn(string $key): bool
     {
+        return (self::get($key) ?? '0') === '1';
+    }
+
+    /** A stored value (the flood shield keeps its end time and who turned it on here). */
+    public static function get(string $key): ?string
+    {
         $all = Cache::remember(self::CACHE_KEY, 60, fn () => static::pluck('value', 'key')->all());
 
-        return ($all[$key] ?? '0') === '1';
+        return $all[$key] ?? null;
     }
 
     public static function set(string $key, bool $on, ?int $userId): void
     {
-        static::updateOrCreate(['key' => $key], ['value' => $on ? '1' : '0', 'updated_by' => $userId]);
+        self::put($key, $on ? '1' : '0', $userId);
+    }
+
+    public static function put(string $key, ?string $value, ?int $userId = null): void
+    {
+        static::updateOrCreate(['key' => $key], ['value' => $value, 'updated_by' => $userId]);
     }
 }

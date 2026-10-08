@@ -8,6 +8,7 @@ use App\Models\IpCheck;
 use App\Models\PageVisit;
 use App\Models\SecuritySetting;
 use App\Models\StaffDevice;
+use App\Services\AttackShield;
 use App\Services\IpReputation;
 use App\Models\User;
 use App\Support\ClientIp;
@@ -92,6 +93,10 @@ class AdminSecurityController extends Controller
             'refused_vpn' => (int) ($refused['vpn'] ?? 0),
             'refused_attack' => (int) ($refused['attack'] ?? 0),
             'refused_decoy' => (int) ($refused['decoy'] ?? 0),
+            'refused_network' => (int) ($refused['flood_network'] ?? 0),
+            'network_per_minute' => (int) config('security.network_per_minute', 300),
+            'network_slow_minutes' => (int) config('security.network_slow_minutes', 10),
+            'shield' => app(AttackShield::class)->status(),
             'lookups_today' => IpReputation::lookupsToday(),
             'lookup_limit' => IpReputation::dailyLimit(),
         ];
@@ -129,6 +134,31 @@ class AdminSecurityController extends Controller
         }
 
         return back()->with('success', $changed ? implode('; ', $changed) . '.' : 'Nothing changed.');
+    }
+
+    /** The flood shield (Vercel Attack Challenge Mode): on for 1 or 24 hours, or off now. */
+    public function shield(Request $request, AttackShield $shield)
+    {
+        $data = $request->validate([
+            'on' => 'required|boolean',
+            'hours' => 'required_if:on,true|integer|in:1,24',
+        ]);
+
+        if (! AttackShield::configured()) {
+            return back()->with('error', 'The shield needs a Vercel token first (VERCEL_API_TOKEN and VERCEL_PROJECT_ID in Vercel’s environment settings). Until then, use Vercel → Firewall → Attack Challenge Mode.');
+        }
+
+        if ($data['on']) {
+            $hours = (int) $data['hours'];
+
+            return $shield->turnOn($hours, $request->user())
+                ? back()->with('success', 'The shield is ON for ' . ($hours === 1 ? '1 hour' : "{$hours} hours") . '. Every visitor gets Vercel’s browser check first; it switches itself off at the end time.')
+                : back()->with('error', 'Vercel did not accept the request. Check the token, or turn it on in Vercel → Firewall.');
+        }
+
+        return $shield->turnOff($request->user())
+            ? back()->with('success', 'The shield is OFF. Visitors no longer get the browser check.')
+            : back()->with('error', 'Vercel did not accept the request. Check the token, or turn it off in Vercel → Firewall.');
     }
 
     /** Block an IP address or a range (45.128.37.0/24), and optionally the device seen with it. */

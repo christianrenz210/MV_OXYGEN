@@ -31,9 +31,11 @@ class LogVisitorPages
         try {
             // Refused requests (attack scan, outside PH, VPN) are always logged,
             // form posts included, so the admin sees what a scanner tried. A
-            // flood's fake "paused" answers only for pages, like any visit.
+            // flood's fake "paused" answers (one device or a whole network)
+            // only for pages, like any visit.
             $refused = \App\Services\VisitorGuard::refusedReason($request);
-            $alwaysLogged = $refused !== null && $refused !== \App\Services\VisitorGuard::DECOY;
+            $alwaysLogged = $refused !== null
+                && ! in_array($refused, [\App\Services\VisitorGuard::DECOY, \App\Services\VisitorGuard::NETWORK], true);
             if (! $alwaysLogged && ($request->user() || ! $request->isMethod('GET') || $request->expectsJson()
                 || $request->header('Purpose') === 'prefetch' || $request->is(...self::NOT_PAGES))) {
                 return;

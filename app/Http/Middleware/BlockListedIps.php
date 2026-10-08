@@ -37,7 +37,7 @@ class BlockListedIps
             VisitorGuard::BLOCKED => response()->view('errors.blocked', [], 403),
             // A flood or a scanner: the cheapest possible answer, no page, no
             // session, and it looks like the site is down.
-            VisitorGuard::ATTACK, VisitorGuard::DECOY => PausedDecoy::response($request),
+            VisitorGuard::ATTACK, VisitorGuard::DECOY, VisitorGuard::NETWORK => PausedDecoy::response($request),
             // "Philippines only" / "Block VPN": say why, so a real customer knows what to do.
             default => response()->view('errors.region', ['reason' => $verdict], 403),
         };

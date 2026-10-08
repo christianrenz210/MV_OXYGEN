@@ -43,6 +43,15 @@ use Symfony\Component\HttpFoundation\Response;
  * automatically blocked devices and IPs get DECOY or ATTACK, answered with a
  * copy of Vercel's "deployment paused" error (App\Support\PausedDecoy).
  * Someone the admin blocked by hand still sees "Access blocked".
+ *
+ * A script that drops its cookies and gets a new IP on every connection
+ * passes the per-IP limit, so pages are also counted per network (an IPv4
+ * /24): over config('security.network_per_minute') answers that whole
+ * network with the decoy (NETWORK) for a few minutes, then it ends by itself.
+ *
+ * Refused requests and automatic blocks are counted for the flood shield
+ * (App\Services\AttackShield), which switches on Vercel's Attack Challenge
+ * Mode when there are too many.
  */
 class VisitorGuard
 {
@@ -57,6 +66,9 @@ class VisitorGuard
     /** Flooding or automatically blocked: answered with the fake "paused" page. */
     public const DECOY = 'decoy';
 
+    /** A flooding network, slowed for a few minutes: also the fake "paused" page. */
+    public const NETWORK = 'flood_network';
+
     /** Attack requests (payloads, trap paths) allowed in 10 minutes before the block. */
     public const STRIKES = 3;
 
@@ -68,7 +80,7 @@ class VisitorGuard
     /** Never refused for country or VPN: Airwallex's servers are abroad, files and the health check carry no risk. */
     private const ALWAYS_THROUGH = ['webhooks/*', 'up', 'build/*', 'storage/*', 'favicon.ico', 'robots.txt'];
 
-    public function __construct(private IpReputation $reputation, private AttackScan $scan)
+    public function __construct(private IpReputation $reputation, private AttackScan $scan, private AttackShield $shield)
     {
     }
 
@@ -82,7 +94,7 @@ class VisitorGuard
         return $this->verdict($request) !== null;
     }
 
-    /** Why this request is refused (BLOCKED, DECOY, ATTACK, OUTSIDE_PH or VPN), or null to let it through. */
+    /** Why this request is refused (BLOCKED, DECOY, NETWORK, ATTACK, OUTSIDE_PH or VPN), or null to let it through. */
     public function verdict(Request $request): ?string
     {
         [$device, $known] = DeviceId::resolve($request);
@@ -114,7 +126,52 @@ class VisitorGuard
             return $this->refuse($request, $reason);
         }
 
-        return $this->flooding($request, $device, $known, $staff, $ip) ? $this->refuse($request, self::DECOY) : null;
+        // A network already slowed is answered before anything is counted.
+        $network = ! $staff && self::countsAsPage($request) ? self::networkOf($ip) : null;
+        if ($network !== null && Cache::has("net-slow:{$network}")) {
+            return $this->refuse($request, self::NETWORK);
+        }
+
+        if ($this->flooding($request, $device, $known, $staff, $ip)) {
+            return $this->refuse($request, self::DECOY);
+        }
+
+        return $network !== null && $this->networkFlood($network) ? $this->refuse($request, self::NETWORK) : null;
+    }
+
+    public function networkLimit(): int
+    {
+        return max((int) config('security.network_per_minute', 300), 1);
+    }
+
+    /**
+     * The network an IP is counted under: its IPv4 /24 (139.135.192.0/24) or
+     * IPv6 /64. Null for a private or local address, which is never slowed.
+     */
+    public static function networkOf(string $ip): ?string
+    {
+        if (! self::blockableIp($ip)) {
+            return null;
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            return implode('.', array_slice(explode('.', $ip), 0, 3)) . '.0/24';
+        }
+        $packed = inet_pton($ip);
+
+        return $packed === false ? null : inet_ntop(substr($packed, 0, 8) . str_repeat("\0", 8)) . '/64';
+    }
+
+    /** Over the limit this minute: the whole network gets the decoy for a few minutes. */
+    private function networkFlood(string $network): bool
+    {
+        $hits = RateLimiter::hit("flood:net:{$network}", 60);
+        if ($hits <= $this->networkLimit()) {
+            return false;
+        }
+
+        Cache::put("net-slow:{$network}", $hits, now()->addMinutes(max((int) config('security.network_slow_minutes', 10), 1)));
+
+        return true;
     }
 
     /** An IP a staff device used in the last day: automatic rules never block it. */
@@ -151,12 +208,15 @@ class VisitorGuard
     {
         $reason = $request->attributes->get(self::REASON);
 
-        return in_array($reason, [self::OUTSIDE_PH, self::VPN, self::ATTACK, self::DECOY], true) ? $reason : null;
+        return in_array($reason, [self::OUTSIDE_PH, self::VPN, self::ATTACK, self::DECOY, self::NETWORK], true) ? $reason : null;
     }
 
     private function refuse(Request $request, string $reason): string
     {
         $request->attributes->set(self::REASON, $reason);
+        if (in_array($reason, [self::ATTACK, self::DECOY, self::NETWORK], true)) {
+            $this->shield->noteRefused();
+        }
 
         return $reason;
     }
@@ -219,21 +279,25 @@ class VisitorGuard
     private function blockScanner(Request $request, string $device, bool $known, string $ip, string $why): void
     {
         $reason = Str::limit("Automatic: attack scan — {$why} ({$request->method()} " . Str::limit($request->getRequestUri(), 80) . ')', 250);
+        $new = false;
 
         if ($known) {
-            BlockedDevice::firstOrCreate(['device_id' => $device], [
+            $new = BlockedDevice::firstOrCreate(['device_id' => $device], [
                 'source' => BlockedIp::AUTO_SCAN,
                 'reason' => $reason,
                 'last_ip' => $ip,
                 'user_agent' => Str::limit((string) $request->userAgent(), 1000, ''),
-            ]);
+            ])->wasRecentlyCreated;
         }
         if (self::autoBlockableIp($ip)) {
-            BlockedIp::firstOrCreate(['ip' => $ip], [
+            $new = BlockedIp::firstOrCreate(['ip' => $ip], [
                 'source' => BlockedIp::AUTO_SCAN,
                 'device_id' => $known ? $device : null,
                 'reason' => $reason,
-            ]);
+            ])->wasRecentlyCreated || $new;
+        }
+        if ($new) {
+            $this->shield->noteAutoBlock();
         }
     }
 
@@ -301,8 +365,7 @@ class VisitorGuard
      */
     private function flooding(Request $request, string $device, bool $known, bool $staff, string $ip): bool
     {
-        if ($staff || $request->is(...LogVisitorPages::NOT_PAGES) || $request->header('Purpose') === 'prefetch'
-            || self::liveConnection($request)) {
+        if ($staff || ! self::countsAsPage($request)) {
             return false;
         }
 
@@ -314,30 +377,42 @@ class VisitorGuard
 
         $reason = "Automatic: flooding — {$hits} pages in 1 minute";
         $blocked = false;
+        $new = false;
 
         if ($known) {
-            BlockedDevice::firstOrCreate(['device_id' => $device], [
+            $new = BlockedDevice::firstOrCreate(['device_id' => $device], [
                 'source' => BlockedIp::AUTO_FLOOD,
                 'reason' => $reason,
                 'last_ip' => $ip,
                 'user_agent' => Str::limit((string) $request->userAgent(), 1000, ''),
-            ]);
+            ])->wasRecentlyCreated;
             $blocked = true;
         }
 
         if (self::autoBlockableIp($ip)) {
-            BlockedIp::firstOrCreate(['ip' => $ip], [
+            $new = BlockedIp::firstOrCreate(['ip' => $ip], [
                 'source' => BlockedIp::AUTO_FLOOD,
                 'device_id' => $known ? $device : null,
                 'reason' => $reason,
-            ]);
+            ])->wasRecentlyCreated || $new;
             $blocked = true;
         } elseif (self::isStaffIp($ip)) {
             // Shared with staff: refuse the excess, but put nothing on the list.
             $blocked = true;
         }
 
+        if ($new) {
+            $this->shield->noteAutoBlock();
+        }
+
         return $blocked;
+    }
+
+    /** A page someone opened: not a file, a background call, a prefetch or a live-connection retry. */
+    private static function countsAsPage(Request $request): bool
+    {
+        return ! $request->is(...LogVisitorPages::NOT_PAGES) && $request->header('Purpose') !== 'prefetch'
+            && ! self::liveConnection($request);
     }
 
     /**
