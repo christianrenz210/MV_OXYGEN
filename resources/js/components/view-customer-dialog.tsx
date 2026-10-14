@@ -1,8 +1,24 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Phone, MapPin, Calendar, Package, X, DollarSign, AlertCircle } from 'lucide-react';
+import { Phone, MapPin, Calendar, Package } from 'lucide-react';
 import { storageUrl } from '@/utils/storage';
+
+interface CustomerTransaction {
+    id: number;
+    tank_id: string | null;
+    transaction_type: string;
+    transaction_date: string;
+}
+
+// Decimal columns arrive from Laravel as strings.
+interface CustomerBilling {
+    tank_type: string;
+    pickup_date?: string | null;
+    status: string;
+    total_amount: string;
+    deposit_amount: string;
+    remaining_balance: string;
+}
 
 interface Customer {
     id: number;
@@ -14,8 +30,8 @@ interface Customer {
     total_rentals: number;
     created_at: string;
     updated_at?: string;
-    recent_transactions?: any[];
-    billing_info?: any[];
+    recent_transactions?: CustomerTransaction[];
+    billing_info?: CustomerBilling[];
     total_outstanding_balance?: number;
     profile_image?: string;
     user?: {
@@ -37,15 +53,6 @@ interface ViewCustomerDialogProps {
 }
 
 export default function ViewCustomerDialog({ customer, open, onOpenChange }: ViewCustomerDialogProps) {
-
-    const getStatusBadge = (status: string) => {
-        const badges = {
-            active: 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 hover:bg-green-200 dark:hover:bg-green-900/60',
-            archived: 'bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-300 hover:bg-orange-200 dark:hover:bg-orange-900/60',
-            inactive: 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 hover:bg-gray-200'
-        };
-        return badges[status as keyof typeof badges] || 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100';
-    };
 
         const outstandingBalance = Number(customer.total_outstanding_balance ?? 0);
     const hasOutstandingBalance = outstandingBalance > 0;
@@ -251,7 +258,7 @@ return (
                                 Recent Transactions
                             </h3>
                             <div className="space-y-2">
-                                {customer.recent_transactions.map((transaction, index) => (
+                                {customer.recent_transactions.map((transaction) => (
                                     <div key={transaction.id} className="bg-white dark:bg-gray-800 p-3 rounded border">
                                         <div className="flex justify-between items-center">
                                             <div>

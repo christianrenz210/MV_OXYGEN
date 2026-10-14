@@ -1,14 +1,13 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Building2, MapPin, Phone, Mail, AlertCircle, ArrowLeft, Eye, EyeOff, CheckCircle, AlertTriangle as AlertTriangleIcon } from 'lucide-react';
+import { MapPin, Phone, Mail, AlertCircle, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
 import { SupplierPaymentFields } from '@/components/supplier-payment-fields';
 import { Breadcrumbs } from '@/components/breadcrumbs';
-import { useState, useEffect } from 'react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 
 const breadcrumbs: BreadcrumbItem[] = [

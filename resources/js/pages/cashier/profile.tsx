@@ -17,6 +17,7 @@ import {
 import { useState } from 'react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 import { router, usePage } from '@inertiajs/react';
+import { type SharedData } from '@/types';
 import { storageUrl } from '@/utils/storage';
 
 interface ProfileProps {
@@ -42,9 +43,9 @@ export default function CashierProfile({ auth }: ProfileProps) {
     
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const page = usePage();
-    const flashSuccess = (page.props as any).flash?.success as string | undefined;
-    const flashError = (page.props as any).flash?.error as string | undefined;
+    const page = usePage<SharedData>();
+    const flashSuccess = page.props.flash?.success;
+    const flashError = page.props.flash?.error;
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();

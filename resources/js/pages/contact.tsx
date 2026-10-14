@@ -1,8 +1,6 @@
 import React, { useState, FormEventHandler } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { SiteFooter } from '@/components/site-footer';
-import AppLayout from '@/layouts/app-layout';
-import { Mail, Phone, MapPin, Send, Clock, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react';
 import { showAlert } from '@/lib/toast';
 import { type SharedData } from '@/types';
 
@@ -40,12 +38,12 @@ export default function Contact() {
             } else {
                 const data = await response.json();
                 if (Object.hasOwn(data, 'errors')) {
-                    showAlert('Error', data["errors"].map((error: any) => error["message"]).join(", "), 'error');
+                    showAlert('Error', data["errors"].map((error: { message: string }) => error["message"]).join(", "), 'error');
                 } else {
                     showAlert('Error', 'Oops! There was a problem submitting your form', 'error');
                 }
             }
-        } catch (error) {
+        } catch {
             showAlert('Error', 'Oops! There was a problem submitting your form', 'error');
         } finally {
             setIsSubmitting(false);

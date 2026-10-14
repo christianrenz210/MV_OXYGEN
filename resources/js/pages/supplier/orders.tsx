@@ -1,6 +1,6 @@
 import SupplierLayout from '@/layouts/supplier-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import { Package, Truck, CheckCircle, XCircle, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -42,7 +42,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Orders', href: '/supplier/orders' },
 ];
 
-export default function SupplierOrders({ orders, supplier }: Props) {
+export default function SupplierOrders({ orders }: Props) {
     // Modal states
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [confirmConfig, setConfirmConfig] = useState({
@@ -58,7 +58,6 @@ export default function SupplierOrders({ orders, supplier }: Props) {
     };
 
     const handleShip = (orderId: number, orderType: string) => {
-        const order = orders.find((o: any) => o.id === orderId);
         showConfirm(
             'Mark as Shipped',
             `Are you sure you want to mark this order as shipped?\n\nOrder ID: ${orderId}\nType: ${orderType === 'supplier_order' ? 'Supplier Order' : 'Purchase Order'}\n\nThis action cannot be undone.`,
@@ -74,7 +73,7 @@ export default function SupplierOrders({ orders, supplier }: Props) {
     };
 
     const handleCancel = (orderId: number) => {
-        const order = orders.find((o: any) => o.id === orderId);
+        const order = orders.find((o) => o.id === orderId);
         showConfirm(
             'Cancel Order',
             `Are you sure you want to cancel this order?\n\nOrder ID: ${orderId}\nType: ${order?.type === 'supplier_order' ? 'Supplier Order' : 'Purchase Order'}\n\nThis action cannot be undone.`,
@@ -114,12 +113,6 @@ export default function SupplierOrders({ orders, supplier }: Props) {
     };
 
     const getPaymentBadge = (status: string, method?: string | null) => {
-        const statusColor = status === 'paid' 
-            ? 'bg-green-100 text-green-800' 
-            : status === 'partial_paid'
-            ? 'bg-yellow-100 text-yellow-800'
-            : 'bg-orange-100 text-orange-800';
-            
         const statusText = status === 'paid' 
             ? 'Paid' 
             : status === 'partial_paid'

@@ -12,7 +12,7 @@ import {
 import { Input } from '@/components/ui/input';
 import InputError from '@/components/input-error';
 import { Label } from '@/components/ui/label';
-import { Plus, Eye, EyeOff, Mail, Shield, CheckCircle, AlertTriangle, Info } from 'lucide-react';
+import { Plus, Eye, EyeOff, Mail, CheckCircle, AlertTriangle } from 'lucide-react';
 import { useForm } from '@inertiajs/react';
 import { formatPhoneNumber, stripCountryCode, sanitizePhoneDigits } from '@/utils/phone';
 import OtpVerificationModal from './otp-verification-modal';
@@ -25,8 +25,8 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
     const [open, setOpen] = useState(false);
     const [showOtpModal, setShowOtpModal] = useState(false);
     const [isSendingOtp, setIsSendingOtp] = useState(false);
-    const [otpVerified, setOtpVerified] = useState(false);
-    const [showSuccessModal, setShowSuccessModal] = useState(false);
+    const [, setOtpVerified] = useState(false);
+    const [, setShowSuccessModal] = useState(false);
     const { data, setData, post, processing, errors, reset } = useForm({
         // Decided first: a walk-in is a counter record with no login, so it
         // skips the email, password and OTP entirely.
@@ -210,7 +210,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
 
         // Now create the customer
         post('/customer', {
-            onSuccess: (page) => {
+            onSuccess: () => {
                 setOpen(false);
                 reset();
                 setOtpVerified(false);

@@ -59,7 +59,7 @@ const SHOW_PRODUCTS = false;
  * supplier cards; before this there was no detail route at all, only
  * index / create / edit.
  */
-export default function SupplierShow({ supplier, hasPortalAccess }: Props) {
+export default function SupplierShow({ supplier }: Props) {
     const products = supplier.products ?? [];
 
     const breadcrumbs: BreadcrumbItem[] = [

@@ -3,7 +3,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import InputError from '@/components/input-error';
 import { Mail, Shield, ArrowLeft, RefreshCw } from 'lucide-react';
 
 interface OtpVerificationModalProps {
@@ -17,7 +16,6 @@ interface OtpVerificationModalProps {
 
 export default function OtpVerificationModal({ 
     open, 
-    onOpenChange, 
     email, 
     onVerified, 
     onCancel, 
@@ -130,7 +128,7 @@ export default function OtpVerificationModal({
             } else {
                 setError(data.message || 'Invalid OTP. Please try again.');
             }
-        } catch (err) {
+        } catch {
             setError('Failed to verify OTP. Please try again.');
         } finally {
             setIsVerifying(false);

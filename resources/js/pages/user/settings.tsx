@@ -6,9 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
-import { User, Mail, Phone, MapPin, Shield } from 'lucide-react';
-import { type BreadcrumbItem } from '@/types';
+import { User } from 'lucide-react';
+import { type BreadcrumbItem, type SharedData } from '@/types';
 import { router } from '@inertiajs/react';
 import { useAppearance } from '@/hooks/use-appearance';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
@@ -40,16 +39,16 @@ interface PageProps {
         };
     };
     security: SecuritySettings;
-    [key: string]: any; // Add index signature for Inertia
+    [key: string]: unknown; // Add index signature for Inertia
 }
 
 export default function UserSettings() {
     const { props } = usePage<PageProps>();
-    const { user, breadcrumbs, auth, security } = props;
-    const { appearance, updateAppearance } = useAppearance();
+    const { user, breadcrumbs, security } = props;
+    useAppearance();
 
     // Get flash messages from Inertia
-    const flash = usePage().props.flash as any;
+    const flash = usePage<SharedData>().props.flash;
     const [successMessage, setSuccessMessage] = React.useState(flash?.success || '');
     
     // Clear success message after 3 seconds
@@ -69,7 +68,7 @@ export default function UserSettings() {
         address: user.address || '',
         profile_image: null as File | null,
     });
-    const [isUploadingImage, setIsUploadingImage] = React.useState(false);
+    const [isUploadingImage] = React.useState(false);
 
     const handleProfileUpdate = (e: React.FormEvent) => {
         e.preventDefault();

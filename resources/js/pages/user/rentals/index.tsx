@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { Package, Calendar, Eye, PlusCircle, Clock, CheckCircle, AlertCircle, History, MapPin, ClipboardList, XCircle } from 'lucide-react';
+import { Package, Eye, PlusCircle, Clock, CheckCircle, AlertCircle, MapPin } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 
 interface RentalRequest {
@@ -49,20 +49,6 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
             canceled: 'bg-gray-100 text-gray-800 dark:bg-gray-900/40 dark:text-gray-300'
         };
         return badges[status as keyof typeof badges] || 'bg-gray-100 text-gray-800 dark:bg-gray-900/40 dark:text-gray-300';
-    };
-
-    const getStatusIcon = (status: string) => {
-        const icons = {
-            pending: Clock,
-            approved: CheckCircle,
-            preparing: ClipboardList,
-            in_transit: Package,
-            delivered: CheckCircle,
-            completed: History,
-            rejected: AlertCircle,
-            canceled: XCircle
-        };
-        return icons[status as keyof typeof icons] || Package;
     };
 
     const getStatusLabel = (status: string) => {
@@ -200,7 +186,6 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                             </thead>
                             <tbody>
                                 {activeRequests.map((request) => {
-                                    const StatusIcon = getStatusIcon(request.status);
                                     const isTrackable = ['approved', 'preparing', 'in_transit', 'delivered'].includes(request.status);
                                     // Saved with the request since Section L; older rows only had the address.
                                     const pickupType = (request.fulfillment_method ?? (request.address === 'Pickup at Store' ? 'pickup' : 'delivery')) === 'pickup' ? 'Store Pickup' : 'Delivery';

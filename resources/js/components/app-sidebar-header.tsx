@@ -1,7 +1,6 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
-import { Search } from 'lucide-react';
 import { Notifications } from '@/components/notifications';
 import { LowStockWarning } from '@/components/low-stock-warning';
 import { LowStockModal } from '@/components/low-stock-modal';

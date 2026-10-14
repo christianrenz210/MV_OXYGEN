@@ -6,9 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Database, Download, Upload, AlertCircle, User, Mail, Phone, MapPin, CheckCircle } from 'lucide-react';
+import { Database, Download, Upload, AlertCircle, User, CheckCircle } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import { router } from '@inertiajs/react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
@@ -30,7 +29,7 @@ interface PageProps {
         };
     };
     security?: SecuritySettings;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 export default function AdminSettings() {
@@ -59,7 +58,7 @@ export default function AdminSettings() {
         router.post('/admin/backup', {}, {
             onSuccess: (page) => {
                 // Try to get the filename from the URL or page props
-                const filename = (page as any).props?.download_file || `backup_${new Date().toISOString().slice(0, 10)}_${new Date().toTimeString().slice(0, 8).replace(/:/g, '-')}.sql`;
+                const filename = (page.props?.download_file as string | undefined) || `backup_${new Date().toISOString().slice(0, 10)}_${new Date().toTimeString().slice(0, 8).replace(/:/g, '-')}.sql`;
                 setDownloadFile(filename);
                 setShowBackupModal(true);
             },

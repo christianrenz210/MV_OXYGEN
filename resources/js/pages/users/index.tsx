@@ -5,7 +5,7 @@ import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { User, Archive, RotateCcw, Shield } from 'lucide-react';
+import { User, Archive, RotateCcw } from 'lucide-react';
 import { router } from '@inertiajs/react';
 import { type BreadcrumbItem } from '@/types';
 import ConfirmModal from '@/components/confirm-modal';
@@ -31,7 +31,7 @@ interface PageProps {
             role: string;
         };
     };
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 export default function UserIndex() {

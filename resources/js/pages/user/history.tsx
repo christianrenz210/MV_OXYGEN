@@ -5,7 +5,7 @@ import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Calendar, Package, Clock, CheckCircle, AlertCircle, XCircle, PlusCircle, ArrowLeft, Trash2, Wrench, Warehouse } from 'lucide-react';
+import { Calendar, Package, Clock, CheckCircle, AlertCircle, XCircle, PlusCircle, Trash2, Wrench, Warehouse } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { router } from '@inertiajs/react';
@@ -62,12 +62,12 @@ interface PageProps {
             role: string;
         };
     };
-    [key: string]: any; // Add index signature for Inertia
+    [key: string]: unknown; // Add index signature for Inertia
 }
 
 export default function UserHistory() {
     const { props } = usePage<PageProps>();
-    const { rentalRequests, stats, breadcrumbs, auth } = props;
+    const { rentalRequests, breadcrumbs } = props;
     const [showClearConfirm, setShowClearConfirm] = useState(false);
     
     // Debug: Check if breadcrumbs are received

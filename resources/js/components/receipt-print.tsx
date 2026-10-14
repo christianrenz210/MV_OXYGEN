@@ -125,8 +125,8 @@ export default function ReceiptPrint({ isOpen, onClose, saleData }: ReceiptPrint
         }
     }, [isOpen]);
 
-    const generateReceiptHTML = (saleData: any) => {
-        const subtotal = saleData.items.reduce((sum: number, item: any) => sum + (Number(item.price) * item.quantity), 0);
+    const generateReceiptHTML = (saleData: ReceiptPrintProps['saleData']) => {
+        const subtotal = saleData.items.reduce((sum: number, item: ReceiptItem) => sum + (Number(item.price) * item.quantity), 0);
         const total = saleData.total_amount;
 
         const formatCurrency = (amount: number) => {
@@ -199,7 +199,7 @@ export default function ReceiptPrint({ isOpen, onClose, saleData }: ReceiptPrint
 
                 <!-- Items -->
                 <div style="margin-bottom: 8px;">
-                    ${saleData.items.map((item: any) => `
+                    ${saleData.items.map((item) => `
                         <div style="margin-bottom: 4px;">
                             <div style="display: flex; justify-content: space-between;">
                                 <span style="flex: 2;">${item.tank_type}</span>

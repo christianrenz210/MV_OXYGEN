@@ -38,7 +38,20 @@ export default [
         },
     },
     {
-        ignores: ['vendor', 'node_modules', 'public', 'bootstrap/ssr', 'tailwind.config.js'],
+        // The Electron shell is CommonJS running in Node, not the browser.
+        files: ['desktop/**/*.js'],
+        languageOptions: {
+            sourceType: 'commonjs',
+            globals: {
+                ...globals.node,
+            },
+        },
+        rules: {
+            '@typescript-eslint/no-require-imports': 'off',
+        },
+    },
+    {
+        ignores: ['vendor', 'node_modules', 'public', 'bootstrap/ssr', 'tailwind.config.js', 'backup', 'desktop/build', 'desktop/dist'],
     },
     prettier, // Turn off all rules that might conflict with Prettier
 ];

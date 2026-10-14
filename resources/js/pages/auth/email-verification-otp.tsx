@@ -17,7 +17,7 @@ interface EmailVerificationOtpProps {
 }
 
 export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_error, test_otp_code, verified, expiryMinutes = 15, resendCooldownSeconds = 60 }: EmailVerificationOtpProps & { expiryMinutes?: number; resendCooldownSeconds?: number }) {
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, processing, errors } = useForm({
         otp: '',
         user_id: user_id || '',
     });

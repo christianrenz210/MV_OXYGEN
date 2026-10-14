@@ -109,7 +109,7 @@ const EndShiftReport: React.FC<EndShiftReportProps> = ({ reportData }) => {
         }, 300);
     };
 
-    const generateReportHTML = (data: any) => {
+    const generateReportHTML = (data: EndShiftReportProps['reportData']) => {
         const formatCurrency = (amount: number) => {
             return new Intl.NumberFormat('en-PH', {
                 style: 'currency',
@@ -132,8 +132,8 @@ const EndShiftReport: React.FC<EndShiftReportProps> = ({ reportData }) => {
         };
 
         const itemSummary: { [key: string]: { quantity: number; amount: number } } = {};
-        data.sales.forEach((sale: any) => {
-            sale.items.forEach((item: any) => {
+        data.sales.forEach((sale) => {
+            sale.items.forEach((item) => {
                 if (!itemSummary[item.tank_type]) {
                     itemSummary[item.tank_type] = { quantity: 0, amount: 0 };
                 }
@@ -175,7 +175,7 @@ const EndShiftReport: React.FC<EndShiftReportProps> = ({ reportData }) => {
                 <div style="display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; font-size: 9px;"><span style="flex: 1;">#</span><span style="flex: 2;">Customer</span><span style="flex: 1; text-align: right;">Amount</span></div>
                 <div style="text-align: center; margin: 5px 0;">----------------------------------------</div>
                 <div style="margin-bottom: 8px;">
-                    ${data.sales.slice(0, 10).map((sale: any) => `
+                    ${data.sales.slice(0, 10).map((sale) => `
                         <div style="margin-bottom: 4px;">
                             <div style="display: flex; justify-content: space-between; font-size: 9px;">
                                 <span style="flex: 1;">#${sale.id}</span>
@@ -192,7 +192,7 @@ const EndShiftReport: React.FC<EndShiftReportProps> = ({ reportData }) => {
                 <div style="display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 5px; font-size: 9px;"><span style="flex: 2;">Item</span><span style="flex: 1; text-align: right;">Qty</span><span style="flex: 1; text-align: right;">Total</span></div>
                 <div style="text-align: center; margin: 5px 0;">----------------------------------------</div>
                 <div style="margin-bottom: 8px;">
-                    ${Object.entries(itemSummary).map(([tankType, summary]: [string, any]) => `
+                    ${Object.entries(itemSummary).map(([tankType, summary]) => `
                         <div style="margin-bottom: 4px;">
                             <div style="display: flex; justify-content: space-between; font-size: 9px;">
                                 <span style="flex: 2;">${tankType.length > 15 ? tankType.substring(0, 15) + '...' : tankType}</span>

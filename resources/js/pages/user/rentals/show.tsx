@@ -5,7 +5,7 @@ import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, DollarSign, Truck, ClipboardList } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, Truck, ClipboardList } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
@@ -44,10 +44,34 @@ interface RentalRequest {
     };
 }
 
+interface PaymentHistoryEntry {
+    amount: string;
+    payment_method: string;
+    payment_date: string;
+    transaction_id?: string | null;
+    reference_number?: string | null;
+}
+
+// Decimal columns arrive from Laravel as strings.
+interface BillingInfo {
+    total_amount: string;
+    deposit_amount: string;
+    remaining_balance: string;
+    payment_history?: PaymentHistoryEntry[];
+}
+
+interface PaymentReceipt {
+    transactionId: string;
+    amount: number;
+    paymentMethod: string;
+    referenceNumber: string;
+    date: string;
+}
+
 interface PageProps {
     rentalRequest: RentalRequest;
     breadcrumbs: BreadcrumbItem[];
-    billingInfo?: any;
+    billingInfo?: BillingInfo;
     auth: {
         user: {
             id: number;
@@ -60,14 +84,14 @@ interface PageProps {
 
 export default function RentalShow() {
     const { props } = usePage<PageProps>();
-    const { rentalRequest, breadcrumbs, auth, billingInfo } = props;
+    const { rentalRequest, breadcrumbs, billingInfo } = props;
     const isPickup = rentalRequest.fulfillment_method === 'pickup' || rentalRequest.address === 'Pickup at Store';
     const peso = (value: string | number | null | undefined) =>
         `₱${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     const [showPaymentModal, setShowPaymentModal] = React.useState(false);
     const [showReceiptModal, setShowReceiptModal] = React.useState(false);
-    const [receiptData, setReceiptData] = React.useState<any>(null);
+    const [receiptData, setReceiptData] = React.useState<PaymentReceipt | null>(null);
     const [paymentForm, setPaymentForm] = React.useState({
         amount: '',
         payment_method: 'cash',
@@ -86,8 +110,8 @@ export default function RentalShow() {
         type: 'warning' as 'warning' | 'danger' | 'info'
     });
 
-    const formatCurrency = (value: number) => {
-        const numValue = isNaN(value) || value === null || value === undefined ? 0 : value;
+    const formatCurrency = (value: number | string) => {
+        const numValue = isNaN(Number(value)) ? 0 : Number(value);
         return new Intl.NumberFormat('en-PH', {
             style: 'currency',
             currency: 'PHP',
@@ -159,7 +183,7 @@ export default function RentalShow() {
                 const transactionId = page.props.flash?.transaction_id;
                 if (transactionId) {
                     setReceiptData({
-                        transactionId,
+                        transactionId: String(transactionId),
                         amount: numAmount,
                         paymentMethod: paymentForm.payment_method,
                         referenceNumber: paymentForm.reference_number,
@@ -532,7 +556,7 @@ export default function RentalShow() {
                                         <div className="mt-4 pt-4 border-t dark:border-gray-700">
                                             <h4 className="font-semibold text-gray-800 dark:text-gray-100 mb-3">Transaction History</h4>
                                             <div className="space-y-2">
-                                                {billingInfo.payment_history.map((payment: any, index: number) => (
+                                                {billingInfo.payment_history.map((payment, index) => (
                                                     <div key={index} className="bg-gray-50 dark:bg-gray-800 rounded-lg p-3 text-sm">
                                                         <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-2 mb-2">
                                                             <div>
@@ -685,7 +709,7 @@ export default function RentalShow() {
                             <div className="mb-4 p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
                                 <h4 className="font-semibold text-gray-800 dark:text-gray-100 mb-3">Previous Payments</h4>
                                 <div className="space-y-2">
-                                    {billingInfo.payment_history.map((payment: any, index: number) => (
+                                    {billingInfo.payment_history.map((payment, index) => (
                                         <div key={index} className="bg-white dark:bg-gray-800 p-3 rounded border dark:border-gray-700 text-sm">
                                                 <div className="flex flex-col sm:flex-row sm:justify-between items-start gap-2 mb-2">
                                                 <div>

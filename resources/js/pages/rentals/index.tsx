@@ -2,7 +2,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
-import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck, Info } from 'lucide-react';
+import { Calendar, Package, AlertCircle, CheckCircle, RotateCcw, XCircle, Eye, Info } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { showAlert } from '@/lib/toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -185,7 +185,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
         title: '',
         message: '',
         placeholder: '',
-        onConfirm: (value: string) => {},
+        onConfirm: (() => {}) as (value: string) => void,
         type: 'info' as 'info' | 'warning' | 'danger',
         // Left undefined for free-text prompts such as rejection reasons.
         options: undefined as string[] | undefined
