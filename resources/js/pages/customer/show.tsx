@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { ArrowLeft, Mail, Phone, MapPin, Package, AlertCircle, Clock } from 'lucide-react';
 
 interface RentalRequest {

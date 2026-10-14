@@ -10,7 +10,6 @@ import {
     Filter,
     Calendar,
     User,
-    DollarSign,
     Shield,
     ArrowLeft
 } from 'lucide-react';
@@ -42,7 +41,7 @@ interface AuditTrailProps {
     };
 }
 
-export default function AuditTrail({ sales, auth }: AuditTrailProps) {
+export default function AuditTrail({ sales }: AuditTrailProps) {
     const [searchQuery, setSearchQuery] = useState('');
     const [filterMethod, setFilterMethod] = useState('all');
 

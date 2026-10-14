@@ -6,8 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { User, Mail, Phone, MapPin, Building2 } from 'lucide-react';
-import { type BreadcrumbItem } from '@/types';
+import { Building2 } from 'lucide-react';
+import { type BreadcrumbItem, type SharedData } from '@/types';
 import { router } from '@inertiajs/react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
@@ -32,7 +32,7 @@ interface PageProps {
             role: string;
         };
     };
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -42,10 +42,10 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 export default function SupplierSettings() {
     const { props } = usePage<PageProps>();
-    const { supplier, auth } = props;
+    const { supplier } = props;
 
     // Get flash messages from Inertia
-    const flash = usePage().props.flash as any;
+    const flash = usePage<SharedData>().props.flash;
     const [successMessage, setSuccessMessage] = React.useState(flash?.success || '');
     
     // Clear success message after 3 seconds

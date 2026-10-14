@@ -1,9 +1,9 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Search, Filter, Calendar, User, Activity, Package, Truck, AlertTriangle, CheckCircle, XCircle, RotateCcw } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { Search, Calendar, User, Activity, Package, AlertTriangle, CheckCircle, XCircle, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -47,14 +47,6 @@ export default function ActivityLogs({ logs = [], success, pagination }: Activit
     const totalPages = pagination?.last_page || 1;
     const totalLogs = pagination?.total || logs.length;
     const itemsPerPage = pagination?.per_page || 50;
-
-    const page = usePage();
-    const flashSuccess = (page.props as any).flash?.success as string | undefined;
-
-    useEffect(() => {
-        if (flashSuccess) {
-        }
-    }, [flashSuccess]);
 
     // Client-side filtering on current page data
     const filteredLogs = logs.filter(log => {

@@ -4,7 +4,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarGroupContent } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { BookOpen, Package, ShoppingCart, User, Settings, Home, PlusCircle, History, DollarSign } from 'lucide-react';
+import { Package, Settings, Home, PlusCircle, History } from 'lucide-react';
 import AppLogo from './app-logo';
 import { usePage } from '@inertiajs/react';
 import { type SharedData } from '@/types';
@@ -43,7 +43,7 @@ const footerNavItems: NavItem[] = [
 
 export function UserSidebar() {
     const { props } = usePage<SharedData>();
-    const billingInfo = props.billingInfo as any;
+    const billingInfo = props.billingInfo as unknown[] | undefined;
     const totalOutstandingBalance = props.totalOutstandingBalance as number;
 
     const formatCurrency = (value: number) => {

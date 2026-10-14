@@ -31,7 +31,7 @@ export function mentionsMerchant(text: string, keywords: string[]): boolean {
  * longest standalone digit run of a plausible length.
  */
 export function extractGcashReference(text: string): string | null {
-    const labelled = text.match(/ref(?:erence)?\s*(?:no\.?|number|#)?\s*[:\-]?\s*([\d][\d\s-]{8,20}\d)/i);
+    const labelled = text.match(/ref(?:erence)?\s*(?:no\.?|number|#)?\s*[:-]?\s*([\d][\d\s-]{8,20}\d)/i);
     if (labelled) {
         const digits = labelled[1].replace(/\D/g, '');
         if (digits.length >= 10 && digits.length <= 16) {

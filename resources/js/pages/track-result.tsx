@@ -8,6 +8,13 @@ interface Activity {
   created_at: string;
 }
 
+interface OrderItem {
+  tank_type?: string;
+  product_name?: string;
+  quantity: number;
+  price?: number;
+}
+
 interface OrderData {
   order_type: 'rental' | 'sale';
   id: number;
@@ -24,7 +31,7 @@ interface OrderData {
   customer_name?: string;
   total_amount?: number;
   payment_method?: string;
-  items?: any[];
+  items?: OrderItem[];
   user_id?: number;
 }
 
@@ -343,7 +350,7 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
                       </tr>
                     </thead>
                     <tbody>
-                      {(order.items || []).map((item: any, idx: number) => (
+                      {(order.items || []).map((item, idx) => (
                         <tr key={idx} className="border-b border-gray-100">
                           <td className="py-2 px-3 text-gray-800">{item.tank_type || item.product_name || `Item ${idx + 1}`}</td>
                           <td className="py-2 px-3 text-center text-gray-600">{item.quantity}</td>

@@ -1,16 +1,12 @@
 import { Head } from '@inertiajs/react';
-import React, { useState } from 'react';
+import React from 'react';
 import CashierLayout from '@/layouts/cashier-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import { 
-    DollarSign, 
     ShoppingCart, 
     Package, 
     TrendingUp,
-    Users,
     FileText,
     Receipt
 } from 'lucide-react';
@@ -48,21 +44,11 @@ export default function CashierDashboard({
     salesChartData,
     auth 
 }: CashierDashboardProps) {
-    const [showAuditTrail, setShowAuditTrail] = useState(false);
-    
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-PH', {
             style: 'currency',
             currency: 'PHP'
         }).format(amount);
-    };
-
-    const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-        });
     };
 
     return (

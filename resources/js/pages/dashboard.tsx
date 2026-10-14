@@ -2,12 +2,11 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
-import { Package, AlertCircle, CheckCircle, Clock, User, Calendar, ArrowRight, ArrowUp, ArrowDown, BarChart3 } from 'lucide-react';
+import { Package, AlertCircle, CheckCircle, Clock, Calendar, ArrowRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, LabelList } from 'recharts';
 import ConfirmModal from '@/components/confirm-modal';
 import PromptModal from '@/components/prompt-modal';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const useScrollAnimation = () => {
     const [isVisible, setIsVisible] = useState(false);
@@ -37,26 +36,6 @@ const useScrollAnimation = () => {
     return [ref, isVisible] as const;
 };
 
-interface RentalRequest {
-    id: number;
-    customer: {
-        name: string;
-        email: string;
-    };
-    tank_type: string;
-    quantity: number;
-    start_date: string;
-    end_date: string;
-    purpose: string;
-    contact_number: string;
-    address: string;
-    status: 'pending' | 'approved' | 'rejected' | 'completed';
-    created_at: string;
-    days_until_return?: number;
-    rental?: {
-        pickup_date?: string;
-    };
-}
 
 interface Activity {
     id: number;
@@ -148,7 +127,7 @@ interface Props {
     oldestPendingDays?: number;
     salesChartData?: SalesChartDatum[];
     transactionsChartData?: TransactionsChartDatum[];
-    pendingRentalRequests?: any[];
+    pendingRentalRequests?: unknown[];
     rentalPagination?: {
         currentPage: number;
         totalPages: number;
@@ -189,14 +168,10 @@ const EMPTY_OPERATIONS_KPIS: OperationsKpis = {
 
 export default function Dashboard({
     breadcrumbs = [{ title: 'Dashboard', href: '/dashboard' }],
-    activities: initialActivities = [],
     rentalStats: initialRentalStats = { pending: 0, approved: 0, rejected: 0, completed: 0 },
-    dailySales: initialDailySales = { total: 0, count: 0 },
     oldestPendingDays = 0,
     salesChartData: initialSalesChartData = DEFAULT_SALES_CHART_DATA,
     transactionsChartData: initialTransactionsChartData = DEFAULT_TRANSACTIONS_CHART_DATA,
-    pendingRentalRequests = [],
-    rentalPagination = { currentPage: 1, totalPages: 1, hasNext: false, hasPrev: false },
     tanks = [],
     operationsKpis = EMPTY_OPERATIONS_KPIS,
     upcomingReturns = [],
@@ -206,48 +181,31 @@ export default function Dashboard({
     activeRentalsDelta = null,
     today = ''
 }: Props) {
-    const [activeTab, setActiveTab] = useState('inventory');
-    const [activityFilter, setActivityFilter] = useState<'latest' | 'recent'>('latest');
     const [statsPeriod, setStatsPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
     const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7)); // YYYY-MM format
-    const [activities, setActivities] = useState<Activity[]>(initialActivities);
     const [rentalStats, setRentalStats] = useState(initialRentalStats);
-    const [dailySales, setDailySales] = useState(initialDailySales);
-    const monthInputRef = useRef<HTMLInputElement>(null);
 
     // Modal states
     const [showConfirmModal, setShowConfirmModal] = useState(false);
     const [showPromptModal, setShowPromptModal] = useState(false);
-    const [confirmConfig, setConfirmConfig] = useState({
+    const [confirmConfig] = useState({
         title: '',
         message: '',
         onConfirm: () => {},
         type: 'warning' as 'warning' | 'danger' | 'info'
     });
-    const [promptConfig, setPromptConfig] = useState({
+    const [promptConfig] = useState({
         title: '',
         message: '',
         placeholder: '',
-        onConfirm: (value: string) => {},
+        onConfirm: (() => {}) as (value: string) => void,
         type: 'info' as 'info' | 'warning' | 'danger'
     });
 
-    const showConfirm = (title: string, message: string, onConfirm: () => void, type: 'warning' | 'danger' | 'info' = 'warning') => {
-        setConfirmConfig({ title, message, onConfirm, type });
-        setShowConfirmModal(true);
-    };
-
-    const showPrompt = (title: string, message: string, placeholder: string, onConfirm: (value: string) => void, type: 'info' | 'warning' | 'danger' = 'info') => {
-        setPromptConfig({ title, message, placeholder, onConfirm, type });
-        setShowPromptModal(true);
-    };
-    const [activityPage, setActivityPage] = useState(1);
     const [chartView, setChartView] = useState<ChartViewKey>('rental');
-    const itemsPerPage = 5;
 
     const [headerRef, headerVisible] = useScrollAnimation();
     const [chartRef, chartVisible] = useScrollAnimation();
-    const [activityRef, activityVisible] = useScrollAnimation();
 
     const salesChart = initialSalesChartData.length ? initialSalesChartData : DEFAULT_SALES_CHART_DATA;
     const transactionsChart = initialTransactionsChartData.length
@@ -271,17 +229,6 @@ export default function Dashboard({
             maximumFractionDigits: 0,
         }).format(value);
 
-    const normalizeTooltipValue = (value: unknown) => {
-        if (Array.isArray(value)) {
-            const [first] = value as Array<number | string>;
-            return typeof first === 'number' ? first : Number(first ?? 0);
-        }
-        if (value === undefined || value === null) {
-            return 0;
-        }
-        return typeof value === 'number' ? value : Number(value ?? 0);
-    };
-
     const totalSalesInChart = salesChart.reduce((sum, entry) => sum + entry.amount, 0);
     const revenueLast7DaysTotal = revenueLast7Days.reduce((sum, entry) => sum + entry.amount, 0);
     const bestSalesDay = salesChart.reduce(
@@ -294,12 +241,6 @@ export default function Dashboard({
         (best, entry) => (entry.count > best.count ? entry : best),
         transactionsChart[0] ?? { label: 'N/A', count: 0 },
     );
-    const averageTransactions = transactionsChart.length
-        ? Math.round(totalTransactionsInChart / transactionsChart.length)
-        : 0;
-    const latestTransactionsCount = transactionsChart.length
-        ? transactionsChart[transactionsChart.length - 1].count
-        : 0;
 
     // Each card carries the destination that answers it. The rentals and
     // inventory screens read these query strings on load and open already
@@ -381,25 +322,6 @@ export default function Dashboard({
         };
     })();
 
-    const formatShortDate = (value?: string | null) =>
-        value ? new Date(value).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }) : '—';
-
-    // Whole days between submission and today, compared at local midnight so the
-    // clock time never tips the answer by one.
-    const waitingDays = (value?: string | null) => {
-        if (!value) return 0;
-        const then = new Date(value);
-        const a = new Date(then.getFullYear(), then.getMonth(), then.getDate());
-        const now = new Date();
-        const b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        return Math.max(0, Math.round((b.getTime() - a.getTime()) / 86_400_000));
-    };
-
-    const describeWaiting = (value?: string | null) => {
-        const d = waitingDays(value);
-        return d === 0 ? 'Today' : `${d} day${d === 1 ? '' : 's'}`;
-    };
-
     // One place decides how the selected period is named, so every title and
     // caption on the dashboard agrees.
     const scopeLabel =
@@ -450,16 +372,6 @@ export default function Dashboard({
                   rentalStats.pending + rentalStats.approved + rentalStats.rejected,
               )} total requests`;
 
-    // Show all activities (no date filtering)
-    const filteredActivities = activities.filter(activity => {
-        return true; // Show all activities
-    });
-
-    // Calculate pagination
-    const totalPages = Math.ceil(filteredActivities.length / itemsPerPage);
-    const startIndex = (activityPage - 1) * itemsPerPage;
-    const paginatedActivities = filteredActivities.slice(startIndex, startIndex + itemsPerPage);
-
     // Prepare chart data using real rental stats only
     // A request ends at Approved, Declined or Cancelled. "Completed" belongs to
     // the rental lifecycle, so it is no longer shown as a request status.
@@ -468,23 +380,6 @@ export default function Dashboard({
         { name: 'Approved', value: rentalStats.approved || 0, color: '#22c55e' },
         { name: 'Declined', value: rentalStats.rejected || 0, color: '#f97316' },
     ];
-
-    const handleActivityPrevPage = () => {
-        if (activityPage > 1) {
-            setActivityPage(activityPage - 1);
-        }
-    };
-
-    const handleActivityNextPage = () => {
-        if (activityPage < totalPages) {
-            setActivityPage(activityPage + 1);
-        }
-    };
-
-    // Reset page when filter changes
-    useEffect(() => {
-        setActivityPage(1);
-    }, [activityFilter]);
 
     // Fetch statistics based on selected period
     useEffect(() => {
@@ -495,27 +390,15 @@ export default function Dashboard({
         }
         router.get(url.pathname + url.search, {}, {
             preserveState: true,
-            onSuccess: (page: any) => {
+            onSuccess: (page) => {
                 if (page.props.rentalStats) {
-                    setRentalStats(page.props.rentalStats);
+                    setRentalStats(page.props.rentalStats as RentalStats);
                 }
             }
         });
     }, [statsPeriod, selectedMonth]);
     // Approve and decline were removed from the dashboard: those decisions are
     // made on the request itself, reached through Review Request.
-
-    const handlePrevPage = () => {
-        const url = new URL(window.location.href);
-        url.searchParams.set('rental_page', (rentalPagination.currentPage - 1).toString());
-        router.visit(url.pathname + url.search);
-    };
-
-    const handleNextPage = () => {
-        const url = new URL(window.location.href);
-        url.searchParams.set('rental_page', (rentalPagination.currentPage + 1).toString());
-        router.visit(url.pathname + url.search);
-    };
 
     return (
         <AppLayout>

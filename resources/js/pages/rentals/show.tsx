@@ -156,7 +156,7 @@ export default function RentalShow({ rentalRequest }: Props) {
         title: '',
         message: '',
         placeholder: '',
-        onConfirm: (value: string) => {},
+        onConfirm: (() => {}) as (value: string) => void,
         type: 'info' as 'info' | 'warning' | 'danger'
     });
     const [confirmConfig, setConfirmConfig] = useState({

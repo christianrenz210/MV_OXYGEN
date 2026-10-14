@@ -1,8 +1,7 @@
 import SupplierLayout from '@/layouts/supplier-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, router } from '@inertiajs/react';
-import { Building2, Package, Truck, CheckCircle, XCircle, DollarSign, Clock } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Head } from '@inertiajs/react';
+import { Truck, CheckCircle, Clock } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import ConfirmModal from '@/components/confirm-modal';
 import { useState } from 'react';
@@ -41,60 +40,12 @@ const breadcrumbs: BreadcrumbItem[] = [
 export default function SupplierDashboard({ orders, supplier }: Props) {
     // Modal states
     const [showConfirmModal, setShowConfirmModal] = useState(false);
-    const [confirmConfig, setConfirmConfig] = useState({
+    const [confirmConfig] = useState({
         title: '',
         message: '',
         onConfirm: () => {},
         type: 'warning' as 'warning' | 'danger' | 'info'
     });
-
-    const showConfirm = (title: string, message: string, onConfirm: () => void, type: 'warning' | 'danger' | 'info' = 'warning') => {
-        setConfirmConfig({ title, message, onConfirm, type });
-        setShowConfirmModal(true);
-    };
-
-    const handleShip = (orderId: number) => {
-        showConfirm(
-            'Mark as Shipped',
-            'Are you sure you want to mark this order as shipped?',
-            () => {
-                router.post(`/supplier/orders/${orderId}/ship`);
-            },
-            'warning'
-        );
-    };
-
-    const handleCancel = (orderId: number) => {
-        showConfirm(
-            'Cancel Order',
-            'Are you sure you want to cancel this order?',
-            () => {
-                router.post(`/supplier/orders/${orderId}/cancel`);
-            },
-            'danger'
-        );
-    };
-
-    const getStatusBadge = (status: string) => {
-        switch (status) {
-            case 'order_placed':
-                return <span className="px-2 py-1 text-xs rounded-full bg-yellow-100 text-yellow-800">Order Placed</span>;
-            case 'shipped':
-                return <span className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">Shipped</span>;
-            case 'received':
-                return <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Received</span>;
-            case 'cancelled':
-                return <span className="px-2 py-1 text-xs rounded-full bg-red-100 text-red-800">Cancelled</span>;
-            default:
-                return <span className="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">{status}</span>;
-        }
-    };
-
-    const getPaymentBadge = (status: string) => {
-        return status === 'paid' 
-            ? <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">Paid</span>
-            : <span className="px-2 py-1 text-xs rounded-full bg-orange-100 text-orange-800">Unpaid</span>;
-    };
 
     const stats = {
         total: orders.length,

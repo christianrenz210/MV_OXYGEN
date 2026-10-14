@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Boxes, Package, Plus, Edit, Trash2, X } from 'lucide-react';
+import { Boxes, Package, Plus, Edit, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 
 interface SupplierProduct {
@@ -77,7 +77,7 @@ function TankPreview({ artwork, scale, alt, boxHeight = 150 }: {
     );
 }
 
-export default function SupplierProducts({ products, supplier, catalogue, success }: SupplierProductsProps) {
+export default function SupplierProducts({ products, catalogue, success }: SupplierProductsProps) {
     const [showAddDialog, setShowAddDialog] = useState(false);
     const [showEditDialog, setShowEditDialog] = useState(false);
     const [showDeleteDialog, setShowDeleteDialog] = useState(false);

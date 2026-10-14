@@ -6,6 +6,8 @@ export interface TextareaProps
 }
 
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
+    // asChild is pulled out so it never reaches the DOM element.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     ({ className, asChild = false, ...props }, ref) => {
         return (
             <textarea

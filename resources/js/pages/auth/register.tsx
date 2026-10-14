@@ -1,5 +1,5 @@
 import { Head, useForm, router } from '@inertiajs/react';
-import { LoaderCircle, Eye, EyeOff, ArrowLeft, UserPlus, Shield, CheckCircle, Info, AlertTriangle, Mail, Hourglass, RotateCcw, X } from 'lucide-react';
+import { Eye, EyeOff, ArrowLeft, UserPlus, Shield, CheckCircle, Info, AlertTriangle, Mail, Hourglass, RotateCcw, X } from 'lucide-react';
 import { FormEventHandler, useState, useEffect } from 'react';
 import { formatPhoneNumber, stripCountryCode, sanitizePhoneDigits } from '@/utils/phone';
 import { showAlert } from '@/lib/toast';
@@ -11,13 +11,6 @@ import { Label } from '@/components/ui/label';
 import TermsModal from '@/components/terms-modal';
 import PrivacyModal from '@/components/privacy-modal';
 import { GoogleButton } from '@/components/google-button';
-
-declare global {
-    interface Window {
-        onRecaptchaSuccess?: (token: string) => void;
-        onRecaptchaExpired?: () => void;
-    }
-}
 
 interface RegisterForm {
     first_name: string;
@@ -56,8 +49,8 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     const [userId, setUserId] = useState('');
     const [testOtpCode, setTestOtpCode] = useState('');
     const [recaptchaToken, setRecaptchaToken] = useState('');
-    const [recaptchaError, setRecaptchaError] = useState('');
-    const [recaptchaLoaded, setRecaptchaLoaded] = useState(false);
+    const [, setRecaptchaError] = useState('');
+    const [, setRecaptchaLoaded] = useState(false);
     const [showTermsModal, setShowTermsModal] = useState(false);
     const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
@@ -91,7 +84,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
         
         // Submit form
         post(route('register'), {
-            onSuccess: (page: any) => {
+            onSuccess: (page) => {
                 // Handle successful registration
                 if (page.props.otp_code) {
                     setTestOtpCode(String(page.props.otp_code));
@@ -183,23 +176,23 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
         }
 
         // Set up global callbacks
-        (window as any).onRecaptchaSuccess = (token: string) => {
+        window.onRecaptchaSuccess = (token: string) => {
             setRecaptchaToken(token);
             setData('recaptcha_token', token);
         };
 
-        (window as any).onRecaptchaExpired = () => {
+        window.onRecaptchaExpired = () => {
             setRecaptchaToken('');
             setData('recaptcha_token', '');
         };
 
         let widgetId: number | undefined;
         const renderWidget = () => {
-            if (!recaptchaSiteKey || !(window as any).grecaptcha) return;
+            if (!recaptchaSiteKey || !window.grecaptcha) return;
             const container = document.getElementById('recaptcha-container');
             if (container && container.children.length > 0) return;
-            (window as any).grecaptcha.ready(() => {
-                widgetId = (window as any).grecaptcha.render('recaptcha-container', {
+            window.grecaptcha?.ready(() => {
+                widgetId = window.grecaptcha?.render('recaptcha-container', {
                     sitekey: recaptchaSiteKey,
                     callback: 'onRecaptchaSuccess',
                     'expired-callback': 'onRecaptchaExpired',
@@ -222,10 +215,10 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
         setRecaptchaLoaded(true);
 
         return () => {
-            delete (window as any).onRecaptchaSuccess;
-            delete (window as any).onRecaptchaExpired;
-            if ((window as any).grecaptcha && widgetId !== undefined) {
-                (window as any).grecaptcha.reset(widgetId);
+            delete window.onRecaptchaSuccess;
+            delete window.onRecaptchaExpired;
+            if (window.grecaptcha && widgetId !== undefined) {
+                window.grecaptcha.reset(widgetId);
             }
         };
     }, [recaptchaSiteKey, setData]);

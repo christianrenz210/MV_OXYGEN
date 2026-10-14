@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ForgotPasswordModal from '@/components/forgot-password-modal';
-import { showAlert } from '@/lib/toast';
 
 interface LoginForm {
     email: string;
@@ -34,30 +33,30 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
     });
 
     const [showPassword, setShowPassword] = useState(false);
-    const [recaptchaToken, setRecaptchaToken] = useState<string>('');
+    const [, setRecaptchaToken] = useState<string>('');
     const [showForgotPassword, setShowForgotPassword] = useState(false);
 
     // Alert modal state
     useEffect(() => {
         if (!recaptchaSiteKey) return;
 
-        (window as any).onRecaptchaSuccess = (token: string) => {
+        window.onRecaptchaSuccess = (token: string) => {
             setRecaptchaToken(token);
             setData('recaptcha_token', token);
         };
 
-        (window as any).onRecaptchaExpired = () => {
+        window.onRecaptchaExpired = () => {
             setRecaptchaToken('');
             setData('recaptcha_token', '');
         };
 
         let widgetId: number | undefined;
         const renderWidget = () => {
-            if (!recaptchaSiteKey || !(window as any).grecaptcha) return;
+            if (!recaptchaSiteKey || !window.grecaptcha) return;
             const container = document.getElementById('recaptcha-container');
             if (container && container.children.length > 0) return;
-            (window as any).grecaptcha.ready(() => {
-                widgetId = (window as any).grecaptcha.render('recaptcha-container', {
+            window.grecaptcha?.ready(() => {
+                widgetId = window.grecaptcha?.render('recaptcha-container', {
                     sitekey: recaptchaSiteKey,
                     callback: 'onRecaptchaSuccess',
                     'expired-callback': 'onRecaptchaExpired',
@@ -78,10 +77,10 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
         }
 
         return () => {
-            delete (window as any).onRecaptchaSuccess;
-            delete (window as any).onRecaptchaExpired;
-            if ((window as any).grecaptcha && widgetId !== undefined) {
-                (window as any).grecaptcha.reset(widgetId);
+            delete window.onRecaptchaSuccess;
+            delete window.onRecaptchaExpired;
+            if (window.grecaptcha && widgetId !== undefined) {
+                window.grecaptcha.reset(widgetId);
             }
         };
     }, [recaptchaSiteKey, setData]);

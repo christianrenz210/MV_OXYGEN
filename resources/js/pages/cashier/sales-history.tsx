@@ -8,11 +8,10 @@ import {
     Receipt, 
     Search, 
     Calendar,
-    DollarSign,
     ArrowLeft
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
-import { router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
+import { router } from '@inertiajs/react';
 
 interface Sale {
     id: number;
@@ -56,9 +55,9 @@ interface SalesHistoryProps {
     };
 }
 
-export default function SalesHistory({ sales, auth }: SalesHistoryProps) {
+export default function SalesHistory({ sales }: SalesHistoryProps) {
     const [searchQuery, setSearchQuery] = useState('');
-    const [currentPage, setCurrentPage] = useState(sales.current_page);
+    const [, setCurrentPage] = useState(sales.current_page);
 
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('en-PH', {

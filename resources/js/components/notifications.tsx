@@ -3,8 +3,7 @@ import { Bell, CheckCircle, AlertCircle, Package, Calendar, X, RefreshCw } from 
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
-import { usePage, router } from '@inertiajs/react';
-import { type SharedData } from '@/types';
+import { router } from '@inertiajs/react';
 
 interface Notification {
     id: number;
@@ -22,9 +21,6 @@ export function Notifications() {
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [serverUnreadCount, setServerUnreadCount] = useState(0);
     const [loading, setLoading] = useState(false);
-    const { auth } = usePage<SharedData>().props;
-    const user = auth?.user;
-    const isAdmin = user?.role === 'admin';
 
     // Fetch notifications from API
     const fetchNotifications = async () => {

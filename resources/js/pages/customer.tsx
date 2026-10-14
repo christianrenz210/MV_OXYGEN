@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Search, Phone, MapPin, Eye, Edit, Archive, RotateCcw, CheckCircle, ChevronLeft, ChevronRight, Filter, Users, AlertCircle, Package, Loader2 } from 'lucide-react';
+import { Search, Phone, MapPin, Eye, CheckCircle, ChevronLeft, ChevronRight, Filter, Users, AlertCircle, Package, Loader2 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import AddCustomerDialog from '@/components/add-customer-dialog';
 import EditCustomerDialog from '@/components/edit-customer-dialog';
@@ -202,19 +202,6 @@ export default function Customer({
     const handleSourceFilterChange = (value: 'all' | 'online' | 'walk_in') => {
         setSourceFilter(value);
         fetchPage(1, 'replace', { source: value });
-    };
-
-    const handleViewCustomer = async (customer: Customer) => {
-        try {
-            const response = await fetch(`/customer/${customer.id}/edit`);
-            const data = await response.json();
-            setSelectedCustomer(data);
-            setShowViewDialog(true);
-        } catch (error) {
-            console.error('Failed to fetch customer details:', error);
-            setSelectedCustomer(customer);
-            setShowViewDialog(true);
-        }
     };
 
     // Load-more sentinel
