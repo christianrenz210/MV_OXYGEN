@@ -106,6 +106,8 @@ class HandleInertiaRequests extends Middleware
                 'error' => $request->session()->get('error'),
                 'new_request_id' => $request->session()->get('new_request_id'),
                 'new_tracking_number' => $request->session()->get('new_tracking_number'),
+                // Paying the remaining balance shows a receipt with this id (user/rentals/show).
+                'transaction_id' => $request->session()->get('transaction_id'),
             ],
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,

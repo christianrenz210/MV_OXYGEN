@@ -96,3 +96,15 @@ it('opens the public pages', function () {
         expect($this->get($uri)->getStatusCode())->toBeLessThan(500, $uri);
     }
 });
+
+/**
+ * Paying the remaining balance flashes the transaction id, and the rental
+ * page shows its receipt only when the id arrives. It was flashed but never
+ * shared with the page, so the receipt never appeared.
+ */
+it('hands the payment transaction id to the page for its receipt', function () {
+    $this->actingAs($this->customerUser)
+        ->withSession(['transaction_id' => 'TXN-20261016-0001'])
+        ->get('/user/rentals/' . $this->requests->first()->id)
+        ->assertInertia(fn ($page) => $page->where('flash.transaction_id', 'TXN-20261016-0001'));
+});
