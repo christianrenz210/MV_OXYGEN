@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!--
+  The "Verifying you are human" page shown before the site, once a day.
+  Served by App\Http\Middleware\RequireHumanCheck on Vercel and by the
+  Cloudflare Worker (cloudflare/src/index.js) on the Cloudflare addresses,
+  which fill in the {{…}} placeholders.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Just a moment… | MV Oxygen Trading</title>
+<style>
+	:root { color-scheme: light dark; --bg: #f5f7fb; --card: #ffffff; --text: #111827; --muted: #4b5563; --accent: #2563eb; --error: #b91c1c; }
+	@media (prefers-color-scheme: dark) { :root { --bg: #0b1220; --card: #111a2e; --text: #e5e7eb; --muted: #9ca3af; --accent: #60a5fa; --error: #f87171; } }
+	* { box-sizing: border-box; }
+	body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+	main { width: 100%; max-width: 420px; background: var(--card); border-radius: 16px; padding: 32px 24px; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .08); }
+	img { width: 56px; height: 56px; }
+	h1 { font-size: 1.25rem; margin: 16px 0 8px; }
+	p { margin: 0 0 20px; color: var(--muted); }
+	.error { color: var(--error); font-weight: 600; }
+	.cf-turnstile { display: flex; justify-content: center; min-height: 65px; }
+	noscript p { color: var(--error); margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+	<img src="/logo.svg" alt="">
+	<h1>Verifying you are human</h1>
+	<p>MV Oxygen Trading checks that you are not a bot before the site opens. This takes a few seconds.</p>
+	{{ERROR}}
+	<form id="human-check" method="post" action="/__human-check">
+		<input type="hidden" name="return" value="{{RETURN}}">
+		<div class="cf-turnstile" data-sitekey="{{SITE_KEY}}" data-callback="humanCheckPassed"></div>
+	</form>
+	<noscript><p>Please turn on JavaScript to continue.</p></noscript>
+</main>
+<script nonce="{{NONCE}}">
+	function humanCheckPassed() { document.getElementById('human-check').submit(); }
+</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</body>
+</html>

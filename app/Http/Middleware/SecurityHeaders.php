@@ -30,6 +30,8 @@ class SecurityHeaders
         // The Contact page sends its form to Formspree.
         'contact' => ['https://formspree.io'],
         'fonts' => ['https://fonts.bunny.net'],
+        // Cloudflare Turnstile on the "Verifying you are human" page: its script and frame.
+        'turnstile' => ['https://challenges.cloudflare.com'],
     ];
 
     public function handle(Request $request, Closure $next): Response
@@ -75,18 +77,19 @@ class SecurityHeaders
         $google = implode(' ', self::SOURCES['google']);
         $ocr = implode(' ', self::SOURCES['ocr']);
         $fonts = implode(' ', self::SOURCES['fonts']);
+        $turnstile = implode(' ', self::SOURCES['turnstile']);
 
         return implode('; ', [
             "default-src 'self'",
             // 'wasm-unsafe-eval' allows WebAssembly (the OCR engine) only, not eval().
-            "script-src 'self' 'nonce-{$nonce}' 'wasm-unsafe-eval' {$google} {$ocr}{$assets['script']}",
+            "script-src 'self' 'nonce-{$nonce}' 'wasm-unsafe-eval' {$google} {$ocr} {$turnstile}{$assets['script']}",
             // React sets inline style attributes; styles cannot run code.
             "style-src 'self' 'unsafe-inline' {$fonts}{$assets['script']}",
             "font-src 'self' data: {$fonts}",
             // Map tiles, QR codes, uploaded receipts and profile pictures.
             "img-src 'self' data: blob: https:",
             "connect-src 'self' {$google} {$ocr} " . implode(' ', self::SOURCES['contact']) . $assets['connect'],
-            "frame-src 'self' https://www.google.com https://recaptcha.google.com",
+            "frame-src 'self' https://www.google.com https://recaptcha.google.com {$turnstile}",
             "worker-src 'self' blob:",
             "form-action 'self' https://accounts.google.com",
             "frame-ancestors 'self'",

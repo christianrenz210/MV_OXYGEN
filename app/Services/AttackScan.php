@@ -38,7 +38,7 @@ class AttackScan
     ];
 
     /** Form fields never inspected: a password may legitimately look like anything. */
-    private const SKIP_FIELDS = '/password|token|recaptcha|secret|_token|signature/i';
+    private const SKIP_FIELDS = '/password|token|recaptcha|turnstile|secret|_token|signature/i';
 
     /** The scanner tool named in the user agent, or null. */
     public function scannerTool(?string $userAgent): ?string

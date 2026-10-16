@@ -37,6 +37,16 @@ return [
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),
     ],
 
+    // Cloudflare Turnstile: the "Verifying you are human" page before the site
+    // (App\Http\Middleware\RequireHumanCheck). Off until all three are set.
+    // HUMAN_CHECK_KEY signs the "passed" cookie and must match the Cloudflare
+    // Worker's secret of the same name, so a pass on one address counts on all.
+    'turnstile' => [
+        'site_key' => env('TURNSTILE_SITE_KEY'),
+        'secret_key' => env('TURNSTILE_SECRET_KEY'),
+        'cookie_key' => env('HUMAN_CHECK_KEY'),
+    ],
+
     // Admin → Security → "Block VPN and server IPs": each new IP is looked up
     // once. Optional: without a key proxycheck.io allows 100 lookups a day,
     // with a free account key 1,000.

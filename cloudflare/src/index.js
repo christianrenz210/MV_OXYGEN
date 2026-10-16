@@ -15,10 +15,118 @@
  * Floods are stopped here, before they cost Vercel anything: scripts and
  * load-testing tools, and any IP over 100 requests a minute, get the same fake
  * "deployment paused" 503 that vercel.json and App\Support\PausedDecoy serve.
+ *
+ * Opening a page without the "passed" cookie shows "Verifying you are human"
+ * (Cloudflare Turnstile) here, before Vercel. The page and the cookie are the
+ * app's own (resources/human-check.html, App\Support\HumanCheck), signed with
+ * the same HUMAN_CHECK_KEY, so a pass here also counts with the app.
  */
 
 import pausedHtml from '../../public/paused.html';
 import pausedText from '../../public/paused.txt';
+import humanCheckHtml from '../../resources/human-check.html';
+
+const HUMAN_PATH = '/__human-check';
+const HUMAN_COOKIE = 'mv_human';
+const HUMAN_LIFETIME = 86400;
+
+// Claimed crawlers go on to the app, which checks them by reverse DNS.
+const SEARCH_BOTS = /googlebot|google-inspectiontool|bingbot/i;
+
+function humanCheckOn(env) {
+	return Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY && env.HUMAN_CHECK_KEY);
+}
+
+function base64url(bytes) {
+	let text = '';
+	for (const byte of new Uint8Array(bytes)) {
+		text += String.fromCharCode(byte);
+	}
+	return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Same signature as App\Support\HumanCheck::sign(). */
+async function humanSignature(env, expires, userAgent) {
+	const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.HUMAN_CHECK_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+	return base64url(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${expires}|${userAgent}`)));
+}
+
+async function humanPassed(request, env) {
+	const value = (request.headers.get('cookie') || '').match(/(?:^|;\s*)mv_human=(\d{10})\.([A-Za-z0-9_-]{43})(?:;|$)/);
+	if (!value || Number(value[1]) <= Date.now() / 1000) {
+		return false;
+	}
+	return (await humanSignature(env, value[1], request.headers.get('user-agent') || '')) === value[2];
+}
+
+/** Only a path on this site, like RequireHumanCheck::safeReturn(). */
+function safeReturn(path) {
+	return path.startsWith('/') && !path.startsWith('//') && !path.includes('\\') && !path.startsWith(HUMAN_PATH) ? path : '/';
+}
+
+function escapeHtml(text) {
+	return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[c]);
+}
+
+function humanCheckPage(env, returnPath, error) {
+	const nonce = base64url(crypto.getRandomValues(new Uint8Array(16)));
+	// Replacer functions, so a "$&" in the address is not read as a pattern.
+	const html = humanCheckHtml
+		.replace('{{SITE_KEY}}', () => escapeHtml(env.TURNSTILE_SITE_KEY))
+		.replace('{{RETURN}}', () => escapeHtml(safeReturn(returnPath)))
+		.replace('{{NONCE}}', () => nonce)
+		.replace('{{ERROR}}', () => (error ? `<p class="error">${escapeHtml(error)}</p>` : ''));
+
+	return new Response(html, {
+		status: 403,
+		headers: {
+			'content-type': 'text/html; charset=utf-8',
+			'cache-control': 'no-store',
+			'content-security-policy': `default-src 'self'; script-src 'nonce-${nonce}' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'`,
+			'x-frame-options': 'SAMEORIGIN',
+			'x-content-type-options': 'nosniff',
+		},
+	});
+}
+
+async function verifyHuman(request, env) {
+	const form = await request.formData();
+	const returnPath = safeReturn(String(form.get('return') || '/'));
+
+	const body = new FormData();
+	body.append('secret', env.TURNSTILE_SECRET_KEY);
+	body.append('response', String(form.get('cf-turnstile-response') || ''));
+	const ip = request.headers.get('cf-connecting-ip');
+	if (ip) {
+		body.append('remoteip', ip);
+	}
+	const answer = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body })
+		.then((response) => response.json())
+		.catch(() => null);
+
+	if (!answer || !answer.success) {
+		return humanCheckPage(env, returnPath, 'The check did not go through. Please try again.');
+	}
+
+	const expires = String(Math.floor(Date.now() / 1000) + HUMAN_LIFETIME);
+	const signature = await humanSignature(env, expires, request.headers.get('user-agent') || '');
+	return new Response(null, {
+		status: 303,
+		headers: {
+			location: returnPath,
+			'set-cookie': `${HUMAN_COOKIE}=${expires}.${signature}; Path=/; Max-Age=${HUMAN_LIFETIME}; Secure; HttpOnly; SameSite=Lax`,
+			'cache-control': 'no-store',
+		},
+	});
+}
+
+/** A page opened in the browser (not a file, an Inertia visit or a background call). */
+function isPageVisit(request, url) {
+	return ['GET', 'HEAD'].includes(request.method)
+		&& (request.headers.get('accept') || '').includes('text/html')
+		&& !request.headers.has('x-inertia')
+		&& !UNLIMITED.test(url.pathname);
+}
 
 // Same list as the "Deny scripts" route in vercel.json.
 const SCRIPT_AGENTS = /python|aiohttp|httpx|go-http-client|curl\/|wget\/|apachebench|wrk\/|hey\/|k6\/|locust|jmeter|siege|autocannon|artillery|node-fetch|axios\/|undici|libwww-perl|scrapy|okhttp|bombardier|vegeta|oha\/|dart\/|java\/|powershell|termux/i;
@@ -59,6 +167,15 @@ export default {
 				const { success } = await env.FLOOD_LIMIT.limit({ key: ip });
 				if (!success) {
 					return paused(request);
+				}
+			}
+
+			if (humanCheckOn(env)) {
+				if (url.pathname === HUMAN_PATH && request.method === 'POST') {
+					return verifyHuman(request, env);
+				}
+				if (isPageVisit(request, url) && !SEARCH_BOTS.test(request.headers.get('user-agent') || '') && !(await humanPassed(request, env))) {
+					return humanCheckPage(env, url.pathname + url.search);
 				}
 			}
 		}

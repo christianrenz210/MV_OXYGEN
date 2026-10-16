@@ -55,6 +55,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // probe for a page that does not exist (/wp-admin, /.env…) is blocked
         // and recorded too: blocked devices and IPs stop first (and flooding is
         // counted there); visitor pages are logged last.
+        // Then "Verifying you are human" (Turnstile), once a day per browser.
+        $middleware->prepend(\App\Http\Middleware\RequireHumanCheck::class);
         $middleware->prepend(\App\Http\Middleware\BlockListedIps::class);
         // Outermost, so blocked and refused answers carry the headers too.
         $middleware->prepend(\App\Http\Middleware\SecurityHeaders::class);
@@ -64,7 +66,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
 
         // The random device id is read before cookies are decrypted, and the
         // page reads it to keep a copy in storage (App\Support\DeviceId).
-        $middleware->encryptCookies(except: [\App\Support\DeviceId::COOKIE]);
+        // The human-check cookie is signed, and the Cloudflare Worker reads it too.
+        $middleware->encryptCookies(except: [\App\Support\DeviceId::COOKIE, \App\Support\HumanCheck::COOKIE]);
 
         $middleware->alias([
             'otp.verified' => EnsureOtpVerified::class,

@@ -7,7 +7,10 @@
 	"compatibility_date": "2026-10-01",
 	"workers_dev": true,
 	"vars": {
-		"ORIGIN_HOST": "mv-oxygen-trading-nueva-ecija-general-tinio.vercel.app"
+		"ORIGIN_HOST": "mv-oxygen-trading-nueva-ecija-general-tinio.vercel.app",
+		// "Verifying you are human" widget. TURNSTILE_SECRET_KEY and HUMAN_CHECK_KEY
+		// are Worker secrets (wrangler secret put); HUMAN_CHECK_KEY matches Vercel's.
+		"TURNSTILE_SITE_KEY": "0x4AAAAAAFYcBk5ENVQ4RI05"
 	},
 	// 100 requests per minute per visitor IP, counted at each Cloudflare location.
 	"ratelimits": [

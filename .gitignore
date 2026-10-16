@@ -33,3 +33,4 @@ yarn-error.log
 MV_OXYGEN_CREDENTIALS.docx
 
 /cloudflare/.wrangler
+/cloudflare/.dev.vars
