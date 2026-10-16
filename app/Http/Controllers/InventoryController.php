@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\StoredImage;
 use App\Models\Maintenance;
 use App\Models\Tank;
 use App\Models\TankType;
 use App\Services\TankInventory;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -230,19 +230,13 @@ class InventoryController extends Controller
     }
 
     /**
-     * Uploads land on the public disk, which does not survive on Vercel. The
-     * type falls back to its catalogue drawing when the file is missing.
+     * Kept in the database: the public disk is read-only on Vercel, so the
+     * picture was never saved there. Without one the type shows its catalogue
+     * drawing.
      */
     private function storeImage(Request $request): ?string
     {
-        if (! $request->hasFile('image')) {
-            return null;
-        }
-
-        $file = $request->file('image');
-        $path = $file->storeAs('tank-images', time() . '_' . $file->getClientOriginalName(), 'public');
-
-        return '/storage/' . $path;
+        return $request->hasFile('image') ? StoredImage::store($request->file('image')) : null;
     }
 
     /**

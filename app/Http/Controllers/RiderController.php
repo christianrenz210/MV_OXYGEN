@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\StoredImage;
 use App\Models\DeliveryTask;
 use App\Models\RentalRequest;
 use App\Models\User;
@@ -10,7 +11,6 @@ use App\Services\DispatchRefused;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -176,12 +176,10 @@ class RiderController extends Controller
             'pod_photo' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:10240',
         ]);
 
+        // In the database: the public disk is read-only on Vercel, so the
+        // photo was never saved there.
         if ($request->hasFile('pod_photo')) {
-            $data['pod_photo'] = $request->file('pod_photo')->storeAs(
-                'pod-photos',
-                'pod_' . $task->code . '_' . time() . '.' . $request->file('pod_photo')->extension(),
-                'public',
-            );
+            $data['pod_photo'] = StoredImage::store($request->file('pod_photo'));
         }
 
         return $data;
@@ -269,7 +267,7 @@ class RiderController extends Controller
             'failed_note' => $task->failed_note,
             'pod_signed_by' => $task->pod_signed_by,
             'pod_notes' => $task->pod_notes,
-            'pod_photo_url' => $task->pod_photo ? Storage::disk('public')->url($task->pod_photo) : null,
+            'pod_photo_url' => $task->pod_photo ? '/storage/' . ltrim($task->pod_photo, '/') : null,
         ];
     }
 }

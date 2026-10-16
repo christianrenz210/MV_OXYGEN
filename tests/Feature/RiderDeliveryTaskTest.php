@@ -117,7 +117,9 @@ it('delivers with proof: rental active, history kept on the task', function () {
     $task->refresh();
     expect($task->status)->toBe('completed');
     expect($task->pod_signed_by)->toBe('Christian Ledesma');
-    Storage::disk('public')->assertExists($task->pod_photo);
+    // Kept in the database (Vercel's disk is read-only) and served from there.
+    expect(\App\Models\StoredImage::isStored($task->pod_photo))->toBeTrue();
+    $this->actingAs($this->rider)->get('/storage/' . $task->pod_photo)->assertOk();
 
     $request = $this->request->fresh();
     expect($request->status)->toBe('delivered');

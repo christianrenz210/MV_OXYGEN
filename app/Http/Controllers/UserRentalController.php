@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\StoredImage;
 use App\Http\Controllers\Controller;
 use App\Models\Activity;
 use App\Models\Customer;
@@ -11,7 +12,6 @@ use App\Models\User;
 use App\Rules\PhilippineMobileNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use App\Rules\UnusedGcashReference;
@@ -451,30 +451,18 @@ class UserRentalController extends Controller
         if ($request->hasFile('profile_image')) {
             \Log::info('Profile image upload attempt for user: ' . $user->id);
 
-            // Ensure storage directory exists
-            if (!Storage::disk('public')->exists('profile-images')) {
-                Storage::disk('public')->makeDirectory('profile-images');
-                \Log::info('Created profile-images directory');
-            }
-
-            // Delete old profile image if exists
-            if ($user->profile_image) {
-                $oldPath = str_replace('/storage/', '', $user->profile_image);
-                if (Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
-                    \Log::info('Deleted old profile image: ' . $oldPath);
-                }
-            }
-
-            $file = $request->file('profile_image');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $path = $file->storeAs('profile-images', $filename, 'public');
-            $updateData['profile_image'] = $path;
+            // In the database: the public disk is read-only on Vercel, so the
+            // picture was never saved there. The old one goes once the new is saved.
+            $oldProfileImage = $user->profile_image;
+            $updateData['profile_image'] = StoredImage::store($request->file('profile_image'));
 
             \Log::info('Profile image uploaded successfully: ' . $updateData['profile_image']);
         }
 
         $user->update($updateData);
+        if (isset($oldProfileImage)) {
+            StoredImage::forget($oldProfileImage);
+        }
 
         // Update customer profile_image if customer exists
         $customer = \App\Models\Customer::where('name', $user->name)->first();

@@ -7,6 +7,19 @@ use App\Http\Controllers\CustomerController;
 // Serve storage files through Laravel (workaround for Windows junction 403 issue with php artisan serve)
 // This must be registered before other routes to take priority over Laravel's default filesystem routes
 Route::get('/storage/{path}', function (string $path) {
+    // Uploads kept in the database (App\Models\StoredImage): Vercel's disk is read-only.
+    if (str_starts_with($path, \App\Models\StoredImage::PREFIX)) {
+        $image = \App\Models\StoredImage::forPath($path);
+        abort_unless($image, 404);
+
+        return response(base64_decode($image->data), 200, [
+            'Content-Type' => $image->mime,
+            // The key never changes for a picture, so browsers may keep it.
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     $fullPath = storage_path('app/public/' . $path);
     if (!file_exists($fullPath)) {
         abort(404);

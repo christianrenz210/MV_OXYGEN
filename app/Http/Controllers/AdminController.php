@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\StoredImage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -65,26 +66,12 @@ class AdminController extends Controller
         \Log::info('Profile image upload attempt for user: ' . $user->id);
 
         if ($request->hasFile('profile_image')) {
-            // Ensure storage directory exists
-            if (!Storage::disk('public')->exists('profile-images')) {
-                Storage::disk('public')->makeDirectory('profile-images');
-                \Log::info('Created profile-images directory');
-            }
-
-            // Delete old profile image if exists
-            if ($user->profile_image) {
-                $oldPath = str_replace('/storage/', '', $user->profile_image);
-                if (Storage::disk('public')->exists($oldPath)) {
-                    Storage::disk('public')->delete($oldPath);
-                    \Log::info('Deleted old profile image: ' . $oldPath);
-                }
-            }
-
-            // Store new profile image
-            $file = $request->file('profile_image');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $path = $file->storeAs('profile-images', $filename, 'public');
+            // In the database: the public disk is read-only on Vercel, so the
+            // picture was never saved there.
+            $old = $user->profile_image;
+            $path = StoredImage::store($request->file('profile_image'));
             $user->update(['profile_image' => $path]);
+            StoredImage::forget($old);
 
             \Log::info('Profile image uploaded successfully: ' . $path);
         }
