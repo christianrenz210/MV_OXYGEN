@@ -1,0 +1,11 @@
+// Cloudflare Pages copy of the MV Oxygen proxy (mv-oxygen-trading.pages.dev).
+// dist/_worker.js forwards everything to the mv-oxygen-trading Worker.
+// Deploy from this folder: npx wrangler pages deploy --branch main
+{
+	"name": "mv-oxygen-trading",
+	"pages_build_output_dir": "./dist",
+	"compatibility_date": "2026-10-01",
+	"services": [
+		{ "binding": "PROXY", "service": "mv-oxygen-trading" }
+	]
+}

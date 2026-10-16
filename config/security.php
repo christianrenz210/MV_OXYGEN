@@ -92,4 +92,23 @@ return [
 
     'csp_enforce' => (bool) env('CSP_ENFORCE', true),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Cloudflare addresses
+    |--------------------------------------------------------------------------
+    |
+    | The site is also served through Cloudflare (cloudflare/), which proxies
+    | to Vercel and names the address the visitor used in X-MV-Proxy-Host.
+    | Links the app builds — above all Google's sign-in callback, which must
+    | match on the way out and on the way back — then use that address.
+    | Only these hosts are accepted, so the header cannot point links anywhere
+    | else.
+    |
+    */
+
+    'proxy_hosts' => array_filter(array_map('trim', explode(',', (string) env(
+        'PROXY_HOSTS',
+        'mv-oxygen-trading.pages.dev,mv-oxygen-trading.mv-oxygen.workers.dev'
+    )))),
+
 ];

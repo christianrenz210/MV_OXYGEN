@@ -58,6 +58,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(\App\Http\Middleware\BlockListedIps::class);
         // Outermost, so blocked and refused answers carry the headers too.
         $middleware->prepend(\App\Http\Middleware\SecurityHeaders::class);
+        // Before everything, so every link is built for the Cloudflare address in use.
+        $middleware->prepend(\App\Http\Middleware\UseProxyHost::class);
         $middleware->append(\App\Http\Middleware\LogVisitorPages::class);
 
         // The random device id is read before cookies are decrypted, and the

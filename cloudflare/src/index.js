@@ -77,6 +77,9 @@ export default {
 		if (country) {
 			headers.set('cf-ipcountry', country);
 		}
+		// App\Http\Middleware\UseProxyHost builds the app's links (and Google's
+		// sign-in callback) for this hostname.
+		headers.set('x-mv-proxy-host', self);
 		// Point Origin/Referer at Vercel so Laravel's same-origin checks pass.
 		for (const name of ['origin', 'referer']) {
 			const value = headers.get(name);
