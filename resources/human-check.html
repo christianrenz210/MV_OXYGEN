@@ -17,7 +17,8 @@
 	* { box-sizing: border-box; }
 	body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 	main { width: 100%; max-width: 420px; background: var(--card); border-radius: 16px; padding: 32px 24px; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, .08); }
-	img { width: 56px; height: 56px; }
+	img { width: 96px; height: 96px; object-fit: contain; }
+	.brand { margin-top: 8px; font-weight: 700; color: var(--accent); }
 	h1 { font-size: 1.25rem; margin: 16px 0 8px; }
 	p { margin: 0 0 20px; color: var(--muted); }
 	.error { color: var(--error); font-weight: 600; }
@@ -27,7 +28,8 @@
 </head>
 <body>
 <main>
-	<img src="/logo.svg" alt="">
+	<img src="/images/mv-oxygen-logo.png" alt="MV Oxygen Trading" width="96" height="96">
+	<div class="brand">MV Oxygen Trading</div>
 	<h1>Verifying you are human</h1>
 	<p>MV Oxygen Trading checks that you are not a bot before the site opens. This takes a few seconds.</p>
 	{{ERROR}}

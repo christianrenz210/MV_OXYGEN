@@ -28,6 +28,7 @@ it('shows the check before the landing page', function () {
     $this->withHeader('User-Agent', BROWSER)->get('/')
         ->assertStatus(403)
         ->assertSee('Verifying you are human')
+        ->assertSee('src="/images/mv-oxygen-logo.png"', false)
         ->assertSee('data-sitekey="site-key-1"', false)
         ->assertSee('name="return" value="/"', false);
 });
