@@ -15,6 +15,7 @@ import { useState } from 'react';
  */
 
 export interface SecuritySettings {
+    testAccount?: boolean;
     twoFactorEnabled: boolean;
     alwaysOn: boolean;
     codeEmail: string | null;
@@ -62,12 +63,16 @@ export function SecuritySettingsCard({ security }: { security: SecuritySettings 
                     <div>
                         <p className="font-medium text-gray-800 dark:text-gray-100">Two-factor authentication</p>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {security.alwaysOn
+                            {security.testAccount
+                                ? 'This test account signs in with a password only. OTP is not required.'
+                                : security.alwaysOn
                                 ? `Always on for the admin account. Codes are sent to ${security.codeEmail ?? 'the admin code email'}.`
                                 : `Ask for a code from your email (${security.codeEmail ?? ''}) when signing in.`}
                         </p>
                     </div>
-                    {security.alwaysOn ? (
+                    {security.testAccount ? (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">TEST ACCOUNT</span>
+                    ) : security.alwaysOn ? (
                         <span className="shrink-0 rounded-full bg-blue-700 px-3 py-1 text-xs font-semibold text-white">ALWAYS ON</span>
                     ) : (
                         <button

@@ -21,6 +21,7 @@ use Illuminate\Support\Str;
  * Customers have a switch (default ON). The admin always needs a code, sent
  * to ADMIN_2FA_EMAIL because the admin account's own address cannot receive
  * mail. Cashier, rider and supplier sign in with a password alone.
+ * Console-provisioned test accounts also use passwords only, including admin.
  *
  * The code goes to email and, when the account is signed in elsewhere, to
  * those devices too (a pop-up with "Not me"), as Facebook does.
@@ -29,6 +30,10 @@ class TwoFactor
 {
     public function requiredFor(User $user): bool
     {
+        if ($user->is_test_account) {
+            return false;
+        }
+
         if ($user->isAdmin()) {
             if (! $this->adminCodeEmail()) {
                 // Sending the code to an address that cannot receive it would

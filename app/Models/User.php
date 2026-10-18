@@ -74,6 +74,9 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password_change_required_at' => 'datetime',
             'two_factor_enabled' => 'boolean',
+            // Deliberately excluded from fillable: only console provisioning
+            // can grant the test account's OTP exemption.
+            'is_test_account' => 'boolean',
         ];
     }
 

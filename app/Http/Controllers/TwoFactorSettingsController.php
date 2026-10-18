@@ -22,7 +22,7 @@ class TwoFactorSettingsController extends Controller
     {
         $user = $request->user();
 
-        if (! app(LoginAlerts::class)->appliesTo($user)) {
+        if ($user->is_test_account || ! app(LoginAlerts::class)->appliesTo($user)) {
             abort(403);
         }
 
@@ -71,8 +71,9 @@ class TwoFactorSettingsController extends Controller
     public static function security($user): array
     {
         return [
-            'twoFactorEnabled' => $user->isAdmin() ? true : (bool) $user->two_factor_enabled,
-            'alwaysOn' => $user->isAdmin(),
+            'testAccount' => (bool) $user->is_test_account,
+            'twoFactorEnabled' => ! $user->is_test_account && ($user->isAdmin() || (bool) $user->two_factor_enabled),
+            'alwaysOn' => ! $user->is_test_account && $user->isAdmin(),
             'codeEmail' => TwoFactor::mask(app(TwoFactor::class)->codeRecipient($user)) ?: null,
             'trustedDevices' => TwoFactor::trustedCount($user),
             'trustDays' => (int) config('two_factor.trust_days', 30),
