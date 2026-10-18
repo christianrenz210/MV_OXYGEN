@@ -40,7 +40,9 @@ class CreateTestAccounts extends Command
                         throw new RuntimeException("{$email} already exists. No accounts were changed.");
                     }
 
-                    $password = 'MvT!' . bin2hex(random_bytes(10)) . '9a';
+                    // These accounts are explicitly provisioned for testing;
+                    // all four share the simple test-only password requested.
+                    $password = 'password123';
                     $user = new User;
                     $user->forceFill([
                         'name' => "Test {$label}",

@@ -19,7 +19,7 @@ afterEach(function () {
     File::delete($this->credentialsPath);
 });
 
-it('creates four separate verified accounts with unique passwords and a linked customer', function () {
+it('creates four separate verified accounts with the requested test password and a linked customer', function () {
     $realAdmin = User::factory()->create(['role' => 'admin']);
     $originalAdmin = $realAdmin->fresh()->getAttributes();
 
@@ -27,7 +27,7 @@ it('creates four separate verified accounts with unique passwords and a linked c
     $credentials = json_decode(File::get($this->credentialsPath), true);
 
     expect($credentials)->toHaveCount(4)
-        ->and(array_unique(array_column($credentials, 'password')))->toHaveCount(4)
+        ->and(array_unique(array_column($credentials, 'password')))->toBe(['password123'])
         ->and(User::where('is_test_account', true)->count())->toBe(4)
         ->and($realAdmin->fresh()->getAttributes())->toBe($originalAdmin)
         ->and(app(TwoFactor::class)->requiredFor($realAdmin->fresh()))->toBeTrue();
