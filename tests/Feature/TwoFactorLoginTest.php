@@ -25,6 +25,7 @@ use Inertia\Testing\AssertableInertia;
 beforeEach(function () {
     Mail::fake();
     config(['two_factor.admin_code_email' => null]);
+    config(['otp.resend_cooldown_seconds' => 60]);
 
     $this->customer = User::factory()->create([
         'role' => 'user',
@@ -318,7 +319,49 @@ it('resends a code only for the sign-in waiting in this browser', function () {
     Mail::assertNothingSent();
 
     passwordStep($this->customer);
+    $this->travel(60)->seconds();
     $this->post('/login/resend-otp', ['user_id' => $this->customer->id])
         ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/login-otp'));
     Mail::assertSent(OtpVerificationMail::class, 2);
+});
+
+it('waits sixty seconds after each login code before sending another', function () {
+    $this->freezeTime();
+    passwordStep($this->customer)
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('auth/login-otp')->where('resend_retry_after', 60));
+    $originalCode = Cache::get("login_otp_{$this->customer->id}");
+
+    foreach ([0, 59] as $seconds) {
+        $this->travel($seconds)->seconds();
+        $this->post('/login/resend-otp', ['user_id' => $this->customer->id])
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('auth/login-otp')->where('resend_retry_after', 60 - $seconds));
+        Mail::assertSent(OtpVerificationMail::class, 1);
+        expect(Cache::get("login_otp_{$this->customer->id}"))->toBe($originalCode);
+    }
+
+    $this->travel(1)->seconds();
+    $this->post('/login/resend-otp', ['user_id' => $this->customer->id])
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('auth/login-otp')->where('resend_retry_after', 60));
+    Mail::assertSent(OtpVerificationMail::class, 2);
+
+    $this->post('/login/resend-otp', ['user_id' => $this->customer->id])->assertOk();
+    Mail::assertSent(OtpVerificationMail::class, 2);
+});
+
+it('does not bypass the cooldown by starting login again in a fresh session', function () {
+    $this->freezeTime();
+    passwordStep($this->customer);
+    $originalCode = Cache::get("login_otp_{$this->customer->id}");
+    $this->travel(15)->seconds();
+    signOutEverywhere();
+
+    passwordStep($this->customer)
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('auth/login-otp')->where('resend_retry_after', 45));
+
+    Mail::assertSent(OtpVerificationMail::class, 1);
+    expect(Cache::get("login_otp_{$this->customer->id}"))->toBe($originalCode);
 });

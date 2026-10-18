@@ -16,9 +16,11 @@ interface LoginOtpProps {
     /** The code was also shown on the account's other signed-in devices. */
     sent_to_devices?: boolean;
     trust_days?: number;
+    resend_available_at: number;
+    resend_retry_after: number;
 }
 
-export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_url, sent_to_devices = false, trust_days = 30 }: LoginOtpProps) {
+export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_url, sent_to_devices = false, trust_days = 30, resend_available_at, resend_retry_after }: LoginOtpProps) {
     const { data, setData, post, processing, errors } = useForm({
         otp: '',
         user_id: user_id || '',
@@ -26,8 +28,18 @@ export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_
     });
 
     const [resending, setResending] = useState(false);
+    const [resendIn, setResendIn] = useState(resend_retry_after);
     const [statusMessage, setStatusMessage] = useState(otp_sent || '');
     const [showSuccessModal, setShowSuccessModal] = useState(verified || false);
+
+    useEffect(() => {
+        // Use elapsed wall time so background tabs do not slow the countdown.
+        const deadline = Date.now() + resend_retry_after * 1000;
+        const updateCountdown = () => setResendIn(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+        updateCountdown();
+        const timer = window.setInterval(updateCountdown, 1000);
+        return () => window.clearInterval(timer);
+    }, [resend_available_at, resend_retry_after]);
 
     useEffect(() => {
         if (otp_sent) {
@@ -51,6 +63,7 @@ export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_
     };
 
     const handleResendOtp = () => {
+        if (resending || processing || resendIn > 0) return;
         setResending(true);
         router.post(route('login.resend-otp'), { user_id: data.user_id }, {
             onSuccess: (page) => {
@@ -58,11 +71,8 @@ export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_
                 if (props.otp_sent) {
                     setStatusMessage(props.otp_sent as string);
                 }
-                setResending(false);
             },
-            onError: () => {
-                setResending(false);
-            },
+            onFinish: () => setResending(false),
         });
     };
 
@@ -224,7 +234,7 @@ export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_
                         <button
                             type="button"
                             onClick={handleResendOtp}
-                            disabled={resending}
+                            disabled={resending || processing || resendIn > 0}
                             className="inline-flex items-center gap-2 px-4 py-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition-all duration-200 font-medium disabled:opacity-50"
                         >
                             {resending ? (
@@ -232,7 +242,7 @@ export default function LoginOtp({ user_id, email, otp_sent, verified, redirect_
                             ) : (
                                 <RotateCcw className="w-4 h-4" />
                             )}
-                            Resend Code
+                            {resending ? 'Sending...' : resendIn > 0 ? `Resend Code in ${resendIn}s` : 'Resend Code'}
                         </button>
                     </div>
                 </div>

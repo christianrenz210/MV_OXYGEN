@@ -67,7 +67,7 @@ class AuthenticatedSessionController extends Controller
         return app(FinishSignIn::class)->finish($user, $request, $how, $othersSawCode);
     }
 
-    /** @param array{email: string, devices: bool} $sent */
+    /** @param array{email: string, devices: bool, sent: bool, resend_available_at: int} $sent */
     private function codeScreen($user, array $sent, string $message): Response
     {
         return Inertia::render('auth/login-otp', [
@@ -75,9 +75,13 @@ class AuthenticatedSessionController extends Controller
             'email' => TwoFactor::mask($sent['email']),
             'sent_to_devices' => $sent['devices'],
             'trust_days' => (int) config('two_factor.trust_days', 30),
-            'otp_sent' => $sent['devices']
+            'resend_available_at' => $sent['resend_available_at'],
+            'resend_retry_after' => max(0, $sent['resend_available_at'] - now()->getTimestamp()),
+            'otp_sent' => ! $sent['sent']
+                ? 'Please use the verification code already sent. You can resend when the countdown ends.'
+                : ($sent['devices']
                 ? 'A verification code has been sent to your email and to your other signed-in devices.'
-                : $message,
+                : $message),
         ]);
     }
 

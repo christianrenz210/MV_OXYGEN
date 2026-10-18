@@ -58,16 +58,30 @@ class TwoFactor
      * Send a fresh code: to email, and to the account's other signed-in
      * devices if there are any. Returns who it was sent to.
      *
-     * @return array{email: string, devices: bool}
+     * @return array{email: string, devices: bool, sent: bool, resend_available_at: int}
      */
     public function sendCode(User $user, Request $request): array
     {
+        $recipient = $this->codeRecipient($user);
+        $cooldown = max(1, (int) config('otp.resend_cooldown_seconds', 60));
+        $cooldownKey = "login_otp_resend_{$user->id}";
+        $resendAt = now()->getTimestamp() + $cooldown;
+
+        // Atomically reserve the send, including the initial login request.
+        // Refreshing or signing in again must not bypass the resend cooldown.
+        if (! Cache::add($cooldownKey, $resendAt, $cooldown)) {
+            return [
+                'email' => $recipient,
+                'devices' => false,
+                'sent' => false,
+                'resend_available_at' => (int) Cache::get($cooldownKey, $resendAt),
+            ];
+        }
+
         $minutes = (int) config('two_factor.code_minutes', 10);
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
         Cache::put("login_otp_{$user->id}", $code, $minutes * 60);
-
-        $recipient = $this->codeRecipient($user);
 
         try {
             Mail::to($recipient)->send(new OtpVerificationMail($code, $user));
@@ -105,7 +119,7 @@ class TwoFactor
             ]);
         }
 
-        return ['email' => $recipient, 'devices' => $devices];
+        return ['email' => $recipient, 'devices' => $devices, 'sent' => true, 'resend_available_at' => $resendAt];
     }
 
     /** The code waiting on another device that this device should show. */
