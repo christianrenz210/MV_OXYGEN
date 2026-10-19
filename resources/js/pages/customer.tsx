@@ -225,24 +225,6 @@ export default function Customer({
         onLoadMore: () => fetchPage((meta?.current_page ?? 1) + 1, 'append'),
     });
 
-    const maskContactNumber = (contact: string) => {
-        if (!contact || contact.length < 2) return contact;
-        const firstTwo = contact.slice(0, 2);
-        const masked = '*'.repeat(contact.length - 2);
-        return firstTwo + masked;
-    };
-
-    const maskAddress = (address: string) => {
-        if (!address || address.length < 5) return address;
-        if (address.toLowerCase().includes('pickup at store')) return address;
-        const words = address.split(' ');
-        if (words.length === 0) return address;
-        const firstWord = words[0];
-        const restLength = address.length - firstWord.length;
-        const masked = '*'.repeat(restLength);
-        return firstWord + masked;
-    };
-
     const totalCustomers = meta?.total ?? list.length;
     const showingFrom = meta?.from ?? 1;
     const showingTo = meta?.to ?? list.length;
@@ -474,14 +456,14 @@ export default function Customer({
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
                                                     <Phone className="h-4 w-4 text-muted-foreground" />
-                                                    <span className="font-mono">{maskContactNumber(customer.contact_number)}</span>
+                                                    <span className="font-mono">{customer.contact_number}</span>
                                                 </div>
                                             </TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2 max-w-[200px]">
                                                     <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
                                                     <span className="truncate font-mono">
-                                                        {maskAddress(customer.delivery_address || customer.address)}
+                                                        {customer.delivery_address || customer.address}
                                                     </span>
                                                 </div>
                                             </TableCell>
