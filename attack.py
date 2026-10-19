@@ -3,8 +3,8 @@ import time, urllib.request, urllib.error
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
-URL = 'https://mv-oxygen-trading.vercel.app/?fbclid=test'
-TOTAL, CONCURRENCY = 20, 10
+URL = 'https://eduaid.pages.dev/'
+TOTAL, CONCURRENCY = 2000, 10
 
 
 def hit(_):
