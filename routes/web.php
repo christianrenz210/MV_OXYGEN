@@ -407,11 +407,14 @@ Route::middleware(['auth'])->group(function () {
         $operationsKpis = [
             'pendingRequests' => \App\Models\RentalRequest::where('status', 'pending')->count(),
             'activeRentals' => \App\Models\RentalRequest::whereIn('status', $activeStatuses)->count(),
+            // Manila "today", not the app's UTC today(): the UTC date only flips
+            // at 8am Manila, so before then these KPIs would count a day behind
+            // and disagree with the Manila-based rentals list the cards open.
             'dueToday' => \App\Models\RentalRequest::whereIn('status', $activeStatuses)
-                ->whereDate('end_date', today())
+                ->whereDate('end_date', \App\Services\DeliveryDispatch::today())
                 ->count(),
             'overdue' => \App\Models\RentalRequest::whereIn('status', $activeStatuses)
-                ->whereDate('end_date', '<', today())
+                ->whereDate('end_date', '<', \App\Services\DeliveryDispatch::today())
                 ->count(),
             // Counted from the cylinders, one row each. "Rented" covers both
             // reserved (promised to an approved rental, still on site) and
