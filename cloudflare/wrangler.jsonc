@@ -10,7 +10,9 @@
 		"ORIGIN_HOST": "mv-oxygen-trading-nueva-ecija-general-tinio.vercel.app",
 		// "Verifying you are human" widget. TURNSTILE_SECRET_KEY and HUMAN_CHECK_KEY
 		// are Worker secrets (wrangler secret put); HUMAN_CHECK_KEY matches Vercel's.
-		"TURNSTILE_SITE_KEY": "0x4AAAAAAFYcBk5ENVQ4RI05"
+		// Blanked 2026-10-19 to disable the gate for the test; the gate is on only
+		// when all three are set. Restore: "0x4AAAAAAFYcBk5ENVQ4RI05".
+		"TURNSTILE_SITE_KEY": ""
 	},
 	// 100 requests per minute per visitor IP, counted at each Cloudflare location.
 	"ratelimits": [
