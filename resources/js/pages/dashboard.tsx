@@ -539,7 +539,6 @@ export default function Dashboard({
                             <Calendar className="h-3.5 w-3.5" />
                             {today}
                         </span>
-                        <span className="text-xs text-gray-500 dark:text-gray-500">Keep operations running smoothly.</span>
                     </div>
                 </div>
 
