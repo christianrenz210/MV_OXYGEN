@@ -130,10 +130,13 @@ class RentalController extends Controller
         $cashAmount = $request->input('cash_amount', $rentalRequest->cash_amount);
 
         if ($depositAmount) {
-            // Validate minimum deposit amount
-            if ($depositAmount < 1000) {
+            // Validate against the configured minimum, not a hard-coded figure,
+            // so this agrees with the dispatch gate and config('tanks.minimum_deposit')
+            // — including 0, which turns the requirement off.
+            $minimumDeposit = (float) config('tanks.minimum_deposit', 0);
+            if ($minimumDeposit > 0 && $depositAmount < $minimumDeposit) {
                 return redirect()->back()
-                    ->with('error', 'Minimum deposit amount is PHP 1,000. Deposits below this amount are not allowed.')
+                    ->with('error', 'Minimum deposit amount is PHP ' . number_format($minimumDeposit, 0) . '. Deposits below this amount are not allowed.')
                     ->withInput();
             }
 
