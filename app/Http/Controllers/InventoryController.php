@@ -93,7 +93,9 @@ class InventoryController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:tank_types,name',
-            'rental_rate' => 'required|numeric|min:0',
+            // At least ₱1: a rentable tank type with a ₱0 rate is a pricing
+            // mistake, and it showed on the customer's tank picker as "₱0 / 7 days".
+            'rental_rate' => 'required|numeric|min:1',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
         ]);
 
@@ -119,7 +121,9 @@ class InventoryController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('tank_types', 'name')->ignore($tankType->id)],
-            'rental_rate' => 'required|numeric|min:0',
+            // At least ₱1: a rentable tank type with a ₱0 rate is a pricing
+            // mistake, and it showed on the customer's tank picker as "₱0 / 7 days".
+            'rental_rate' => 'required|numeric|min:1',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
         ]);
 
