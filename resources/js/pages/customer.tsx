@@ -432,11 +432,19 @@ export default function Customer({
                                                 <div className="flex items-center">
                                                     {customer.profile_image || customer.user?.profile_image ? (
                                                         <img
-                                                            src={`${storageUrl(customer.profile_image || customer.user?.profile_image)}?v=${Date.now()}`}
+                                                            src={`${storageUrl(customer.profile_image || customer.user?.profile_image)}?v=${customer.updated_at ?? customer.id}`}
                                                             alt={customer.name}
                                                             className="w-10 h-10 rounded-full object-cover"
                                                             onError={(e) => {
-                                                                e.currentTarget.src = '/placeholder-avatar.png';
+                                                                // Swap to the placeholder at most once. Re-setting
+                                                                // src to a URL that also fails would fire onError
+                                                                // again and spin into an infinite loop that locks
+                                                                // the whole tab — which is what happened live when
+                                                                // every /storage avatar 404'd at once.
+                                                                const img = e.currentTarget;
+                                                                if (img.dataset.fallbackApplied) return;
+                                                                img.dataset.fallbackApplied = 'true';
+                                                                img.src = '/placeholder-avatar.png';
                                                             }}
                                                         />
                                                     ) : (
