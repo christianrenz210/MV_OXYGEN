@@ -701,7 +701,11 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         type="submit"
                                         className="w-full fw-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg"
                                         style={{
-                                            backgroundColor: recaptchaToken ? '#42A5F5' : '#ccc',
+                                            // Match the button's colour to whether it can actually be
+                                            // clicked. It used to key off recaptchaToken, but the reCAPTCHA
+                                            // is bypassed and submission is gated on accepting the terms —
+                                            // so the button looked disabled (grey) while being clickable.
+                                            backgroundColor: !processing && data.accept_terms ? '#42A5F5' : '#ccc',
                                             border: 'none',
                                             borderRadius: '8px',
                                             padding: '12px',
