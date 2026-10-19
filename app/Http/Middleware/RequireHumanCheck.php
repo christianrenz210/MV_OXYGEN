@@ -29,7 +29,7 @@ class RequireHumanCheck
 {
     public const PATH = '__human-check';
 
-    private const ALWAYS_THROUGH = ['webhooks/*', 'up', 'build/*', 'storage/*', 'favicon.ico', 'robots.txt', 'images/mv-oxygen-logo.png', 'paused.html', 'paused.txt'];
+    private const ALWAYS_THROUGH = ['webhooks/*', 'up', 'build/*', 'storage/*', 'favicon.ico', 'robots.txt', 'images/mv-oxygen-logo.png', 'paused.html', 'paused.txt', 'sw.js', 'manifest.webmanifest', 'offline.html', 'icons/*'];
 
     public function __construct(private IpReputation $reputation)
     {

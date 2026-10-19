@@ -70,3 +70,13 @@ initializeTheme();
 
 // Admin → Security: keep this browser's device id in its cookie and its storage.
 keepDeviceId();
+
+// Progressive Web App: install + offline viewing of already-visited pages.
+// Registered here (not inline in the blade) so it runs under the bundle's CSP.
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {
+            // No service worker (e.g. unsupported browser): the app still works online.
+        });
+    });
+}

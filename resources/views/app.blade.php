@@ -10,6 +10,14 @@
 
         <link rel="icon" type="image/png" href="/images/mv-oxygen-logo.png">
 
+        {{-- Progressive Web App: installable, opens offline for already-visited pages. --}}
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="theme-color" content="#4f46e5">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="MV Oxygen">
+        <link rel="apple-touch-icon" href="/icons/icon-192.png">
+
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
         <!-- Handwritten face, used only for the hero tagline. -->
