@@ -3,6 +3,7 @@ import { TankArt } from '@/components/tank-art';
 import { AllTanksModal } from '@/components/all-tanks-modal';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { SiteFooter } from '@/components/site-footer';
+import { SiteHeader } from '@/components/site-header';
 import { useState } from 'react';
 
 interface TankOption {
@@ -15,11 +16,9 @@ interface TankOption {
 }
 
 export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold = 10 }: { tanks?: TankOption[]; tankSizes?: string[]; lowStockThreshold?: number }) {
-    const { url, props: { auth } } = usePage<SharedData>();
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const { props: { auth } } = usePage<SharedData>();
     const [showAllTanks, setShowAllTanks] = useState(false);
 
-    const currentPath = url || '';
 
 
     return (
@@ -29,135 +28,7 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                 <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
             </Head>
             <div className="flex flex-col items-center bg-[#f4f7fc] pt-20 pb-20 px-6 text-[#101828] lg:px-8 dark:bg-[#0a0f1c]">
-                <header className="fixed top-0 left-0 right-0 z-50 w-full px-6 pt-4 pb-3 text-sm bg-white/95 backdrop-blur-sm border-b border-gray-200 dark:bg-[#0a0a0a]/95 dark:border-gray-800 transition-all duration-300 ease-in-out">
-                    <nav className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <img
-                                src="images/mv-oxygen-logo.png"
-                                alt="MV Oxygen Trading Logo"
-                                className="w-10 h-10"
-                            />
-                            <span className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">MV Oxygen Trading</span>
-                        </div>
-
-                        {/* Desktop Navigation */}
-                        <div className="hidden lg:flex items-center gap-3 flex-1 justify-center">
-                            <a
-                                href="/"
-                                className={`inline-block px-5 py-1.5 text-sm leading-normal transition-colors ${
-                                    currentPath === '/'
-                                        ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-400'
-                                        : 'text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400'
-                                }`}
-                            >
-                                Home
-                            </a>
-                            <Link
-                                href="/faq"
-                                className={`inline-block px-5 py-1.5 text-sm leading-normal transition-colors ${
-                                    currentPath === '/faq'
-                                        ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-400'
-                                        : 'text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400'
-                                }`}
-                            >
-                                FAQ
-                            </Link>
-                            <Link
-                                href="/contact"
-                                className={`inline-block px-5 py-1.5 text-sm leading-normal transition-colors ${
-                                    currentPath === '/contact'
-                                        ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-400'
-                                        : 'text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400'
-                                }`}
-                            >
-                                Contact
-                            </Link>
-                            {auth.user ? (
-                                <Link
-                                    href={route('dashboard')}
-                                    className={`inline-block px-5 py-1.5 text-sm leading-normal transition-colors ${
-                                        currentPath === '/dashboard'
-                                            ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-400'
-                                            : 'text-[#1b1b18] border border-[#19140035] hover:border-[#1915014a] dark:border-[#3E3E3A] dark:text-[#EDEDEC] dark:hover:border-[#62605b]'
-                                    }`}
-                                >
-                                    Dashboard
-                                </Link>
-                            ) : null}
-                        </div>
-
-                        {/* Auth Buttons */}
-                        {auth.user ? null : (
-                            <div className="hidden lg:flex items-center gap-3">
-                                <Link
-                                    href={route('register')}
-                                    className="inline-block rounded-sm border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-5 py-2 text-sm leading-normal text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-colors"
-                                >
-                                    Register
-                                </Link>
-                            </div>
-                        )}
-
-                        {/* Mobile Menu Button */}
-                        <button
-                            onClick={() => setIsMenuOpen(!isMenuOpen)}
-                            className="lg:hidden p-2 rounded-md text-[#1b1b18] dark:text-[#EDEDEC] hover:bg-gray-100 dark:hover:bg-gray-800 transition-all duration-200 ease-in-out transform hover:scale-110 active:scale-95"
-                        >
-                            <svg className="w-6 h-6 transition-all duration-300 ease-in-out" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                {isMenuOpen ? (
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" className="text-[#1b1b18] dark:text-[#EDEDEC]" />
-                                ) : (
-                                    <>
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16" className={isMenuOpen ? "rotate-45 translate-y-2.5" : ""} />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12h16" className={isMenuOpen ? "opacity-0" : ""} />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 18h16" className={isMenuOpen ? "-rotate-45 -translate-y-2.5" : ""} />
-                                    </>
-                                )}
-                            </svg>
-                        </button>
-                    </nav>
-
-                    {/* Mobile Menu */}
-                    <div className={`lg:hidden overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
-                        <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                            <div className="flex flex-col space-y-3 animate-fadeIn">
-                                <a
-                                    href="/"
-                                    className="inline-block px-5 py-2 text-sm leading-normal text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400 transition-colors"
-                                >
-                                    Home
-                                </a>
-                                <Link
-                                    href="/faq"
-                                    className="inline-block px-5 py-2 text-sm leading-normal text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400 transition-colors"
-                                >
-                                    FAQ
-                                </Link>
-                                <Link
-                                    href="/contact"
-                                    className="inline-block px-5 py-2 text-sm leading-normal text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400 transition-colors"
-                                >
-                                    Contact
-                                </Link>
-                                {auth.user ? (
-                                    <Link
-                                        href={route('dashboard')}
-                                        className="inline-block rounded-sm border border-[#19140035] px-5 py-2 text-sm leading-normal text-[#1b1b18] hover:border-[#1915014a] dark:border-[#3E3E3A] dark:text-[#EDEDEC] dark:hover:border-[#62605b]"
-                                    >
-                                        Dashboard
-                                    </Link>
-                                ) : (
-                                    <Link
-                                        href={route('register')}
-                                        className="inline-block rounded-sm border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-5 py-2 text-sm leading-normal text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-all duration-200 ease-in-out transform hover:scale-105 active:scale-95"
-                                    >
-                                        Register
-                                    </Link>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                </header>
+                <SiteHeader />
                 <section id="home" className="w-full flex justify-center">
                     <div className="py-2 lg:py-3 w-full max-w-7xl">
                         <div className="flex flex-col lg:flex-row items-center gap-8 lg:gap-10">

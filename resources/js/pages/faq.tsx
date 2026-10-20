@@ -1,7 +1,7 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { SiteFooter } from '@/components/site-footer';
+import { SiteHeader } from '@/components/site-header';
 import { useState, useEffect } from 'react';
-import { type SharedData } from '@/types';
 
 /**
  * The questions, kept as data so the markup below stays one accordion instead
@@ -62,30 +62,37 @@ const FAQS: { id: number; question: string; answer: string }[] = [
 ];
 
 export default function FAQ() {
-    const { url, props: { auth } } = usePage<SharedData>();
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
 
     // A link may point at one question (/faq?open=3), so it opens on arrival
-    // instead of landing the reader on a wall of collapsed rows.
+    // instead of landing the reader on a wall of collapsed rows. Read from
+    // Inertia's url, not window.location once: following "Safety Guidelines"
+    // in the footer while already on this page reuses the component, so a
+    // one-time read left the question shut and nothing showed where to look.
+    const { url } = usePage();
     const requestedFaq = (() => {
-        if (typeof window === 'undefined') return null;
-        const raw = new URLSearchParams(window.location.search).get('open');
+        const raw = new URLSearchParams(url.split('?')[1] ?? '').get('open');
         const n = raw ? parseInt(raw, 10) : NaN;
         return Number.isFinite(n) ? n : null;
     })();
     const [openFaq, setOpenFaq] = useState<number | null>(requestedFaq);
-
-    const currentPath = url || '';
+    // The question a link brought the reader to, highlighted for a moment.
+    const [arrivedAt, setArrivedAt] = useState<number | null>(null);
 
     useEffect(() => {
         if (requestedFaq === null) return;
-        const timer = setTimeout(() => {
+        setOpenFaq(requestedFaq);
+        setArrivedAt(requestedFaq);
+        const scroll = setTimeout(() => {
             document
                 .querySelector(`[data-faq-id="${requestedFaq}"]`)
                 ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }, 200);
-        return () => clearTimeout(timer);
-    }, [requestedFaq]);
+        const fade = setTimeout(() => setArrivedAt(null), 4000);
+        return () => {
+            clearTimeout(scroll);
+            clearTimeout(fade);
+        };
+    }, [requestedFaq, url]);
 
     return (
         <>
@@ -94,149 +101,7 @@ export default function FAQ() {
                 <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
             </Head>
             <div className="flex flex-col items-center bg-[#f4f7fc] pt-20 pb-16 px-6 text-[#101828] lg:px-8 dark:bg-[#0a0f1c]">
-                <header className="fixed top-0 left-0 right-0 z-50 w-full px-6 pt-4 pb-3 text-sm bg-white/95 backdrop-blur-sm border-b border-gray-200 dark:bg-[#0a0a0a]/95 dark:border-gray-800 transition-all duration-300 ease-in-out">
-                    <nav className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <img
-                                src="images/mv-oxygen-logo.png"
-                                alt="MV Oxygen Trading Logo"
-                                className="w-10 h-10"
-                            />
-                            <span className="text-lg font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">MV Oxygen Trading</span>
-                        </div>
-
-                        {/* Desktop Navigation */}
-                        <div className="hidden lg:flex items-center gap-3 flex-1 justify-center">
-                            <a
-                                href="/"
-                                className={`inline-block px-5 py-1.5 text-sm leading-normal transition-colors ${
-                                    currentPath === '/'
-                                        ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-400'
-                                        : 'text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400'
-                                }`}
-                            >
-                                Home
-                            </a>
-                            <Link
-                                href="/faq"
-                                className={`inline-block px-5 py-1.5 text-sm leading-normal transition-colors ${
-                                    currentPath === '/faq'
-                                        ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-400'
-                                        : 'text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400'
-                                }`}
-                            >
-                                FAQ
-                            </Link>
-                            <Link
-                                href="/contact"
-                                className={`inline-block px-5 py-1.5 text-sm leading-normal transition-colors ${
-                                    currentPath === '/contact'
-                                        ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-400'
-                                        : 'text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400'
-                                }`}
-                            >
-                                Contact
-                            </Link>
-                            {auth.user ? (
-                                <Link
-                                    href={route('dashboard')}
-                                    className={`inline-block px-5 py-1.5 text-sm leading-normal transition-colors ${
-                                        currentPath === '/dashboard'
-                                            ? 'text-blue-600 border-b-2 border-blue-600 dark:text-blue-400 dark:border-blue-400'
-                                            : 'text-[#1b1b18] border border-[#19140035] hover:border-[#1915014a] dark:border-[#3E3E3A] dark:text-[#EDEDEC] dark:hover:border-[#62605b]'
-                                    }`}
-                                >
-                                    Dashboard
-                                </Link>
-                            ) : null}
-                        </div>
-
-                        {/* Auth Buttons */}
-                        {auth.user ? null : (
-                            <div className="hidden lg:flex items-center gap-3">
-                                <Link
-                                    href={route('login')}
-                                    className="inline-block rounded-sm bg-blue-600 px-5 py-2 text-sm leading-normal text-white hover:bg-blue-700 transition-colors"
-                                >
-                                    Log in
-                                </Link>
-                                <Link
-                                    href={route('register')}
-                                    className="inline-block rounded-sm border border-blue-600 bg-white px-5 py-2 text-sm leading-normal text-blue-600 hover:bg-blue-50 dark:border-blue-500 dark:bg-transparent dark:text-blue-400 dark:hover:bg-blue-950 transition-colors"
-                                >
-                                    Register
-                                </Link>
-                            </div>
-                        )}
-
-                        {/* Mobile Menu Button */}
-                        <button
-                            onClick={() => setIsMenuOpen(!isMenuOpen)}
-                            className="lg:hidden p-2 rounded-md text-[#1b1b18] dark:text-[#EDEDEC] hover:bg-gray-100 dark:hover:bg-gray-800 transition-all duration-200 ease-in-out transform hover:scale-110 active:scale-95"
-                        >
-                            <svg className="w-6 h-6 transition-all duration-300 ease-in-out" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                {isMenuOpen ? (
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" className="text-[#1b1b18] dark:text-[#EDEDEC]" />
-                                ) : (
-                                    <>
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16" className={isMenuOpen ? "rotate-45 translate-y-2.5" : ""} />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12h16" className={isMenuOpen ? "opacity-0" : ""} />
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 18h16" className={isMenuOpen ? "-rotate-45 -translate-y-2.5" : ""} />
-                                    </>
-                                )}
-                            </svg>
-                        </button>
-                    </nav>
-
-                    {/* Mobile Menu */}
-                    <div className={`lg:hidden overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
-                        <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                            <div className="flex flex-col space-y-3 animate-fadeIn">
-                                <a
-                                    href="/"
-                                    className="inline-block px-5 py-2 text-sm leading-normal text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400 transition-colors"
-                                >
-                                    Home
-                                </a>
-                                <Link
-                                    href="/faq"
-                                    className="inline-block px-5 py-2 text-sm leading-normal text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400 transition-colors"
-                                >
-                                    FAQ
-                                </Link>
-                                <Link
-                                    href="/contact"
-                                    className="inline-block px-5 py-2 text-sm leading-normal text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400 transition-colors"
-                                >
-                                    Contact
-                                </Link>
-                                {auth.user ? (
-                                    <Link
-                                        href={route('dashboard')}
-                                        className="inline-block rounded-sm border border-[#19140035] px-5 py-2 text-sm leading-normal text-[#1b1b18] hover:border-[#1915014a] dark:border-[#3E3E3A] dark:text-[#EDEDEC] dark:hover:border-[#62605b]"
-                                    >
-                                        Dashboard
-                                    </Link>
-                                ) : (
-                                    <>
-                                        <Link
-                                            href={route('login')}
-                                            className="inline-block rounded-sm bg-blue-600 px-5 py-2 text-sm leading-normal text-white hover:bg-blue-700 transition-all duration-200 ease-in-out transform hover:scale-105 active:scale-95"
-                                        >
-                                            Log in
-                                        </Link>
-                                        <Link
-                                            href={route('register')}
-                                            className="inline-block rounded-sm border border-blue-600 bg-white px-5 py-2 text-sm leading-normal text-blue-600 hover:bg-blue-50 dark:border-blue-500 dark:bg-transparent dark:text-blue-400 dark:hover:bg-blue-950 transition-all duration-200 ease-in-out transform hover:scale-105 active:scale-95"
-                                        >
-                                            Register
-                                        </Link>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                </header>
+                <SiteHeader />
 
                 {/* Hero */}
                 <header className="max-w-3xl mx-auto text-center pt-14 pb-8 animate-fadeInUp">
@@ -256,17 +121,26 @@ export default function FAQ() {
                 <div className="w-full max-w-3xl mx-auto flex flex-col gap-2.5">
                     {FAQS.map((faq, index) => {
                         const isOpen = openFaq === faq.id;
+                        const isArrival = arrivedAt === faq.id;
 
                         return (
                             <div
                                 key={faq.id}
                                 data-faq-id={faq.id}
-                                className={`overflow-hidden rounded-xl border bg-white transition-colors dark:bg-gray-800 ${
-                                    isOpen
-                                        ? 'border-blue-600 dark:border-blue-500'
-                                        : 'border-gray-200 dark:border-gray-700'
+                                className={`scroll-mt-28 overflow-hidden rounded-xl border bg-white transition-all duration-500 dark:bg-gray-800 ${
+                                    isArrival
+                                        ? 'border-blue-600 ring-4 ring-blue-400/40 shadow-lg shadow-blue-500/20 dark:border-blue-400 dark:ring-blue-400/30'
+                                        : isOpen
+                                          ? 'border-blue-600 dark:border-blue-500'
+                                          : 'border-gray-200 dark:border-gray-700'
                                 }`}
                             >
+                                {isArrival && (
+                                    <div className="flex items-center gap-2 bg-blue-600 px-5 py-1.5 text-xs font-semibold text-white dark:bg-blue-500">
+                                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                                        You're here: the answer you were looking for
+                                    </div>
+                                )}
                                 <button
                                     type="button"
                                     aria-expanded={isOpen}

@@ -78,8 +78,61 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     // Password requirements state
     const [requirements, setRequirements] = useState({ length: false, letters: false, number: false, mixedCase: false, special: false });
 
+    // The form is split into steps so a first-time customer sees a few fields
+    // at a time. Every step stays mounted (only hidden), so typed values and
+    // the reCAPTCHA widget — rendered once into its container — survive moving
+    // back and forth.
+    const STEPS = ['Your Name', 'Contact', 'Password', 'Finish'] as const;
+    const LAST_STEP = STEPS.length - 1;
+    const [step, setStep] = useState(0);
+    const [stepError, setStepError] = useState('');
+
+    // Which step each server-side field error belongs to, so a rejected submit
+    // lands the customer on the field that needs fixing.
+    const FIELD_STEP: Record<string, number> = {
+        first_name: 0, middle_name: 0, last_name: 0, suffix: 0,
+        email: 1, phone: 1,
+        password: 2, password_confirmation: 2,
+        recaptcha_token: 3, accept_terms: 3,
+    };
+
+    const checkStep = (n: number): string => {
+        if (n === 0) {
+            if (!data.first_name.trim()) return 'Please enter your first name.';
+            if (!data.last_name.trim()) return 'Please enter your last name.';
+        }
+        if (n === 1) {
+            if (!data.email.trim()) return 'Please enter your email address.';
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())) return 'Please enter a valid email address.';
+            const digits = (data.phone || '').replace(/^\+63/, '');
+            if (digits && !/^9\d{9}$/.test(digits)) return 'Phone number must be 10 digits starting with 9, or leave it blank.';
+        }
+        if (n === 2) {
+            if (!(requirements.length && requirements.letters && requirements.number)) return 'Your password must have at least 8 characters, a letter and a number.';
+            if (data.password !== data.password_confirmation) return 'The passwords do not match.';
+        }
+        return '';
+    };
+
+    const goNext = () => {
+        const problem = checkStep(step);
+        setStepError(problem);
+        if (!problem) setStep((n) => Math.min(n + 1, LAST_STEP));
+    };
+
+    const goPrev = () => {
+        setStepError('');
+        setStep((n) => Math.max(n - 1, 0));
+    };
+
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
+
+        // Enter on an earlier step means "next", not "create the account".
+        if (step < LAST_STEP) {
+            goNext();
+            return;
+        }
         
         // reCAPTCHA temporarily bypassed
         
@@ -102,6 +155,10 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                 }
                 // Reset password fields after successful registration
                 reset('password', 'password_confirmation');
+            },
+            onError: (errs) => {
+                const steps = Object.keys(errs).map((k) => FIELD_STEP[k] ?? LAST_STEP);
+                if (steps.length) setStep(Math.min(...steps));
             },
         });
     };
@@ -353,12 +410,36 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                     </div>
                                 )}
 
-                                <form onSubmit={submit} className="animate-fadeInUp" style={{ animationDelay: '0.7s' }}>
+                                <form
+                                    onSubmit={submit}
+                                    className="animate-fadeInUp [&_input:not([type=checkbox])]:bg-white [&_input:not([type=checkbox])]:text-gray-900 [&_select]:bg-white [&_select]:text-gray-900"
+                                    style={{ animationDelay: '0.7s' }}
+                                >
                                     <p className="mb-3 text-sm text-gray-600">
                                         Fields marked <span className="text-red-600">*</span> are required.
                                     </p>
+
+                                    {/* Step indicator */}
+                                    <ol className="mb-4 flex items-center gap-2" aria-label="Registration steps">
+                                        {STEPS.map((label, i) => (
+                                            <li key={label} className="flex flex-1 flex-col items-center gap-1">
+                                                <span
+                                                    className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-colors ${
+                                                        i < step ? 'bg-green-500 text-white' : i === step ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'
+                                                    }`}
+                                                    aria-current={i === step ? 'step' : undefined}
+                                                >
+                                                    {i < step ? '✓' : i + 1}
+                                                </span>
+                                                <span className={`text-[11px] ${i === step ? 'font-semibold text-blue-700' : 'text-gray-500'}`}>{label}</span>
+                                            </li>
+                                        ))}
+                                    </ol>
+
+                                    {/* Step 1 — name */}
+                                    <div className={step === 0 ? '' : 'hidden'}>
                                     {/* Name, collected in parts */}
-                                    <div className="mb-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <div className="mb-3 grid grid-cols-1 gap-3">
                                         <div>
                                             <Label htmlFor="first_name" className="form-label fw-semibold text-black">
                                                 First Name <span className="text-red-600">*</span>
@@ -417,20 +498,27 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             <Label htmlFor="suffix" className="form-label fw-semibold text-black">
                                                 Suffix <span className="fw-normal text-gray-600">(optional)</span>
                                             </Label>
-                                            <Input
+                                            <select
                                                 id="suffix"
-                                                type="text"
-                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                className="h-9 w-full px-3 text-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                                                 style={{ borderRadius: '8px', border: '1px solid #ddd' }}
                                                 value={data.suffix}
                                                 onChange={(e) => setData('suffix', e.target.value)}
                                                 autoComplete="honorific-suffix"
-                                                placeholder="Jr., III"
-                                            />
+                                            >
+                                                <option value="">None</option>
+                                                {['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'].map((x) => (
+                                                    <option key={x} value={x}>{x}</option>
+                                                ))}
+                                            </select>
                                             <InputError message={errors.suffix} />
                                         </div>
                                     </div>
 
+                                    </div>
+
+                                    {/* Step 2 — contact */}
+                                    <div className={step === 1 ? '' : 'hidden'}>
                                     {/* Email Address */}
                                     <div className="mb-3">
                                         <Label htmlFor="email" className="form-label fw-semibold text-black">
@@ -480,6 +568,10 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         <InputError message={errors.phone} />
                                     </div>
 
+                                    </div>
+
+                                    {/* Step 3 — password */}
+                                    <div className={step === 2 ? '' : 'hidden'}>
                                     {/* Password */}
                                     <div className="mb-3">
                                         <Label htmlFor="password" className="form-label fw-semibold text-black">
@@ -656,6 +748,17 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         </div>
                                     </div>
 
+                                    </div>
+
+                                    {/* Step 4 — check and finish */}
+                                    <div className={step === LAST_STEP ? '' : 'hidden'}>
+                                    <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
+                                        <p className="font-semibold text-gray-900">
+                                            {[data.first_name, data.middle_name, data.last_name, data.suffix].filter(Boolean).join(' ')}
+                                        </p>
+                                        <p>{data.email}</p>
+                                        {data.phone && <p>{data.phone}</p>}
+                                    </div>
                                     {/* Google reCAPTCHA v2 Checkbox */}
                                     <div className="mb-4">
                                         <div className="flex items-center gap-2 mb-2">
@@ -724,6 +827,31 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             </>
                                         )}
                                     </Button>
+                                    </div>
+
+                                    {stepError && (
+                                        <p role="alert" className="mt-3 text-sm text-red-600">{stepError}</p>
+                                    )}
+
+                                    {/* Prev / Next */}
+                                    <div className="mt-4 flex items-center justify-between gap-3">
+                                        <button
+                                            type="button"
+                                            onClick={goPrev}
+                                            disabled={step === 0}
+                                            className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:invisible"
+                                        >
+                                            Prev
+                                        </button>
+                                        <span className="text-xs text-gray-500">Step {step + 1} of {STEPS.length}</span>
+                                        <button
+                                            type="button"
+                                            onClick={goNext}
+                                            className={`rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 ${step === LAST_STEP ? 'invisible' : ''}`}
+                                        >
+                                            Next
+                                        </button>
+                                    </div>
                                 </form>
 
                                 {/* Login Link */}
