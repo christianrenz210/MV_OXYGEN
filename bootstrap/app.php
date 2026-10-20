@@ -50,6 +50,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+        // Before StartSession: a polled JSON GET must not become back()'s target.
+        $middleware->web(prepend: [
+            \App\Http\Middleware\KeepJsonOutOfPreviousUrl::class,
+        ]);
 
         // Admin → Security. On every request, not just matched pages, so a
         // probe for a page that does not exist (/wp-admin, /.env…) is blocked
