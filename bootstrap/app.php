@@ -80,6 +80,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
         // The request is authenticated by its HMAC signature instead.
         $middleware->validateCsrfTokens(except: [
             'webhooks/airwallex',
+            // SendGrid's Event Webhook, authenticated by its ECDSA signature.
+            'webhooks/sendgrid',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

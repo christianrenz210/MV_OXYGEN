@@ -30,6 +30,9 @@ return [
 
     'sendgrid' => [
         'api_key' => env('SENDGRID_API_KEY'),
+        // Verification Key of the Signed Event Webhook (SendGrid → Mail
+        // Settings → Event Webhook). Public: it only checks SendGrid signed it.
+        'webhook_public_key' => env('SENDGRID_WEBHOOK_PUBLIC_KEY'),
     ],
 
     'recaptcha' => [

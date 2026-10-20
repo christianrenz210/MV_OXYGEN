@@ -24,6 +24,11 @@ Route::middleware('guest')->group(function () {
         ->middleware('throttle:20,1')
         ->name('register.check-contact');
 
+    // Verification screen: did the code bounce (the address does not exist)?
+    Route::get('register/email-status', [RegisteredUserController::class, 'emailStatus'])
+        ->middleware('throttle:40,1')
+        ->name('register.email-status');
+
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 

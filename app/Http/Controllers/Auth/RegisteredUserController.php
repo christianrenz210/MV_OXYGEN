@@ -48,11 +48,35 @@ class RegisteredUserController extends Controller
         $phone = trim((string) $request->input('phone', ''));
 
         return response()->json([
-            'email' => $email !== '' && User::where('email', $email)->exists()
-                ? 'This email address is already registered.'
-                : null,
+            'email' => match (true) {
+                $email === '' => null,
+                User::where('email', $email)->exists() => 'This email address is already registered.',
+                \App\Models\EmailBounce::isDead($email) => 'This email address does not exist or cannot receive mail. Please use an email you can open.',
+                default => null,
+            },
             'phone' => $phone !== '' && User::where('phone', $phone)->exists()
                 ? 'This phone number is already used by another account.'
+                : null,
+        ]);
+    }
+
+    /**
+     * The verification screen asks this while it waits: did the code bounce?
+     *
+     * Answers yes / no only — never the address — for the sign-up it was
+     * shown for. A bounce removes that account (SendGridWebhookController),
+     * so the record is kept by user id to still answer afterwards.
+     */
+    public function emailStatus(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $userId = (int) $request->query('user_id');
+
+        $bounced = $userId > 0 && \App\Models\EmailBounce::where('user_id', $userId)->exists();
+
+        return response()->json([
+            'bounced' => $bounced,
+            'message' => $bounced
+                ? 'This email address does not exist or cannot receive mail, so the code could not be delivered. Your sign-up was cancelled — please register again with an email you can open.'
                 : null,
         ]);
     }
@@ -96,7 +120,15 @@ class RegisteredUserController extends Controller
             'middle_name' => 'nullable|string|max:100',
             'last_name' => 'required|string|max:100',
             'suffix' => 'nullable|string|max:20',
-            'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
+            'email' => [
+                'required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class,
+                // Mail to it has already bounced as undeliverable: the code would never arrive.
+                function (string $attribute, mixed $value, \Closure $fail) {
+                    if (\App\Models\EmailBounce::isDead($value)) {
+                        $fail('This email address does not exist or cannot receive mail. Please use an email you can open.');
+                    }
+                },
+            ],
             // One account per number: the number identifies the customer to the
             // rider and the till. Checked here, not by a unique index, because
             // production already holds one older pair sharing a number.

@@ -69,6 +69,39 @@ export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_er
         return () => clearInterval(timer);
     }, [resendIn]);
 
+    // A made-up address (e.g. a Gmail that does not exist) bounces the code.
+    // SendGrid reports it within seconds; ask until then so the person learns
+    // here, not after waiting for a code that will never come.
+    const [bounceMessage, setBounceMessage] = useState<string | null>(null);
+    useEffect(() => {
+        if (!data.user_id || verified) return;
+        let tries = 0;
+        let stopped = false;
+        const check = async () => {
+            tries += 1;
+            try {
+                const res = await fetch(`/register/email-status?user_id=${encodeURIComponent(data.user_id)}`, { headers: { Accept: 'application/json' } });
+                if (res.ok) {
+                    const status = (await res.json()) as { bounced: boolean; message: string | null };
+                    if (status.bounced && !stopped) {
+                        setBounceMessage(status.message);
+                        stopped = true;
+                    }
+                }
+            } catch {
+                // Offline for a moment: the next tick tries again.
+            }
+            // Every 5 s for 3 minutes; bounces arrive well inside that.
+            if (!stopped && tries >= 36) stopped = true;
+        };
+        check();
+        const timer = setInterval(() => !stopped && check(), 5000);
+        return () => {
+            stopped = true;
+            clearInterval(timer);
+        };
+    }, [data.user_id, verified]);
+
     const handleResendOtp = () => {
         if (resendIn > 0) return;
         setResendIn(resendCooldownSeconds);
@@ -186,7 +219,22 @@ export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_er
                         </div>
                     )}
 
-                    <form onSubmit={submit} className="relative z-10">
+                    {bounceMessage && (
+                        <div className="rounded-2xl p-4 mb-6 relative z-10 bg-red-50 border border-red-300 text-red-800" role="alert">
+                            <div className="flex items-start gap-3">
+                                <X className="w-5 h-5 flex-shrink-0 mt-0.5" />
+                                <div>
+                                    <p className="text-sm font-semibold">We couldn't deliver your code</p>
+                                    <p className="text-sm mt-1">{bounceMessage}</p>
+                                    <a href="/register" className="mt-3 inline-block rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">
+                                        Register again
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <form onSubmit={submit} className={`relative z-10 ${bounceMessage ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={!!bounceMessage}>
                         <input type="hidden" name="user_id" value={data.user_id} />
                         
                         {/* OTP Code */}

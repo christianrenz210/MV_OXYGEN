@@ -747,5 +747,9 @@ Route::middleware(['auth'])->group(function () {
 Route::post('webhooks/airwallex', [\App\Http\Controllers\AirwallexWebhookController::class, 'handle'])
     ->name('webhooks.airwallex');
 
+// SendGrid Event Webhook: undeliverable mail (a made-up sign-up address). Signed.
+Route::post('webhooks/sendgrid', [\App\Http\Controllers\SendGridWebhookController::class, 'handle'])
+    ->name('webhooks.sendgrid');
+
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
