@@ -3,9 +3,12 @@
 namespace App\Services;
 
 use App\Models\StaffRequirement;
+use App\Models\StoredImage;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 
 /**
  * A staff member's requirements checklist: every document their role needs
@@ -32,11 +35,65 @@ class StaffRequirements
     }
 
     /**
+     * Check an upload for one requirement and keep it, replacing any earlier
+     * document (whose file is dropped). Staff upload their own; the new one
+     * waits for an admin to verify it.
+     *
+     * @return array{0: StaffRequirement, 1: bool, 2: array} the document, whether it replaced one, the definition
+     */
+    public function store(User $staff, string $key, Request $request): array
+    {
+        $definition = self::forRole((string) $staff->role)[$key] ?? abort(404);
+        $types = array_values((array) ($definition['types'] ?? []));
+
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
+            'expires_at' => [Rule::requiredIf((bool) ($definition['expires'] ?? false)), 'nullable', 'date'],
+            // Which ID it is, from the list, when the requirement offers one.
+            'document_type' => $types ? ['required', Rule::in($types)] : ['prohibited'],
+            'notes' => ['nullable', 'string', 'max:500'],
+        ], [
+            'file.required' => 'Choose the scanned document or a photo of it.',
+            'file.mimes' => 'Upload a JPG, PNG, WEBP or PDF file.',
+            'file.max' => 'The file must be 10 MB or smaller.',
+            'expires_at.required' => "Enter the date this {$definition['label']} is valid until.",
+            'document_type.required' => 'Choose which ID this is.',
+            'document_type.in' => 'Choose an ID from the list.',
+        ]);
+
+        $file = $request->file('file');
+        $existing = StaffRequirement::where('user_id', $staff->id)->where('requirement', $key)->first();
+        $notes = trim((string) ($validated['notes'] ?? ''));
+
+        $document = StaffRequirement::updateOrCreate(
+            ['user_id' => $staff->id, 'requirement' => $key],
+            [
+                'file_path' => StoredImage::store($file),
+                'file_name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                'mime' => $file->getMimeType(),
+                'expires_at' => $validated['expires_at'] ?? null,
+                'document_type' => $validated['document_type'] ?? null,
+                'notes' => $notes === '' ? null : $notes,
+                // A new document has not been looked at yet.
+                'verified_at' => null,
+                'verified_by' => null,
+            ],
+        );
+        if ($existing) {
+            StoredImage::forget($existing->file_path);
+        }
+
+        return [$document, (bool) $existing, $definition];
+    }
+
+    /**
      * @param  Collection<int, StaffRequirement>|null  $onFile  preloaded uploads, to avoid a query per staff
+     * @param  \Closure(StaffRequirement): string|null  $fileUrl  where the document opens; the admin route by default
      * @return list<array<string, mixed>>
      */
-    public function checklist(User $user, ?Collection $onFile = null): array
+    public function checklist(User $user, ?Collection $onFile = null, ?\Closure $fileUrl = null): array
     {
+        $fileUrl ??= fn (StaffRequirement $doc) => route('admin.staff.requirements.file', [$user->id, $doc->id]);
         $onFile ??= $user->staffRequirements()->get();
         $byKey = $onFile->keyBy('requirement');
         $today = CarbonImmutable::now('Asia/Manila')->startOfDay();
@@ -75,7 +132,7 @@ class StaffRequirements
                     'verified_by' => $doc->verifier?->name,
                     'uploaded_at' => $doc->updated_at?->timezone('Asia/Manila')->format('M j, Y g:i A'),
                     'notes' => $doc->notes,
-                    'url' => route('admin.staff.requirements.file', [$user->id, $doc->id]),
+                    'url' => $fileUrl($doc),
                 ] : null,
             ];
         }

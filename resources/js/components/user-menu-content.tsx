@@ -3,7 +3,7 @@ import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { type User } from '@/types';
 import { Link, router } from '@inertiajs/react';
-import { LogOut } from 'lucide-react';
+import { ClipboardList, LogOut } from 'lucide-react';
 import { useState } from 'react';
 
 interface UserMenuContentProps {
@@ -45,6 +45,15 @@ export function UserMenuContent({ user, setShowLogoutModal }: UserMenuContentPro
                 </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            {/* Cashiers and riders upload their own valid ID. */}
+            {(user.role === 'cashier' || user.role === 'rider') && (
+                <DropdownMenuItem asChild>
+                    <Link href="/my-requirements" className="flex w-full items-center px-2 py-1.5 text-sm" onClick={cleanup}>
+                        <ClipboardList className="mr-2" />
+                        My Requirements
+                    </Link>
+                </DropdownMenuItem>
+            )}
             <DropdownMenuItem asChild>
                 <button
                     className="w-full px-2 py-1.5 text-sm text-left flex items-center"

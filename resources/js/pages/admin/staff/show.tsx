@@ -3,7 +3,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs';
 import PromptModal from '@/components/prompt-modal';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, FileText, IdCard, Mail, Pencil, Phone, RotateCcw, ShieldCheck, Trash2, Upload, UserX } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ClipboardList, ExternalLink, FileText, IdCard, Mail, Pencil, Phone, RotateCcw, ShieldCheck, Trash2, UserX } from 'lucide-react';
 import { FormEventHandler, useEffect, useState } from 'react';
 import { showAlert } from '@/lib/toast';
 import { storageUrl } from '@/utils/storage';
@@ -163,9 +163,9 @@ export default function StaffShow({ staff, requirements, activity, breadcrumbs }
                                 {onFile} of {required.length} required on file
                             </span>
                         </div>
-                        <p className="mt-0.5 text-[12.5px] text-gray-500 dark:text-gray-400">Scans or photos of each document. Only admins can open them.</p>
+                        <p className="mt-0.5 text-[12.5px] text-gray-500 dark:text-gray-400">Uploaded by the staff member from My Requirements. Only admins can open them.</p>
                         <ul className="mt-4 divide-y divide-gray-100 dark:divide-gray-700">
-                            {requirements.map((r) => <RequirementRow key={r.key} staffId={staff.id} r={r} />)}
+                            {requirements.map((r) => <RequirementRow key={r.key} staffId={staff.id} staffName={staff.first_name || staff.name} r={r} />)}
                         </ul>
                     </section>
                 </div>
@@ -294,28 +294,8 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
     );
 }
 
-function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
-    const [open, setOpen] = useState(false);
-    const { data, setData, post, processing, errors, reset } = useForm<{ file: File | null; expires_at: string; document_type: string; notes: string }>({
-        file: null,
-        expires_at: r.document?.expires_at ?? '',
-        document_type: r.document?.document_type ?? '',
-        notes: '',
-    });
-    const hasTypes = r.types.length > 0;
+function RequirementRow({ staffId, staffName, r }: { staffId: number; staffName: string; r: Requirement }) {
     const status = STATUS[r.status];
-
-    const submit: FormEventHandler = (e) => {
-        e.preventDefault();
-        post(`/admin/staff/${staffId}/requirements/${r.key}`, {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: () => {
-                reset();
-                setOpen(false);
-            },
-        });
-    };
 
     return (
         <li className="py-3">
@@ -337,7 +317,8 @@ function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
                             {r.document.verified_at ? <> · verified by {r.document.verified_by ?? 'an admin'}</> : <> · uploaded {r.document.uploaded_at}</>}
                         </p>
                     ) : (
-                        r.hint && <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{r.hint}</p>
+                        // The staff member uploads it themselves, from My Requirements.
+                        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">Waiting for {staffName} to upload it from My Requirements.</p>
                     )}
                     {r.document?.notes && <p className="mt-0.5 text-xs italic text-gray-500 dark:text-gray-400">“{r.document.notes}”</p>}
                 </div>
@@ -346,8 +327,6 @@ function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
                         <button
                             type="button"
                             onClick={() => router.post(`/admin/staff/${staffId}/documents/${r.document!.id}/verify`, {}, { preserveScroll: true })}
-                            // A new visit would cancel the upload still being saved.
-                            disabled={processing}
                             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:opacity-50 ${
                                 r.document.verified_at ? 'border border-gray-300 text-gray-600 dark:border-gray-600 dark:text-gray-300' : 'bg-green-600 text-white hover:bg-green-700'
                             }`}
@@ -356,9 +335,6 @@ function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
                             {r.document.verified_at ? 'Unverify' : <><ShieldCheck className="h-3.5 w-3.5" /> Verify</>}
                         </button>
                     )}
-                    <button type="button" onClick={() => setOpen((v) => !v)} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700">
-                        <Upload className="h-3.5 w-3.5" /> {r.document ? 'Replace' : 'Upload'}
-                    </button>
                     {r.document && (
                         <button
                             type="button"
@@ -367,8 +343,7 @@ function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
                                     router.delete(`/admin/staff/${staffId}/documents/${r.document!.id}`, { preserveScroll: true });
                                 }
                             }}
-                            disabled={processing}
-                            className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:hover:bg-rose-900/20"
+                            className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-900/20"
                             aria-label={`Remove ${r.label}`}
                         >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -376,44 +351,6 @@ function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
                     )}
                 </div>
             </div>
-
-            {open && (
-                <form onSubmit={submit} className="mt-3 grid grid-cols-1 gap-2 rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40 sm:grid-cols-[1fr_auto]">
-                    <div className="space-y-2">
-                        {hasTypes && (
-                            <>
-                                <select
-                                    value={data.document_type}
-                                    onChange={(e) => setData('document_type', e.target.value)}
-                                    aria-label={`Which ${r.label}`}
-                                    className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-800 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
-                                >
-                                    <option value="">Choose the ID *</option>
-                                    {r.types.map((t) => (
-                                        <option key={t} value={t}>
-                                            {t}
-                                        </option>
-                                    ))}
-                                </select>
-                                {errors.document_type && <p className="text-xs text-red-600">{errors.document_type}</p>}
-                            </>
-                        )}
-                        <input type="file" accept="image/*,application/pdf" onChange={(e) => setData('file', e.target.files?.[0] ?? null)} className="block w-full text-xs text-gray-700 file:mr-2 file:rounded-md file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white dark:text-gray-300" />
-                        {errors.file && <p className="text-xs text-red-600">{errors.file}</p>}
-                        {r.expires && (
-                            <label className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                                <CalendarDays className="h-3.5 w-3.5" /> Valid until *
-                                <input type="date" value={data.expires_at} onChange={(e) => setData('expires_at', e.target.value)} className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs dark:border-gray-600 dark:bg-gray-900" />
-                            </label>
-                        )}
-                        {errors.expires_at && <p className="text-xs text-red-600">{errors.expires_at}</p>}
-                        <input value={data.notes} onChange={(e) => setData('notes', e.target.value)} placeholder="Note (optional), e.g. clearance no." className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-xs dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
-                    </div>
-                    <button type="submit" disabled={processing || !data.file || (hasTypes && !data.document_type)} className="self-end rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
-                        {processing ? 'Saving…' : 'Save'}
-                    </button>
-                </form>
-            )}
         </li>
     );
 }

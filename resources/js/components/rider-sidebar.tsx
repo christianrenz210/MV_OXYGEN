@@ -11,7 +11,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { Link, usePage } from '@inertiajs/react';
-import { ClipboardList, History, Home, PackageCheck, Settings, Truck, type LucideIcon } from 'lucide-react';
+import { ClipboardList, FileCheck, History, Home, PackageCheck, Settings, Truck, type LucideIcon } from 'lucide-react';
 import AppLogo from './app-logo';
 
 interface RiderNavItem {
@@ -30,6 +30,7 @@ const riderNavItems: RiderNavItem[] = [
     { title: 'Deliveries', url: '/rider/tasks?type=delivery', icon: Truck, match: (p, t) => p === '/rider/tasks' && t === 'delivery' },
     { title: 'Return Pickups', url: '/rider/tasks?type=pickup', icon: PackageCheck, match: (p, t) => p === '/rider/tasks' && t === 'pickup' },
     { title: 'Delivery History', url: '/rider/history', icon: History, match: (p) => p === '/rider/history' },
+    { title: 'My Requirements', url: '/my-requirements', icon: FileCheck, match: (p) => p === '/my-requirements' },
     { title: 'Settings', url: '/settings/profile', icon: Settings, match: (p) => p.startsWith('/settings') },
 ];
 

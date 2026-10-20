@@ -72,10 +72,10 @@ it('asks cashiers and riders for one valid ID only', function () {
     );
 
     // Which ID it is comes from the list of Philippine government IDs.
-    $url = "/admin/staff/{$this->cashier->id}/requirements/valid_id";
-    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('id.png')])->assertSessionHasErrors('document_type');
-    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('id.png'), 'document_type' => 'Library card'])->assertSessionHasErrors('document_type');
-    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('id.png'), 'document_type' => 'Passport'])->assertSessionHasNoErrors();
+    $url = "/my-requirements/valid_id";
+    $this->actingAs($this->cashier)->post($url, ['file' => staffDocument('id.png')])->assertSessionHasErrors('document_type');
+    $this->actingAs($this->cashier)->post($url, ['file' => staffDocument('id.png'), 'document_type' => 'Library card'])->assertSessionHasErrors('document_type');
+    $this->actingAs($this->cashier)->post($url, ['file' => staffDocument('id.png'), 'document_type' => 'Passport'])->assertSessionHasNoErrors();
     expect(StaffRequirement::sole()->document_type)->toBe('Passport');
 
     $this->actingAs($this->admin)->get("/admin/staff/{$this->cashier->id}")->assertInertia(fn ($page) => $page
@@ -90,9 +90,42 @@ it('asks cashiers and riders for one valid ID only', function () {
     );
 
     // The clearances dropped from the list are no longer accepted.
-    $this->actingAs($this->admin)->post("/admin/staff/{$this->cashier->id}/requirements/nbi_clearance", [
+    $this->actingAs($this->cashier)->post("/my-requirements/nbi_clearance", [
         'file' => staffDocument(), 'expires_at' => '2027-06-30',
     ])->assertNotFound();
+});
+
+it('lets cashiers and riders upload their own valid ID, which admins then verify', function () {
+    $this->actingAs($this->rider)->get('/my-requirements')->assertInertia(fn ($page) => $page
+        ->component('staff/my-requirements')
+        ->where('role', 'rider')
+        ->where('requirements.0.key', 'valid_id')
+        ->where('requirements.0.status', 'missing')
+    );
+
+    $this->actingAs($this->rider)->post('/my-requirements/valid_id', ['file' => staffDocument('id.png'), 'document_type' => 'UMID'])
+        ->assertSessionHasNoErrors();
+    $doc = StaffRequirement::sole();
+    expect($doc->user_id)->toBe($this->rider->id)->and($doc->verified_at)->toBeNull();
+
+    // The admins are told it is there to check.
+    expect(\App\Models\Notification::where('user_id', $this->admin->id)->where('link', "/admin/staff/{$this->rider->id}")->exists())->toBeTrue();
+
+    // The rider opens their own file; nobody else opens it through their page.
+    $this->actingAs($this->rider)->get('/my-requirements')->assertInertia(fn ($page) => $page
+        ->where('requirements.0.status', 'pending')
+        ->where('requirements.0.document.url', route('my-requirements.file', $doc->id))
+    );
+    $this->actingAs($this->rider)->get("/my-requirements/documents/{$doc->id}/file")->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    $this->actingAs($this->cashier)->get("/my-requirements/documents/{$doc->id}/file")->assertNotFound();
+
+    // Admins no longer upload on the staff member's behalf.
+    $this->actingAs($this->admin)->post("/admin/staff/{$this->rider->id}/requirements/valid_id", ['file' => staffDocument(), 'document_type' => 'UMID'])
+        ->assertNotFound();
+
+    // Customers and admins have no My Requirements page.
+    $this->actingAs(User::factory()->create(['role' => 'user']))->get('/my-requirements')->assertForbidden();
+    $this->actingAs($this->admin)->get('/my-requirements')->assertForbidden();
 });
 
 it('shows a cashier on duty while their shift is open', function () {
@@ -143,10 +176,10 @@ it('keeps a requirement on file, private to admins, until it is verified', funct
     fullerRequirements();
 
     // A dated clearance needs its validity date.
-    $this->actingAs($this->admin)->post("/admin/staff/{$this->cashier->id}/requirements/nbi_clearance", ['file' => staffDocument()])
+    $this->actingAs($this->cashier)->post("/my-requirements/nbi_clearance", ['file' => staffDocument()])
         ->assertSessionHasErrors('expires_at');
 
-    $this->actingAs($this->admin)->post("/admin/staff/{$this->cashier->id}/requirements/nbi_clearance", [
+    $this->actingAs($this->cashier)->post("/my-requirements/nbi_clearance", [
         'file' => staffDocument(), 'expires_at' => '2027-06-30',
     ])->assertSessionHasNoErrors();
 
@@ -171,10 +204,10 @@ it('keeps a requirement on file, private to admins, until it is verified', funct
 it('flags a lapsed or soon-to-lapse document', function () {
     fullerRequirements();
 
-    $this->actingAs($this->admin)->post("/admin/staff/{$this->rider->id}/requirements/drivers_license", [
+    $this->actingAs($this->rider)->post("/my-requirements/drivers_license", [
         'file' => staffDocument('license.png'), 'expires_at' => '2026-10-01',
     ]);
-    $this->actingAs($this->admin)->post("/admin/staff/{$this->rider->id}/requirements/barangay_clearance", [
+    $this->actingAs($this->rider)->post("/my-requirements/barangay_clearance", [
         'file' => staffDocument('brgy.png'), 'expires_at' => '2026-11-05',
     ]);
 
@@ -188,17 +221,17 @@ it('flags a lapsed or soon-to-lapse document', function () {
 it('asks a cashier only for cashier requirements', function () {
     fullerRequirements();
 
-    $this->actingAs($this->admin)->post("/admin/staff/{$this->cashier->id}/requirements/drivers_license", [
+    $this->actingAs($this->cashier)->post("/my-requirements/drivers_license", [
         'file' => staffDocument(), 'expires_at' => '2027-01-01',
     ])->assertNotFound();
 });
 
 it('replaces an earlier document and drops its file', function () {
-    $url = "/admin/staff/{$this->rider->id}/requirements/valid_id";
-    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('old.png'), 'document_type' => 'UMID']);
+    $url = "/my-requirements/valid_id";
+    $this->actingAs($this->rider)->post($url, ['file' => staffDocument('old.png'), 'document_type' => 'UMID']);
     $old = StaffRequirement::sole()->file_path;
 
-    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('new.png'), 'document_type' => "Driver's License"]);
+    $this->actingAs($this->rider)->post($url, ['file' => staffDocument('new.png'), 'document_type' => "Driver's License"]);
 
     expect(StaffRequirement::sole()->file_name)->toBe('new.png');
     expect(\App\Models\StoredImage::forPath($old))->toBeNull();

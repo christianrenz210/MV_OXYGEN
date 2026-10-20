@@ -608,7 +608,6 @@ Route::middleware(['auth'])->group(function () {
         Route::put('admin/staff/{staff}', [\App\Http\Controllers\StaffController::class, 'update'])->whereNumber('staff')->name('admin.staff.update');
         Route::post('admin/staff/{staff}/archive', [\App\Http\Controllers\StaffController::class, 'archive'])->whereNumber('staff')->name('admin.staff.archive');
         Route::post('admin/staff/{staff}/restore', [\App\Http\Controllers\StaffController::class, 'restore'])->whereNumber('staff')->name('admin.staff.restore');
-        Route::post('admin/staff/{staff}/requirements/{requirement}', [\App\Http\Controllers\StaffController::class, 'uploadRequirement'])->whereNumber('staff')->name('admin.staff.requirements.upload');
         Route::post('admin/staff/{staff}/documents/{document}/verify', [\App\Http\Controllers\StaffController::class, 'toggleVerified'])->whereNumber(['staff', 'document'])->name('admin.staff.requirements.verify');
         Route::delete('admin/staff/{staff}/documents/{document}', [\App\Http\Controllers\StaffController::class, 'deleteRequirement'])->whereNumber(['staff', 'document'])->name('admin.staff.requirements.delete');
         Route::get('admin/staff/{staff}/documents/{document}/file', [\App\Http\Controllers\StaffController::class, 'file'])->whereNumber(['staff', 'document'])->name('admin.staff.requirements.file');
@@ -728,6 +727,11 @@ Route::middleware(['auth'])->group(function () {
         Route::post('purchase-requests/{purchaseRequest}/dismiss', [\App\Http\Controllers\PurchaseRequestController::class, 'dismiss'])->name('purchase-requests.dismiss');
         Route::post('purchase-requests/{purchaseRequest}/convert', [\App\Http\Controllers\PurchaseRequestController::class, 'convert'])->name('purchase-requests.convert');
     });
+
+    // My Requirements: a cashier or rider uploads their own valid ID; admins verify it.
+    Route::get('my-requirements', [\App\Http\Controllers\MyRequirementsController::class, 'show'])->name('my-requirements');
+    Route::post('my-requirements/{requirement}', [\App\Http\Controllers\MyRequirementsController::class, 'upload'])->name('my-requirements.upload');
+    Route::get('my-requirements/documents/{document}/file', [\App\Http\Controllers\MyRequirementsController::class, 'file'])->whereNumber('document')->name('my-requirements.file');
 
     // Rider Delivery Routes
     Route::get('rider/dashboard', [\App\Http\Controllers\RiderController::class, 'index'])->name('rider.dashboard');
