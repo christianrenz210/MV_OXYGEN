@@ -83,6 +83,7 @@ it('does not grant the exemption by a test email or public registration input', 
         'email' => 'test.user@mvoxygen.test',
         'password' => 'StrongTest123!', 'password_confirmation' => 'StrongTest123!',
         'is_test_account' => true, 'two_factor_enabled' => false,
+        'barangay' => 'Bago', 'street' => 'Rizal St',
     ])->assertOk();
 
     $user = User::where('email', 'test.user@mvoxygen.test')->firstOrFail();

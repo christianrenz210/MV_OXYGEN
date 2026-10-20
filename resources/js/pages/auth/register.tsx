@@ -29,6 +29,9 @@ interface RegisterForm {
     password: string;
     password_confirmation: string;
     accept_terms: boolean;
+    barangay: string;
+    street: string;
+    house_no: string;
     [key: string]: string | number | boolean | Blob | File | null | undefined;
 }
 
@@ -41,9 +44,11 @@ interface RegisterProps {
     recaptchaSiteKey?: string;
     googleEnabled?: boolean;
     googleNoAccount?: string | null;
+    barangays?: string[];
+    streetSuggestions?: Record<string, string[]>;
 }
 
-export default function Register({ status, otp_sent, otp_error, user_id, otp_code, recaptchaSiteKey, googleEnabled = false, googleNoAccount = null }: RegisterProps) {
+export default function Register({ status, otp_sent, otp_error, user_id, otp_code, recaptchaSiteKey, googleEnabled = false, googleNoAccount = null, barangays = [], streetSuggestions = {} }: RegisterProps) {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [passwordStrength, setPasswordStrength] = useState(0);
@@ -73,6 +78,9 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
         password_confirmation: '',
         accept_terms: false,
         recaptcha_token: '',
+        barangay: '',
+        street: '',
+        house_no: '',
     });
 
     // Password requirements state
@@ -82,7 +90,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     // at a time. Every step stays mounted (only hidden), so typed values and
     // the reCAPTCHA widget — rendered once into its container — survive moving
     // back and forth.
-    const STEPS = ['Your Name', 'Contact', 'Password', 'Finish'] as const;
+    const STEPS = ['Your Name', 'Contact', 'Address', 'Password', 'Finish'] as const;
     const LAST_STEP = STEPS.length - 1;
     const [step, setStep] = useState(0);
     const [stepError, setStepError] = useState('');
@@ -92,8 +100,9 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     const FIELD_STEP: Record<string, number> = {
         first_name: 0, middle_name: 0, last_name: 0, suffix: 0,
         email: 1, phone: 1,
-        password: 2, password_confirmation: 2,
-        recaptcha_token: 3, accept_terms: 3,
+        barangay: 2, street: 2, house_no: 2,
+        password: 3, password_confirmation: 3,
+        recaptcha_token: 4, accept_terms: 4,
     };
 
     const checkStep = (n: number): string => {
@@ -108,6 +117,10 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
             if (digits && !/^9\d{9}$/.test(digits)) return 'Phone number must be 10 digits starting with 9, or leave it blank.';
         }
         if (n === 2) {
+            if (!data.barangay) return 'Please choose your barangay.';
+            if (!data.street.trim()) return 'Please enter your street.';
+        }
+        if (n === 3) {
             if (!(requirements.length && requirements.letters && requirements.number)) return 'Your password must have at least 8 characters, a letter and a number.';
             if (data.password !== data.password_confirmation) return 'The passwords do not match.';
         }
@@ -570,8 +583,78 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                     </div>
 
-                                    {/* Step 3 — password */}
+                                    {/* Step 3 — default address */}
                                     <div className={step === 2 ? '' : 'hidden'}>
+                                        <p className="mb-3 text-sm text-gray-600">
+                                            Your default delivery address. It is filled in for you when you request a rental, and you can still choose another address then.
+                                        </p>
+                                        <div className="mb-3">
+                                            <Label htmlFor="barangay" className="form-label fw-semibold text-black">
+                                                Barangay <span className="text-red-600">*</span>
+                                            </Label>
+                                            <select
+                                                id="barangay"
+                                                className="h-9 w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                value={data.barangay}
+                                                onChange={(e) => setData('barangay', e.target.value)}
+                                            >
+                                                <option value="">Select barangay</option>
+                                                {barangays.map((b) => (
+                                                    <option key={b} value={b}>{b}</option>
+                                                ))}
+                                            </select>
+                                            <InputError message={errors.barangay} />
+                                        </div>
+                                        <div className="mb-3">
+                                            <Label htmlFor="street" className="form-label fw-semibold text-black">
+                                                Street <span className="text-red-600">*</span>
+                                            </Label>
+                                            <Input
+                                                id="street"
+                                                type="text"
+                                                list="street-suggestions"
+                                                disabled={!data.barangay}
+                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-60"
+                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                value={data.street}
+                                                onChange={(e) => setData('street', e.target.value)}
+                                                autoComplete="address-line1"
+                                                placeholder={data.barangay ? 'e.g., Rizal Street' : 'Choose your barangay first'}
+                                            />
+                                            <datalist id="street-suggestions">
+                                                {(streetSuggestions[data.barangay] ?? []).map((st) => (
+                                                    <option key={st} value={st} />
+                                                ))}
+                                            </datalist>
+                                            {data.barangay && (streetSuggestions[data.barangay]?.length ?? 0) > 0 && (
+                                                <p className="mt-1 text-xs text-gray-500">Start typing to pick a street in {data.barangay}, or type your own.</p>
+                                            )}
+                                            <InputError message={errors.street} />
+                                        </div>
+                                        <div className="mb-3">
+                                            <Label htmlFor="house_no" className="form-label fw-semibold text-black">
+                                                House No. / Block / Lot <span className="fw-normal text-gray-600">(optional)</span>
+                                            </Label>
+                                            <Input
+                                                id="house_no"
+                                                type="text"
+                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                value={data.house_no}
+                                                onChange={(e) => setData('house_no', e.target.value)}
+                                                placeholder="e.g., Block 1 Lot 23"
+                                            />
+                                            <InputError message={errors.house_no} />
+                                        </div>
+                                        <div className="mb-3">
+                                            <Label className="form-label fw-semibold text-black">Municipality</Label>
+                                            <p className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700">General Tinio, Nueva Ecija</p>
+                                        </div>
+                                    </div>
+
+                                    {/* Step 4 — password */}
+                                    <div className={step === 3 ? '' : 'hidden'}>
                                     {/* Password */}
                                     <div className="mb-3">
                                         <Label htmlFor="password" className="form-label fw-semibold text-black">
@@ -750,7 +833,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                     </div>
 
-                                    {/* Step 4 — check and finish */}
+                                    {/* Step 5 — check and finish */}
                                     <div className={step === LAST_STEP ? '' : 'hidden'}>
                                     <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
                                         <p className="font-semibold text-gray-900">
@@ -758,6 +841,9 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         </p>
                                         <p>{data.email}</p>
                                         {data.phone && <p>{data.phone}</p>}
+                                        {data.barangay && (
+                                            <p>{[data.house_no, data.street, data.barangay, 'General Tinio, Nueva Ecija'].filter(Boolean).join(', ')}</p>
+                                        )}
                                     </div>
                                     {/* Google reCAPTCHA v2 Checkbox */}
                                     <div className="mb-4">

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Customer;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -10,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,7 +30,36 @@ class RegisteredUserController extends Controller
             'googleEnabled' => GoogleAuthController::enabled(),
             // Came from "Continue with Google" on Login with no account yet.
             'googleNoAccount' => session(GoogleAuthController::NO_ACCOUNT),
+            'barangays' => config('address.barangays'),
+            'streetSuggestions' => $this->streetSuggestions(),
         ]);
+    }
+
+    /**
+     * Streets to suggest for each barangay: the owner's list from
+     * config/address.php plus those customers have already saved there.
+     * Street names only — never who lives on them.
+     *
+     * @return array<string, list<string>>
+     */
+    private function streetSuggestions(): array
+    {
+        $known = (array) config('address.streets', []);
+
+        $saved = Customer::query()
+            ->whereNotNull('barangay')->whereNotNull('street')->where('street', '!=', '')
+            ->select('barangay', 'street')->distinct()->get()
+            ->groupBy('barangay')
+            ->map(fn ($rows) => $rows->pluck('street')->all());
+
+        $out = [];
+        foreach ((array) config('address.barangays', []) as $barangay) {
+            $streets = array_values(array_unique(array_map('trim', array_merge($known[$barangay] ?? [], $saved[$barangay] ?? []))));
+            sort($streets);
+            $out[$barangay] = $streets;
+        }
+
+        return $out;
     }
 
     /**
@@ -53,7 +84,14 @@ class RegisteredUserController extends Controller
                 Rules\Password::defaults()->min(8)->letters()->numbers(),
             ],
             'recaptcha_token' => app()->environment('local', 'testing') ? 'nullable|string' : 'required|string',
+            // Default delivery address, so the first order needs no typing.
+            'barangay' => ['required', 'string', Rule::in((array) config('address.barangays'))],
+            'street' => 'required|string|max:150',
+            'house_no' => 'nullable|string|max:100',
         ], [
+            'barangay.required' => 'Please choose your barangay.',
+            'barangay.in' => 'Please choose a barangay from the list.',
+            'street.required' => 'Please enter your street.',
             'password.regex' => 'Password must not contain spaces.',
             'first_name.required' => 'Please enter your first name.',
             'last_name.required' => 'Please enter your last name.',
@@ -84,6 +122,8 @@ class RegisteredUserController extends Controller
             'role' => 'user',
         ]);
 
+        $this->saveDefaultAddress($user, $validated);
+
         event(new Registered($user));
 
         // Send OTP for email verification
@@ -99,6 +139,48 @@ class RegisteredUserController extends Controller
             // server actually enforces however the customer got here.
             'expiryMinutes' => (int) config('otp.expiry_minutes'),
             'resendCooldownSeconds' => (int) config('otp.resend_cooldown_seconds'),
+        ]);
+    }
+
+    /**
+     * Give the new account its customer record, carrying the address it
+     * signed up with. Rental requests read this as "Use my saved address",
+     * so the first order starts with it filled in.
+     *
+     * Customers are matched to users on the composed name. If a record with
+     * that name already exists (a walk-in registered at the counter), its
+     * address is filled only where it has none, never overwritten.
+     */
+    private function saveDefaultAddress(User $user, array $validated): void
+    {
+        $address = [
+            'house_no' => filled($validated['house_no'] ?? null) ? trim($validated['house_no']) : null,
+            'street' => trim($validated['street']),
+            'barangay' => $validated['barangay'],
+            'municipality' => config('address.municipality'),
+            'province' => config('address.province'),
+        ];
+
+        $customer = Customer::where('name', $user->name)->first();
+
+        if ($customer) {
+            if (! $customer->street && ! $customer->barangay) {
+                $customer->update($address);
+            }
+
+            return;
+        }
+
+        Customer::create($address + [
+            'first_name' => $user->first_name,
+            'middle_name' => $user->middle_name,
+            'last_name' => $user->last_name,
+            'suffix' => $user->suffix,
+            'contact_number' => $user->phone ?? '',
+            'account_source' => Customer::SOURCE_ONLINE,
+            'status' => 'active',
+            'total_rentals' => 0,
+            'join_date' => now(),
         ]);
     }
 }
