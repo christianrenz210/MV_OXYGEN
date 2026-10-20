@@ -387,6 +387,8 @@ class RentalController extends Controller
 
         return Inertia::render('rentals/show', [
             'rentalRequest' => $rentalRequest,
+            // Total / paid / balance, so staff can see whether it is settled.
+            'billing' => $rentalRequest->getBillingSummary(),
             'auth' => [
                 'user' => auth()->user()
             ]

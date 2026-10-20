@@ -48,6 +48,8 @@ interface Props {
     merchantKeywords?: string[];
     /** Reject a receipt naming someone else, rather than warning. */
     enforceMerchant?: boolean;
+    /** Receives the uploaded receipt screenshot (null when cleared), to keep as proof. */
+    onReceiptFile?: (file: File | null) => void;
     /** Who is being paid, for 'record' mode — their name, QR and GCash number. */
     payee?: {
         name?: string;
@@ -75,6 +77,7 @@ export function GcashPaymentField({
     merchantKeywords,
     enforceMerchant,
     payee,
+    onReceiptFile,
 }: Props) {
     const { props } = usePage<GcashSharedProps>();
     const expectedNames = merchantKeywords ?? props.gcash?.merchantKeywords ?? [];
@@ -183,6 +186,7 @@ export function GcashPaymentField({
                 ) : !onlineAvailable ? (
                     <GcashReceiptUpload
                         onReferenceDetected={onChange}
+                        onFileSelected={onReceiptFile}
                         merchantKeywords={expectedNames}
                         enforceMerchant={mustMatchName}
                         expectedAmount={amount}

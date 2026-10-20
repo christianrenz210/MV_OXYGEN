@@ -41,6 +41,7 @@ class RentalRequest extends Model
         'amount_paid',
         'cash_amount',
         'reference_number',
+        'payment_receipt',
         'payment_intent_id',
         'payment_intent_status',
         'paid_at',

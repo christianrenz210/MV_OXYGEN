@@ -9,6 +9,7 @@ import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
 import PromptModal from '@/components/prompt-modal';
 import { storageUrl } from '@/utils/storage';
+import { PaymentDetailsCard, type PaymentDetails, type BillingSummary } from '@/components/rentals/payment-details-card';
 
 interface Customer {
     id: number;
@@ -64,7 +65,8 @@ interface RentalRequest {
 }
 
 interface Props {
-    rentalRequest: RentalRequest;
+    rentalRequest: RentalRequest & PaymentDetails;
+    billing?: BillingSummary | null;
 }
 
 /**
@@ -91,7 +93,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
-export default function RentalShow({ rentalRequest }: Props) {
+export default function RentalShow({ rentalRequest, billing }: Props) {
     const [showDepositModal, setShowDepositModal] = useState(false);
     const [showPaymentModal, setShowPaymentModal] = useState(false);
     const [depositForm, setDepositForm] = useState({
@@ -569,6 +571,9 @@ export default function RentalShow({ rentalRequest }: Props) {
                                 </div>
                             </div>
                         </div>
+
+                        {/* Payment made with the order, and its proof */}
+                        <PaymentDetailsCard payment={rentalRequest} billing={billing} audience="staff" />
 
                         {/* Rental Information (if approved) */}
                         {rentalRequest.rental && (

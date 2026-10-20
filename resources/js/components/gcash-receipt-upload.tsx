@@ -26,6 +26,8 @@ interface Props {
     expectedAmount?: number;
     /** Receipts older than this many days are rejected. */
     maxAgeDays?: number;
+    /** The chosen screenshot itself (null on reset), for forms that keep it as proof. */
+    onFileSelected?: (file: File | null) => void;
 }
 
 export function GcashReceiptUpload({
@@ -34,6 +36,7 @@ export function GcashReceiptUpload({
     enforceMerchant = false,
     expectedAmount = 0,
     maxAgeDays = 7,
+    onFileSelected,
 }: Props) {
     const [status, setStatus] = useState<Status>('idle');
     const [progress, setProgress] = useState(0);
@@ -52,10 +55,12 @@ export function GcashReceiptUpload({
         setErrorMessage('');
         setDetail('');
         onReferenceDetected('');
+        onFileSelected?.(null);
         if (inputRef.current) inputRef.current.value = '';
     };
 
     const handleFile = async (file: File) => {
+        onFileSelected?.(file);
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         setPreviewUrl(URL.createObjectURL(file));
         setStatus('reading');

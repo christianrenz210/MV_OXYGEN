@@ -204,6 +204,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         terms_accepted: false,
     });
     const [errors, setErrors] = useState<Record<string, string>>({});
+    // The GCash receipt screenshot, sent with the order so staff can check it.
+    const [receiptFile, setReceiptFile] = useState<File | null>(null);
     const [processing, setProcessing] = useState(false);
     const [submitError, setSubmitError] = useState('');
     const [showTerms, setShowTerms] = useState(false);
@@ -290,7 +292,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
             return;
         }
 
-        const data: Record<string, string | number | boolean | null> = {
+        const data: Record<string, string | number | boolean | null | File> = {
             tank_type: form.tank_type,
             tank_size: form.tank_size,
             quantity,
@@ -318,7 +320,10 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                 amount_paid: amountPaid,
             });
             if (form.payment_method === 'cash') data.cash_amount = cashAmount;
-            else data.reference_number = form.reference_number;
+            else {
+                data.reference_number = form.reference_number;
+                if (receiptFile) data.payment_receipt = receiptFile;
+            }
         }
 
         const options = {
@@ -332,7 +337,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         setSubmitError('');
         setProcessing(true);
         if (request) router.put(`/user/rentals/${request.id}`, data, options);
-        else router.post('/user/rentals', data, options);
+        else router.post('/user/rentals', data, { ...options, forceFormData: data.payment_receipt instanceof File });
     };
 
     const alreadyPaid = Number(request?.amount_paid ?? 0);
@@ -725,7 +730,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                             </div>
 
                             {form.payment_method === 'gcash' && (
-                                <GcashPaymentField amount={amountPaid} value={form.reference_number} onChange={(ref) => set('reference_number', ref)} error={errors.reference_number} />
+                                <GcashPaymentField amount={amountPaid} value={form.reference_number} onChange={(ref) => set('reference_number', ref)} onReceiptFile={setReceiptFile} error={errors.reference_number || errors.payment_receipt} />
                             )}
 
                             <div className="flex justify-between border-t border-gray-200 pt-3 text-sm dark:border-gray-700">

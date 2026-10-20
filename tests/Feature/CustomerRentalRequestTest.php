@@ -188,6 +188,42 @@ it('refuses a payment above the estimated total', function () {
     submitRental(['payment_type' => 'full', 'amount_paid' => 2210, 'cash_amount' => 2300])->assertSessionHas('success');
 });
 
+/** A real 1×1 PNG: UploadedFile::fake()->image() needs GD, which CI may lack. */
+function receiptPng(): \Illuminate\Http\UploadedFile
+{
+    $path = tempnam(sys_get_temp_dir(), 'receipt');
+    file_put_contents($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+
+    return new \Illuminate\Http\UploadedFile($path, 'gcash.png', 'image/png', null, true);
+}
+
+it('keeps the GCash receipt with the order and shows it to staff', function () {
+    submitRental([
+        'payment_method' => 'gcash',
+        'cash_amount' => null,
+        'reference_number' => '8046087137254',
+        'payment_receipt' => receiptPng(),
+    ])->assertSessionHas('success');
+
+    $r = RentalRequest::sole();
+    expect($r->reference_number)->toBe('8046087137254');
+    expect($r->payment_receipt)->toStartWith('media/');
+    expect(\App\Models\StoredImage::forPath($r->payment_receipt))->not->toBeNull();
+
+    $admin = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($admin)->get("/rentals/{$r->id}")->assertInertia(fn ($page) => $page
+        ->where('rentalRequest.reference_number', '8046087137254')
+        ->where('rentalRequest.payment_receipt', $r->payment_receipt)
+        ->where('billing.amount_paid', 1000)
+    );
+});
+
+it('does not keep a receipt on a cash order', function () {
+    submitRental(['payment_receipt' => receiptPng()])->assertSessionHas('success');
+
+    expect(RentalRequest::sole()->payment_receipt)->toBeNull();
+});
+
 it('still refuses more tanks than are on the shelf', function () {
     submitRental(['quantity' => 6])->assertSessionHasErrors('quantity');
 });

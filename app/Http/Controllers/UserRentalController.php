@@ -185,7 +185,12 @@ class UserRentalController extends Controller
                 // A GCash reference identifies one transfer, so it can back only one payment.
                 new UnusedGcashReference(),
             ],
+            // The screenshot the reference was read from, so staff can check it.
+            // Optional: a payment confirmed by the gateway has no screenshot.
+            'payment_receipt' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192'],
         ], $this->requestMessages() + [
+            'payment_receipt.image' => 'The GCash receipt must be an image.',
+            'payment_receipt.max' => 'The GCash receipt image must be 8 MB or smaller.',
             'terms_accepted.accepted' => 'Please acknowledge the safety guidelines and rental terms.',
             'reference_number.unique' => 'This GCash reference number has already been used for another order. Upload the receipt for a new payment.',
         ]);
@@ -248,6 +253,9 @@ class UserRentalController extends Controller
             'amount_paid' => $request->amount_paid,
             'cash_amount' => $request->payment_method === 'cash' ? $request->cash_amount : null,
             'reference_number' => $request->payment_method === 'gcash' ? $request->reference_number : null,
+            'payment_receipt' => $request->payment_method === 'gcash' && $request->hasFile('payment_receipt')
+                ? \App\Models\StoredImage::store($request->file('payment_receipt'))
+                : null,
             'admin_notes' => null,
             'rejected_reason' => null
         ];

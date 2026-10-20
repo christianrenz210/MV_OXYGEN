@@ -10,6 +10,7 @@ import { type BreadcrumbItem } from '@/types';
 import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
+import { PaymentDetailsCard, type PaymentDetails } from '@/components/rentals/payment-details-card';
 
 interface RentalRequest {
     id: number;
@@ -460,6 +461,9 @@ export default function RentalShow() {
                                 </CardContent>
                             </Card>
                         )}
+
+                        {/* What was paid with the order, and the GCash proof */}
+                        <PaymentDetailsCard payment={rentalRequest as unknown as PaymentDetails} audience="customer" />
 
                         {/* Payment Billing */}
                         {billingInfo && (
