@@ -31,9 +31,20 @@ beforeEach(function () {
     $this->argon = cylinders('Argon Big', 2, 'available', 2200)->first()->type;
 });
 
+/** A real 1×1 PNG: UploadedFile::fake()->image() needs GD, which CI may lack. */
+function selfie(): \Illuminate\Http\UploadedFile
+{
+    $path = tempnam(sys_get_temp_dir(), 'selfie');
+    file_put_contents($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+
+    return new \Illuminate\Http\UploadedFile($path, 'selfie.png', 'image/png', null, true);
+}
+
 function openShift(float $opening = 2000): CashierShift
 {
-    test()->actingAs(test()->cashier)->post('/cashier/start-shift', ['opening_cash' => $opening])->assertSessionHas('success');
+    test()->actingAs(test()->cashier)
+        ->post('/cashier/start-shift', ['opening_cash' => $opening, 'selfie' => selfie()])
+        ->assertSessionHas('success');
 
     return CashierShift::sole();
 }
@@ -62,6 +73,25 @@ it('opens a shift with an ID and the opening cash', function () {
         ->component('cashier/index')
         ->where('shift.code', 'SH-260930-0001')
         ->where('shift.opening_cash', 2000)
+    );
+});
+
+it('refuses to start a shift without a time-in selfie', function () {
+    $this->actingAs($this->cashier)
+        ->post('/cashier/start-shift', ['opening_cash' => 2000])
+        ->assertSessionHasErrors('selfie');
+
+    expect(CashierShift::count())->toBe(0);
+});
+
+it('keeps the time-in selfie on the shift and shows it', function () {
+    $shift = openShift(2000);
+
+    expect($shift->start_selfie)->toStartWith('media/');
+    expect(\App\Models\StoredImage::forPath($shift->start_selfie))->not->toBeNull();
+
+    $this->actingAs($this->cashier)->get('/cashier')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('shift.start_selfie', $shift->start_selfie)
     );
 });
 

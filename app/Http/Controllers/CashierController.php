@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Activity;
 use App\Models\CashierShift;
+use App\Models\StoredImage;
 use App\Models\Customer;
 use App\Models\RentalRequest;
 use App\Models\Tank;
@@ -164,6 +165,11 @@ class CashierController extends Controller
 
         $validated = $request->validate([
             'opening_cash' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            // Time-in proof: who was actually at the till when the shift opened.
+            'selfie' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
+        ], [
+            'selfie.required' => 'Take a selfie to time in before starting your shift.',
+            'selfie.image' => 'The time-in photo must be an image.',
         ]);
 
         if (CashierShift::openFor($request->user())) {
@@ -175,12 +181,13 @@ class CashierController extends Controller
             'user_id' => $request->user()->id,
             'started_at' => now(),
             'opening_cash' => $validated['opening_cash'],
+            'start_selfie' => StoredImage::store($request->file('selfie')),
         ]);
 
         Activity::create([
             'user_id' => $request->user()->id,
             'action' => 'shift_start',
-            'description' => "Cashier {$request->user()->name} started shift {$shift->code} with ₱" . number_format((float) $shift->opening_cash, 2) . ' opening cash',
+            'description' => "Cashier {$request->user()->name} started shift {$shift->code} with ₱" . number_format((float) $shift->opening_cash, 2) . ' opening cash (time-in selfie taken)',
             'ip_address' => $request->ip(),
             'user_agent' => $request->userAgent(),
         ]);
@@ -244,6 +251,7 @@ class CashierController extends Controller
                 'cashier' => $request->user()->name,
                 'started_at' => $shift->started_at->timezone('Asia/Manila')->format('M j, Y g:i A'),
                 'opening_cash' => (float) $shift->opening_cash,
+                'start_selfie' => $shift->start_selfie,
                 'cash_taken' => $shift->cashTaken(),
                 'gcash_taken' => $shift->gcashTaken(),
                 'expected_cash' => $shift->expectedCash(),
@@ -328,6 +336,7 @@ class CashierController extends Controller
             'started_at' => $shift->started_at->timezone('Asia/Manila')->format('M j, Y g:i A'),
             'ended_at' => $shift->ended_at->timezone('Asia/Manila')->format('M j, Y g:i A'),
             'opening_cash' => (float) $shift->opening_cash,
+            'start_selfie' => $shift->start_selfie,
             'cash_taken' => $shift->cashTaken(),
             'gcash_taken' => $shift->gcashTaken(),
             'expected_cash' => (float) $shift->expected_cash,

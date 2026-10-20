@@ -5,6 +5,8 @@ import CashierLayout from '@/layouts/cashier-layout';
 import { TankArt } from '@/components/tank-art';
 import { GcashReceiptUpload } from '@/components/gcash-receipt-upload';
 import { showAlert } from '@/lib/toast';
+import { SelfieCapture } from '@/components/selfie-capture';
+import { storageUrl } from '@/utils/storage';
 
 /**
  * Cashier Rental Checkout.
@@ -16,11 +18,11 @@ import { showAlert } from '@/lib/toast';
 
 interface Cylinder { id: number; tank_id: string }
 interface TankLine { id: number; tank_type: string; quantity: number; price: number; rate_label: string; image: string | null; artwork_url: string | null; cylinders: Cylinder[] }
-interface Shift { code: string; cashier: string; started_at: string; opening_cash: number; cash_taken: number; gcash_taken: number; expected_cash: number }
+interface Shift { code: string; cashier: string; started_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number }
 interface Recent { id: number; number: string; time: string; customer: string; tanks: number; total: number; paid: number; method: string }
 interface Customer { id: number; code: string; name: string; contact_number: string | null; address: string | null; status: string; walk_in: boolean }
 interface Receipt { number: string; tracking: string; customer: string; contact: string | null; tanks: { tank_id: string; tank_type: string }[]; start: string; due: string; total: number; paid: number; change: number; method: string; reference: string | null; cashier: string; issued_at: string }
-interface ShiftReport { code: string; cashier: string; started_at: string; ended_at: string; opening_cash: number; cash_taken: number; gcash_taken: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; rentals: number; tanks: number; charged: number; rows: { number: string; customer: string; tanks: string; total: number; paid: number; method: string }[] }
+interface ShiftReport { code: string; cashier: string; started_at: string; ended_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; rentals: number; tanks: number; charged: number; rows: { number: string; customer: string; tanks: string; total: number; paid: number; method: string }[] }
 
 interface Props {
     tanks: TankLine[];
@@ -205,6 +207,7 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
     const [showStart, setShowStart] = useState(false);
     const [showEnd, setShowEnd] = useState(false);
     const [openingCash, setOpeningCash] = useState('');
+    const [selfie, setSelfie] = useState<File | null>(null);
     const [countedCash, setCountedCash] = useState('');
     const [endNotes, setEndNotes] = useState('');
     const [showReceipt, setShowReceipt] = useState(!!receipt);
@@ -212,12 +215,18 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
     useEffect(() => setShowReceipt(!!receipt), [receipt]);
     useEffect(() => setShowReport(!!endShiftReport), [endShiftReport]);
 
-    const startShift = () =>
-        router.post('/cashier/start-shift', { opening_cash: Number(openingCash || 0) }, {
+    const startShift = () => {
+        if (!selfie) {
+            showAlert('Selfie required', 'Take your time-in selfie before starting the shift.', 'warning');
+            return;
+        }
+        router.post('/cashier/start-shift', { opening_cash: Number(openingCash || 0), selfie }, {
+            forceFormData: true,
             preserveScroll: true,
-            onSuccess: () => { setShowStart(false); setOpeningCash(''); },
+            onSuccess: () => { setShowStart(false); setOpeningCash(''); setSelfie(null); },
             onError: (errs) => showAlert('Please check', Object.values(errs)[0] as string, 'error'),
         });
+    };
 
     const endShift = () =>
         router.post('/cashier/end-shift', { counted_cash: Number(countedCash || 0), notes: endNotes || null }, {
@@ -250,7 +259,13 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 dark:border-gray-700 dark:bg-gray-800">
-                                <Clock className="h-4 w-4 text-gray-400" />
+                                {shift.start_selfie ? (
+                                    <a href={storageUrl(shift.start_selfie)} target="_blank" rel="noreferrer" title="Time-in selfie">
+                                        <img src={storageUrl(shift.start_selfie)} alt="Time-in selfie" className="h-9 w-9 rounded-full object-cover ring-2 ring-emerald-200" />
+                                    </a>
+                                ) : (
+                                    <Clock className="h-4 w-4 text-gray-400" />
+                                )}
                                 <div className="text-xs text-gray-600 dark:text-gray-300">
                                     <p>Started: {shift.started_at}</p>
                                     <p>Cashier: {shift.cashier} · Opening cash {peso(shift.opening_cash)}</p>
@@ -570,13 +585,16 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
 
             {/* ------------------------------------------------ modals -- */}
             {showStart && (
-                <Modal title="Start Shift" onClose={() => setShowStart(false)}>
-                    <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">Count the cash in the drawer before the first customer. It is checked against at the end of the shift.</p>
-                    <label className="text-sm">
+                <Modal title="Start Shift" onClose={() => { setShowStart(false); setSelfie(null); }}>
+                    <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">Take a selfie to time in, then count the cash in the drawer before the first customer. The cash is checked against at the end of the shift.</p>
+                    <div className="mb-4">
+                        <SelfieCapture value={selfie} onChange={setSelfie} />
+                    </div>
+                    <label className="block text-sm">
                         <span className="mb-1 block text-xs font-medium text-gray-500">Opening Cash</span>
                         <input type="number" min="0" step="0.01" autoFocus value={openingCash} onChange={(e) => setOpeningCash(e.target.value)} placeholder="0.00" className={input} />
                     </label>
-                    <button type="button" onClick={startShift} className="mt-5 w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700">Start Shift</button>
+                    <button type="button" onClick={startShift} disabled={!selfie} className="mt-5 w-full rounded-xl bg-emerald-600 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300 dark:disabled:bg-gray-700">Start Shift</button>
                 </Modal>
             )}
 
@@ -687,7 +705,15 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
             {showReport && endShiftReport && (
                 <Modal title={`Shift ${endShiftReport.code} — End of Shift`} onClose={() => setShowReport(false)} wide>
                     <div id="report-print-area" className="space-y-4 text-sm">
-                        <p className="text-gray-600 dark:text-gray-300">{endShiftReport.cashier} · {endShiftReport.started_at} to {endShiftReport.ended_at}</p>
+                        <div className="flex items-center gap-3">
+                            {endShiftReport.start_selfie && (
+                                <img src={storageUrl(endShiftReport.start_selfie)} alt="Time-in selfie" className="h-14 w-14 rounded-xl object-cover" />
+                            )}
+                            <p className="text-gray-600 dark:text-gray-300">
+                                {endShiftReport.cashier} · {endShiftReport.started_at} to {endShiftReport.ended_at}
+                                {endShiftReport.start_selfie && <span className="block text-xs text-gray-400">Time-in selfie taken at shift start</span>}
+                            </p>
+                        </div>
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                             {[
                                 ['Opening cash', peso(endShiftReport.opening_cash)],

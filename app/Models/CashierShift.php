@@ -17,6 +17,7 @@ class CashierShift extends Model
         'user_id',
         'started_at',
         'opening_cash',
+        'start_selfie',
         'ended_at',
         'expected_cash',
         'counted_cash',
