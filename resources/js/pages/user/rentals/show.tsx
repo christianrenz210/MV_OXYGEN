@@ -10,7 +10,7 @@ import { type BreadcrumbItem } from '@/types';
 import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
-import { PaymentDetailsCard, type PaymentDetails } from '@/components/rentals/payment-details-card';
+import { PaymentDetailsCard, ReceiptImage, type PaymentDetails } from '@/components/rentals/payment-details-card';
 
 interface RentalRequest {
     id: number;
@@ -38,6 +38,9 @@ interface RentalRequest {
     // Staff's check of the GCash receipt sent with the order.
     payment_review?: 'awaiting' | 'confirmed' | 'rejected' | null;
     payment_rejected_reason?: string | null;
+    amount_paid?: string | number | null;
+    reference_number?: string | null;
+    payment_receipt?: string | null;
     created_at: string;
     updated_at: string;
     rental?: {
@@ -289,29 +292,49 @@ export default function RentalShow() {
                 {/* Staff found the GCash receipt did not match: cancelled, with a warning. */}
                 {rentalRequest.payment_review === 'rejected' && (
                     <div role="alert" className="rounded-xl border-2 border-red-300 bg-red-50 p-4 sm:p-5 dark:border-red-800 dark:bg-red-900/20">
-                        <div className="flex items-start gap-3">
-                            <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-red-600 dark:text-red-400" />
-                            <div className="space-y-2 text-sm text-red-800 dark:text-red-300">
-                                <p className="text-base font-bold text-red-900 dark:text-red-200">
-                                    Your GCash receipt was not accepted, so this request was cancelled
-                                </p>
-                                <p>We checked the receipt you sent against this order and it did not match. The request was cancelled automatically.</p>
-                                {rentalRequest.payment_rejected_reason && (
-                                    <p>
-                                        <span className="font-semibold">Reason:</span> {rentalRequest.payment_rejected_reason}
+                        <div className="flex flex-col gap-4 md:flex-row md:items-start">
+                            <div className="flex flex-1 items-start gap-3">
+                                <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-red-600 dark:text-red-400" />
+                                <div className="space-y-2 text-sm text-red-800 dark:text-red-300">
+                                    <p className="text-base font-bold text-red-900 dark:text-red-200">
+                                        Your GCash receipt was not accepted, so this request was cancelled
                                     </p>
-                                )}
-                                <p className="font-semibold">
-                                    Warning: sending a receipt that is fake, edited, or for a different payment is not allowed. Repeated attempts may get your account blocked.
-                                </p>
-                                <p className="text-xs">
-                                    If you think this is a mistake,{' '}
-                                    <a href="/contact" className="font-medium underline">
-                                        contact MV Oxygen Trading
-                                    </a>
-                                    . You can place a new request with a valid GCash receipt.
-                                </p>
+                                    <p>We checked the receipt you sent against this order and it did not match. The request was cancelled automatically.</p>
+                                    {rentalRequest.payment_rejected_reason && (
+                                        <p>
+                                            <span className="font-semibold">Reason:</span> {rentalRequest.payment_rejected_reason}
+                                        </p>
+                                    )}
+                                    {/* What the receipt was compared against, so the customer can see the mismatch. */}
+                                    <p>
+                                        <span className="font-semibold">Your order said:</span> {formatCurrency(Number(rentalRequest.amount_paid ?? 0))} paid
+                                        {rentalRequest.reference_number && (
+                                            <>
+                                                {' '}
+                                                with GCash reference <span className="font-mono font-semibold">{rentalRequest.reference_number}</span>
+                                            </>
+                                        )}
+                                        .
+                                    </p>
+                                    <p className="font-semibold">
+                                        Warning: sending a receipt that is fake, edited, or for a different payment is not allowed. Repeated attempts may get your account blocked.
+                                    </p>
+                                    <p className="text-xs">
+                                        If you think this is a mistake,{' '}
+                                        <a href="/contact" className="font-medium underline">
+                                            contact MV Oxygen Trading
+                                        </a>
+                                        . You can place a new request with a valid GCash receipt.
+                                    </p>
+                                </div>
                             </div>
+                            {rentalRequest.payment_receipt && (
+                                <div className="shrink-0 md:w-56">
+                                    <p className="mb-1.5 text-xs font-semibold text-red-900 dark:text-red-200">The receipt you sent</p>
+                                    <ReceiptImage path={rentalRequest.payment_receipt} className="max-h-72" />
+                                    <p className="mt-1 text-xs text-red-700 dark:text-red-400">Tap the image to see it full size.</p>
+                                </div>
+                            )}
                         </div>
                     </div>
                 )}

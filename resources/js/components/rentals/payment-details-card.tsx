@@ -36,6 +36,32 @@ export interface BillingSummary {
 const peso = (n: number | string | null | undefined) =>
     `₱${Number(n ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+/** A receipt screenshot that opens full size when clicked. */
+export function ReceiptImage({ path, className = 'max-h-80' }: { path: string; className?: string }) {
+    const [zoom, setZoom] = useState(false);
+    const url = storageUrl(path);
+
+    if (!url) {
+        return null;
+    }
+
+    return (
+        <>
+            <button type="button" onClick={() => setZoom(true)} className="block overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700" title="View full size">
+                <img src={url} alt="GCash receipt" className={`${className} w-auto object-contain`} />
+            </button>
+            {zoom && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setZoom(false)}>
+                    <button type="button" className="absolute right-4 top-4 text-white" aria-label="Close">
+                        <X className="h-7 w-7" />
+                    </button>
+                    <img src={url} alt="GCash receipt, full size" className="max-h-[92vh] max-w-full object-contain" />
+                </div>
+            )}
+        </>
+    );
+}
+
 const when = (iso?: string | null) =>
     iso ? new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 
@@ -159,9 +185,7 @@ export function PaymentDetailsCard({
     // Staff only, while the request is pending: confirm or reject the GCash payment.
     reviewActions?: PaymentReviewActions;
 }) {
-    const [zoom, setZoom] = useState(false);
     const isGcash = payment.payment_method === 'gcash';
-    const receiptUrl = payment.payment_receipt ? storageUrl(payment.payment_receipt) : null;
     const review = payment.payment_review;
     // An unchecked or rejected receipt is not money received, whatever it claims.
     const status =
@@ -251,11 +275,9 @@ export function PaymentDetailsCard({
                     <label className="mb-2 flex items-center gap-1.5 text-sm font-medium text-gray-500 dark:text-gray-400">
                         <Receipt className="h-4 w-4" /> Uploaded GCash Receipt
                     </label>
-                    {receiptUrl ? (
+                    {payment.payment_receipt ? (
                         <>
-                            <button type="button" onClick={() => setZoom(true)} className="block overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700" title="View full size">
-                                <img src={receiptUrl} alt="GCash receipt" className="max-h-80 w-auto object-contain" />
-                            </button>
+                            <ReceiptImage path={payment.payment_receipt} />
                             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                 {audience === 'staff'
                                     ? 'Check that the amount and reference on the receipt match the figures above. Click to view full size.'
@@ -273,15 +295,6 @@ export function PaymentDetailsCard({
             )}
 
             <PaymentReviewPanel payment={payment} audience={audience} actions={reviewActions} />
-
-            {zoom && receiptUrl && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setZoom(false)}>
-                    <button type="button" className="absolute right-4 top-4 text-white" aria-label="Close">
-                        <X className="h-7 w-7" />
-                    </button>
-                    <img src={receiptUrl} alt="GCash receipt, full size" className="max-h-[92vh] max-w-full object-contain" />
-                </div>
-            )}
         </div>
     );
 }

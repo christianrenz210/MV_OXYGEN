@@ -99,9 +99,14 @@ it('shows the customer why their request was cancelled', function () {
 
     $props = $this->actingAs($this->customerUser)->get("/user/rentals/{$order->id}")->viewData('page')['props'];
 
+    // The notice shows the reason beside the receipt that was refused, and
+    // what the order said, so the customer can see the mismatch.
     expect($props['rentalRequest']['payment_review'])->toBe('rejected')
         ->and($props['rentalRequest']['payment_rejected_reason'])->toBe('The receipt looks edited or fake')
-        ->and($props['rentalRequest']['status'])->toBe('canceled');
+        ->and($props['rentalRequest']['status'])->toBe('canceled')
+        ->and($props['rentalRequest']['payment_receipt'])->toBe($order->payment_receipt)
+        ->and((float) $props['rentalRequest']['amount_paid'])->toBe(1100.0)
+        ->and($props['rentalRequest']['reference_number'])->toBe('1012345678901');
 });
 
 it('needs a reason to reject a payment', function () {
