@@ -125,7 +125,13 @@ interface RentalRequest {
     request_type?: string;
     rental?: Rental;
     delivery_tasks?: AdminTask[];
+    // Staff's check of the GCash receipt; 'awaiting' holds back approval.
+    payment_review?: 'awaiting' | 'confirmed' | 'rejected' | null;
 }
+
+// The server answers a refused action with a flash error on a normal
+// redirect, which Inertia reports as success.
+const flashError = (page: { props: unknown }) => (page.props as { flash?: { error?: string | null } }).flash?.error;
 
 interface Props {
     rentalRequests: RentalRequest[];
@@ -295,8 +301,13 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
             payment_type: depositPaymentType,
             cash_amount: depositPaymentMethod === 'cash' ? depositCashAmount : undefined,
         }, {
-            onSuccess: () => {
-                showAlert('Success', 'Rental request approved successfully!', 'success');
+            onSuccess: (page) => {
+                const error = flashError(page);
+                if (error) {
+                    showAlert('Not approved', error, 'error');
+                } else {
+                    showAlert('Success', 'Rental request approved successfully!', 'success');
+                }
                 handleCloseModal();
             },
             onError: (errors) => {
@@ -333,8 +344,13 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
             'Enter rejection reason...',
             (reason) => {
                 router.post(`/rentals/${id}/reject`, { rejected_reason: reason }, {
-                    onSuccess: () => {
-                        showAlert('Success', 'Rental request rejected successfully!', 'success');
+                    onSuccess: (page) => {
+                        const error = flashError(page);
+                        if (error) {
+                            showAlert('Not rejected', error, 'error');
+                        } else {
+                            showAlert('Success', 'Rental request rejected successfully!', 'success');
+                        }
                     }
                 });
             },
@@ -771,6 +787,20 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                                             <span className={`px-2 py-1 text-xs rounded-full ${getStatusBadge(request.status)}`}>
                                                 {getStatusLabel(request.status)}
                                             </span>
+                                            {request.status === 'pending' && request.payment_review === 'awaiting' && (
+                                                <a
+                                                    href={`/rentals/${request.id}`}
+                                                    className="mt-1 block w-fit rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 hover:underline dark:bg-amber-900/40 dark:text-amber-300"
+                                                    title="Open the request to compare the GCash receipt with the order"
+                                                >
+                                                    Check payment
+                                                </a>
+                                            )}
+                                            {request.payment_review === 'rejected' && (
+                                                <span className="mt-1 block w-fit rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-300">
+                                                    Payment rejected
+                                                </span>
+                                            )}
                                         </td>
                                         <td className="py-3 px-4">
                                             <div className="flex flex-wrap gap-2">
@@ -783,13 +813,24 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                                                 </a>
                                                 {request.status === 'pending' && (
                                                     <>
-                                                        <button
-                                                            onClick={() => handleApprove(request.id)}
-                                                            className="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
-                                                            title="Approve"
-                                                        >
-                                                            <CheckCircle className="w-4 h-4" />
-                                                        </button>
+                                                        {request.payment_review === 'awaiting' ? (
+                                                            // Approval waits for the receipt check, which is done on the request page.
+                                                            <a
+                                                                href={`/rentals/${request.id}`}
+                                                                className="text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300"
+                                                                title="Check the GCash payment first"
+                                                            >
+                                                                <CheckCircle className="w-4 h-4" />
+                                                            </a>
+                                                        ) : (
+                                                            <button
+                                                                onClick={() => handleApprove(request.id)}
+                                                                className="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
+                                                                title="Approve"
+                                                            >
+                                                                <CheckCircle className="w-4 h-4" />
+                                                            </button>
+                                                        )}
                                                         <button
                                                             onClick={() => handleReject(request.id)}
                                                             className="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"

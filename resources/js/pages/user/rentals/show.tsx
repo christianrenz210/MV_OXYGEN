@@ -5,7 +5,7 @@ import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, DollarSign, Truck, ClipboardList } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, DollarSign, Truck, ClipboardList, ShieldAlert } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
@@ -35,6 +35,9 @@ interface RentalRequest {
     status: 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
     admin_notes?: string;
     rejected_reason?: string;
+    // Staff's check of the GCash receipt sent with the order.
+    payment_review?: 'awaiting' | 'confirmed' | 'rejected' | null;
+    payment_rejected_reason?: string | null;
     created_at: string;
     updated_at: string;
     rental?: {
@@ -283,6 +286,36 @@ export default function RentalShow() {
                     </Badge>
                 </div>
 
+                {/* Staff found the GCash receipt did not match: cancelled, with a warning. */}
+                {rentalRequest.payment_review === 'rejected' && (
+                    <div role="alert" className="rounded-xl border-2 border-red-300 bg-red-50 p-4 sm:p-5 dark:border-red-800 dark:bg-red-900/20">
+                        <div className="flex items-start gap-3">
+                            <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-red-600 dark:text-red-400" />
+                            <div className="space-y-2 text-sm text-red-800 dark:text-red-300">
+                                <p className="text-base font-bold text-red-900 dark:text-red-200">
+                                    Your GCash receipt was not accepted, so this request was cancelled
+                                </p>
+                                <p>We checked the receipt you sent against this order and it did not match. The request was cancelled automatically.</p>
+                                {rentalRequest.payment_rejected_reason && (
+                                    <p>
+                                        <span className="font-semibold">Reason:</span> {rentalRequest.payment_rejected_reason}
+                                    </p>
+                                )}
+                                <p className="font-semibold">
+                                    Warning: sending a receipt that is fake, edited, or for a different payment is not allowed. Repeated attempts may get your account blocked.
+                                </p>
+                                <p className="text-xs">
+                                    If you think this is a mistake,{' '}
+                                    <a href="/contact" className="font-medium underline">
+                                        contact MV Oxygen Trading
+                                    </a>
+                                    . You can place a new request with a valid GCash receipt.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {/* Amount to Collect Upon Delivery */}
                 {billingInfo && (rentalRequest.status === 'preparing' || rentalRequest.status === 'in_transit') && parseFloat(billingInfo.remaining_balance) > 0 && (
                     <div className="bg-amber-50 border border-amber-200 rounded-xl shadow-sm p-4 dark:bg-amber-900/20 dark:border-amber-800">
@@ -465,8 +498,9 @@ export default function RentalShow() {
                         {/* What was paid with the order, and the GCash proof */}
                         <PaymentDetailsCard payment={rentalRequest as unknown as PaymentDetails} audience="customer" />
 
-                        {/* Payment Billing */}
-                        {billingInfo && (
+                        {/* Payment Billing — not for a request cancelled over a rejected receipt,
+                            where nothing was accepted and nothing is owed. */}
+                        {billingInfo && rentalRequest.payment_review !== 'rejected' && (
                             <Card>
                                 <CardHeader>
                                     <CardTitle className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
@@ -498,7 +532,9 @@ export default function RentalShow() {
                                             }`}>
                                                 {parseFloat(billingInfo.remaining_balance) > 0
                                                     ? 'Remaining Balance'
-                                                    : 'Payment Settled'
+                                                    : rentalRequest.payment_review === 'awaiting'
+                                                      ? 'Paid in full, waiting for confirmation'
+                                                      : 'Payment Settled'
                                                 }
                                             </span>
                                             <span className={`font-bold text-lg ${
@@ -522,11 +558,13 @@ export default function RentalShow() {
                                         <div>
                                             <p className="text-gray-500 dark:text-gray-400">Status</p>
                                             <p className={`font-semibold ${
-                                                parseFloat(billingInfo.remaining_balance) > 0
+                                                parseFloat(billingInfo.remaining_balance) > 0 || rentalRequest.payment_review === 'awaiting'
                                                     ? 'text-amber-600 dark:text-amber-400'
                                                     : 'text-emerald-600 dark:text-emerald-400'
                                             }`}>
-                                                {parseFloat(billingInfo.remaining_balance) > 0 ? 'Partial Paid' : 'Fully Paid'}
+                                                {rentalRequest.payment_review === 'awaiting'
+                                                    ? 'Waiting for confirmation'
+                                                    : parseFloat(billingInfo.remaining_balance) > 0 ? 'Partial Paid' : 'Fully Paid'}
                                             </p>
                                         </div>
                                     </div>

@@ -37,4 +37,23 @@ return [
 
     'enforce_merchant' => false,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Why Staff Reject a Receipt
+    |--------------------------------------------------------------------------
+    |
+    | Offered when staff reject the GCash payment sent with an order (plus
+    | "Other", which asks for a few words). Rejecting cancels the request, and
+    | the customer is shown the reason with a warning about fake receipts.
+    |
+    */
+
+    'rejection_reasons' => [
+        'The amount on the receipt does not match the order',
+        'The reference number does not match the receipt',
+        'The receipt looks edited or fake',
+        'The payment was sent to a different GCash account',
+        'The image is not a GCash receipt or cannot be read',
+    ],
+
 ];

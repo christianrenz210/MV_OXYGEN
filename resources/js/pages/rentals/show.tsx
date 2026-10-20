@@ -1,10 +1,10 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { Users, Package, Calendar, Phone, MapPin, CheckCircle, AlertCircle, ArrowLeft, Edit, X, Truck } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
 import PromptModal from '@/components/prompt-modal';
@@ -67,6 +67,8 @@ interface RentalRequest {
 interface Props {
     rentalRequest: RentalRequest & PaymentDetails;
     billing?: BillingSummary | null;
+    // Offered when rejecting the GCash payment (config/gcash.php).
+    paymentRejectionReasons?: string[];
 }
 
 /**
@@ -93,7 +95,19 @@ const STATUS_LABELS: Record<string, string> = {
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
-export default function RentalShow({ rentalRequest, billing }: Props) {
+export default function RentalShow({ rentalRequest, billing, paymentRejectionReasons = [] }: Props) {
+    // What the server said about the last action: approve refused, payment
+    // confirmed, request cancelled. Nothing on this page showed it before.
+    const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
+    useEffect(() => {
+        if (flash?.success) showAlert('Done', flash.success, 'success');
+        if (flash?.error) showAlert('Could not continue', flash.error, 'error');
+    }, [flash?.success, flash?.error]);
+
+    // A GCash payment still to be compared with the order. Approve waits for it.
+    const paymentAwaiting = rentalRequest.status === 'pending' && rentalRequest.payment_review === 'awaiting';
+    const [showRejectPayment, setShowRejectPayment] = useState(false);
+
     const [showDepositModal, setShowDepositModal] = useState(false);
     const [showPaymentModal, setShowPaymentModal] = useState(false);
     const [depositForm, setDepositForm] = useState({
@@ -190,6 +204,20 @@ export default function RentalShow({ rentalRequest, billing }: Props) {
 
     const handleApprove = () => {
         handleOpenDepositModal();
+    };
+
+    const handleConfirmPayment = () => {
+        const reference = rentalRequest.reference_number ? ` with reference ${rentalRequest.reference_number}` : '';
+        showConfirm(
+            'Confirm Payment',
+            `Does the receipt show ${formatCurrency(rentalRequest.amount_paid)}${reference}, paid to MV Oxygen Trading? Confirming lets you approve the request.`,
+            () => router.post(`/rentals/${rentalRequest.id}/payment/confirm`, {}, { preserveScroll: true }),
+            'info'
+        );
+    };
+
+    const handleRejectPayment = (reason: string) => {
+        router.post(`/rentals/${rentalRequest.id}/payment/reject`, { reason }, { preserveScroll: true });
     };
 
     const handleUpdateDeposit = () => {
@@ -573,7 +601,12 @@ export default function RentalShow({ rentalRequest, billing }: Props) {
                         </div>
 
                         {/* Payment made with the order, and its proof */}
-                        <PaymentDetailsCard payment={rentalRequest} billing={billing} audience="staff" />
+                        <PaymentDetailsCard
+                            payment={rentalRequest}
+                            billing={billing}
+                            audience="staff"
+                            reviewActions={paymentAwaiting ? { onConfirm: handleConfirmPayment, onReject: () => setShowRejectPayment(true) } : undefined}
+                        />
 
                         {/* Rental Information (if approved) */}
                         {rentalRequest.rental && (
@@ -777,11 +810,17 @@ export default function RentalShow({ rentalRequest, billing }: Props) {
                                 <div className="space-y-3">
                                     <button
                                         onClick={handleApprove}
-                                        className="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center"
+                                        disabled={paymentAwaiting}
+                                        className="w-full px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-green-600"
                                     >
                                         <CheckCircle className="w-4 h-4 mr-2" />
                                         Approve Request
                                     </button>
+                                    {paymentAwaiting && (
+                                        <p className="text-xs text-amber-700 dark:text-amber-300">
+                                            Confirm the GCash payment first (Payment Details), after checking the receipt against the order.
+                                        </p>
+                                    )}
                                     <button
                                         onClick={handleReject}
                                         className="w-full px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors flex items-center justify-center"
@@ -1331,6 +1370,23 @@ export default function RentalShow({ rentalRequest, billing }: Props) {
                 message={promptConfig.message}
                 placeholder={promptConfig.placeholder}
                 type={promptConfig.type}
+            />
+
+            {/* Rejecting the GCash payment cancels the request and warns the customer. */}
+            <PromptModal
+                isOpen={showRejectPayment}
+                onClose={() => setShowRejectPayment(false)}
+                onConfirm={(reason) => {
+                    handleRejectPayment(reason);
+                    setShowRejectPayment(false);
+                }}
+                title="Reject Payment"
+                message="The request will be cancelled, and the customer will be told the receipt was not accepted, with a warning that fake or edited receipts are not allowed. Why is the payment being rejected?"
+                placeholder="Choose a reason"
+                options={[...paymentRejectionReasons, 'Other']}
+                detailPlaceholder="What did not match?"
+                confirmText="Reject and cancel request"
+                type="danger"
             />
         </AppLayout>
     );

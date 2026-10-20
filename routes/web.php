@@ -708,6 +708,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('rentals/{rentalRequest}/preparing', [RentalController::class, 'markPreparing'])->name('rentals.preparing');
         Route::post('rentals/{rentalRequest}/dispatch', [RentalController::class, 'dispatchDelivery'])->name('rentals.dispatch');
         Route::post('rentals/{rentalRequest}/reject', [RentalController::class, 'reject'])->name('rentals.reject');
+        // The GCash receipt sent with the order: confirm it before approving,
+        // or reject it, which cancels the request and warns the customer.
+        Route::post('rentals/{rentalRequest}/payment/confirm', [RentalController::class, 'confirmPayment'])->name('rentals.payment.confirm');
+        Route::post('rentals/{rentalRequest}/payment/reject', [RentalController::class, 'rejectPayment'])->name('rentals.payment.reject');
         Route::post('rentals/{rentalRequest}/cancel', [RentalController::class, 'cancel'])->name('rentals.cancel');
         Route::post('rentals/{rentalRequest}/return', [RentalController::class, 'markAsReturned'])->name('rentals.return');
         Route::put('rentals/{rentalRequest}/notes', [RentalController::class, 'updateNotes'])->name('rentals.update-notes');

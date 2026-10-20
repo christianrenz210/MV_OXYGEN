@@ -74,10 +74,13 @@ class RentalRequest extends Model
         'paid_at' => 'datetime',
         'preferred_delivery_at' => 'datetime',
         'terms_accepted_at' => 'datetime',
+        'payment_verified_at' => 'datetime',
+        'payment_rejected_at' => 'datetime',
     ];
 
     protected $appends = [
-        'days_until_return'
+        'days_until_return',
+        'payment_review',
     ];
 
     public function customer(): BelongsTo
@@ -93,6 +96,39 @@ class RentalRequest extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    /** The staff member who confirmed or rejected the GCash payment. */
+    public function paymentReviewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'payment_reviewed_by');
+    }
+
+    /**
+     * Where the GCash payment sent with the order stands with staff.
+     *
+     * null        nothing to check: cash, nothing paid yet.
+     * 'awaiting'  a receipt or reference waits to be compared with the order;
+     *             the request cannot be approved until it is confirmed.
+     * 'confirmed' staff matched it, or the GCash checkout itself confirmed it.
+     * 'rejected'  staff found it did not match; the request was cancelled and
+     *             the customer warned.
+     */
+    public function getPaymentReviewAttribute(): ?string
+    {
+        if ($this->payment_rejected_at) {
+            return 'rejected';
+        }
+
+        if ($this->payment_verified_at || ($this->payment_intent_id && $this->paid_at)) {
+            return 'confirmed';
+        }
+
+        if ($this->payment_method !== 'gcash' || (float) $this->amount_paid <= 0) {
+            return null;
+        }
+
+        return 'awaiting';
     }
 
     public function rental(): HasOne

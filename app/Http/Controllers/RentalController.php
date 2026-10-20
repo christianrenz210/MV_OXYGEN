@@ -36,8 +36,23 @@ class RentalController extends Controller
 
     public function approve(RentalRequest $rentalRequest, Request $request)
     {
+        // Only a request still awaiting a decision can be approved. A list page
+        // left open could otherwise approve one cancelled in the meantime — for
+        // instance because its GCash receipt was rejected.
+        if ($rentalRequest->status !== 'pending') {
+            return redirect()->back()->with('error', 'Only a pending request can be approved, and this one is no longer pending.');
+        }
+
+        // The GCash receipt is checked against the order before a tank is promised.
+        if ($rentalRequest->payment_review === 'awaiting') {
+            return redirect()->back()->with(
+                'error',
+                'Check the GCash payment first: open the request, compare the receipt with the order, then confirm or reject the payment.',
+            );
+        }
+
         $rentalRequest->load('product');
-        
+
         \Log::info('Approving rental request: ' . $rentalRequest->id . ' with status: ' . $rentalRequest->status);
 
         // tank_type may be a comma-separated list when multiple tanks were
@@ -373,9 +388,128 @@ class RentalController extends Controller
         return redirect()->back()->with('success', 'Rental request rejected.');
     }
 
+    /**
+     * The GCash receipt matches the order: the request may now be approved.
+     */
+    public function confirmPayment(RentalRequest $rentalRequest)
+    {
+        if ($rentalRequest->status !== 'pending' || $rentalRequest->payment_review !== 'awaiting') {
+            return redirect()->back()->with('error', 'This payment has already been checked, or the request is no longer pending.');
+        }
+
+        $staff = auth()->user();
+
+        $rentalRequest->forceFill([
+            'payment_verified_at' => now(),
+            'payment_reviewed_by' => $staff->id,
+        ])->save();
+
+        $amount = '₱' . number_format((float) $rentalRequest->amount_paid, 2);
+        $customer = $rentalRequest->customer->name ?? 'a customer';
+
+        \App\Models\Activity::create([
+            'user_id' => $staff->id,
+            'customer_id' => $rentalRequest->customer_id,
+            'rental_request_id' => $rentalRequest->id,
+            'action' => 'payment_confirmed',
+            'description' => "{$staff->name} confirmed the GCash payment of {$amount} (ref {$rentalRequest->reference_number}) "
+                . "for the {$rentalRequest->tank_type} request from {$customer}",
+            'type' => 'success',
+        ]);
+
+        if ($customerUser = $this->customerUser($rentalRequest)) {
+            \App\Models\Notification::create([
+                'user_id' => $customerUser->id,
+                'type' => 'success',
+                'title' => 'Payment Confirmed',
+                'message' => "Your GCash payment of {$amount} for {$rentalRequest->tank_type} was confirmed.",
+                'link' => "/user/rentals/{$rentalRequest->id}",
+                'read' => false,
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Payment confirmed. You can approve the request now.');
+    }
+
+    /**
+     * The GCash receipt does not match the order: the request is cancelled and
+     * the customer is told why, with a warning that fake receipts are refused.
+     */
+    public function rejectPayment(Request $request, RentalRequest $rentalRequest)
+    {
+        $validated = $request->validate([
+            'reason' => 'required|string|max:500',
+        ], [
+            'reason.required' => 'Choose why the payment is being rejected.',
+        ]);
+
+        // Pending only: nothing has been reserved or released yet, so cancelling
+        // undoes nothing (RentalRequest::CANCELLABLE_STATUSES).
+        if (! $rentalRequest->isCancellable() || $rentalRequest->payment_review !== 'awaiting') {
+            return redirect()->back()->with('error', 'Only an unchecked GCash payment on a pending request can be rejected.');
+        }
+
+        $staff = auth()->user();
+        $previousStatus = $rentalRequest->status;
+
+        $rentalRequest->forceFill([
+            // 'canceled' with one L — the enum was created that way.
+            'status' => 'canceled',
+            'rejected_reason' => 'GCash payment rejected: ' . $validated['reason'],
+            'payment_rejected_at' => now(),
+            'payment_rejected_reason' => $validated['reason'],
+            'payment_reviewed_by' => $staff->id,
+        ])->save();
+
+        $amount = '₱' . number_format((float) $rentalRequest->amount_paid, 2);
+        $customer = $rentalRequest->customer->name ?? 'a customer';
+
+        \App\Models\Activity::create([
+            'user_id' => $staff->id,
+            'customer_id' => $rentalRequest->customer_id,
+            'rental_request_id' => $rentalRequest->id,
+            'action' => 'payment_rejected',
+            'description' => "{$staff->name} rejected the GCash payment of {$amount} (ref {$rentalRequest->reference_number}) "
+                . "for the {$rentalRequest->tank_type} request from {$customer} and cancelled it while it was {$previousStatus} "
+                . "\u{2014} " . RentalRequest::cancellationStage($previousStatus) . ". Reason: {$validated['reason']}",
+            'type' => 'error',
+            'ip_address' => request()->ip(),
+            'user_agent' => request()->userAgent(),
+        ]);
+
+        if ($customerUser = $this->customerUser($rentalRequest)) {
+            \App\Models\Notification::create([
+                'user_id' => $customerUser->id,
+                'type' => 'error',
+                'title' => 'Payment Rejected — Request Cancelled',
+                'message' => "The GCash receipt you sent for {$rentalRequest->tank_type} was not accepted: {$validated['reason']}. "
+                    . 'Your request was cancelled. Sending a fake or edited receipt is not allowed.',
+                'link' => "/user/rentals/{$rentalRequest->id}",
+                'read' => false,
+            ]);
+        }
+
+        return redirect()->back()->with('success', 'Payment rejected. The request was cancelled and the customer was warned.');
+    }
+
+    /**
+     * The sign-in that belongs to the request's customer, for notifications:
+     * the account linked to the customer record, else one with the same name
+     * (how the older notifications here find it).
+     */
+    private function customerUser(RentalRequest $rentalRequest): ?\App\Models\User
+    {
+        if (! $rentalRequest->customer) {
+            return null;
+        }
+
+        return \App\Models\User::where('customer_id', $rentalRequest->customer_id)->first()
+            ?? \App\Models\User::where('name', $rentalRequest->customer->name)->first();
+    }
+
     public function show(RentalRequest $rentalRequest)
     {
-        $rentalRequest->load(['customer', 'product', 'rental']);
+        $rentalRequest->load(['customer', 'product', 'rental', 'paymentReviewer:id,name']);
 
         // Use customer address from directory table as delivery address
         if ($rentalRequest->customer && $rentalRequest->customer->address) {
@@ -389,6 +523,7 @@ class RentalController extends Controller
             'rentalRequest' => $rentalRequest,
             // Total / paid / balance, so staff can see whether it is settled.
             'billing' => $rentalRequest->getBillingSummary(),
+            'paymentRejectionReasons' => config('gcash.rejection_reasons'),
             'auth' => [
                 'user' => auth()->user()
             ]

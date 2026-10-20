@@ -18,6 +18,7 @@ interface RentalRequest {
     status: 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
     admin_notes?: string;
     rejected_reason?: string;
+    payment_review?: 'awaiting' | 'confirmed' | 'rejected' | null;
     created_at: string;
     delivery_address?: string;
     fulfillment_method?: 'delivery' | 'pickup' | null;
@@ -231,6 +232,11 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                                 <span className={`px-2 py-1 text-xs rounded-full ${getStatusBadge(request.status)}`}>
                                                     {getStatusLabel(request.status)}
                                                 </span>
+                                                {request.payment_review === 'rejected' && (
+                                                    <span className="mt-1 block w-fit rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-300">
+                                                        Payment rejected
+                                                    </span>
+                                                )}
                                             </td>
                                             <td className="py-3 px-4 text-gray-600 dark:text-gray-400">
                                                 {new Date(request.created_at).toLocaleDateString()}
