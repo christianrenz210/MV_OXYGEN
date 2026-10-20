@@ -5,7 +5,10 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Symfony\Component\Mailer\Bridge\Brevo\Transport\BrevoTransportFactory;
+use Symfony\Component\Mailer\Transport\Dsn;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -25,6 +28,20 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($perMinute)
                 ->by($request->user()?->id ?: $request->ip());
         });
+
+        // Brevo, over its HTTPS API: serverless hosts are unkind to SMTP.
+        Mail::extend('brevo', function (array $config) {
+            return (new BrevoTransportFactory)->create(
+                new Dsn('brevo+api', 'default', (string) ($config['key'] ?? ''))
+            );
+        });
+
+        // Once a Brevo key exists, every email (sign-up and login codes,
+        // password resets) goes through Brevo, with SendGrid behind it while
+        // its key is still set. With no Brevo key nothing changes.
+        if (getenv('BREVO_API_KEY') && ! $this->app->runningUnitTests()) {
+            config(['mail.default' => getenv('SENDGRID_API_KEY') ? 'brevo_failover' : 'brevo']);
+        }
 
         // Use native getenv() so this still works when Laravel config is cached.
         $onRender = in_array(strtolower((string) getenv('RENDER')), ['1', 'true', 'yes'], true);

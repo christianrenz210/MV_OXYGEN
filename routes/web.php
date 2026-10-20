@@ -751,5 +751,9 @@ Route::post('webhooks/airwallex', [\App\Http\Controllers\AirwallexWebhookControl
 Route::post('webhooks/sendgrid', [\App\Http\Controllers\SendGridWebhookController::class, 'handle'])
     ->name('webhooks.sendgrid');
 
+// Brevo transactional webhook: the same, authenticated by a secret token.
+Route::post('webhooks/brevo', [\App\Http\Controllers\BrevoWebhookController::class, 'handle'])
+    ->name('webhooks.brevo');
+
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';

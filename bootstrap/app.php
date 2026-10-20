@@ -86,6 +86,8 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'webhooks/airwallex',
             // SendGrid's Event Webhook, authenticated by its ECDSA signature.
             'webhooks/sendgrid',
+            // Brevo's webhook, authenticated by its secret token.
+            'webhooks/brevo',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

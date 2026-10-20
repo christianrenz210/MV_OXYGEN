@@ -2,13 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Customer;
-use App\Models\EmailBounce;
-use App\Models\User;
+use App\Services\EmailBounceRecorder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 /**
  * SendGrid's Event Webhook: mail it could not deliver.
@@ -70,52 +66,11 @@ class SendGridWebhookController extends Controller
 
     private function record(array $event): void
     {
-        $email = strtolower(trim((string) ($event['email'] ?? '')));
-        if ($email === '') {
-            return;
-        }
-
-        DB::transaction(function () use ($email, $event) {
-            // Only an account that never proved it owns the address. A verified
-            // customer whose mailbox later fills up or closes keeps their account.
-            $pending = User::where('email', $email)
-                ->whereNull('email_verified_at')
-                ->where('role', 'user')
-                ->where('is_test_account', false)
-                ->first();
-
-            EmailBounce::create([
-                'email' => $email,
-                'event' => (string) $event['event'],
-                'reason' => isset($event['reason']) ? mb_substr((string) $event['reason'], 0, 1000) : null,
-                'user_id' => $pending?->id,
-            ]);
-
-            if ($pending) {
-                $this->cancelSignUp($pending);
-            }
-        });
-    }
-
-    /**
-     * Remove the never-verified account and the customer record sign-up made
-     * for it, so the email and number can be registered again. A customer
-     * record with any rental history is a business record and is left alone.
-     */
-    private function cancelSignUp(User $user): void
-    {
-        $customer = Customer::where('name', $user->name)
-            ->where('account_source', Customer::SOURCE_ONLINE)
-            ->where('created_at', '>=', $user->created_at->copy()->subMinutes(5))
-            ->first();
-
-        if ($customer && $customer->rentalRequests()->doesntExist()) {
-            $customer->delete();
-        }
-
-        Log::info('Sign-up cancelled: verification email bounced', ['user_id' => $user->id]);
-
-        $user->delete();
+        app(EmailBounceRecorder::class)->record(
+            (string) ($event['email'] ?? ''),
+            (string) $event['event'],
+            isset($event['reason']) ? (string) $event['reason'] : null,
+        );
     }
 
     /**

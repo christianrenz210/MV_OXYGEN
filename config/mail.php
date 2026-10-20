@@ -84,6 +84,23 @@ return [
             'api_key' => env('SENDGRID_API_KEY'),
         ],
 
+        // Brevo's HTTPS API (free tier: 300 emails a day). Registered in
+        // AppServiceProvider; becomes the default once BREVO_API_KEY is set.
+        'brevo' => [
+            'transport' => 'brevo',
+            'key' => env('BREVO_API_KEY'),
+        ],
+
+        // Brevo first, SendGrid if Brevo refuses or is down, so a verification
+        // code still goes out while one provider is unavailable.
+        'brevo_failover' => [
+            'transport' => 'failover',
+            'mailers' => [
+                'brevo',
+                'sendgrid',
+            ],
+        ],
+
         'failover' => [
             'transport' => 'failover',
             'mailers' => [

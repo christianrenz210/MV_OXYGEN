@@ -35,6 +35,11 @@ return [
         'webhook_public_key' => env('SENDGRID_WEBHOOK_PUBLIC_KEY'),
     ],
 
+    'brevo' => [
+        // Secret in the Brevo webhook URL (?token=…) or its Bearer header.
+        'webhook_token' => env('BREVO_WEBHOOK_TOKEN'),
+    ],
+
     'recaptcha' => [
         'site_key' => env('RECAPTCHA_SITE_KEY'),
         'secret_key' => env('RECAPTCHA_SECRET_KEY'),
