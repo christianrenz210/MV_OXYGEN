@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -122,6 +123,18 @@ class User extends Authenticatable
     /**
      * Get the notifications for the user.
      */
+    /** A cashier's or rider's employment details (Admin → Staff). */
+    public function staffProfile(): HasOne
+    {
+        return $this->hasOne(StaffProfile::class);
+    }
+
+    /** A cashier's or rider's pre-employment documents on file. */
+    public function staffRequirements(): HasMany
+    {
+        return $this->hasMany(StaffRequirement::class);
+    }
+
     public function notifications(): HasMany
     {
         return $this->hasMany(Notification::class)->orderBy('created_at', 'desc');

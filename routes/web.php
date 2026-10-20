@@ -601,6 +601,17 @@ Route::middleware(['auth'])->group(function () {
         Route::get('users', [UserRentalController::class, 'usersIndex'])->name('users.index');
         Route::post('users/{id}/archive', [UserRentalController::class, 'archiveUser'])->name('users.archive');
         Route::post('users/{id}/restore', [UserRentalController::class, 'restoreUser'])->name('users.restore');
+        // Staff: cashiers and delivery riders, their details and requirements.
+        Route::get('admin/staff', [\App\Http\Controllers\StaffController::class, 'index'])->name('admin.staff.index');
+        Route::post('admin/staff', [\App\Http\Controllers\StaffController::class, 'store'])->name('admin.staff.store');
+        Route::get('admin/staff/{staff}', [\App\Http\Controllers\StaffController::class, 'show'])->whereNumber('staff')->name('admin.staff.show');
+        Route::put('admin/staff/{staff}', [\App\Http\Controllers\StaffController::class, 'update'])->whereNumber('staff')->name('admin.staff.update');
+        Route::post('admin/staff/{staff}/archive', [\App\Http\Controllers\StaffController::class, 'archive'])->whereNumber('staff')->name('admin.staff.archive');
+        Route::post('admin/staff/{staff}/restore', [\App\Http\Controllers\StaffController::class, 'restore'])->whereNumber('staff')->name('admin.staff.restore');
+        Route::post('admin/staff/{staff}/requirements/{requirement}', [\App\Http\Controllers\StaffController::class, 'uploadRequirement'])->whereNumber('staff')->name('admin.staff.requirements.upload');
+        Route::post('admin/staff/{staff}/documents/{document}/verify', [\App\Http\Controllers\StaffController::class, 'toggleVerified'])->whereNumber(['staff', 'document'])->name('admin.staff.requirements.verify');
+        Route::delete('admin/staff/{staff}/documents/{document}', [\App\Http\Controllers\StaffController::class, 'deleteRequirement'])->whereNumber(['staff', 'document'])->name('admin.staff.requirements.delete');
+        Route::get('admin/staff/{staff}/documents/{document}/file', [\App\Http\Controllers\StaffController::class, 'file'])->whereNumber(['staff', 'document'])->name('admin.staff.requirements.file');
         // Security: who is on the site now, visitor IPs, blocked IPs.
         Route::get('admin/settings/security', [\App\Http\Controllers\AdminSecurityController::class, 'index'])->name('admin.security');
         Route::post('admin/settings/security/blocked-ips', [\App\Http\Controllers\AdminSecurityController::class, 'block'])->name('admin.security.block');
