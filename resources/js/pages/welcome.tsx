@@ -76,7 +76,7 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                 </div>
                             </section>
 
-                            {/* Right Image, with the tagline set as text rather than baked into the artwork */}
+                            {/* Right Image: the oxygen cylinder, regulator and tagline, cut out of their watercolor background */}
                             <aside
                                 className="flex-1 order-1 lg:order-2 flex items-center justify-center animate-fadeInUp"
                                 style={{ animationDelay: '0.3s' }}
@@ -88,21 +88,20 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                         aria-hidden="true"
                                         className="absolute right-0 top-1/2 -translate-y-1/2 w-[88%] aspect-square rounded-full bg-blue-100/70 dark:bg-blue-900/25"
                                     />
-                                    {/* The artwork is portrait; capping the height keeps the hero
-                                        from towering over the short text column beside it. */}
-                                    {/* The PNG ships with an opaque near-white background, so it is
-                                        multiplied into the disc rather than sitting on it as a block. */}
+                                    {/* Transparent cutout with the tagline in the artwork; in dark
+                                        mode a copy with light lettering keeps the tagline readable.
+                                        Capping the height keeps the hero from towering over the
+                                        short text column beside it. */}
                                     <img
-                                        src="images/hero-image.png"
-                                        alt="Oxygen tanks"
-                                        className="relative w-full h-auto max-h-[380px] object-contain mix-blend-multiply dark:mix-blend-normal"
+                                        src="images/hero-oxygen.webp"
+                                        alt="Oxygen cylinder with regulator and flowmeter — Breathing Support for a Healthier Tomorrow"
+                                        className="relative w-full h-auto max-h-[440px] object-contain dark:hidden"
                                     />
-                                    <p
-                                        className="absolute right-0 top-10 sm:top-14 max-w-[9rem] text-right leading-tight text-[#1d4ed8] dark:text-blue-300 rotate-[-6deg] pointer-events-none select-none"
-                                        style={{ fontFamily: '"Caveat", cursive', fontSize: 'clamp(1.1rem, 2.6vw, 1.6rem)' }}
-                                    >
-                                        Breathing Support for a Healthier Tomorrow
-                                    </p>
+                                    <img
+                                        src="images/hero-oxygen-dark.webp"
+                                        alt="Oxygen cylinder with regulator and flowmeter — Breathing Support for a Healthier Tomorrow"
+                                        className="relative hidden w-full h-auto max-h-[440px] object-contain dark:block"
+                                    />
                                 </div>
                             </aside>
                         </div>
