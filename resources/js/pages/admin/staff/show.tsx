@@ -51,9 +51,12 @@ interface Requirement {
     hint: string | null;
     required: boolean;
     expires: boolean;
+    // The kinds of document accepted (the Valid ID's list), picked when uploading.
+    types: string[];
     status: 'missing' | 'expired' | 'expiring' | 'pending' | 'verified';
     document: null | {
         id: number;
+        document_type: string | null;
         file_name: string | null;
         is_image: boolean;
         expires_at: string | null;
@@ -343,11 +346,13 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
 
 function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
     const [open, setOpen] = useState(false);
-    const { data, setData, post, processing, errors, reset } = useForm<{ file: File | null; expires_at: string; notes: string }>({
+    const { data, setData, post, processing, errors, reset } = useForm<{ file: File | null; expires_at: string; document_type: string; notes: string }>({
         file: null,
         expires_at: r.document?.expires_at ?? '',
+        document_type: r.document?.document_type ?? '',
         notes: '',
     });
+    const hasTypes = r.types.length > 0;
     const status = STATUS[r.status];
 
     const submit: FormEventHandler = (e) => {
@@ -372,6 +377,7 @@ function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
                         {!r.required && <span className="text-[11px] font-normal text-gray-400">(if applicable)</span>}
                         <Chip tone={status.tone}>{status.label}</Chip>
                     </p>
+                    {r.document?.document_type && <p className="mt-0.5 text-xs font-medium text-gray-700 dark:text-gray-200">{r.document.document_type}</p>}
                     {r.document ? (
                         <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                             <a href={r.document.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline dark:text-blue-400">
@@ -424,6 +430,24 @@ function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
             {open && (
                 <form onSubmit={submit} className="mt-3 grid grid-cols-1 gap-2 rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40 sm:grid-cols-[1fr_auto]">
                     <div className="space-y-2">
+                        {hasTypes && (
+                            <>
+                                <select
+                                    value={data.document_type}
+                                    onChange={(e) => setData('document_type', e.target.value)}
+                                    aria-label={`Which ${r.label}`}
+                                    className="w-full rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-800 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+                                >
+                                    <option value="">Choose the ID *</option>
+                                    {r.types.map((t) => (
+                                        <option key={t} value={t}>
+                                            {t}
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.document_type && <p className="text-xs text-red-600">{errors.document_type}</p>}
+                            </>
+                        )}
                         <input type="file" accept="image/*,application/pdf" onChange={(e) => setData('file', e.target.files?.[0] ?? null)} className="block w-full text-xs text-gray-700 file:mr-2 file:rounded-md file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white dark:text-gray-300" />
                         {errors.file && <p className="text-xs text-red-600">{errors.file}</p>}
                         {r.expires && (
@@ -435,7 +459,7 @@ function RequirementRow({ staffId, r }: { staffId: number; r: Requirement }) {
                         {errors.expires_at && <p className="text-xs text-red-600">{errors.expires_at}</p>}
                         <input value={data.notes} onChange={(e) => setData('notes', e.target.value)} placeholder="Note (optional), e.g. clearance no." className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-xs dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100" />
                     </div>
-                    <button type="submit" disabled={processing || !data.file} className="self-end rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+                    <button type="submit" disabled={processing || !data.file || (hasTypes && !data.document_type)} className="self-end rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
                         {processing ? 'Saving…' : 'Save'}
                     </button>
                 </form>

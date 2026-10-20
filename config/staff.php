@@ -41,6 +41,27 @@ return [
             'roles' => ['cashier', 'rider'],
             'required' => true,
             'expires' => false,
+            // Picked from a dropdown when uploading: the IDs commonly accepted
+            // as valid government IDs in the Philippines.
+            'types' => [
+                'Philippine National ID (PhilSys / ePhilID)',
+                'Passport',
+                "Driver's License",
+                'UMID',
+                'SSS ID',
+                'GSIS e-Card',
+                'PRC ID',
+                "Voter's ID / Voter's Certification",
+                'Postal ID',
+                'PhilHealth ID',
+                'TIN ID',
+                'Pag-IBIG Loyalty Card',
+                'Senior Citizen ID',
+                'PWD ID',
+                'OWWA / OFW ID',
+                'Barangay ID',
+                'School ID',
+            ],
         ],
     ],
 

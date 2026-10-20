@@ -61,9 +61,12 @@ class StaffRequirements
                 'hint' => $definition['hint'] ?? null,
                 'required' => (bool) ($definition['required'] ?? false),
                 'expires' => (bool) ($definition['expires'] ?? false),
+                // The kinds of document accepted, when there is a choice.
+                'types' => array_values((array) ($definition['types'] ?? [])),
                 'status' => $status,
                 'document' => $doc ? [
                     'id' => $doc->id,
+                    'document_type' => $doc->document_type,
                     'file_name' => $doc->file_name,
                     'mime' => $doc->mime,
                     'is_image' => str_starts_with((string) $doc->mime, 'image/'),

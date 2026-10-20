@@ -71,8 +71,17 @@ it('asks cashiers and riders for one valid ID only', function () {
         ->where('requirements.0.label', 'Valid ID')
     );
 
-    $this->actingAs($this->admin)->post("/admin/staff/{$this->cashier->id}/requirements/valid_id", ['file' => staffDocument('id.png')])
-        ->assertSessionHasNoErrors();
+    // Which ID it is comes from the list of Philippine government IDs.
+    $url = "/admin/staff/{$this->cashier->id}/requirements/valid_id";
+    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('id.png')])->assertSessionHasErrors('document_type');
+    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('id.png'), 'document_type' => 'Library card'])->assertSessionHasErrors('document_type');
+    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('id.png'), 'document_type' => 'Passport'])->assertSessionHasNoErrors();
+    expect(StaffRequirement::sole()->document_type)->toBe('Passport');
+
+    $this->actingAs($this->admin)->get("/admin/staff/{$this->cashier->id}")->assertInertia(fn ($page) => $page
+        ->where('requirements.0.document.document_type', 'Passport')
+        ->where('requirements.0.types', fn ($types) => collect($types)->contains("Driver's License") && collect($types)->contains('UMID'))
+    );
 
     $this->actingAs($this->admin)->get('/admin/staff')->assertInertia(fn ($page) => $page
         ->where('staff.0.requirements.complete', true)
@@ -186,10 +195,10 @@ it('asks a cashier only for cashier requirements', function () {
 
 it('replaces an earlier document and drops its file', function () {
     $url = "/admin/staff/{$this->rider->id}/requirements/valid_id";
-    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('old.png')]);
+    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('old.png'), 'document_type' => 'UMID']);
     $old = StaffRequirement::sole()->file_path;
 
-    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('new.png')]);
+    $this->actingAs($this->admin)->post($url, ['file' => staffDocument('new.png'), 'document_type' => "Driver's License"]);
 
     expect(StaffRequirement::sole()->file_name)->toBe('new.png');
     expect(\App\Models\StoredImage::forPath($old))->toBeNull();

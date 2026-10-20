@@ -22,6 +22,7 @@ class StaffRequirement extends Model
         'verified_at',
         'verified_by',
         'notes',
+        'document_type',
     ];
 
     protected $casts = [

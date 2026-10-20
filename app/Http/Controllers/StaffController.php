@@ -253,15 +253,21 @@ class StaffController extends Controller
         $this->ensureStaff($staff);
         $definition = StaffRequirements::forRole($staff->role)[$requirement] ?? abort(404);
 
+        $types = array_values((array) ($definition['types'] ?? []));
+
         $validated = $request->validate([
             'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
             'expires_at' => [Rule::requiredIf((bool) ($definition['expires'] ?? false)), 'nullable', 'date'],
+            // Which ID it is, from the list, when the requirement offers one.
+            'document_type' => $types ? ['required', Rule::in($types)] : ['prohibited'],
             'notes' => ['nullable', 'string', 'max:500'],
         ], [
             'file.required' => 'Choose the scanned document or a photo of it.',
             'file.mimes' => 'Upload a JPG, PNG, WEBP or PDF file.',
             'file.max' => 'The file must be 10 MB or smaller.',
             'expires_at.required' => "Enter the date this {$definition['label']} is valid until.",
+            'document_type.required' => 'Choose which ID this is.',
+            'document_type.in' => 'Choose an ID from the list.',
         ]);
 
         $file = $request->file('file');
@@ -274,6 +280,7 @@ class StaffController extends Controller
                 'file_name' => mb_substr($file->getClientOriginalName(), 0, 255),
                 'mime' => $file->getMimeType(),
                 'expires_at' => $validated['expires_at'] ?? null,
+                'document_type' => $validated['document_type'] ?? null,
                 'notes' => $this->clean($validated['notes'] ?? null),
                 // A new document has not been looked at yet.
                 'verified_at' => null,
@@ -284,7 +291,8 @@ class StaffController extends Controller
             StoredImage::forget($existing->file_path);
         }
 
-        $this->log('staff_requirement_uploaded', ($existing ? 'Replaced' : 'Added') . " the {$definition['label']} of {$staff->name}", $staff);
+        $kind = isset($validated['document_type']) ? " ({$validated['document_type']})" : '';
+        $this->log('staff_requirement_uploaded', ($existing ? 'Replaced' : 'Added') . " the {$definition['label']}{$kind} of {$staff->name}", $staff);
 
         return back()->with('success', "{$definition['label']} saved.");
     }
