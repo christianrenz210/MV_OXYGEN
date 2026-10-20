@@ -118,6 +118,11 @@ class HandleInertiaRequests extends Middleware
                 'enforceMerchant' => config('gcash.enforce_merchant'),
             ],
             'lowStock' => $lowStock,
+            // The admin sidebar's count beside Rentals: requests waiting for
+            // review, the same number as the dashboard's "Pending Rental Requests".
+            'navCounts' => fn () => $request->user()?->isAdmin()
+                ? ['pendingRentals' => RentalRequest::where('status', 'pending')->count()]
+                : null,
             // "Was this you?" for a customer signed in on another device, and
             // the new-password step after "No". The modal also polls; this
             // makes it appear on the very next page as well.

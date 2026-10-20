@@ -10,7 +10,8 @@ export interface BreadcrumbItem {
 }
 
 export interface NavGroup {
-    title: string;
+    // No title: the items sit above the first heading (the admin's Dashboard).
+    title?: string;
     items: NavItem[];
 }
 
@@ -20,6 +21,10 @@ export interface NavItem {
     icon?: LucideIcon | null;
     isActive?: boolean;
     disabled?: boolean;
+    // A count beside the title (rental requests waiting for review), and what
+    // it counts, for screen readers and the collapsed sidebar's tooltip.
+    badge?: number;
+    badgeLabel?: string;
 }
 
 export interface SharedData {

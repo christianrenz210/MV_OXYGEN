@@ -286,9 +286,11 @@ it('uses the new wording on the form', function () {
         ->not->toContain('Request Type')
         ->not->toContain('Pickup Type');
 
-    foreach (['app-sidebar.tsx', 'user-sidebar.tsx'] as $sidebar) {
-        expect(file_get_contents(resource_path("js/components/{$sidebar}")))
-            ->toContain("title: 'Request a Rental'")
-            ->not->toContain("title: 'New Request'");
-    }
+    // The customer's menu is user-sidebar.tsx; app-sidebar.tsx is the admin's
+    // and no longer carries a copy of it.
+    expect(file_get_contents(resource_path('js/components/user-sidebar.tsx')))
+        ->toContain("title: 'Request a Rental'")
+        ->not->toContain("title: 'New Request'");
+    expect(file_get_contents(resource_path('js/components/app-sidebar.tsx')))
+        ->not->toContain("title: 'New Request'");
 });

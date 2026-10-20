@@ -1,147 +1,84 @@
-import { NavFooter } from '@/components/nav-footer';
-import { NavMain } from '@/components/nav-main';
+import { NavGroups } from '@/components/nav-groups';
 import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
-import { type NavItem } from '@/types';
+import { type NavGroup, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutGrid, Package, ShoppingCart, Users, UserCog, BarChart3, Settings, FileText, Home, PlusCircle, History, Building2, Truck, DollarSign, Activity } from 'lucide-react';
-import AppLogo from './app-logo';
+import { Activity, BarChart3, Building2, ClipboardList, LayoutGrid, Package, Settings, Truck, UserCog, Users } from 'lucide-react';
 
-const adminNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        url: '/dashboard',
-        icon: LayoutGrid,
-    },
-    {
-        title: 'Customers',
-        url: '/customer',
-        icon: Users,
-    },
-    {
-        // Cashiers and delivery riders: details, requirements, shifts, deliveries.
-        title: 'Staff',
-        url: '/admin/staff',
-        icon: UserCog,
-    },
-        {
-        title: 'Rentals',
-        url: '/rentals',
-        icon: Package,
-    },
-    {
-        title: 'Suppliers',
-        url: '/suppliers',
-        icon: Building2,
-    },
-    {
-        title: 'Inventory',
-        url: '/inventory',
-        icon: FileText,
-    },
-    {
-        title: 'Purchase Orders',
-        url: '/purchase-order',
-        icon: Truck,
-    },
-    {
-        title: 'Reports',
-        url: '/reports',
-        icon: BarChart3,
-    },
-    {
-        title: 'Activity Logs',
-        url: '/activity-logs',
-        icon: Activity,
-    },
-    {
-        title: 'Settings',
-        url: '/admin/settings',
-        icon: Settings,
-    }
-];
-
-const userNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        url: '/user/dashboard',
-        icon: Home,
-    },
-    {
-        title: 'Request a Rental',
-        url: '/user/rentals/create',
-        icon: PlusCircle,
-    },
-    {
-        title: 'My Rentals',
-        url: '/user/rentals',
-        icon: Package,
-    },
-    {
-        title: 'History',
-        url: '/user/history',
-        icon: History,
-        disabled: true,
-    },
-    {
-        title: 'Settings',
-        url: '/user/settings',
-        icon: Settings,
-    }
-];
-
-const supplierNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        url: '/supplier/dashboard',
-        icon: Home,
-    },
-    {
-        title: 'Orders',
-        url: '/supplier/orders',
-        icon: Package,
-    },
-    {
-        title: 'Settings',
-        url: '/supplier/settings',
-        icon: Settings,
-    }
-];
-
-const footerNavItems: NavItem[] = [
-    // Repository and documentation items removed
-];
-
+// The admin's sidebar (customers, riders and suppliers have their own), laid
+// out as in the admin dashboard redesign: pages grouped under headings, with
+// the number of rental requests waiting for review beside Rentals.
 export function AppSidebar() {
-    const { url } = usePage().props;
-    const isUserPage = typeof url === 'string' && url.includes('/user');
-    const isSupplierPage = typeof url === 'string' && url.includes('/supplier');
-    
-    // Choose navigation items based on current page
-    const navItems = isSupplierPage ? supplierNavItems : (isUserPage ? userNavItems : adminNavItems);
-    const logoHref = isSupplierPage ? '/supplier/dashboard' : (isUserPage ? '/user/dashboard' : '/dashboard');
+    const { navCounts } = usePage<SharedData & { navCounts?: { pendingRentals: number } | null }>().props;
+
+    const groups: NavGroup[] = [
+        {
+            items: [{ title: 'Dashboard', url: '/dashboard', icon: LayoutGrid }],
+        },
+        {
+            title: 'Rentals',
+            items: [
+                { title: 'Rentals', url: '/rentals', icon: ClipboardList, badge: navCounts?.pendingRentals, badgeLabel: 'waiting for review' },
+                { title: 'Customers', url: '/customer', icon: Users },
+            ],
+        },
+        {
+            title: 'Stock',
+            items: [
+                { title: 'Inventory', url: '/inventory', icon: Package },
+                { title: 'Suppliers', url: '/suppliers', icon: Building2 },
+                { title: 'Purchase Orders', url: '/purchase-order', icon: Truck },
+            ],
+        },
+        {
+            title: 'Insights',
+            items: [
+                { title: 'Reports', url: '/reports', icon: BarChart3 },
+                { title: 'Activity Logs', url: '/activity-logs', icon: Activity },
+            ],
+        },
+        {
+            title: 'System',
+            items: [
+                // Cashiers and delivery riders: details, requirements, shifts, deliveries.
+                { title: 'Staff', url: '/admin/staff', icon: UserCog },
+                { title: 'Settings', url: '/admin/settings', icon: Settings },
+            ],
+        },
+    ];
 
     return (
-        <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
+        // Full height beside the page, as in the redesign, rather than the
+        // inset card that framed every admin page in sidebar blue.
+        <Sidebar collapsible="icon" variant="sidebar" className="group-data-[side=left]:border-r-0">
+            <SidebarHeader className="px-3.5 pt-[18px] pb-0 group-data-[collapsible=icon]:px-2">
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
-                            <Link href={logoHref} prefetch>
-                                <AppLogo />
+                        <SidebarMenuButton
+                            size="lg"
+                            asChild
+                            className="hover:text-sidebar-foreground active:text-sidebar-foreground h-auto gap-2.5 px-1.5 py-1 ring-white/70 hover:bg-white/10 active:bg-white/15"
+                        >
+                            <Link href="/dashboard" prefetch>
+                                <span className="flex size-[38px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 group-data-[collapsible=icon]:size-8">
+                                    <img src="/images/mv-oxygen-logo.png" alt="" className="size-full object-contain" />
+                                </span>
+                                <span className="grid flex-1 text-left leading-tight">
+                                    <span className="truncate text-sm font-bold">MV Oxygen Trading</span>
+                                    <span className="text-sidebar-muted truncate text-[11px]">Admin panel</span>
+                                </span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
             </SidebarHeader>
 
-            <SidebarContent>
-                <NavMain items={navItems} />
+            <SidebarContent className="gap-[18px] px-3.5 pt-[18px] pb-2 group-data-[collapsible=icon]:px-2">
+                <NavGroups groups={groups} />
             </SidebarContent>
 
-            <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
-                <NavUser />
+            <SidebarFooter className="px-3.5 pb-[18px] group-data-[collapsible=icon]:px-2">
+                <NavUser subtitle="Administrator" />
             </SidebarFooter>
         </Sidebar>
     );

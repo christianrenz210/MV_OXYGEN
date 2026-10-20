@@ -1,18 +1,24 @@
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { UserInfo } from '@/components/user-info';
 import { UserMenuContent } from '@/components/user-menu-content';
+import { useInitials } from '@/hooks/use-initials';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { type SharedData } from '@/types';
+import { storageUrl } from '@/utils/storage';
 import { usePage, router } from '@inertiajs/react';
 import { ChevronsUpDown } from 'lucide-react';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 
-export function NavUser() {
+// With a `subtitle` (the admin's "Administrator") this is the admin sidebar's
+// footer card: avatar, name over role, on a darker panel.
+export function NavUser({ subtitle }: { subtitle?: string }) {
     const { auth } = usePage<SharedData>().props;
     const { state } = useSidebar();
     const isMobile = useIsMobile();
+    const getInitials = useInitials();
     const [showLogoutModal, setShowLogoutModal] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -32,10 +38,33 @@ export function NavUser() {
                 <SidebarMenuItem>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <SidebarMenuButton size="lg" className="text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent group">
-                                <UserInfo user={auth.user} />
-                                <ChevronsUpDown className="ml-auto size-4" />
-                            </SidebarMenuButton>
+                            {subtitle ? (
+                                <SidebarMenuButton
+                                    size="lg"
+                                    className="h-auto gap-2.5 rounded-[10px] bg-sidebar-card p-2.5 ring-white/70 hover:bg-sidebar-card/70 hover:text-sidebar-foreground active:bg-sidebar-card/70 active:text-sidebar-foreground data-[state=open]:bg-sidebar-card/70 data-[state=open]:hover:bg-sidebar-card/70 data-[state=open]:hover:text-sidebar-foreground group-data-[collapsible=icon]:bg-transparent"
+                                >
+                                    <Avatar className="size-[34px] rounded-full group-data-[collapsible=icon]:size-8">
+                                        <AvatarImage
+                                            src={auth.user.profile_image ? storageUrl(auth.user.profile_image) : undefined}
+                                            alt={auth.user.name}
+                                            onError={(e) => {
+                                                e.currentTarget.style.display = 'none';
+                                            }}
+                                        />
+                                        <AvatarFallback className="bg-white text-sm font-bold text-sidebar">{getInitials(auth.user.name)}</AvatarFallback>
+                                    </Avatar>
+                                    <div className="grid flex-1 text-left leading-tight">
+                                        <span className="truncate text-[13px] font-semibold">{auth.user.name}</span>
+                                        <span className="truncate text-[11px] text-sidebar-muted">{subtitle}</span>
+                                    </div>
+                                    <ChevronsUpDown className="ml-auto size-4 opacity-70" />
+                                </SidebarMenuButton>
+                            ) : (
+                                <SidebarMenuButton size="lg" className="text-sidebar-accent-foreground data-[state=open]:bg-sidebar-accent group">
+                                    <UserInfo user={auth.user} />
+                                    <ChevronsUpDown className="ml-auto size-4" />
+                                </SidebarMenuButton>
+                            )}
                         </DropdownMenuTrigger>
                         <DropdownMenuContent
                             className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
