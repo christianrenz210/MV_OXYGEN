@@ -24,63 +24,23 @@ return [
     |
     | The documents kept on file for each staff role. 'required' items count
     | towards "complete"; 'expires' asks for the validity date, so the page
-    | can flag a clearance or licence that has lapsed or is about to.
+    | can flag a document that has lapsed or is about to.
     |
-    | A starting list from common Philippine hiring practice — change it to
-    | what the business actually asks for. Keys are stored on uploads, so
+    | The business asks for one valid ID only (20 Oct 2026); NBI, barangay
+    | and medical clearances and the bio-data were dropped. A rider's licence
+    | number and expiry are still kept in their details. To ask for more,
+    | add entries here in the same shape. Keys are stored on uploads, so
     | rename a label freely but keep the key.
     |
     */
 
     'requirements' => [
         'valid_id' => [
-            'label' => 'Valid Government ID',
-            'hint' => 'PhilID, UMID, passport, driver\'s licence, voter\'s ID…',
+            'label' => 'Valid ID',
+            'hint' => 'Any government-issued ID: PhilID, UMID, passport, driver\'s license, voter\'s ID…',
             'roles' => ['cashier', 'rider'],
             'required' => true,
             'expires' => false,
-        ],
-        'nbi_clearance' => [
-            'label' => 'NBI Clearance',
-            'hint' => 'Valid for one year from issue.',
-            'roles' => ['cashier', 'rider'],
-            'required' => true,
-            'expires' => true,
-        ],
-        'barangay_clearance' => [
-            'label' => 'Barangay Clearance',
-            'hint' => 'From the barangay of residence.',
-            'roles' => ['cashier', 'rider'],
-            'required' => true,
-            'expires' => true,
-        ],
-        'medical_certificate' => [
-            'label' => 'Medical Certificate',
-            'hint' => 'Fit-to-work certificate.',
-            'roles' => ['cashier', 'rider'],
-            'required' => true,
-            'expires' => true,
-        ],
-        'biodata' => [
-            'label' => 'Bio-data / Resume',
-            'hint' => 'With a recent photo.',
-            'roles' => ['cashier', 'rider'],
-            'required' => true,
-            'expires' => false,
-        ],
-        'drivers_license' => [
-            'label' => "Driver's License",
-            'hint' => 'Front and back, showing the restriction codes.',
-            'roles' => ['rider'],
-            'required' => true,
-            'expires' => true,
-        ],
-        'vehicle_or_cr' => [
-            'label' => 'Vehicle OR/CR',
-            'hint' => 'Only when the rider delivers with their own motorcycle.',
-            'roles' => ['rider'],
-            'required' => false,
-            'expires' => true,
         ],
     ],
 

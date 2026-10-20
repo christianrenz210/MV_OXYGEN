@@ -27,6 +27,21 @@ function staffDocument(string $name = 'nbi.png'): UploadedFile
     return new UploadedFile($path, $name, 'image/png', null, true);
 }
 
+/**
+ * The shipped list asks for one valid ID. Dated and rider-only documents
+ * still work if the business adds some back, so those are tested with a
+ * fuller list.
+ */
+function fullerRequirements(): void
+{
+    config(['staff.requirements' => [
+        'valid_id' => ['label' => 'Valid ID', 'hint' => '', 'roles' => ['cashier', 'rider'], 'required' => true, 'expires' => false],
+        'nbi_clearance' => ['label' => 'NBI Clearance', 'hint' => '', 'roles' => ['cashier', 'rider'], 'required' => true, 'expires' => true],
+        'barangay_clearance' => ['label' => 'Barangay Clearance', 'hint' => '', 'roles' => ['cashier', 'rider'], 'required' => true, 'expires' => true],
+        'drivers_license' => ['label' => "Driver's License", 'hint' => '', 'roles' => ['rider'], 'required' => true, 'expires' => true],
+    ]]);
+}
+
 it('is for admins only', function () {
     $this->actingAs($this->cashier)->get('/admin/staff')->assertForbidden();
     $this->actingAs($this->rider)->get("/admin/staff/{$this->cashier->id}")->assertForbidden();
@@ -40,13 +55,35 @@ it('lists every cashier and rider at once, and nobody else', function () {
         ->has('staff', 2)
         ->where('staff.0.name', 'Carla Cruz')
         ->where('staff.0.role_label', 'Cashier')
-        ->where('staff.0.requirements.required_total', 5)
+        ->where('staff.0.requirements.required_total', 1)
         ->where('staff.1.name', 'Rico Reyes')
         ->where('staff.1.role_label', 'Delivery Rider')
-        ->where('staff.1.requirements.required_total', 6)
+        ->where('staff.1.requirements.required_total', 1)
         ->where('stats.total', 2)
         ->where('stats.incomplete', 2)
     );
+});
+
+it('asks cashiers and riders for one valid ID only', function () {
+    $this->actingAs($this->admin)->get("/admin/staff/{$this->rider->id}")->assertInertia(fn ($page) => $page
+        ->has('requirements', 1)
+        ->where('requirements.0.key', 'valid_id')
+        ->where('requirements.0.label', 'Valid ID')
+    );
+
+    $this->actingAs($this->admin)->post("/admin/staff/{$this->cashier->id}/requirements/valid_id", ['file' => staffDocument('id.png')])
+        ->assertSessionHasNoErrors();
+
+    $this->actingAs($this->admin)->get('/admin/staff')->assertInertia(fn ($page) => $page
+        ->where('staff.0.requirements.complete', true)
+        ->where('staff.1.requirements.complete', false)
+        ->where('stats.incomplete', 1)
+    );
+
+    // The clearances dropped from the list are no longer accepted.
+    $this->actingAs($this->admin)->post("/admin/staff/{$this->cashier->id}/requirements/nbi_clearance", [
+        'file' => staffDocument(), 'expires_at' => '2027-06-30',
+    ])->assertNotFound();
 });
 
 it('shows a cashier on duty while their shift is open', function () {
@@ -94,6 +131,8 @@ it('refuses a staff account with an email or number already in use', function ()
 });
 
 it('keeps a requirement on file, private to admins, until it is verified', function () {
+    fullerRequirements();
+
     // A dated clearance needs its validity date.
     $this->actingAs($this->admin)->post("/admin/staff/{$this->cashier->id}/requirements/nbi_clearance", ['file' => staffDocument()])
         ->assertSessionHasErrors('expires_at');
@@ -121,6 +160,8 @@ it('keeps a requirement on file, private to admins, until it is verified', funct
 });
 
 it('flags a lapsed or soon-to-lapse document', function () {
+    fullerRequirements();
+
     $this->actingAs($this->admin)->post("/admin/staff/{$this->rider->id}/requirements/drivers_license", [
         'file' => staffDocument('license.png'), 'expires_at' => '2026-10-01',
     ]);
@@ -136,6 +177,8 @@ it('flags a lapsed or soon-to-lapse document', function () {
 });
 
 it('asks a cashier only for cashier requirements', function () {
+    fullerRequirements();
+
     $this->actingAs($this->admin)->post("/admin/staff/{$this->cashier->id}/requirements/drivers_license", [
         'file' => staffDocument(), 'expires_at' => '2027-01-01',
     ])->assertNotFound();
