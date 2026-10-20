@@ -22,9 +22,9 @@ it('sends catalogue artwork for every tank on the landing page', function () {
 
     $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('tanks.0.tank_type', 'Acetylene')
-        ->where('tanks.0.artwork_url', '/images/tanks/acetylene.png')
+        ->where('tanks.0.artwork_url', '/images/tanks/acetylene-cylinder.png')
         ->where('tanks.1.tank_type', 'Argon Big')
-        ->where('tanks.1.artwork_url', '/images/tanks/argon.png')
+        ->where('tanks.1.artwork_url', '/images/tanks/argon-big.png')
     );
 });
 
@@ -39,7 +39,7 @@ it('still sends artwork when the uploaded photo is missing', function () {
         // The broken upload is still sent — the card tries it first — but the
         // drawing travels with it so there is something to fall back to.
         ->where('tanks.0.image', '/storage/tank-images/1779078349_0_OIP.jpg')
-        ->where('tanks.0.artwork_url', '/images/tanks/acetylene.png')
+        ->where('tanks.0.artwork_url', '/images/tanks/acetylene-cylinder.png')
     );
 });
 

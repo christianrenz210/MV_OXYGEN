@@ -133,17 +133,19 @@ return [
     |
     */
 
+    // Photos supplied by the owner on 20 Oct 2026, one per board item. Each is
+    // cropped to the cylinder, so 'scale' is its photographed height relative
+    // to the tallest (Argon Big, 686 px) and keeps the sizes honest side by side.
     'catalogue' => [
-        'Argon Small' => ['artwork' => 'argon', 'scale' => 0.65],
-        'Argon Big' => ['artwork' => 'argon', 'scale' => 1.00],
-        'Nitro' => ['artwork' => 'nitrogen', 'scale' => 1.00],
-        'Medical Oxygen Big' => ['artwork' => 'oxygen', 'scale' => 1.00],
-        'Medical Oxygen Medium' => ['artwork' => 'oxygen', 'scale' => 0.80],
-        // No flask drawing supplied yet; the owner will send one.
-        'Flask Type Standard' => ['artwork' => null, 'scale' => 1.00],
-        'Flask Type Small' => ['artwork' => null, 'scale' => 0.70],
-        'Industrial Oxygen' => ['artwork' => 'oxygen', 'scale' => 1.00],
-        'Acetylene' => ['artwork' => 'acetylene', 'scale' => 1.00],
+        'Argon Small' => ['artwork' => 'argon-small', 'scale' => 0.59],
+        'Argon Big' => ['artwork' => 'argon-big', 'scale' => 1.00],
+        'Nitro' => ['artwork' => 'nitrogen-cylinder', 'scale' => 1.00],
+        'Medical Oxygen Big' => ['artwork' => 'medical-oxygen-big', 'scale' => 0.97],
+        'Medical Oxygen Medium' => ['artwork' => 'medical-oxygen-medium', 'scale' => 0.78],
+        'Flask Type Standard' => ['artwork' => 'flask-type-standard', 'scale' => 0.66],
+        'Flask Type Small' => ['artwork' => 'flask-type-small', 'scale' => 0.52],
+        'Industrial Oxygen' => ['artwork' => 'industrial-oxygen', 'scale' => 0.95],
+        'Acetylene' => ['artwork' => 'acetylene-cylinder', 'scale' => 0.87],
     ],
 
     /*
@@ -163,13 +165,23 @@ return [
     */
 
     'artwork_keywords' => [
+        // Board items first, each to its own photo.
+        'argon small' => 'argon-small',
+        'argon sm' => 'argon-small',
+        'argon big' => 'argon-big',
+        'medical oxygen big' => 'medical-oxygen-big',
+        'medical oxygen med' => 'medical-oxygen-medium', // also catches "Meduim"
+        'flask type standard' => 'flask-type-standard',
+        'flask type small' => 'flask-type-small',
+        'industrial oxygen' => 'industrial-oxygen',
+        // Then the gas word, for anything else.
         'carbon dioxide' => 'carbon-dioxide',
         'co2' => 'carbon-dioxide',
-        'acetylene' => 'acetylene',
-        'argon' => 'argon',
-        'nitro' => 'nitrogen',
+        'acetylene' => 'acetylene-cylinder',
+        'argon' => 'argon-big',
+        'nitro' => 'nitrogen-cylinder',
         'hydrogen' => 'hydrogen',
-        'oxygen' => 'oxygen',
+        'oxygen' => 'industrial-oxygen',
     ],
 
 ];

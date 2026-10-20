@@ -70,17 +70,17 @@ it('spells every item the way the supplier price map does', function () {
 it('draws the right cylinder for each board item', function (string $type, ?string $expected) {
     expect((new SupplierProduct(['product_type' => $type]))->artwork_url)->toBe($expected);
 })->with([
-    ['Argon Small', '/images/tanks/argon.png'],
-    ['Argon Big', '/images/tanks/argon.png'],
-    ['Nitro', '/images/tanks/nitrogen.png'],
+    ['Argon Small', '/images/tanks/argon-small.png'],
+    ['Argon Big', '/images/tanks/argon-big.png'],
+    ['Nitro', '/images/tanks/nitrogen-cylinder.png'],
     // The same cylinder as industrial: only the grade of gas inside differs.
-    ['Medical Oxygen Big', '/images/tanks/oxygen.png'],
-    ['Medical Oxygen Medium', '/images/tanks/oxygen.png'],
-    ['Industrial Oxygen', '/images/tanks/oxygen.png'],
-    ['Acetylene', '/images/tanks/acetylene.png'],
+    ['Medical Oxygen Big', '/images/tanks/medical-oxygen-big.png'],
+    ['Medical Oxygen Medium', '/images/tanks/medical-oxygen-medium.png'],
+    ['Industrial Oxygen', '/images/tanks/industrial-oxygen.png'],
+    ['Acetylene', '/images/tanks/acetylene-cylinder.png'],
     // No flask drawing supplied yet — a placeholder shows instead.
-    ['Flask Type Standard', null],
-    ['Flask Type Small', null],
+    ['Flask Type Standard', '/images/tanks/flask-type-standard.png'],
+    ['Flask Type Small', '/images/tanks/flask-type-small.png'],
 ]);
 
 it('ships every artwork the catalogue promises', function () {
@@ -129,7 +129,7 @@ it('stores the board item a supplier picked', function () {
     $product = SupplierProduct::first();
 
     expect($product->product_type)->toBe('Argon Big');
-    expect($product->artwork_url)->toBe('/images/tanks/argon.png');
+    expect($product->artwork_url)->toBe('/images/tanks/argon-big.png');
     expect($product->size_scale)->toBe(1.0);
 });
 
@@ -147,10 +147,10 @@ it('refuses an item that is not on the board', function () {
     expect(SupplierProduct::count())->toBe(0);
 });
 
-it('accepts an item with no artwork yet', function () {
+it('accepts a flask item and draws its photo', function () {
     [$user] = supplierUser();
 
-    // A flask is a real board item; only its drawing is still missing.
+    // A flask is a real board item; its photo arrived on 20 Oct 2026.
     $this->actingAs($user)->post('/supplier/products', [
         'product_name' => 'Flask Type Small',
         'product_type' => 'Flask Type Small',
@@ -162,7 +162,7 @@ it('accepts an item with no artwork yet', function () {
     $product = SupplierProduct::first();
 
     expect($product->product_type)->toBe('Flask Type Small');
-    expect($product->artwork_url)->toBeNull();
+    expect($product->artwork_url)->toBe('/images/tanks/flask-type-small.png');
 });
 
 it('keeps a name the supplier typed themselves', function () {
@@ -190,7 +190,7 @@ it('shows a cylinder for a product saved before the catalogue existed', function
     $product = new SupplierProduct(['product_name' => 'Argon Big']);
 
     expect($product->resolvedType())->toBe('Argon Big');
-    expect($product->artwork_url)->toBe('/images/tanks/argon.png');
+    expect($product->artwork_url)->toBe('/images/tanks/argon-big.png');
     expect($product->size_scale)->toBe(1.0);
 });
 
@@ -205,7 +205,7 @@ it('still draws the right gas when the name is misspelled', function () {
     $product = new SupplierProduct(['product_name' => 'Medical Oxygen Meduim']);
 
     expect($product->resolvedType())->toBeNull();
-    expect($product->artwork_url)->toBe('/images/tanks/oxygen.png');
+    expect($product->artwork_url)->toBe('/images/tanks/medical-oxygen-medium.png');
     expect($product->size_scale)->toBe(1.0);
 });
 
@@ -221,7 +221,7 @@ it('prefers the recorded type over the typed name', function () {
         'product_type' => 'Argon Big',
     ]);
 
-    expect($product->artwork_url)->toBe('/images/tanks/argon.png');
+    expect($product->artwork_url)->toBe('/images/tanks/argon-big.png');
 });
 
 /**
@@ -231,11 +231,11 @@ it('prefers the recorded type over the typed name', function () {
 it('matches artwork for legacy inventory tank types', function (string $type, ?string $expected) {
     expect((new Tank(['tank_type' => $type]))->artwork_url)->toBe($expected);
 })->with([
-    ['Argon Big', '/images/tanks/argon.png'],
-    ['Argon Small', '/images/tanks/argon.png'],
-    ['Medical Oxygen Medium', '/images/tanks/oxygen.png'],
-    ['Industrial Oxygen', '/images/tanks/oxygen.png'],
-    ['Nitro', '/images/tanks/nitrogen.png'],
-    ['Acetylene', '/images/tanks/acetylene.png'],
-    ['Flask Type Standard', null],
+    ['Argon Big', '/images/tanks/argon-big.png'],
+    ['Argon Small', '/images/tanks/argon-small.png'],
+    ['Medical Oxygen Medium', '/images/tanks/medical-oxygen-medium.png'],
+    ['Industrial Oxygen', '/images/tanks/industrial-oxygen.png'],
+    ['Nitro', '/images/tanks/nitrogen-cylinder.png'],
+    ['Acetylene', '/images/tanks/acetylene-cylinder.png'],
+    ['Flask Type Standard', '/images/tanks/flask-type-standard.png'],
 ]);
