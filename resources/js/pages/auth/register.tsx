@@ -127,10 +127,42 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
         return '';
     };
 
-    const goNext = () => {
+    const [checkingContact, setCheckingContact] = useState(false);
+    const [contactTaken, setContactTaken] = useState<{ email?: string | null; phone?: string | null }>({});
+
+    // Contact step: ask the server whether the email or number is taken, so
+    // the customer hears it here rather than only after the last step.
+    const contactIsFree = async (): Promise<boolean> => {
+        setCheckingContact(true);
+        try {
+            const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
+            const res = await fetch('/register/check-contact', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': token },
+                body: JSON.stringify({ email: data.email.trim(), phone: data.phone || '' }),
+            });
+            // Throttled or offline: let them carry on; the final submit still checks.
+            if (!res.ok) return true;
+            const taken = (await res.json()) as { email: string | null; phone: string | null };
+            setContactTaken(taken);
+            if (taken.email || taken.phone) {
+                setStepError(taken.email ?? taken.phone ?? '');
+                return false;
+            }
+            return true;
+        } catch {
+            return true;
+        } finally {
+            setCheckingContact(false);
+        }
+    };
+
+    const goNext = async () => {
         const problem = checkStep(step);
         setStepError(problem);
-        if (!problem) setStep((n) => Math.min(n + 1, LAST_STEP));
+        if (problem) return;
+        if (step === 1 && !(await contactIsFree())) return;
+        setStep((n) => Math.min(n + 1, LAST_STEP));
     };
 
     const goPrev = () => {
@@ -546,11 +578,14 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 border: '1px solid #ddd'
                                             }}
                                             value={data.email}
-                                            onChange={(e) => setData('email', e.target.value)}
+                                            onChange={(e) => {
+                                                setData('email', e.target.value);
+                                                setContactTaken((t) => ({ ...t, email: null }));
+                                            }}
                                             required
                                             placeholder="Enter your email"
                                         />
-                                        <InputError message={errors.email} />
+                                        <InputError message={contactTaken.email || errors.email} />
                                     </div>
 
                                     {/* Phone Number */}
@@ -574,11 +609,12 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 onChange={(e) => {
                                                     const digits = sanitizePhoneDigits(e.target.value);
                                                     setData('phone', formatPhoneNumber(digits));
+                                                    setContactTaken((t) => ({ ...t, phone: null }));
                                                 }}
                                                 placeholder="9XXXXXXXXX"
                                             />
                                         </div>
-                                        <InputError message={errors.phone} />
+                                        <InputError message={contactTaken.phone || errors.phone} />
                                     </div>
 
                                     </div>
@@ -933,9 +969,10 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         <button
                                             type="button"
                                             onClick={goNext}
-                                            className={`rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 ${step === LAST_STEP ? 'invisible' : ''}`}
+                                            disabled={checkingContact}
+                                            className={`rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 ${step === LAST_STEP ? 'invisible' : ''}`}
                                         >
-                                            Next
+                                            {checkingContact ? 'Checking…' : 'Next'}
                                         </button>
                                     </div>
                                 </form>

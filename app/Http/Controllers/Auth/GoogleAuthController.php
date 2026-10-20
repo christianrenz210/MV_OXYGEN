@@ -156,9 +156,10 @@ class GoogleAuthController extends Controller
             'middle_name' => 'nullable|string|max:100',
             'last_name' => 'required|string|max:100',
             'suffix' => 'nullable|string|max:20',
-            'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
+            'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')],
             'accept_terms' => 'accepted',
         ], [
+            'phone.unique' => 'This phone number is already used by another account.',
             'first_name.required' => 'Please enter your first name.',
             'last_name.required' => 'Please enter your last name.',
             'accept_terms.accepted' => 'Please agree to the Terms & Conditions and Privacy Notice.',

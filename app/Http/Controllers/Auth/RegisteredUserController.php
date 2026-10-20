@@ -36,6 +36,28 @@ class RegisteredUserController extends Controller
     }
 
     /**
+     * The Contact step's Next button: is this email or number already taken?
+     *
+     * Lets the form say so on that step instead of only after the last one.
+     * It reveals nothing the final submit would not; the route is throttled
+     * so it cannot be used to sweep for registered addresses.
+     */
+    public function checkContact(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $email = strtolower(trim((string) $request->input('email', '')));
+        $phone = trim((string) $request->input('phone', ''));
+
+        return response()->json([
+            'email' => $email !== '' && User::where('email', $email)->exists()
+                ? 'This email address is already registered.'
+                : null,
+            'phone' => $phone !== '' && User::where('phone', $phone)->exists()
+                ? 'This phone number is already used by another account.'
+                : null,
+        ]);
+    }
+
+    /**
      * Streets to suggest for each barangay: the owner's list from
      * config/address.php plus those customers have already saved there.
      * Street names only — never who lives on them.
@@ -75,7 +97,10 @@ class RegisteredUserController extends Controller
             'last_name' => 'required|string|max:100',
             'suffix' => 'nullable|string|max:20',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
-            'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
+            // One account per number: the number identifies the customer to the
+            // rider and the till. Checked here, not by a unique index, because
+            // production already holds one older pair sharing a number.
+            'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), Rule::unique('users', 'phone')],
             // The rules the form promises: 8+ characters, letters and numbers,
             // no spaces. Password::defaults() alone is only a length check, so
             // the form would otherwise be advertising rules nothing enforced.
@@ -93,6 +118,8 @@ class RegisteredUserController extends Controller
             'barangay.in' => 'Please choose a barangay from the list.',
             'street.required' => 'Please enter your street.',
             'password.regex' => 'Password must not contain spaces.',
+            'email.unique' => 'This email address is already registered.',
+            'phone.unique' => 'This phone number is already used by another account.',
             'first_name.required' => 'Please enter your first name.',
             'last_name.required' => 'Please enter your last name.',
         ]);

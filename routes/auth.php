@@ -19,6 +19,11 @@ Route::middleware('guest')->group(function () {
 
     Route::post('register', [RegisteredUserController::class, 'store']);
 
+    // Contact step: is the email / number already taken? Throttled against sweeping.
+    Route::post('register/check-contact', [RegisteredUserController::class, 'checkContact'])
+        ->middleware('throttle:20,1')
+        ->name('register.check-contact');
+
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 

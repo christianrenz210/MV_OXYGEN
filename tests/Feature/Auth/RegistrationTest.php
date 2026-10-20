@@ -159,3 +159,31 @@ test('streets already saved in a barangay are suggested, names never', function 
         ->has('barangays', 13)
     );
 });
+
+test('a phone number already on another account is refused', function () {
+    User::factory()->create(['phone' => '+639171234567']);
+
+    $this->post('/register', [
+        'first_name' => 'Second', 'last_name' => 'Person', 'email' => 'second@example.com',
+        'phone' => '+639171234567',
+        'password' => 'password1', 'password_confirmation' => 'password1',
+        'barangay' => 'Bago', 'street' => 'Rizal St',
+    ])->assertSessionHasErrors(['phone' => 'This phone number is already used by another account.']);
+
+    expect(User::where('email', 'second@example.com')->exists())->toBeFalse();
+});
+
+test('the contact step can ask whether the email or number is taken', function () {
+    User::factory()->create(['email' => 'taken@example.com', 'phone' => '+639171234567']);
+
+    $this->postJson('/register/check-contact', ['email' => 'TAKEN@example.com', 'phone' => '+639171234567'])
+        ->assertOk()
+        ->assertJson([
+            'email' => 'This email address is already registered.',
+            'phone' => 'This phone number is already used by another account.',
+        ]);
+
+    $this->postJson('/register/check-contact', ['email' => 'free@example.com', 'phone' => '+639999999999'])
+        ->assertOk()
+        ->assertExactJson(['email' => null, 'phone' => null]);
+});
