@@ -136,16 +136,20 @@ return [
     // Photos supplied by the owner on 20 Oct 2026, one per board item. Each is
     // cropped to the cylinder, so 'scale' is its photographed height relative
     // to the tallest (Argon Big, 686 px) and keeps the sizes honest side by side.
+    // 'rate' is the price on the owner's board: the rental rate a type starts
+    // with when it first appears, e.g. when a Purchase Order brings in a gas
+    // not yet in Inventory. Before, such a type started at ₱0 and showed to
+    // customers as ₱0.00. Change a type's rate in Inventory afterwards.
     'catalogue' => [
-        'Argon Small' => ['artwork' => 'argon-small', 'scale' => 0.59],
-        'Argon Big' => ['artwork' => 'argon-big', 'scale' => 1.00],
-        'Nitro' => ['artwork' => 'nitrogen-cylinder', 'scale' => 1.00],
-        'Medical Oxygen Big' => ['artwork' => 'medical-oxygen-big', 'scale' => 0.97],
-        'Medical Oxygen Medium' => ['artwork' => 'medical-oxygen-medium', 'scale' => 0.78],
-        'Flask Type Standard' => ['artwork' => 'flask-type-standard', 'scale' => 0.66],
-        'Flask Type Small' => ['artwork' => 'flask-type-small', 'scale' => 0.52],
-        'Industrial Oxygen' => ['artwork' => 'industrial-oxygen', 'scale' => 0.95],
-        'Acetylene' => ['artwork' => 'acetylene-cylinder', 'scale' => 0.87],
+        'Argon Small' => ['artwork' => 'argon-small', 'scale' => 0.59, 'rate' => 1100],
+        'Argon Big' => ['artwork' => 'argon-big', 'scale' => 1.00, 'rate' => 2200],
+        'Nitro' => ['artwork' => 'nitrogen-cylinder', 'scale' => 1.00, 'rate' => 800],
+        'Medical Oxygen Big' => ['artwork' => 'medical-oxygen-big', 'scale' => 0.97, 'rate' => 550],
+        'Medical Oxygen Medium' => ['artwork' => 'medical-oxygen-medium', 'scale' => 0.78, 'rate' => 500],
+        'Flask Type Standard' => ['artwork' => 'flask-type-standard', 'scale' => 0.66, 'rate' => 350],
+        'Flask Type Small' => ['artwork' => 'flask-type-small', 'scale' => 0.52, 'rate' => 300],
+        'Industrial Oxygen' => ['artwork' => 'industrial-oxygen', 'scale' => 0.95, 'rate' => 550],
+        'Acetylene' => ['artwork' => 'acetylene-cylinder', 'scale' => 0.87, 'rate' => 1700],
     ],
 
     /*

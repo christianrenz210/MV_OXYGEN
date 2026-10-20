@@ -276,3 +276,17 @@ it('a returned rental puts its cylinders back on the shelf', function () {
 
     expect(Tank::where('status', 'available')->count())->toBe(3);
 });
+
+it('starts a type first brought in by stock at its board price, not ₱0', function () {
+    app(\App\Services\TankInventory::class)->receive('Medical Oxygen Big', 2);
+    app(\App\Services\TankInventory::class)->receive('Helium Party', 1);
+
+    expect((float) \App\Models\TankType::where('name', 'Medical Oxygen Big')->value('rental_rate'))->toBe(550.0)
+        // Not on the board: no price to start from, so Inventory asks for one.
+        ->and((float) \App\Models\TankType::where('name', 'Helium Party')->value('rental_rate'))->toBe(0.0);
+
+    // An existing type keeps the rate it has.
+    \App\Models\TankType::where('name', 'Medical Oxygen Big')->update(['rental_rate' => 600]);
+    app(\App\Services\TankInventory::class)->receive('Medical Oxygen Big', 1);
+    expect((float) \App\Models\TankType::where('name', 'Medical Oxygen Big')->value('rental_rate'))->toBe(600.0);
+});

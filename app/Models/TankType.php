@@ -90,9 +90,16 @@ class TankType extends Model
         return null;
     }
 
-    /** Resolve by name, creating the type the first time it is seen. */
-    public static function named(string $name, float $rate = 0): self
+    /**
+     * Resolve by name, creating the type the first time it is seen — at the
+     * board price for that item (config tanks.catalogue), not ₱0.
+     */
+    public static function named(string $name, ?float $rate = null): self
     {
-        return static::firstOrCreate(['name' => trim($name)], ['rental_rate' => $rate]);
+        $name = trim($name);
+        $rate ??= (float) (collect(config('tanks.catalogue', []))
+            ->first(fn ($item, $key) => strcasecmp((string) $key, $name) === 0)['rate'] ?? 0);
+
+        return static::firstOrCreate(['name' => $name], ['rental_rate' => $rate]);
     }
 }
