@@ -136,6 +136,18 @@ it('leaves cash orders and GCash checkout payments out of the check', function (
     expect($cash->fresh()->status)->toBe('approved');
 });
 
+it('asks nothing of rentals already past review', function () {
+    // Approved before these checks existed, and rung up at the counter.
+    $approved = gcashOrder(['status' => 'approved']);
+    $counter = gcashOrder(['reference_number' => '1012345678903', 'status' => 'delivered', 'source' => 'counter', 'paid_at' => now()]);
+
+    expect($approved->payment_review)->toBeNull()
+        ->and($counter->payment_review)->toBeNull();
+
+    $props = $this->actingAs($this->customerUser)->get("/user/rentals/{$approved->id}")->viewData('page')['props'];
+    expect($props['rentalRequest']['payment_review'])->toBeNull();
+});
+
 it('keeps the payment check to staff', function () {
     $order = gcashOrder();
 

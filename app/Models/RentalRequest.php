@@ -107,7 +107,9 @@ class RentalRequest extends Model
     /**
      * Where the GCash payment sent with the order stands with staff.
      *
-     * null        nothing to check: cash, nothing paid yet.
+     * null        nothing to check: cash, nothing paid yet, or no longer
+     *             pending — approved before these checks existed, or rung up
+     *             at the counter, where the cashier saw the payment.
      * 'awaiting'  a receipt or reference waits to be compared with the order;
      *             the request cannot be approved until it is confirmed.
      * 'confirmed' staff matched it, or the GCash checkout itself confirmed it.
@@ -124,7 +126,7 @@ class RentalRequest extends Model
             return 'confirmed';
         }
 
-        if ($this->payment_method !== 'gcash' || (float) $this->amount_paid <= 0) {
+        if ($this->payment_method !== 'gcash' || (float) $this->amount_paid <= 0 || $this->status !== 'pending') {
             return null;
         }
 
