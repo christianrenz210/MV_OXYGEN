@@ -118,19 +118,11 @@ class StaffController extends Controller
                 'last_name' => $staff->last_name,
                 'suffix' => $staff->suffix,
                 'profile' => [
+                    // The details the business keeps: address, date hired and,
+                    // for a rider, the driver's license number.
                     'address' => $profile?->address,
-                    'birthdate' => $profile?->birthdate?->toDateString(),
                     'date_hired' => $profile?->date_hired?->toDateString(),
-                    'emergency_contact_name' => $profile?->emergency_contact_name,
-                    'emergency_contact_number' => $profile?->emergency_contact_number,
-                    'sss_no' => $profile?->sss_no,
-                    'philhealth_no' => $profile?->philhealth_no,
-                    'pagibig_no' => $profile?->pagibig_no,
-                    'tin_no' => $profile?->tin_no,
                     'license_no' => $profile?->license_no,
-                    'license_expiry' => $profile?->license_expiry?->toDateString(),
-                    'vehicle_type' => $profile?->vehicle_type,
-                    'plate_no' => $profile?->plate_no,
                     'notes' => $profile?->notes,
                 ],
             ],
@@ -185,18 +177,8 @@ class StaffController extends Controller
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')->ignore($staff->id)],
             'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), Rule::unique('users', 'phone')->ignore($staff->id)],
             'address' => ['nullable', 'string', 'max:255'],
-            'birthdate' => ['nullable', 'date', 'before:today'],
             'date_hired' => ['nullable', 'date'],
-            'emergency_contact_name' => ['nullable', 'string', 'max:150'],
-            'emergency_contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
-            'sss_no' => ['nullable', 'string', 'max:30', 'regex:/^[0-9\- ]+$/'],
-            'philhealth_no' => ['nullable', 'string', 'max:30', 'regex:/^[0-9\- ]+$/'],
-            'pagibig_no' => ['nullable', 'string', 'max:30', 'regex:/^[0-9\- ]+$/'],
-            'tin_no' => ['nullable', 'string', 'max:30', 'regex:/^[0-9\- ]+$/'],
             'license_no' => ['nullable', 'string', 'max:40'],
-            'license_expiry' => ['nullable', 'date'],
-            'vehicle_type' => ['nullable', 'string', 'max:60'],
-            'plate_no' => ['nullable', 'string', 'max:20'],
             'notes' => ['nullable', 'string', 'max:2000'],
         ], $this->messages());
 
@@ -210,13 +192,10 @@ class StaffController extends Controller
             'phone' => $validated['phone'] ?? null,
         ]);
 
-        $profileFields = collect($validated)->only([
-            'address', 'birthdate', 'date_hired', 'emergency_contact_name', 'emergency_contact_number',
-            'sss_no', 'philhealth_no', 'pagibig_no', 'tin_no', 'notes',
-        ]);
-        // The licence and vehicle belong to riders only.
+        $profileFields = collect($validated)->only(['address', 'date_hired', 'notes']);
+        // The driver's license belongs to riders only.
         if ($staff->role === 'rider') {
-            $profileFields = $profileFields->merge(collect($validated)->only(['license_no', 'license_expiry', 'vehicle_type', 'plate_no']));
+            $profileFields = $profileFields->merge(collect($validated)->only(['license_no']));
         }
         StaffProfile::updateOrCreate(['user_id' => $staff->id], $profileFields->map(fn ($v) => $this->clean($v))->all());
 
@@ -452,10 +431,6 @@ class StaffController extends Controller
             'phone.unique' => 'This phone number is already used by another account.',
             'password.regex' => 'The password must not contain spaces.',
             'role.in' => 'Choose Cashier or Delivery Rider.',
-            'sss_no.regex' => 'Use numbers and dashes only.',
-            'philhealth_no.regex' => 'Use numbers and dashes only.',
-            'pagibig_no.regex' => 'Use numbers and dashes only.',
-            'tin_no.regex' => 'Use numbers and dashes only.',
         ];
     }
 

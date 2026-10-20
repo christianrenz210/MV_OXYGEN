@@ -3,27 +3,19 @@ import { Breadcrumbs } from '@/components/breadcrumbs';
 import PromptModal from '@/components/prompt-modal';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { ArrowLeft, Bike, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, FileText, IdCard, Mail, Pencil, Phone, RotateCcw, ShieldCheck, Trash2, Upload, UserX } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, FileText, IdCard, Mail, Pencil, Phone, RotateCcw, ShieldCheck, Trash2, Upload, UserX } from 'lucide-react';
 import { FormEventHandler, useEffect, useState } from 'react';
 import { showAlert } from '@/lib/toast';
 import { storageUrl } from '@/utils/storage';
 import { formatPhoneNumber, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
 import { Chip, RoleBadge, StaffAvatar } from '@/components/staff/staff-ui';
 
+// What the business keeps for each staff member: where they live, when they
+// were hired and, for a rider, the driver's license number.
 interface Profile {
     address: string | null;
-    birthdate: string | null;
     date_hired: string | null;
-    emergency_contact_name: string | null;
-    emergency_contact_number: string | null;
-    sss_no: string | null;
-    philhealth_no: string | null;
-    pagibig_no: string | null;
-    tin_no: string | null;
     license_no: string | null;
-    license_expiry: string | null;
-    vehicle_type: string | null;
-    plate_no: string | null;
     notes: string | null;
 }
 
@@ -211,34 +203,16 @@ function Item({ label, value, warn }: { label: string; value: React.ReactNode; w
 
 function DetailsCard({ staff }: { staff: Staff }) {
     const p = staff.profile;
-    const licenseLapsed = !!p.license_expiry && new Date(`${p.license_expiry}T23:59:59`) < new Date();
     return (
         <section className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
             <h2 className="flex items-center gap-2 text-[15px] font-bold text-gray-900 dark:text-gray-100"><IdCard className="h-5 w-5 text-blue-600" /> Details</h2>
             <dl className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Item label="Address" value={p.address} />
-                <Item label="Birthdate" value={date(p.birthdate)} />
+                <div className="sm:col-span-2">
+                    <Item label="Address" value={p.address} />
+                </div>
                 <Item label="Date Hired" value={date(p.date_hired)} />
-                <Item label="Emergency Contact" value={p.emergency_contact_name ? `${p.emergency_contact_name}${p.emergency_contact_number ? ` · ${p.emergency_contact_number}` : ''}` : null} />
+                {staff.role === 'rider' && <Item label="Driver's License No." value={p.license_no} />}
             </dl>
-            <h3 className="mt-5 text-xs font-bold uppercase tracking-wide text-gray-400">Government Numbers</h3>
-            <dl className="mt-2 grid grid-cols-2 gap-4">
-                <Item label="SSS" value={p.sss_no} />
-                <Item label="PhilHealth" value={p.philhealth_no} />
-                <Item label="Pag-IBIG" value={p.pagibig_no} />
-                <Item label="TIN" value={p.tin_no} />
-            </dl>
-            {staff.role === 'rider' && (
-                <>
-                    <h3 className="mt-5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-gray-400"><Bike className="h-3.5 w-3.5" /> License &amp; Vehicle</h3>
-                    <dl className="mt-2 grid grid-cols-2 gap-4">
-                        <Item label="Driver's License No." value={p.license_no} />
-                        <Item label="License Valid Until" value={p.license_expiry ? `${date(p.license_expiry)}${licenseLapsed ? ' — expired' : ''}` : null} warn={licenseLapsed} />
-                        <Item label="Vehicle" value={p.vehicle_type} />
-                        <Item label="Plate No." value={p.plate_no} />
-                    </dl>
-                </>
-            )}
             {p.notes && (
                 <>
                     <h3 className="mt-5 text-xs font-bold uppercase tracking-wide text-gray-400">Notes</h3>
@@ -259,18 +233,8 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
         email: staff.email,
         phone: staff.phone ?? '',
         address: p.address ?? '',
-        birthdate: p.birthdate ?? '',
         date_hired: p.date_hired ?? '',
-        emergency_contact_name: p.emergency_contact_name ?? '',
-        emergency_contact_number: p.emergency_contact_number ?? '',
-        sss_no: p.sss_no ?? '',
-        philhealth_no: p.philhealth_no ?? '',
-        pagibig_no: p.pagibig_no ?? '',
-        tin_no: p.tin_no ?? '',
         license_no: p.license_no ?? '',
-        license_expiry: p.license_expiry ?? '',
-        vehicle_type: p.vehicle_type ?? '',
-        plate_no: p.plate_no ?? '',
         notes: p.notes ?? '',
     });
 
@@ -287,7 +251,7 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
             {errors[key] && <p className="mt-1 text-xs text-red-600">{errors[key]}</p>}
         </div>
     );
-    const phone = (key: 'phone' | 'emergency_contact_number', label: string) => (
+    const phone = (key: 'phone', label: string) => (
         <div>
             <label className="mb-1 block text-xs font-semibold text-gray-600 dark:text-gray-300">{label}</label>
             <div className="flex items-center gap-2">
@@ -315,22 +279,8 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
                 {input('email', 'Email *', { type: 'email', required: true })}
                 {phone('phone', 'Mobile Number')}
                 <div className="sm:col-span-2">{input('address', 'Address')}</div>
-                {input('birthdate', 'Birthdate', { type: 'date' })}
                 {input('date_hired', 'Date Hired', { type: 'date' })}
-                {input('emergency_contact_name', 'Emergency Contact Name')}
-                {phone('emergency_contact_number', 'Emergency Contact Number')}
-                {input('sss_no', 'SSS No.', { placeholder: '34-1234567-8' })}
-                {input('philhealth_no', 'PhilHealth No.')}
-                {input('pagibig_no', 'Pag-IBIG No.')}
-                {input('tin_no', 'TIN')}
-                {staff.role === 'rider' && (
-                    <>
-                        {input('license_no', "Driver's License No.")}
-                        {input('license_expiry', 'License Valid Until', { type: 'date' })}
-                        {input('vehicle_type', 'Vehicle', { placeholder: 'e.g. Motorcycle' })}
-                        {input('plate_no', 'Plate No.')}
-                    </>
-                )}
+                {staff.role === 'rider' && input('license_no', "Driver's License No.")}
                 <div className="sm:col-span-2">
                     <label className="mb-1 block text-xs font-semibold text-gray-600 dark:text-gray-300">Notes</label>
                     <textarea className={field} rows={3} value={data.notes} onChange={(e) => setData('notes', e.target.value)} />

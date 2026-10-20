@@ -204,22 +204,32 @@ it('replaces an earlier document and drops its file', function () {
     expect(\App\Models\StoredImage::forPath($old))->toBeNull();
 });
 
-it('saves the licence and vehicle for riders only', function () {
+it('keeps the address, date hired and, for riders only, the license number', function () {
     $details = [
         'first_name' => 'Rico', 'last_name' => 'Reyes', 'email' => $this->rider->email, 'phone' => '+639171110002',
-        'address' => 'Bago, General Tinio', 'sss_no' => '34-1234567-8', 'license_no' => 'N01-23-456789',
-        'license_expiry' => '2028-05-01', 'vehicle_type' => 'Motorcycle', 'plate_no' => 'ABC 1234',
+        'address' => 'Bago, General Tinio', 'date_hired' => '2026-05-20', 'license_no' => 'N01-23-456789',
+        // No longer kept: sent anyway, it is ignored.
+        'sss_no' => '34-1234567-8', 'plate_no' => 'ABC 1234',
     ];
 
     $this->actingAs($this->admin)->put("/admin/staff/{$this->rider->id}", $details)->assertSessionHasNoErrors();
-    expect(StaffProfile::where('user_id', $this->rider->id)->sole()->plate_no)->toBe('ABC 1234');
+    $profile = StaffProfile::where('user_id', $this->rider->id)->sole();
+    expect($profile->address)->toBe('Bago, General Tinio')
+        ->and($profile->date_hired->toDateString())->toBe('2026-05-20')
+        ->and($profile->license_no)->toBe('N01-23-456789')
+        ->and($profile->sss_no)->toBeNull()
+        ->and($profile->plate_no)->toBeNull();
+
+    $this->actingAs($this->admin)->get("/admin/staff/{$this->rider->id}")->assertInertia(fn ($page) => $page
+        ->where('staff.profile', ['address' => 'Bago, General Tinio', 'date_hired' => '2026-05-20', 'license_no' => 'N01-23-456789', 'notes' => null])
+    );
 
     $this->actingAs($this->admin)->put("/admin/staff/{$this->cashier->id}", ['first_name' => 'Carla', 'last_name' => 'Cruz', 'email' => $this->cashier->email] + $details)
         ->assertSessionHasErrors('phone'); // the rider's number
 
     $this->actingAs($this->admin)->put("/admin/staff/{$this->cashier->id}", ['first_name' => 'Carla', 'last_name' => 'Cruz', 'email' => $this->cashier->email, 'phone' => '+639171110001'] + array_diff_key($details, ['first_name' => 1, 'last_name' => 1, 'email' => 1, 'phone' => 1]))
         ->assertSessionHasNoErrors();
-    expect(StaffProfile::where('user_id', $this->cashier->id)->sole()->plate_no)->toBeNull();
+    expect(StaffProfile::where('user_id', $this->cashier->id)->sole()->license_no)->toBeNull();
 });
 
 it('archives with a reason, which stops the sign-in, and restores', function () {
