@@ -20,6 +20,8 @@ interface UserProfile {
     name: string;
     email: string;
     role: string;
+    /** The account's number. "contact_number" below is only the form field's name. */
+    phone?: string | null;
     contact_number?: string;
     address?: string;
     profile_image?: string;
@@ -65,7 +67,9 @@ export default function UserSettings() {
     const [formData, setFormData] = React.useState({
         name: user.name || '',
         email: user.email || '',
-        contact_number: user.contact_number || '',
+        // users has no contact_number column; the number lives on phone, so
+        // reading contact_number left the field blank on every visit.
+        contact_number: user.phone || user.contact_number || '',
         address: user.address || '',
         profile_image: null as File | null,
     });

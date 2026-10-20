@@ -444,16 +444,23 @@ class UserRentalController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
+            // One account per number, like email; your own number is allowed.
+            'contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')->ignore($user->id)],
             'address' => 'nullable|string|max:500',
             'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:10240',
+        ], [
+            'contact_number.unique' => 'This phone number is already used by another account.',
         ]);
 
-        $updateData = [
-            'name' => $validated['name'],
-            'contact_number' => $validated['contact_number'] ?? null,
-            'address' => $validated['address'] ?? null,
-        ];
+        // The form's "contact_number" is the account's phone. It used to be
+        // written to a users.contact_number column that does not exist, so the
+        // change was silently dropped and a customer could never update it.
+        $updateData = ['name' => $validated['name']];
+        // Left blank, the number stays as it is: a page that failed to fill
+        // the field must not wipe it.
+        if (filled($validated['contact_number'] ?? null)) {
+            $updateData['phone'] = $validated['contact_number'];
+        }
 
         // Handle profile image upload
         if ($request->hasFile('profile_image')) {
@@ -467,13 +474,21 @@ class UserRentalController extends Controller
             \Log::info('Profile image uploaded successfully: ' . $updateData['profile_image']);
         }
 
+        // Looked up before the update: customers are matched on the user's
+        // name, and this same form can change it.
+        $customer = \App\Models\Customer::where('name', $user->name)->first();
+
         $user->update($updateData);
         if (isset($oldProfileImage)) {
             StoredImage::forget($oldProfileImage);
         }
 
+        // The customer record carries the same number the rider and till use.
+        if ($customer && filled($updateData['phone'] ?? null)) {
+            $customer->update(['contact_number' => $updateData['phone']]);
+        }
+
         // Update customer profile_image if customer exists
-        $customer = \App\Models\Customer::where('name', $user->name)->first();
         if ($customer && isset($updateData['profile_image'])) {
             $customer->update(['profile_image' => $updateData['profile_image']]);
             \Log::info('Updated customer profile_image: ' . $customer->id);

@@ -244,6 +244,9 @@ class CustomerController extends Controller
                 'string',
                 'min:10',
                 new PhilippineMobileNumber(),
+                // An online account carries this number onto its login, and a
+                // number belongs to one account, like an email does.
+                ...($isWalkIn ? [] : [Rule::unique('users', 'phone')]),
             ],
 
             'house_no' => 'nullable|string|max:100',
@@ -257,6 +260,7 @@ class CustomerController extends Controller
             'email.required' => 'Email address is required for an online account.',
             'email.email' => 'Please enter a valid email address.',
             'email.unique' => 'This email address is already registered.',
+            'contact_number.unique' => 'This phone number is already used by another account.',
             'password.required' => 'Password is required for an online account.',
             'password.min' => 'Password must be at least 8 characters.',
             'password.confirmed' => 'Password confirmation does not match.',
