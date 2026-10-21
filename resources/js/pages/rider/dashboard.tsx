@@ -1,10 +1,11 @@
 import { TaskStatusBadge, TaskTypeBadge } from '@/components/rider/task-badges';
+import { MapModal } from '@/components/rider/map-modal';
 import { TaskDetails } from '@/components/rider/task-details';
 import { TaskTable } from '@/components/rider/task-table';
 import type { RiderTask, TaskTab } from '@/components/rider/types';
 import RiderLayout from '@/layouts/rider-layout';
 import { Head, Link } from '@inertiajs/react';
-import { AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Clock, MapPinOff, ShieldCheck, Truck } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Clock, Maximize2, MapPinOff, ShieldCheck, Truck } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useAnnounceNew, useLiveRefresh } from '@/hooks/use-live-refresh';
 
@@ -88,6 +89,7 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
     // View always answers: the details come into view and flash, even for
     // the task already open (with one task, nothing seemed to happen).
     const [flash, setFlash] = useState(false);
+    const [mapFull, setMapFull] = useState(false);
     const select = (t: RiderTask) => {
         setSelectedId(t.id);
         const panel = detailsRef.current;
@@ -172,11 +174,19 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
                         {tasks.length === 0 ? (
                             <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No stops today.</p>
                         ) : (
-                            <div className="grid gap-4">
-                                <div className="h-[420px] overflow-hidden rounded-lg border border-gray-200 md:h-[520px] dark:border-gray-700">
+                            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
+                                <div className="relative h-64 overflow-hidden rounded-lg border border-gray-200 md:h-72 dark:border-gray-700">
                                     <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-gray-400">Loading map…</div>}>
                                         <RouteMap stops={tasks} onSelect={select} />
                                     </Suspense>
+                                    <button
+                                        type="button"
+                                        onClick={() => setMapFull(true)}
+                                        aria-label="Fullscreen map"
+                                        className="absolute top-2.5 right-2.5 z-[500] inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50"
+                                    >
+                                        <Maximize2 className="h-3.5 w-3.5" /> Fullscreen
+                                    </button>
                                 </div>
                                 <div>
                                     <p className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">Delivery Sequence</p>
@@ -297,6 +307,18 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
                         </button>
                     </div>
                 </div>
+            )}
+            {mapFull && (
+                <MapModal
+                    title="Route Overview (Today)"
+                    subtitle={`${tasks.length} ${tasks.length === 1 ? 'stop' : 'stops'}`}
+                    stops={tasks}
+                    onSelect={(t) => {
+                        setMapFull(false);
+                        select(t);
+                    }}
+                    onClose={() => setMapFull(false)}
+                />
             )}
         </RiderLayout>
     );

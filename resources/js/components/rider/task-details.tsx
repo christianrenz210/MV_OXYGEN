@@ -1,12 +1,10 @@
 import { router } from '@inertiajs/react';
 import { AlertTriangle, Calendar, Camera, CheckCircle2, MapPin, Navigation, Package, Phone, Play, StickyNote, User, X } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TaskStatusBadge, TaskTypeBadge } from './task-badges';
+import { MapModal } from './map-modal';
 import { type RiderTask } from './types';
-
-// Loaded only when a map is opened.
-const RouteMap = lazy(() => import('./route-map'));
 
 /**
  * Assigned Task Details — what the rider needs for one trip, all read-only and
@@ -191,46 +189,17 @@ export function TaskDetails({ task, failReasons, onClose }: { task: RiderTask | 
             )}
 
             {proofOpen && <ProofModal task={task} onClose={() => setProofOpen(false)} />}
-            {mapOpen && <MapModal task={task} onClose={() => setMapOpen(false)} />}
+            {mapOpen && (
+                <MapModal
+                    title={`${task.code} · ${task.recipient ?? task.customer_name}`}
+                    subtitle={task.address}
+                    stops={[{ ...task, sequence: task.sequence ?? 1 }]}
+                    routeTo={task}
+                    onClose={() => setMapOpen(false)}
+                />
+            )}
             {failOpen && <FailModal task={task} reasons={failReasons} onClose={() => setFailOpen(false)} />}
         </div>
-    );
-}
-
-/** A large map inside the app: the customer's pin and the road route from where the rider is. */
-function MapModal({ task, onClose }: { task: RiderTask; onClose: () => void }) {
-    const pinned = task.lat !== null && task.lng !== null;
-
-    return createPortal(
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-2 sm:p-4" role="dialog" aria-modal="true" aria-label={`Map to ${task.recipient ?? task.code}`}>
-            <div className="flex h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-gray-800">
-                <div className="flex items-start justify-between gap-3 border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-                    <div className="min-w-0">
-                        <p className="truncate font-semibold text-gray-900 dark:text-gray-100">
-                            {task.code} · {task.recipient ?? task.customer_name}
-                        </p>
-                        <p className="truncate text-xs text-gray-500 dark:text-gray-400">{task.address}</p>
-                    </div>
-                    <button type="button" onClick={onClose} aria-label="Close map" className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
-                        <X className="h-6 w-6" />
-                    </button>
-                </div>
-                <div className="relative min-h-0 flex-1">
-                    <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-gray-400">Loading map…</div>}>
-                        <RouteMap stops={[{ ...task, sequence: task.sequence ?? 1 }]} routeTo={task} />
-                    </Suspense>
-                    {!pinned && (
-                        <p className="absolute inset-x-3 top-3 z-[500] rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 shadow dark:bg-amber-900/80 dark:text-amber-100">
-                            This address has no map pin yet, so only the area is shown. Follow the address above.
-                        </p>
-                    )}
-                </div>
-                <p className="border-t border-gray-200 px-4 py-2 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                    The blue line is the road route from where you are (allow location on your phone).
-                </p>
-            </div>
-        </div>,
-        document.body,
     );
 }
 
