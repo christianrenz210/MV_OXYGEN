@@ -3,6 +3,7 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { Package, Calendar, Eye, PlusCircle, Clock, CheckCircle, AlertCircle, History, MapPin, ClipboardList, XCircle } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface RentalRequest {
     id: number;
@@ -38,6 +39,8 @@ interface Props {
 }
 
 export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }], rentalRequests }: Props) {
+    // Approved, out for delivery, delivered: each change shows without a refresh.
+    useLiveRefresh(['rentalRequests']);
     const getStatusBadge = (status: string) => {
         const badges = {
             pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300',

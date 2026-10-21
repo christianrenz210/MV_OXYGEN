@@ -6,6 +6,7 @@ import { Head, Link } from '@inertiajs/react';
 import { Eye, History } from 'lucide-react';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface Paginated<T> {
     data: T[];
@@ -22,6 +23,7 @@ interface Props {
 
 /** Delivery History: every finished or failed trip, with its proof or reason. */
 export default function RiderHistory({ history, totals }: Props) {
+    useLiveRefresh(['history', 'totals'], 30_000);
     const [open, setOpen] = useState<RiderTask | null>(null);
 
     return (

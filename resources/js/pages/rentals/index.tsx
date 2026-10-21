@@ -10,6 +10,7 @@ import ConfirmModal from '@/components/confirm-modal';
 import PromptModal from '@/components/prompt-modal';
 import { useState } from 'react';
 import { DeliveryTaskCell, type AdminTask } from '@/components/rentals/delivery-task-cell';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 type StatusFilter = 'all' | 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
 
@@ -143,6 +144,8 @@ interface Props {
 }
 
 export default function RentalIndex({ rentalRequests, riders, today, cancellationReasons = [] }: Props) {
+    // New requests, payments and riders' progress appear without a refresh.
+    useLiveRefresh(['rentalRequests', 'navCounts']);
     // The dashboard KPI cards link here with a filter already chosen, so the
     // count on the card and the list that opens cannot disagree.
     const [activeFilter, setActiveFilter] = useState<StatusFilter>(() => {

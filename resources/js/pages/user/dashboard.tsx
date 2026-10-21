@@ -3,6 +3,7 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
 import { AlarmClock, CheckCircle, Clock, History, Package, PlusCircle } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface RecentRental {
     id: number;
@@ -47,6 +48,7 @@ const formatDate = (value: string | null) =>
     value ? new Date(value.length === 10 ? `${value}T00:00:00` : value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—';
 
 export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }], firstName, recentRentals, stats }: Props) {
+    useLiveRefresh(['recentRentals', 'stats'], 20_000);
     const dueDetail = [stats.due_soon ? `${stats.due_soon} due soon` : '', stats.overdue ? `${stats.overdue} overdue` : '']
         .filter(Boolean)
         .join(' · ');

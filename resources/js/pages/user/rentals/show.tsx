@@ -11,6 +11,7 @@ import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { PaymentDetailsCard, ReceiptImage, type PaymentDetails } from '@/components/rentals/payment-details-card';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface RentalRequest {
     id: number;
@@ -66,6 +67,8 @@ interface PageProps {
 }
 
 export default function RentalShow() {
+    // Approved, payment checked, out for delivery: each change shows without a refresh.
+    useLiveRefresh(['rentalRequest', 'billingInfo']);
     const { props } = usePage<PageProps>();
     const { rentalRequest, breadcrumbs, auth, billingInfo } = props;
     const isPickup = rentalRequest.fulfillment_method === 'pickup' || rentalRequest.address === 'Pickup at Store';

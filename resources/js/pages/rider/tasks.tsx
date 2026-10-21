@@ -5,6 +5,7 @@ import RiderLayout from '@/layouts/rider-layout';
 import { Head, Link, router } from '@inertiajs/react';
 import { ClipboardList, PackageCheck, Truck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useAnnounceNew, useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface Props {
     tasks: RiderTask[];
@@ -24,6 +25,9 @@ const TITLES: Record<TaskTab, { title: string; subtitle: string; icon: React.Rea
 
 /** Assigned Tasks, Deliveries and Return Pickups — one page, filtered by ?type= and ?when=. */
 export default function RiderTasks({ tasks, type, when, counts, failReasons, selectedTaskId }: Props) {
+    useLiveRefresh(['tasks', 'counts'], 10_000);
+    // A delivery or pickup the admin assigns shows up here without a refresh.
+    useAnnounceNew(tasks, (t) => t.id, (t) => `New ${t.type === 'pickup' ? 'return pickup' : 'delivery'} assigned: ${t.code} · ${t.customer_name ?? t.recipient ?? ''}`.trim());
     const [selectedId, setSelectedId] = useState<number | null>(selectedTaskId ?? tasks[0]?.id ?? null);
     const detailsRef = useRef<HTMLDivElement>(null);
 

@@ -233,12 +233,34 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         return { days, blocks, rental, deliveryFee, deposit: pricing.security_deposit, total: rental + pricing.security_deposit + deliveryFee };
     }, [form.start_date, form.end_date, tank, quantity, delivery, pricing]);
 
-    // Full payment and GCash both settle the whole estimated total.
+    // What a partial payment starts at: the security deposit, or the whole
+    // total when that is less.
+    const partialDefault = Math.min(pricing.security_deposit || quote.total, quote.total);
+
+    // The amount follows the choice as it is made. Full payment and GCash
+    // settle the whole estimated total; partial starts at the deposit and is
+    // kept within the total as the tank, dates or quantity change.
     useEffect(() => {
-        if (!editing && (form.payment_type === 'full' || form.payment_method === 'gcash') && tank) {
+        if (editing || !tank) return;
+        if (form.payment_type === 'full' || form.payment_method === 'gcash') {
+            setForm((prev) => ({ ...prev, amount_paid: quote.total.toFixed(2) }));
+        } else if (form.amount_paid === '') {
+            // Partial is the default choice, so it starts filled in too.
+            setForm((prev) => ({ ...prev, amount_paid: partialDefault.toFixed(2) }));
+        } else if ((parseFloat(form.amount_paid) || 0) > quote.total) {
             setForm((prev) => ({ ...prev, amount_paid: quote.total.toFixed(2) }));
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [editing, form.payment_type, form.payment_method, quote.total, tank]);
+
+    const changePaymentType = (type: 'partial' | 'full') => {
+        setForm((prev) => ({
+            ...prev,
+            payment_type: type,
+            amount_paid: type === 'partial' ? partialDefault.toFixed(2) : quote.total.toFixed(2),
+        }));
+        setErrors((prev) => ({ ...prev, payment_type: '', amount_paid: '' }));
+    };
 
     const amountPaid = parseFloat(form.amount_paid) || 0;
     const cashAmount = parseFloat(form.cash_amount) || 0;
@@ -688,11 +710,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     <Label>Payment Type *</Label>
                                     <div className="space-y-2 text-sm">
                                         <label className={`flex items-center gap-2 ${form.payment_method === 'gcash' ? 'opacity-50' : ''}`}>
-                                            <input type="radio" name="payment_type" checked={form.payment_type === 'partial'} disabled={form.payment_method === 'gcash'} onChange={() => set('payment_type', 'partial')} />
+                                            <input type="radio" name="payment_type" checked={form.payment_type === 'partial'} disabled={form.payment_method === 'gcash'} onChange={() => changePaymentType('partial')} />
                                             Partial Payment
                                         </label>
                                         <label className="flex items-center gap-2">
-                                            <input type="radio" name="payment_type" checked={form.payment_type === 'full'} onChange={() => set('payment_type', 'full')} />
+                                            <input type="radio" name="payment_type" checked={form.payment_type === 'full'} onChange={() => changePaymentType('full')} />
                                             Full Payment
                                         </label>
                                     </div>
@@ -731,6 +753,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                         required
                                     />
                                     <FieldError message={errors.amount_paid} />
+                                    {form.payment_type === 'partial' && (
+                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                            Starts at the {peso(partialDefault)} security deposit; pay more if you like, up to {peso(quote.total)}. The rest is paid on delivery.
+                                        </p>
+                                    )}
                                 </div>
                                 {form.payment_method === 'cash' && (
                                     <div>

@@ -8,6 +8,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import ConfirmModal from '@/components/confirm-modal';
 import PromptModal from '@/components/prompt-modal';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 const useScrollAnimation = () => {
     const [isVisible, setIsVisible] = useState(false);
@@ -206,6 +207,9 @@ export default function Dashboard({
     activeRentalsDelta = null,
     today = ''
 }: Props) {
+    // Needs Attention, the KPIs, tanks and returns stay current; the charts and
+    // activity feed keep their own period filters, so they are left alone.
+    useLiveRefresh(['operationsKpis', 'pendingRentalRequests', 'oldestPendingDays', 'tanks', 'upcomingReturns', 'activeRentalsDelta', 'navCounts'], 30_000);
     const [activeTab, setActiveTab] = useState('inventory');
     const [activityFilter, setActivityFilter] = useState<'latest' | 'recent'>('latest');
     const [statsPeriod, setStatsPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');

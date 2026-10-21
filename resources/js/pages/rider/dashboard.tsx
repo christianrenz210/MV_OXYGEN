@@ -6,6 +6,7 @@ import RiderLayout from '@/layouts/rider-layout';
 import { Head, Link } from '@inertiajs/react';
 import { AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Clock, ListChecks, MapPinOff, ShieldCheck, Truck } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useAnnounceNew, useLiveRefresh } from '@/hooks/use-live-refresh';
 
 // The map library only loads on this page.
 const RouteMap = lazy(() => import('@/components/rider/route-map'));
@@ -43,6 +44,9 @@ const SAFETY = [
 ];
 
 export default function RiderDashboard({ rider, today, kpis, tasks, history, failReasons, selectedTaskId }: Props) {
+    useLiveRefresh(['tasks', 'kpis', 'history'], 10_000);
+    // A delivery or pickup the admin assigns shows up here without a refresh.
+    useAnnounceNew(tasks, (t) => t.id, (t) => `New ${t.type === 'pickup' ? 'return pickup' : 'delivery'} assigned: ${t.code} · ${t.customer_name ?? t.recipient ?? ''}`.trim());
     const [tab, setTab] = useState<TaskTab>('all');
     const [selectedId, setSelectedId] = useState<number | null>(selectedTaskId ?? tasks[0]?.id ?? null);
     const detailsRef = useRef<HTMLDivElement>(null);

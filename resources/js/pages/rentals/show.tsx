@@ -10,6 +10,7 @@ import { showAlert } from '@/lib/toast';
 import PromptModal from '@/components/prompt-modal';
 import { storageUrl } from '@/utils/storage';
 import { PaymentDetailsCard, type PaymentDetails, type BillingSummary } from '@/components/rentals/payment-details-card';
+import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface Customer {
     id: number;
@@ -96,6 +97,8 @@ const STATUS_LABELS: Record<string, string> = {
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
 export default function RentalShow({ rentalRequest, billing, paymentRejectionReasons = [] }: Props) {
+    // The status moves on as the rider starts and delivers; no refresh needed.
+    useLiveRefresh(['rentalRequest', 'billing', 'navCounts']);
     // What the server said about the last action: approve refused, payment
     // confirmed, request cancelled. Nothing on this page showed it before.
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
