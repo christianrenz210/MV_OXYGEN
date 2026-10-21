@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\PersonName;
 use App\Rules\PhilippineMobileNumber;
 use App\Services\FinishSignIn;
 use Illuminate\Auth\Events\Registered;
@@ -153,10 +154,10 @@ class GoogleAuthController extends Controller
         }
 
         $validated = $request->validate([
-            'first_name' => 'required|string|max:100',
-            'middle_name' => 'nullable|string|max:100',
-            'last_name' => 'required|string|max:100',
-            'suffix' => 'nullable|string|max:20',
+            'first_name' => ['required', 'string', 'max:100', new PersonName()],
+            'middle_name' => ['nullable', 'string', 'max:100', new PersonName()],
+            'last_name' => ['required', 'string', 'max:100', new PersonName()],
+            'suffix' => ['nullable', 'string', 'max:20', new PersonName()],
             'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')],
             'accept_terms' => 'accepted',
         ], [

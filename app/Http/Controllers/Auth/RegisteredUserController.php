@@ -16,6 +16,7 @@ use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 use Inertia\Response;
 use App\Http\Controllers\Auth\OtpController;
+use App\Rules\PersonName;
 use App\Rules\PhilippineMobileNumber;
 
 class RegisteredUserController extends Controller
@@ -116,10 +117,10 @@ class RegisteredUserController extends Controller
     public function store(Request $request): Response
     {
         $validated = $request->validate([
-            'first_name' => 'required|string|max:100',
-            'middle_name' => 'nullable|string|max:100',
-            'last_name' => 'required|string|max:100',
-            'suffix' => 'nullable|string|max:20',
+            'first_name' => ['required', 'string', 'max:100', new PersonName()],
+            'middle_name' => ['nullable', 'string', 'max:100', new PersonName()],
+            'last_name' => ['required', 'string', 'max:100', new PersonName()],
+            'suffix' => ['nullable', 'string', 'max:20', new PersonName()],
             'email' => [
                 'required', 'string', 'lowercase', 'email', 'max:255', 'unique:'.User::class,
                 // Mail to it has already bounced as undeliverable: the code would never arrive.

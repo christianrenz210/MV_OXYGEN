@@ -137,6 +137,16 @@ it('keeps a long Google profile-picture URL', function () {
     expect(User::sole()->google_avatar)->toBe($avatar);
 });
 
+it('refuses numbers in the name on Complete', function () {
+    googleReturns(googleAccount());
+    googleCallbackFrom('register');
+
+    $this->post('/auth/google/complete', completeForm(['first_name' => 'Daniel 23']))->assertSessionHasErrors('first_name');
+    $this->post('/auth/google/complete', completeForm(['last_name' => 'Delos Reyes 23']))->assertSessionHasErrors('last_name');
+
+    expect(User::count())->toBe(0);
+});
+
 it('needs the terms ticked and a valid mobile number on Complete', function () {
     googleReturns(googleAccount());
     googleCallbackFrom('register');

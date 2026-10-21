@@ -16,6 +16,7 @@ import { Plus, Eye, EyeOff, Mail, Shield, CheckCircle, AlertTriangle, Info } fro
 import { useForm } from '@inertiajs/react';
 import { formatPhoneNumber, stripCountryCode, sanitizePhoneDigits } from '@/utils/phone';
 import OtpVerificationModal from './otp-verification-modal';
+import { nameOnly } from '@/lib/utils';
 
 interface AddCustomerDialogProps {
     onSuccess?: () => void;
@@ -296,7 +297,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     <Input
                                         id="first_name"
                                         value={data.first_name}
-                                        onChange={(e) => setData('first_name', e.target.value)}
+                                        onChange={(e) => setData('first_name', nameOnly(e.target.value))}
                                         required
                                     />
                                     {errors.first_name && (
@@ -308,7 +309,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     <Input
                                         id="middle_name"
                                         value={data.middle_name}
-                                        onChange={(e) => setData('middle_name', e.target.value)}
+                                        onChange={(e) => setData('middle_name', nameOnly(e.target.value))}
                                         placeholder="Optional"
                                     />
                                 </div>
@@ -317,7 +318,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     <Input
                                         id="last_name"
                                         value={data.last_name}
-                                        onChange={(e) => setData('last_name', e.target.value)}
+                                        onChange={(e) => setData('last_name', nameOnly(e.target.value))}
                                         required
                                     />
                                     {errors.last_name && (
@@ -329,7 +330,7 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                     <Input
                                         id="suffix"
                                         value={data.suffix}
-                                        onChange={(e) => setData('suffix', e.target.value)}
+                                        onChange={(e) => setData('suffix', nameOnly(e.target.value))}
                                         placeholder="Jr., III — optional"
                                     />
                                 </div>

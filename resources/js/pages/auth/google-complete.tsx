@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import TermsModal from '@/components/terms-modal';
 import PrivacyModal from '@/components/privacy-modal';
 import { formatPhoneNumber, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
+import { nameOnly } from '@/lib/utils';
 
 interface Props {
     email: string;
@@ -73,22 +74,22 @@ export default function GoogleComplete({ email, firstName, lastName, avatar }: P
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <Label htmlFor="first_name" className="font-semibold text-black">First Name *</Label>
-                                <Input id="first_name" value={data.first_name} onChange={(e) => setData('first_name', e.target.value)} required />
+                                <Input id="first_name" value={data.first_name} onChange={(e) => setData('first_name', nameOnly(e.target.value))} required />
                                 <InputError message={errors.first_name} />
                             </div>
                             <div>
                                 <Label htmlFor="middle_name" className="font-semibold text-black">Middle Name</Label>
-                                <Input id="middle_name" value={data.middle_name} onChange={(e) => setData('middle_name', e.target.value)} />
+                                <Input id="middle_name" value={data.middle_name} onChange={(e) => setData('middle_name', nameOnly(e.target.value))} />
                                 <InputError message={errors.middle_name} />
                             </div>
                             <div>
                                 <Label htmlFor="last_name" className="font-semibold text-black">Last Name *</Label>
-                                <Input id="last_name" value={data.last_name} onChange={(e) => setData('last_name', e.target.value)} required />
+                                <Input id="last_name" value={data.last_name} onChange={(e) => setData('last_name', nameOnly(e.target.value))} required />
                                 <InputError message={errors.last_name} />
                             </div>
                             <div>
                                 <Label htmlFor="suffix" className="font-semibold text-black">Suffix</Label>
-                                <Input id="suffix" value={data.suffix} onChange={(e) => setData('suffix', e.target.value)} placeholder="Jr., III" />
+                                <Input id="suffix" value={data.suffix} onChange={(e) => setData('suffix', nameOnly(e.target.value))} placeholder="Jr., III" />
                                 <InputError message={errors.suffix} />
                             </div>
                         </div>

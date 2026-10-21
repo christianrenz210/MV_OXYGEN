@@ -10,6 +10,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Rules\PersonName;
 use App\Rules\PhilippineMobileNumber;
 
 class CashierDashboardController extends Controller
@@ -131,7 +132,7 @@ class CashierDashboardController extends Controller
         $user = auth()->user();
         
         $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255', new PersonName()],
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             // One account per number, like email; your own number is allowed.
             'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')->ignore($user->id)],

@@ -4,6 +4,7 @@ import TermsModal from '@/components/terms-modal';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatPhoneNumber, isValidPhilippinePhone, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
+import { nameOnly } from '@/lib/utils';
 
 /**
  * Request a Rental (Section L), shared by submitting a new request and
@@ -192,6 +193,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         barangay: '',
         street: '',
         house_number: '',
+        // No saved address yet: keep the first one typed, so the next order is quicker.
+        save_address: !editing && !profile.saved_address,
         landmark: request?.landmark ?? '',
         preferred_delivery_at: toManilaInput(request?.preferred_delivery_at),
         purpose: knownPurpose ? initialPurpose : 'Others',
@@ -308,6 +311,9 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
             data.address_source = form.address_source;
             if (form.address_source === 'other') {
                 data.address = [form.house_number, form.street, form.barangay, 'General Tinio, Nueva Ecija'].filter(Boolean).join(', ');
+                if (form.save_address) {
+                    Object.assign(data, { save_address: true, barangay: form.barangay, street: form.street, house_no: form.house_number });
+                }
             }
             data.landmark = form.landmark || null;
             data.preferred_delivery_at = form.preferred_delivery_at || null;
@@ -479,7 +485,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                         id="recipient_name"
                                         type="text"
                                         value={form.recipient_name}
-                                        onChange={(e) => set('recipient_name', e.target.value)}
+                                        onChange={(e) => set('recipient_name', nameOnly(e.target.value))}
                                         readOnly={!form.recipient_different}
                                         className={`${input(errors.recipient_name)} pl-10 ${!form.recipient_different ? 'bg-gray-100 dark:bg-gray-800' : ''}`}
                                         placeholder="Full name of the person receiving the tank"
@@ -579,6 +585,12 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     <div className="sm:col-span-2">
                                         <FieldError message={errors.address} />
                                     </div>
+                                    {!editing && (
+                                        <label className="sm:col-span-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                                            <input type="checkbox" checked={form.save_address} onChange={(e) => set('save_address', e.target.checked)} />
+                                            {profile.saved_address ? 'Replace my saved address with this one' : 'Save as my default address for next orders'}
+                                        </label>
+                                    )}
                                 </div>
                             )}
 

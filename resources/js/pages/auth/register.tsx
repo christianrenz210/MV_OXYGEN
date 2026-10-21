@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import TermsModal from '@/components/terms-modal';
 import PrivacyModal from '@/components/privacy-modal';
 import { GoogleButton } from '@/components/google-button';
+import { nameOnly } from '@/lib/utils';
 
 declare global {
     interface Window {
@@ -495,7 +496,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                                                 style={{ borderRadius: '8px', border: '1px solid #ddd' }}
                                                 value={data.first_name}
-                                                onChange={(e) => setData('first_name', capitalizeName(e.target.value))}
+                                                onChange={(e) => setData('first_name', capitalizeName(nameOnly(e.target.value)))}
                                                 required
                                                 autoFocus
                                                 autoComplete="given-name"
@@ -514,7 +515,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                                                 style={{ borderRadius: '8px', border: '1px solid #ddd' }}
                                                 value={data.middle_name}
-                                                onChange={(e) => setData('middle_name', capitalizeName(e.target.value))}
+                                                onChange={(e) => setData('middle_name', capitalizeName(nameOnly(e.target.value)))}
                                                 autoComplete="additional-name"
                                                 placeholder="Santos"
                                             />
@@ -531,7 +532,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                                                 style={{ borderRadius: '8px', border: '1px solid #ddd' }}
                                                 value={data.last_name}
-                                                onChange={(e) => setData('last_name', capitalizeName(e.target.value))}
+                                                onChange={(e) => setData('last_name', capitalizeName(nameOnly(e.target.value)))}
                                                 required
                                                 autoComplete="family-name"
                                                 placeholder="Dela Cruz"
@@ -548,7 +549,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 className="h-9 w-full px-3 text-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                                                 style={{ borderRadius: '8px', border: '1px solid #ddd' }}
                                                 value={data.suffix}
-                                                onChange={(e) => setData('suffix', e.target.value)}
+                                                onChange={(e) => setData('suffix', nameOnly(e.target.value))}
                                                 autoComplete="honorific-suffix"
                                             >
                                                 <option value="">None</option>

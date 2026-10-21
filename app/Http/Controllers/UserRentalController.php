@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\RentalRequest;
 use App\Models\Rental;
 use App\Models\User;
+use App\Rules\PersonName;
 use App\Rules\PhilippineMobileNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -215,6 +216,10 @@ class UserRentalController extends Controller
                 'join_date' => now(),
             ]
         );
+
+        if ($delivery && $request->input('address_source') === 'other' && $request->boolean('save_address')) {
+            $this->saveDefaultAddress($customer, $request);
+        }
 
         $primaryTankType = trim(explode(',', (string) $request->tank_type)[0] ?? '');
         $tankType = \App\Models\TankType::where('name', $primaryTankType)->first();
@@ -424,7 +429,7 @@ class UserRentalController extends Controller
         $user = Auth::user();
 
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255', new PersonName()],
             // One account per number, like email; your own number is allowed.
             'contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')->ignore($user->id)],
             'address' => 'nullable|string|max:500',
@@ -1016,11 +1021,29 @@ class UserRentalController extends Controller
             : $address;
     }
 
+    /** The address typed on Request a Rental becomes the one "Use Saved Address" offers next time. */
+    private function saveDefaultAddress(Customer $customer, Request $request): void
+    {
+        $customer->update([
+            'house_no' => $request->filled('house_no') ? trim((string) $request->input('house_no')) : null,
+            'street' => trim((string) $request->input('street')),
+            'barangay' => $request->input('barangay'),
+            'municipality' => config('address.municipality'),
+            'province' => config('address.province'),
+        ]);
+    }
+
     /** Request a Rental fields shared by submitting and editing a request. */
     private function requestRules(): array
     {
         return [
-            'recipient_name' => 'required|string|max:255',
+            // The account holder's own name passes as it stands; a different
+            // recipient is typed here and must be a real name.
+            'recipient_name' => ['required', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail) {
+                if (trim((string) $value) !== Auth::user()?->name) {
+                    (new PersonName())->validate($attribute, $value, $fail);
+                }
+            }],
             'tank_type' => 'required|string|max:255',
             'tank_size' => 'required|string|max:255',
             'quantity' => 'required|integer|min:1',
@@ -1032,6 +1055,11 @@ class UserRentalController extends Controller
             'alternate_contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
             'address_source' => 'required_if:fulfillment_method,delivery|nullable|in:saved,other',
             'address' => 'required_if:address_source,other|nullable|string|max:500',
+            // "Save as my default address": the typed address becomes the saved one.
+            'save_address' => 'nullable|boolean',
+            'barangay' => ['required_if_accepted:save_address', 'nullable', 'string', \Illuminate\Validation\Rule::in((array) config('address.barangays'))],
+            'street' => 'required_if_accepted:save_address|nullable|string|max:150',
+            'house_no' => 'nullable|string|max:100',
             'landmark' => 'nullable|string|max:255',
             'preferred_delivery_at' => 'nullable|date_format:Y-m-d\TH:i',
         ];

@@ -9,6 +9,7 @@ use App\Models\StaffProfile;
 use App\Models\StaffRequirement;
 use App\Models\StoredImage;
 use App\Models\User;
+use App\Rules\PersonName;
 use App\Rules\PhilippineMobileNumber;
 use App\Services\DeliveryDispatch;
 use App\Services\StaffRequirements;
@@ -365,10 +366,10 @@ class StaffController extends Controller
     private function nameRules(): array
     {
         return [
-            'first_name' => ['required', 'string', 'max:100'],
-            'middle_name' => ['nullable', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
-            'suffix' => ['nullable', 'string', 'max:20'],
+            'first_name' => ['required', 'string', 'max:100', new PersonName()],
+            'middle_name' => ['nullable', 'string', 'max:100', new PersonName()],
+            'last_name' => ['required', 'string', 'max:100', new PersonName()],
+            'suffix' => ['nullable', 'string', 'max:20', new PersonName()],
         ];
     }
 
