@@ -371,7 +371,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                         <TankPicture src={t.image} />
                                     </div>
                                     <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm">{t.type}</p>
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">{t.rate_label ?? `${peso(t.price)} / ${pricing.rate_basis_days} days`}</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">{t.rate_label ?? `${peso(t.price)} per ${pricing.rate_basis_days}-day rental`}</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">Rent for {pricing.rate_basis_days} days per cylinder; longer rentals are charged per {pricing.rate_basis_days}-day period.</p>
                                     <p className="text-xs text-gray-500 dark:text-gray-400">{t.quantity} available</p>
                                     {form.tank_type === t.type && (
                                         <CheckCircle className="absolute top-2 right-2 w-6 h-6 text-blue-600" />
