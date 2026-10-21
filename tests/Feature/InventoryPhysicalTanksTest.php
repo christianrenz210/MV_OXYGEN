@@ -117,7 +117,7 @@ it('lists tank types with counts derived from their cylinders', function () {
     $this->actingAs($this->admin)->get('/inventory')->assertInertia(fn (AssertableInertia $page) => $page
         ->component('inventory/index')
         ->where('tankTypes.0.name', 'Acetylene')
-        ->where('tankTypes.0.rate_label', '₱1,100 / 7 days')
+        ->where('tankTypes.0.rate_label', '₱1,100 per 7-day rental')
         ->where('tankTypes.0.counts.available', 3)
         ->where('tankTypes.0.counts.rented', 2)
         ->where('tankTypes.0.counts.maintenance', 1)

@@ -48,7 +48,8 @@ class TankType extends Model
     }
 
     /**
-     * "₱1,100 / 7 days".
+     * "₱1,100 per 7-day rental": the price of one cylinder for one rental
+     * period, not a delivery time.
      *
      * The rate basis comes from config because the owner has not confirmed
      * it. The code charges a flat price per cylinder for a default seven-day
@@ -57,9 +58,9 @@ class TankType extends Model
     public function getRateLabelAttribute(): string
     {
         $days = (int) config('tanks.rate_basis_days', 7);
-        $basis = $days === 1 ? 'day' : "{$days} days";
+        $basis = $days === 1 ? 'day' : "{$days}-day rental";
 
-        return '₱' . number_format((float) $this->rental_rate, 0) . " / {$basis}";
+        return '₱' . number_format((float) $this->rental_rate, 0) . " per {$basis}";
     }
 
     /** The uploaded picture's URL, or null. May 404: uploads do not persist on Vercel. */
