@@ -298,16 +298,17 @@ export function RentalReports({ report }: { report: RentalReportData }) {
 
             {/* Status + utilization */}
             <div className="grid gap-6 lg:grid-cols-2">
-                <div className={card}>
+                {/* A column, so the chart can fill the height the Tank Utilization card beside it sets. */}
+                <div className={`${card} flex flex-col`}>
                     <h3 className="mb-3 font-semibold text-gray-800 dark:text-gray-100">Rental Status Distribution</h3>
                     {report.statusSplit.length === 0 ? (
                         <p className="py-10 text-center text-sm text-gray-500">No rentals in this period.</p>
                     ) : (
-                        // The pie and its legend sit in the middle of the card, not to one side.
-                        <div className="flex min-h-[200px] flex-col items-center justify-center gap-6 sm:flex-row sm:gap-10">
-                            <ResponsiveContainer width={180} height={180}>
+                        // The pie and its legend sit in the middle of the card, across and down.
+                        <div className="flex flex-1 flex-col items-center justify-center gap-6 py-2 sm:flex-row sm:gap-12">
+                            <ResponsiveContainer width={260} height={260}>
                                 <PieChart>
-                                    <Pie data={report.statusSplit} dataKey="count" nameKey="label" innerRadius={50} outerRadius={80} isAnimationActive={false}>
+                                    <Pie data={report.statusSplit} dataKey="count" nameKey="label" innerRadius={72} outerRadius={120} isAnimationActive={false}>
                                         {report.statusSplit.map((s) => (
                                             <Cell key={s.status} fill={STATUS_COLOURS[s.status] ?? '#94A3B8'} />
                                         ))}
@@ -315,10 +316,10 @@ export function RentalReports({ report }: { report: RentalReportData }) {
                                     <Tooltip />
                                 </PieChart>
                             </ResponsiveContainer>
-                            <ul className="space-y-1 text-sm">
+                            <ul className="space-y-2 text-base">
                                 {report.statusSplit.map((s) => (
-                                    <li key={s.status} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
-                                        <span className="h-3 w-3 rounded-sm" style={{ background: STATUS_COLOURS[s.status] }} />
+                                    <li key={s.status} className="flex items-center gap-2.5 text-gray-700 dark:text-gray-300">
+                                        <span className="h-3.5 w-3.5 rounded-sm" style={{ background: STATUS_COLOURS[s.status] }} />
                                         {s.label}: {s.count} ({Math.round((s.count / report.table.total) * 1000) / 10}%)
                                     </li>
                                 ))}
