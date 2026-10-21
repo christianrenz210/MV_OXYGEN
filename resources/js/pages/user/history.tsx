@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Head } from '@inertiajs/react';
 import { usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Calendar, Package, Clock, CheckCircle, AlertCircle, XCircle, PlusCircle, ArrowLeft, Trash2, Wrench, Warehouse } from 'lucide-react';
+import { Calendar, Package, Clock, CheckCircle, AlertCircle, XCircle, PlusCircle, ArrowLeft, Wrench, Warehouse } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { router } from '@inertiajs/react';
@@ -68,7 +68,6 @@ interface PageProps {
 export default function UserHistory() {
     const { props } = usePage<PageProps>();
     const { rentalRequests, stats, breadcrumbs, auth } = props;
-    const [showClearConfirm, setShowClearConfirm] = useState(false);
     
     // Debug: Check if breadcrumbs are received
 
@@ -138,16 +137,6 @@ export default function UserHistory() {
                         <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Rental History</h1>
                         <p className="text-gray-600 dark:text-gray-400">View your complete rental request history</p>
                     </div>
-                    {rentalRequests.length > 0 && (
-                        <Button
-                            className="w-full sm:w-auto"
-                            variant="destructive"
-                            onClick={() => setShowClearConfirm(true)}
-                        >
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Clear History
-                        </Button>
-                    )}
                 </div>
 
                 
@@ -265,55 +254,6 @@ export default function UserHistory() {
                     </CardContent>
                 </Card>
 
-                {/* Clear History Confirmation Modal */}
-                {showClearConfirm && (
-                    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50">
-                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md mx-4">
-                            <div className="flex items-center gap-3 mb-4">
-                                <div className="w-12 h-12 bg-red-100 dark:bg-red-900/40 rounded-full flex items-center justify-center">
-                                    <Trash2 className="w-6 h-6 text-red-600 dark:text-red-300" />
-                                </div>
-                                <div>
-                                    <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Clear Rental History?</h3>
-                                    <p className="text-sm text-gray-500 dark:text-gray-400">This action cannot be undone</p>
-                                </div>
-                            </div>
-
-                            <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 dark:bg-red-900/20 dark:border-red-800">
-                                <p className="text-sm text-red-800 dark:text-red-300">
-                                    This will permanently delete all your <strong>completed, rejected, and cancelled</strong> rental requests.
-                                </p>
-                                <p className="text-sm text-red-700 mt-2 dark:text-red-300">
-                                    <strong>Pending and approved requests will not be affected.</strong>
-                                </p>
-                            </div>
-
-                            <div className="flex gap-3">
-                                <Button
-                                    variant="outline"
-                                    onClick={() => setShowClearConfirm(false)}
-                                    className="flex-1"
-                                >
-                                    Cancel
-                                </Button>
-                                <Button
-                                    variant="destructive"
-                                    onClick={() => {
-                                        router.post('/user/history/clear', {}, {
-                                            onSuccess: () => {
-                                                setShowClearConfirm(false);
-                                                router.reload();
-                                            }
-                                        });
-                                    }}
-                                    className="flex-1"
-                                >
-                                    Clear History
-                                </Button>
-                            </div>
-                        </div>
-                    </div>
-                )}
             </div>
         </AppLayout>
     );
