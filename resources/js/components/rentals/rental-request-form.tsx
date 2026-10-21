@@ -237,12 +237,12 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     // total when that is less.
     const partialDefault = Math.min(pricing.security_deposit || quote.total, quote.total);
 
-    // The amount follows the choice as it is made. Full payment and GCash
-    // settle the whole estimated total; partial starts at the deposit and is
-    // kept within the total as the tank, dates or quantity change.
+    // The amount follows the choice as it is made, for cash and GCash alike.
+    // Full settles the whole estimated total; partial starts at the deposit
+    // and is kept within the total as the tank, dates or quantity change.
     useEffect(() => {
         if (editing || !tank) return;
-        if (form.payment_type === 'full' || form.payment_method === 'gcash') {
+        if (form.payment_type === 'full') {
             setForm((prev) => ({ ...prev, amount_paid: quote.total.toFixed(2) }));
         } else if (form.amount_paid === '') {
             // Partial is the default choice, so it starts filled in too.
@@ -292,7 +292,6 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         setForm((prev) => ({
             ...prev,
             payment_method: method,
-            payment_type: method === 'gcash' ? 'full' : prev.payment_type,
             cash_amount: method === 'gcash' ? '' : prev.cash_amount,
             reference_number: method === 'gcash' ? prev.reference_number : '',
         }));
@@ -709,8 +708,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                 <div>
                                     <Label>Payment Type *</Label>
                                     <div className="space-y-2 text-sm">
-                                        <label className={`flex items-center gap-2 ${form.payment_method === 'gcash' ? 'opacity-50' : ''}`}>
-                                            <input type="radio" name="payment_type" checked={form.payment_type === 'partial'} disabled={form.payment_method === 'gcash'} onChange={() => changePaymentType('partial')} />
+                                        <label className="flex items-center gap-2">
+                                            <input type="radio" name="payment_type" checked={form.payment_type === 'partial'} onChange={() => changePaymentType('partial')} />
                                             Partial Payment
                                         </label>
                                         <label className="flex items-center gap-2">

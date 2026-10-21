@@ -294,3 +294,16 @@ it('uses the new wording on the form', function () {
     expect(file_get_contents(resource_path('js/components/app-sidebar.tsx')))
         ->not->toContain("title: 'New Request'");
 });
+
+it('takes a partial payment by GCash', function () {
+    submitRental([
+        'payment_method' => 'gcash', 'payment_type' => 'partial', 'amount_paid' => 1000,
+        'cash_amount' => null, 'reference_number' => '1012345678909',
+    ])->assertSessionHasNoErrors();
+
+    $r = RentalRequest::sole();
+    expect($r->payment_method)->toBe('gcash')
+        ->and($r->payment_type)->toBe('partial')
+        ->and((float) $r->amount_paid)->toBe(1000.0)
+        ->and($r->getBillingSummary()['payment_status'])->toBe('partially_paid');
+});
