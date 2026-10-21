@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePage } from '@inertiajs/react';
-import { QrCode, CheckCircle2 } from 'lucide-react';
+import { QrCode, CheckCircle2, Lock } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AirwallexGcashPayment } from '@/components/airwallex-gcash-payment';
 import { GcashScanToPay } from '@/components/gcash-scan-to-pay';
@@ -87,6 +87,24 @@ export function GcashPaymentField({
     // Falls back to the manual receipt flow when the gateway isn't configured.
     const [onlineAvailable, setOnlineAvailable] = useState(true);
     const [paidOnline, setPaidOnline] = useState(false);
+    // The receipt upload opens only after "I've paid" on the QR, so a
+    // screenshot cannot be sent before the payment it is supposed to prove.
+    // A new amount is a new payment, so it locks again.
+    const [saysPaid, setSaysPaid] = useState(false);
+    const firstAmount = useRef(true);
+    useEffect(() => {
+        if (firstAmount.current) {
+            firstAmount.current = false;
+            return;
+        }
+        // The receipt read for the old amount no longer proves this one.
+        setSaysPaid(false);
+        if (!paidOnline) {
+            onChange('');
+            onReceiptFile?.(null);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [amount]);
 
     // This component only mounts once GCash is selected, so mounting with a
     // known amount is the moment to show the QR.
@@ -183,7 +201,7 @@ export function GcashPaymentField({
                             </p>
                         </div>
                     </div>
-                ) : !onlineAvailable ? (
+                ) : !onlineAvailable && saysPaid ? (
                     <GcashReceiptUpload
                         onReferenceDetected={onChange}
                         onFileSelected={onReceiptFile}
@@ -191,6 +209,20 @@ export function GcashPaymentField({
                         enforceMerchant={mustMatchName}
                         expectedAmount={amount}
                     />
+                ) : !onlineAvailable ? (
+                    <button
+                        type="button"
+                        onClick={() => setShowQr(true)}
+                        className="w-full rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-900/40 px-4 py-6 text-center"
+                    >
+                        <Lock className="mx-auto mb-2 h-5 w-5 text-gray-400" />
+                        <span className="block text-sm font-semibold text-gray-700 dark:text-gray-200">Pay first, then upload your receipt</span>
+                        <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                            {forStaff
+                                ? 'Show the GCash QR, and tap "Paid — upload the receipt" once the customer has paid.'
+                                : `Open the GCash QR, pay, then tap "I've paid — upload my receipt" to upload the screenshot here.`}
+                        </span>
+                    </button>
                 ) : (
                     <p className="text-sm text-gray-500 dark:text-gray-400">
                         {forStaff
@@ -224,7 +256,10 @@ export function GcashPaymentField({
                                 footer={
                                     <button
                                         type="button"
-                                        onClick={() => setShowQr(false)}
+                                        onClick={() => {
+                                            setSaysPaid(true);
+                                            setShowQr(false);
+                                        }}
                                         className="w-full rounded-lg bg-[#0b57c6] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0a4aa0] transition-colors"
                                     >
                                         {forStaff ? "Paid — upload the receipt" : "I've paid — upload my receipt"}
