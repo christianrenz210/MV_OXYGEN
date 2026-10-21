@@ -9,6 +9,7 @@ use Inertia\Inertia;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use App\Rules\PersonName;
 use App\Rules\PhilippineMobileNumber;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
@@ -228,10 +229,10 @@ class CustomerController extends Controller
         $validated = $request->validate([
             'account_source' => ['required', Rule::in(Customer::SOURCES)],
 
-            'first_name' => 'required|string|max:100',
-            'middle_name' => 'nullable|string|max:100',
-            'last_name' => 'required|string|max:100',
-            'suffix' => 'nullable|string|max:20',
+            'first_name' => ['required', 'string', 'max:100', new PersonName()],
+            'middle_name' => ['nullable', 'string', 'max:100', new PersonName()],
+            'last_name' => ['required', 'string', 'max:100', new PersonName()],
+            'suffix' => ['nullable', 'string', 'max:20', new PersonName()],
 
             // A second account on the same email is blocked at the users table;
             // the name check stops a duplicate Customer row being created for
@@ -530,10 +531,10 @@ class CustomerController extends Controller
         $statusIsChanging = $request->input('status') !== $customer->status;
 
         $validated = $request->validate([
-            'first_name' => 'required|string|max:100',
-            'middle_name' => 'nullable|string|max:100',
-            'last_name' => 'required|string|max:100',
-            'suffix' => 'nullable|string|max:20',
+            'first_name' => ['required', 'string', 'max:100', new PersonName()],
+            'middle_name' => ['nullable', 'string', 'max:100', new PersonName()],
+            'last_name' => ['required', 'string', 'max:100', new PersonName()],
+            'suffix' => ['nullable', 'string', 'max:20', new PersonName()],
 
             'contact_number' => [
                 'required',

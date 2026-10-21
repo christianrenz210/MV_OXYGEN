@@ -14,6 +14,7 @@ import { useAppearance } from '@/hooks/use-appearance';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 import { storageUrl } from '@/utils/storage';
 import { SecuritySettingsCard, type SecuritySettings } from '@/components/security-settings-card';
+import { nameOnly } from '@/lib/utils';
 
 interface UserProfile {
     id: number;
@@ -101,7 +102,7 @@ export default function UserSettings() {
         const { name, value } = e.target;
         setFormData(prev => ({
             ...prev,
-            [name]: value
+            [name]: name === 'name' ? nameOnly(value) : value
         }));
     };
 

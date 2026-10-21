@@ -9,6 +9,7 @@ use App\Models\Customer;
 use App\Models\RentalRequest;
 use App\Models\Tank;
 use App\Models\TankType;
+use App\Rules\PersonName;
 use App\Rules\PhilippineMobileNumber;
 use App\Rules\UnusedGcashReference;
 use App\Services\CounterCheckout;
@@ -92,8 +93,8 @@ class CashierController extends Controller
         }]);
 
         $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:100'],
-            'last_name' => ['required', 'string', 'max:100'],
+            'first_name' => ['required', 'string', 'max:100', new PersonName()],
+            'last_name' => ['required', 'string', 'max:100', new PersonName()],
             'contact_number' => ['required', 'string', new PhilippineMobileNumber()],
             'municipality' => ['nullable', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:255'],

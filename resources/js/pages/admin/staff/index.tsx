@@ -7,6 +7,7 @@ import { FormEventHandler, useEffect, useMemo, useState } from 'react';
 import { showAlert } from '@/lib/toast';
 import { Chip, RoleBadge, StaffAvatar } from '@/components/staff/staff-ui';
 import { formatPhoneNumber, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
+import { nameOnly } from '@/lib/utils';
 
 interface RequirementSummary {
     required_total: number;
@@ -357,16 +358,16 @@ function AddStaffDialog({ roles, onClose }: { roles: Record<string, string>; onC
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                         <label className={label}>First Name *</label>
-                        <input className={field} value={data.first_name} onChange={(e) => setData('first_name', e.target.value)} required />
+                        <input className={field} value={data.first_name} onChange={(e) => setData('first_name', nameOnly(e.target.value))} required />
                         {err(errors.first_name)}
                     </div>
                     <div>
                         <label className={label}>Middle Name</label>
-                        <input className={field} value={data.middle_name} onChange={(e) => setData('middle_name', e.target.value)} />
+                        <input className={field} value={data.middle_name} onChange={(e) => setData('middle_name', nameOnly(e.target.value))} />
                     </div>
                     <div>
                         <label className={label}>Last Name *</label>
-                        <input className={field} value={data.last_name} onChange={(e) => setData('last_name', e.target.value)} required />
+                        <input className={field} value={data.last_name} onChange={(e) => setData('last_name', nameOnly(e.target.value))} required />
                         {err(errors.last_name)}
                     </div>
                     <div>
