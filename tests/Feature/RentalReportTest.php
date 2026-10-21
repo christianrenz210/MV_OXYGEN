@@ -220,17 +220,18 @@ it('opens on Rental Reports and keeps the other reports under their own tab', fu
     );
 });
 
-it('pages the table 25 at a time', function () {
+it('pages the table 10 at a time', function () {
     foreach (range(1, 27) as $i) {
         reportRental('completed', '2026-09-' . str_pad((string) min($i, 28), 2, '0', STR_PAD_LEFT));
     }
 
-    $second = build(['page' => '2'])['table'];
+    $third = build(['page' => '3'])['table'];
 
-    expect($second['total'])->toBe(27);
-    expect($second['from'])->toBe(26);
-    expect($second['to'])->toBe(27);
-    expect(count($second['rows']))->toBe(2);
+    expect($third['total'])->toBe(27);
+    expect($third['lastPage'])->toBe(3);
+    expect($third['from'])->toBe(21);
+    expect($third['to'])->toBe(27);
+    expect(count($third['rows']))->toBe(7);
 });
 
 it('shows the page title and subtitle the panelists asked for', function () {

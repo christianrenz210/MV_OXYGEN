@@ -16,6 +16,6 @@ return [
     */
     'deposits_are_refundable' => false,
 
-    'per_page' => 25,
+    'per_page' => 10,
 
 ];

@@ -401,7 +401,8 @@ export function RentalReports({ report }: { report: RentalReportData }) {
                         </table>
                     </div>
                 )}
-                {report.table.lastPage > 1 && (
+                {/* Always shown with rows: Previous / Next simply stay disabled on a single page. */}
+                {hasRows && (
                     <div className="no-print mt-4 flex items-center justify-end gap-2">
                         <button type="button" disabled={report.table.page <= 1} onClick={() => go({ page: report.table.page - 1 })} className="rounded-lg border px-3 py-1 text-sm disabled:opacity-40 dark:border-gray-600">
                             ‹ Previous
