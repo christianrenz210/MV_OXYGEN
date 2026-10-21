@@ -143,6 +143,9 @@ class GoogleAuthController extends Controller
             'firstName' => $pending['first_name'] ?: Str::before($pending['name'], ' '),
             'lastName' => $pending['last_name'] ?: Str::after($pending['name'], ' '),
             'avatar' => $pending['avatar'],
+            // The default delivery address, as on the password sign-up.
+            'barangays' => config('address.barangays'),
+            'streetSuggestions' => RegisteredUserController::streetSuggestions(),
         ]);
     }
 
@@ -160,7 +163,15 @@ class GoogleAuthController extends Controller
             'suffix' => ['nullable', 'string', 'max:20', new PersonName()],
             'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')],
             'accept_terms' => 'accepted',
+            // Asked here too: a Google sign-up skipped the address step, so
+            // "Use Saved Address" stayed empty on its first order.
+            'barangay' => ['required', 'string', \Illuminate\Validation\Rule::in((array) config('address.barangays'))],
+            'street' => 'required|string|max:150',
+            'house_no' => 'nullable|string|max:100',
         ], [
+            'barangay.required' => 'Please choose your barangay.',
+            'barangay.in' => 'Please choose a barangay from the list.',
+            'street.required' => 'Please enter your street.',
             'phone.unique' => 'This phone number is already used by another account.',
             'first_name.required' => 'Please enter your first name.',
             'last_name.required' => 'Please enter your last name.',
@@ -207,6 +218,8 @@ class GoogleAuthController extends Controller
 
             return $user;
         });
+
+        RegisteredUserController::saveDefaultAddress($user, $validated);
 
         event(new Registered($user));
         $request->session()->forget(self::PENDING);

@@ -32,7 +32,7 @@ class RegisteredUserController extends Controller
             // Came from "Continue with Google" on Login with no account yet.
             'googleNoAccount' => session(GoogleAuthController::NO_ACCOUNT),
             'barangays' => config('address.barangays'),
-            'streetSuggestions' => $this->streetSuggestions(),
+            'streetSuggestions' => self::streetSuggestions(),
         ]);
     }
 
@@ -89,7 +89,7 @@ class RegisteredUserController extends Controller
      *
      * @return array<string, list<string>>
      */
-    private function streetSuggestions(): array
+    public static function streetSuggestions(): array
     {
         $known = (array) config('address.streets', []);
 
@@ -182,7 +182,7 @@ class RegisteredUserController extends Controller
             'role' => 'user',
         ]);
 
-        $this->saveDefaultAddress($user, $validated);
+        self::saveDefaultAddress($user, $validated);
 
         event(new Registered($user));
 
@@ -211,7 +211,7 @@ class RegisteredUserController extends Controller
      * that name already exists (a walk-in registered at the counter), its
      * address is filled only where it has none, never overwritten.
      */
-    private function saveDefaultAddress(User $user, array $validated): void
+    public static function saveDefaultAddress(User $user, array $validated): void
     {
         $address = [
             'house_no' => filled($validated['house_no'] ?? null) ? trim($validated['house_no']) : null,

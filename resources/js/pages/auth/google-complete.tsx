@@ -15,6 +15,8 @@ interface Props {
     firstName: string;
     lastName: string;
     avatar?: string | null;
+    barangays?: string[];
+    streetSuggestions?: Record<string, string[]>;
 }
 
 /**
@@ -22,13 +24,16 @@ interface Props {
  * corrected, the email is Google's and is verified already. Nothing is
  * created until Terms & Privacy are accepted.
  */
-export default function GoogleComplete({ email, firstName, lastName, avatar }: Props) {
+export default function GoogleComplete({ email, firstName, lastName, avatar, barangays = [], streetSuggestions = {} }: Props) {
     const { data, setData, post, processing, errors } = useForm({
         first_name: firstName,
         middle_name: '',
         last_name: lastName,
         suffix: '',
         phone: '',
+        barangay: '',
+        street: '',
+        house_no: '',
         accept_terms: false as boolean,
     });
     const [showTerms, setShowTerms] = useState(false);
@@ -58,7 +63,7 @@ export default function GoogleComplete({ email, firstName, lastName, avatar }: P
                         <h1 className="text-2xl font-bold" style={{ color: '#1E88E5' }}>
                             Complete your account
                         </h1>
-                        <p className="mt-1 text-sm text-gray-600">You're signing up with Google. Check your name and agree to the terms to finish.</p>
+                        <p className="mt-1 text-sm text-gray-600">You're signing up with Google. Check your name, add your delivery address and agree to the terms to finish.</p>
                     </div>
 
                     <form onSubmit={submit} className="space-y-4">
@@ -110,6 +115,53 @@ export default function GoogleComplete({ email, firstName, lastName, avatar }: P
                                 />
                             </div>
                             <InputError message={errors.phone} />
+                        </div>
+
+                        {/* The default delivery address, so the first order needs no typing. */}
+                        <div className="rounded-xl border border-gray-200 p-3">
+                            <p className="text-sm font-semibold text-black">Delivery Address</p>
+                            <p className="mb-2 text-xs text-gray-500">Your default address in General Tinio, Nueva Ecija. You can use another one on any order.</p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <Label htmlFor="barangay" className="font-semibold text-black">Barangay *</Label>
+                                    <select
+                                        id="barangay"
+                                        required
+                                        value={data.barangay}
+                                        onChange={(e) => setData('barangay', e.target.value)}
+                                        className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                                    >
+                                        <option value="">Select barangay</option>
+                                        {barangays.map((b) => (
+                                            <option key={b} value={b}>{b}</option>
+                                        ))}
+                                    </select>
+                                    <InputError message={errors.barangay} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="street" className="font-semibold text-black">Street *</Label>
+                                    <Input
+                                        id="street"
+                                        required
+                                        list="google-street-suggestions"
+                                        disabled={!data.barangay}
+                                        value={data.street}
+                                        onChange={(e) => setData('street', e.target.value)}
+                                        placeholder={data.barangay ? 'e.g., Rizal Street' : 'Choose your barangay first'}
+                                    />
+                                    <datalist id="google-street-suggestions">
+                                        {(streetSuggestions[data.barangay] ?? []).map((st) => (
+                                            <option key={st} value={st} />
+                                        ))}
+                                    </datalist>
+                                    <InputError message={errors.street} />
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <Label htmlFor="house_no" className="font-semibold text-black">House No. / Block / Lot</Label>
+                                    <Input id="house_no" value={data.house_no} onChange={(e) => setData('house_no', e.target.value)} placeholder="e.g., Block 1 Lot 23" />
+                                    <InputError message={errors.house_no} />
+                                </div>
+                            </div>
                         </div>
 
                         <div>

@@ -52,7 +52,8 @@ function googleCallbackFrom(string $intent = 'register')
 
 function completeForm(array $overrides = []): array
 {
-    return array_merge(['first_name' => 'Ana', 'last_name' => 'Reyes', 'phone' => '+639171234567', 'accept_terms' => true], $overrides);
+    return array_merge(['first_name' => 'Ana', 'last_name' => 'Reyes', 'phone' => '+639171234567', 'accept_terms' => true,
+        'barangay' => config('address.barangays')[0], 'street' => 'Rizal Street', 'house_no' => 'Blk 2'], $overrides);
 }
 
 it('sends the customer to Google', function () {
@@ -124,6 +125,19 @@ it('creates a verified customer on Complete and signs them in without a code', f
     $this->assertAuthenticatedAs($user);
     expect(Activity::where('user_id', $user->id)->where('action', 'login')->value('description'))->toContain('logged in with Google');
     expect(session(GoogleAuthController::PENDING))->toBeNull();
+
+    // The address asked on Complete is the saved one on the first order.
+    $customer = \App\Models\Customer::where('name', 'Ana Cruz Reyes')->sole();
+    expect($customer->street)->toBe('Rizal Street')->and($customer->barangay)->toBe(config('address.barangays')[0]);
+});
+
+it('needs the delivery address on Complete', function () {
+    googleReturns(googleAccount());
+    googleCallbackFrom('register');
+
+    $this->post('/auth/google/complete', completeForm(['barangay' => '']))->assertSessionHasErrors('barangay');
+    $this->post('/auth/google/complete', completeForm(['street' => '']))->assertSessionHasErrors('street');
+    expect(User::count())->toBe(0);
 });
 
 it('keeps a long Google profile-picture URL', function () {

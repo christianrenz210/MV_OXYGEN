@@ -36,7 +36,7 @@ class AdminController extends Controller
     public function updateProfile(Request $request)
     {
         $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => ['required', 'string', 'max:255', new \App\Rules\PersonName()],
             'email' => 'required|email|max:255',
             // One account per number, like email; your own number is allowed.
             'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')->ignore(auth()->id())],
