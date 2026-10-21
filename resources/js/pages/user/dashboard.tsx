@@ -117,7 +117,7 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                     </div>
 
                     {recentRentals.length > 0 ? (
-                        <div className="overflow-x-auto">
+                        <div className="relative overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead>
                                     <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
