@@ -1,72 +1,57 @@
-import {
-    Sidebar,
-    SidebarContent,
-    SidebarGroup,
-    SidebarGroupLabel,
-    SidebarHeader,
-    SidebarMenu,
-    SidebarMenuButton,
-    SidebarMenuItem,
-} from '@/components/ui/sidebar';
-import { Link, usePage } from '@inertiajs/react';
-import { ClipboardList, FileCheck, History, Home, PackageCheck, Settings, Truck, type LucideIcon } from 'lucide-react';
-import AppLogo from './app-logo';
+import { NavGroups } from '@/components/nav-groups';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import { type NavGroup } from '@/types';
+import { Link } from '@inertiajs/react';
+import { ClipboardList, FileCheck, History, Home, Settings } from 'lucide-react';
 
-interface RiderNavItem {
-    title: string;
-    url: string;
-    icon: LucideIcon;
-    /** Which page (and ?type=) lights this item up. */
-    match: (path: string, type: string | null) => boolean;
-}
-
-// Section K: the rider works from assigned tasks. No New Request, My Rentals
-// or History — those are the customer's.
-const riderNavItems: RiderNavItem[] = [
-    { title: 'Dashboard', url: '/rider/dashboard', icon: Home, match: (p) => p === '/rider/dashboard' },
-    { title: 'Assigned Tasks', url: '/rider/tasks', icon: ClipboardList, match: (p, t) => p === '/rider/tasks' && !t },
-    { title: 'Deliveries', url: '/rider/tasks?type=delivery', icon: Truck, match: (p, t) => p === '/rider/tasks' && t === 'delivery' },
-    { title: 'Return Pickups', url: '/rider/tasks?type=pickup', icon: PackageCheck, match: (p, t) => p === '/rider/tasks' && t === 'pickup' },
-    { title: 'Delivery History', url: '/rider/history', icon: History, match: (p) => p === '/rider/history' },
-    { title: 'My Requirements', url: '/my-requirements', icon: FileCheck, match: (p) => p === '/my-requirements' },
-    { title: 'Settings', url: '/settings/profile', icon: Settings, match: (p) => p.startsWith('/settings') },
+// Section K: the rider works from assigned tasks. Deliveries and Return
+// Pickups are the tabs on Assigned Tasks, not separate menu items.
+const groups: NavGroup[] = [
+    { items: [{ title: 'Dashboard', url: '/rider/dashboard', icon: Home }] },
+    {
+        title: 'Deliveries',
+        items: [
+            { title: 'Assigned Tasks', url: '/rider/tasks', icon: ClipboardList },
+            { title: 'Delivery History', url: '/rider/history', icon: History },
+        ],
+    },
+    {
+        title: 'Account',
+        items: [
+            { title: 'My Requirements', url: '/my-requirements', icon: FileCheck },
+            { title: 'Settings', url: '/settings/profile', icon: Settings },
+        ],
+    },
 ];
 
+/** The rider's sidebar, drawn like the admin's: grouped pages, the current one as a white pill. */
 export function RiderSidebar() {
-    const url = usePage().url;
-    const [path, search] = url.split('?');
-    const type = new URLSearchParams(search ?? '').get('type');
-
     return (
-        <Sidebar collapsible="icon" variant="inset">
-            <SidebarHeader>
+        <Sidebar collapsible="icon" variant="sidebar" className="group-data-[side=left]:border-r-0">
+            <SidebarHeader className="px-3.5 pt-[18px] pb-0 group-data-[collapsible=icon]:px-2">
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" asChild>
+                        <SidebarMenuButton
+                            size="lg"
+                            asChild
+                            className="h-auto gap-2.5 px-1.5 py-1 ring-white/70 hover:bg-white/10 hover:text-sidebar-foreground active:bg-white/15 active:text-sidebar-foreground"
+                        >
                             <Link href="/rider/dashboard" prefetch>
-                                <AppLogo />
+                                <span className="flex size-[38px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white p-0.5 group-data-[collapsible=icon]:size-8">
+                                    <img src="/images/mv-oxygen-logo.png" alt="" className="size-full object-contain" />
+                                </span>
+                                <span className="grid flex-1 text-left leading-tight">
+                                    <span className="truncate text-sm font-bold">MV Oxygen Trading</span>
+                                    <span className="text-sidebar-muted truncate text-[11px]">Rider portal</span>
+                                </span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
             </SidebarHeader>
 
-            <SidebarContent>
-                <SidebarGroup className="px-2 py-0">
-                    <SidebarGroupLabel>Delivery Rider</SidebarGroupLabel>
-                    <SidebarMenu>
-                        {riderNavItems.map((item) => (
-                            <SidebarMenuItem key={item.title}>
-                                <SidebarMenuButton asChild isActive={item.match(path, type)} tooltip={{ children: item.title }}>
-                                    <Link href={item.url} prefetch>
-                                        <item.icon />
-                                        <span>{item.title}</span>
-                                    </Link>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        ))}
-                    </SidebarMenu>
-                </SidebarGroup>
+            <SidebarContent className="gap-[18px] px-3.5 pt-[18px] pb-2 group-data-[collapsible=icon]:px-2">
+                <NavGroups groups={groups} />
             </SidebarContent>
         </Sidebar>
     );
