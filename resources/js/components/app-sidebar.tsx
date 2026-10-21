@@ -1,6 +1,5 @@
 import { NavGroups } from '@/components/nav-groups';
-import { NavUser } from '@/components/nav-user';
-import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavGroup, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
 import { Activity, BarChart3, Building2, ClipboardList, LayoutGrid, Package, Settings, Truck, UserCog, Users } from 'lucide-react';
@@ -76,10 +75,6 @@ export function AppSidebar() {
             <SidebarContent className="gap-[18px] px-3.5 pt-[18px] pb-2 group-data-[collapsible=icon]:px-2">
                 <NavGroups groups={groups} />
             </SidebarContent>
-
-            <SidebarFooter className="px-3.5 pb-[18px] group-data-[collapsible=icon]:px-2">
-                <NavUser subtitle="Administrator" />
-            </SidebarFooter>
         </Sidebar>
     );
 }
