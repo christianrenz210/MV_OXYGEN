@@ -126,6 +126,17 @@ it('creates a verified customer on Complete and signs them in without a code', f
     expect(session(GoogleAuthController::PENDING))->toBeNull();
 });
 
+it('keeps a long Google profile-picture URL', function () {
+    // Custom photos come back over 1,000 characters; varchar(500) refused them.
+    $avatar = 'https://lh3.googleusercontent.com/a-/' . str_repeat('x', 1100) . '=s96-c';
+    googleReturns(googleAccount(['picture' => $avatar]));
+    googleCallbackFrom('register');
+
+    $this->post('/auth/google/complete', completeForm())->assertRedirect('/user/dashboard');
+
+    expect(User::sole()->google_avatar)->toBe($avatar);
+});
+
 it('needs the terms ticked and a valid mobile number on Complete', function () {
     googleReturns(googleAccount());
     googleCallbackFrom('register');

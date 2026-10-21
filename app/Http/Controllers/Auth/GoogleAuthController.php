@@ -10,6 +10,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -182,23 +183,29 @@ class GoogleAuthController extends Controller
           ->map(fn ($part) => trim($part))
           ->implode(' ');
 
-        $user = User::create([
-            'name' => $fullName,
-            'first_name' => $validated['first_name'],
-            'middle_name' => $validated['middle_name'] ?? null,
-            'last_name' => $validated['last_name'],
-            'suffix' => $validated['suffix'] ?? null,
-            'email' => $pending['email'],
-            'phone' => $validated['phone'] ?? null,
-            // Never used to sign in; Forgot Password sets a real one if wanted.
-            'password' => Hash::make(Str::random(48)),
-            'role' => 'user',
-        ]);
-        $user->forceFill([
-            'google_id' => $pending['google_id'],
-            'google_avatar' => $pending['avatar'],
-            'email_verified_at' => now(),
-        ])->save();
+        // One step: a failure part-way must not leave an unlinked,
+        // unverified account behind with this email.
+        $user = DB::transaction(function () use ($fullName, $validated, $pending) {
+            $user = User::create([
+                'name' => $fullName,
+                'first_name' => $validated['first_name'],
+                'middle_name' => $validated['middle_name'] ?? null,
+                'last_name' => $validated['last_name'],
+                'suffix' => $validated['suffix'] ?? null,
+                'email' => $pending['email'],
+                'phone' => $validated['phone'] ?? null,
+                // Never used to sign in; Forgot Password sets a real one if wanted.
+                'password' => Hash::make(Str::random(48)),
+                'role' => 'user',
+            ]);
+            $user->forceFill([
+                'google_id' => $pending['google_id'],
+                'google_avatar' => $pending['avatar'],
+                'email_verified_at' => now(),
+            ])->save();
+
+            return $user;
+        });
 
         event(new Registered($user));
         $request->session()->forget(self::PENDING);
