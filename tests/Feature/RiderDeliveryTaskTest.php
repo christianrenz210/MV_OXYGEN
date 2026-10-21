@@ -307,14 +307,14 @@ it('uses the panelists\' wording and drops the customer form from the rider', fu
     foreach ([
         'Here are your assigned deliveries and return pickups.',
         'Pending Assignments', 'Out for Delivery / In Progress', 'Due Today', 'Completed Today',
-        "View Today&apos;s Assignments", 'View All Assigned Tasks',
         'Assigned Tasks', 'Delivery History', 'Service Type', 'Assigned Task Details',
         'Start Delivery', 'Mark as Delivered', 'Mark as Failed',
     ] as $text) {
         expect($pages)->toContain($text);
     }
 
-    foreach (['New Rental Request', 'Request Type', 'Priority Level', 'Submit Request', 'Pickup Type', "'My Rentals'", "title: 'History'"] as $old) {
+    // The dashboard's two quick-action buttons were removed at the owner's request.
+    foreach (["View Today&apos;s Assignments", 'View All Assigned Tasks', 'New Rental Request', 'Request Type', 'Priority Level', 'Submit Request', 'Pickup Type', "'My Rentals'", "title: 'History'"] as $old) {
         expect($pages)->not->toContain($old);
     }
 });
