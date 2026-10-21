@@ -86,15 +86,16 @@ function DirectionLine({ to }: { to: [number, number] }) {
     );
 }
 
-export default function RouteMap({ stops, onSelect }: { stops: RiderTask[]; onSelect?: (task: RiderTask) => void }) {
+export default function RouteMap({ stops, onSelect, routeTo }: { stops: RiderTask[]; onSelect?: (task: RiderTask) => void; routeTo?: RiderTask | null }) {
     // Memoised so the map fits the stops once, not again on every re-render
     // (which would undo the rider's own panning).
     const pinned = useMemo(() => stops.filter((s) => s.lat !== null && s.lng !== null), [stops]);
     const points = useMemo(() => pinned.map((s) => [s.lat as number, s.lng as number] as [number, number]), [pinned]);
-    const active = pinned.find((s) => s.status === 'in_progress') ?? null;
+    // The line goes to the stop asked for, else to the trip in progress.
+    const active = (routeTo && routeTo.lat !== null && routeTo.lng !== null ? routeTo : null) ?? pinned.find((s) => s.status === 'in_progress') ?? null;
 
     return (
-        <MapContainer center={HOME} zoom={11} scrollWheelZoom={false} className="h-full min-h-[220px] w-full rounded-lg" style={{ zIndex: 0 }}>
+        <MapContainer center={HOME} zoom={11} scrollWheelZoom className="h-full min-h-[220px] w-full rounded-lg" style={{ zIndex: 0 }}>
             <TileLayer
                 attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -118,8 +119,8 @@ export default function RouteMap({ stops, onSelect }: { stops: RiderTask[]; onSe
                 </Marker>
             ))}
             <FitToStops points={points} />
-            {/* The trip in progress gets the line to its customer. */}
-            {active && <DirectionLine to={[active.lat as number, active.lng as number]} />}
+            {/* The chosen stop, or the trip in progress, gets the line to its customer. */}
+            {active && <DirectionLine key={active.id} to={[active.lat as number, active.lng as number]} />}
         </MapContainer>
     );
 }

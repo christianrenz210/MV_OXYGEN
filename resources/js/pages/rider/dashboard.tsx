@@ -172,8 +172,8 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
                         {tasks.length === 0 ? (
                             <p className="py-8 text-center text-sm text-gray-500 dark:text-gray-400">No stops today.</p>
                         ) : (
-                            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px]">
-                                <div className="h-64 overflow-hidden rounded-lg border border-gray-200 md:h-72 dark:border-gray-700">
+                            <div className="grid gap-4">
+                                <div className="h-[420px] overflow-hidden rounded-lg border border-gray-200 md:h-[520px] dark:border-gray-700">
                                     <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-gray-400">Loading map…</div>}>
                                         <RouteMap stops={tasks} onSelect={select} />
                                     </Suspense>
@@ -208,7 +208,7 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
                                     {unpinned > 0 && (
                                         <p className="mt-3 flex items-start gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                                             <MapPinOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                            {unpinned} {unpinned === 1 ? 'address' : 'addresses'} could not be placed on the map; use Open in Maps.
+                                            {unpinned} {unpinned === 1 ? 'address' : 'addresses'} could not be placed on the map; follow the address in the task details.
                                         </p>
                                     )}
                                 </div>
