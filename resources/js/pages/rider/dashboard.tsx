@@ -4,7 +4,7 @@ import { TaskTable } from '@/components/rider/task-table';
 import type { RiderTask, TaskTab } from '@/components/rider/types';
 import RiderLayout from '@/layouts/rider-layout';
 import { Head, Link } from '@inertiajs/react';
-import { AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Clock, ListChecks, MapPinOff, ShieldCheck, Truck } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CalendarDays, CheckCircle2, ChevronRight, ClipboardList, Clock, MapPinOff, ShieldCheck, Truck } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useAnnounceNew, useLiveRefresh } from '@/hooks/use-live-refresh';
 
@@ -137,23 +137,6 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
                     />
                     <Kpi href="/rider/history" icon={<CheckCircle2 className="h-5 w-5" />} tone="green" label="Completed Today" value={kpis.completed_today} note="delivered or picked up" />
                     <Kpi href="/rider/history" icon={<AlertTriangle className="h-5 w-5" />} tone="red" label="Failed / Needs Reschedule" value={kpis.failed} note="waiting for the admin" />
-                </div>
-
-                {/* Quick actions */}
-                <div className="flex flex-wrap gap-2">
-                    <Link
-                        href="/rider/tasks?when=today"
-                        className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
-                    >
-                        <ListChecks className="h-4 w-4" /> View Today&apos;s Assignments
-                    </Link>
-                    <Link
-                        href="/rider/tasks"
-                        className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-                    >
-                        <ClipboardList className="h-4 w-4" /> View All Assigned Tasks
-                        {kpis.upcoming > 0 && <span className="rounded-full bg-gray-100 px-2 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">+{kpis.upcoming} upcoming</span>}
-                    </Link>
                 </div>
 
                 {/* Today's tasks + details */}
