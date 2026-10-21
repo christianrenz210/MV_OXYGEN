@@ -60,7 +60,6 @@ return [
                 'PWD ID',
                 'OWWA / OFW ID',
                 'Barangay ID',
-                'School ID',
             ],
         ],
     ],

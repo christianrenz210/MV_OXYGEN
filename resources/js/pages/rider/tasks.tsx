@@ -10,7 +10,7 @@ import { useAnnounceNew, useLiveRefresh } from '@/hooks/use-live-refresh';
 interface Props {
     tasks: RiderTask[];
     type: TaskTab;
-    when: 'today' | 'all';
+    when: 'today' | 'all' | 'delivered';
     counts: Record<TaskTab, number>;
     today: string;
     failReasons: string[];
@@ -35,15 +35,24 @@ export default function RiderTasks({ tasks, type, when, counts, failReasons, sel
         if (selectedId && !tasks.some((t) => t.id === selectedId)) setSelectedId(tasks[0]?.id ?? null);
     }, [tasks, selectedId]);
 
-    const go = (next: { type?: TaskTab; when?: 'today' | 'all' }) => {
+    const go = (next: { type?: TaskTab; when?: 'today' | 'all' | 'delivered' }) => {
         const t = next.type ?? type;
         const w = next.when ?? when;
-        router.get('/rider/tasks', { ...(t !== 'all' ? { type: t } : {}), ...(w === 'today' ? { when: 'today' } : {}) }, { preserveScroll: true });
+        router.get('/rider/tasks', { ...(t !== 'all' ? { type: t } : {}), ...(w !== 'all' ? { when: w } : {}) }, { preserveScroll: true });
     };
 
+    // View always answers: the details come into view and flash, even for
+    // the task already open (with one task, nothing seemed to happen).
+    const [flash, setFlash] = useState(false);
     const select = (t: RiderTask) => {
         setSelectedId(t.id);
-        if (window.innerWidth < 1280) detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const panel = detailsRef.current;
+        if (panel) {
+            const box = panel.getBoundingClientRect();
+            if (window.innerWidth < 1280 || box.top < 0 || box.top > window.innerHeight - 80) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        setFlash(true);
+        window.setTimeout(() => setFlash(false), 700);
     };
 
     const head = TITLES[type];
@@ -59,11 +68,11 @@ export default function RiderTasks({ tasks, type, when, counts, failReasons, sel
                         {head.icon}
                         <div>
                             <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">{when === 'today' ? "Today's Assignments" : head.title}</h1>
-                            <p className="mt-1 text-gray-600 dark:text-gray-400">{when === 'today' ? 'Due today, and anything overdue.' : head.subtitle}</p>
+                            <p className="mt-1 text-gray-600 dark:text-gray-400">{when === 'today' ? 'Due today, and anything overdue.' : when === 'delivered' ? 'Trips you have completed, newest first.' : head.subtitle}</p>
                         </div>
                     </div>
                     <div className="inline-flex self-start rounded-lg border border-gray-200 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-800">
-                        {(['today', 'all'] as const).map((w) => (
+                        {(['today', 'all', 'delivered'] as const).map((w) => (
                             <button
                                 key={w}
                                 type="button"
@@ -72,7 +81,7 @@ export default function RiderTasks({ tasks, type, when, counts, failReasons, sel
                                     when === w ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'
                                 }`}
                             >
-                                {w === 'today' ? 'Today' : 'All dates'}
+                                {w === 'today' ? 'Today' : w === 'delivered' ? 'Delivered' : 'All dates'}
                             </button>
                         ))}
                     </div>
@@ -87,10 +96,10 @@ export default function RiderTasks({ tasks, type, when, counts, failReasons, sel
                             counts={counts}
                             selectedId={selectedId}
                             onSelect={select}
-                            emptyText={when === 'today' ? 'Nothing due today.' : 'No open tasks. New assignments will appear here.'}
+                            emptyText={when === 'today' ? 'Nothing due today.' : when === 'delivered' ? 'Nothing delivered yet.' : 'No open tasks. New assignments will appear here.'}
                         />
                     </section>
-                    <aside ref={detailsRef} className="scroll-mt-4 self-start overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm xl:sticky xl:top-4 dark:border-gray-700 dark:bg-gray-800">
+                    <aside ref={detailsRef} className={`scroll-mt-4 self-start overflow-hidden rounded-xl border bg-white shadow-sm transition-shadow duration-300 xl:sticky xl:top-4 dark:bg-gray-800 ${flash ? 'border-blue-400 ring-4 ring-blue-200 dark:ring-blue-900' : 'border-gray-200 dark:border-gray-700'}`}>
                         <TaskDetails task={selected} failReasons={failReasons} />
                     </aside>
                 </div>

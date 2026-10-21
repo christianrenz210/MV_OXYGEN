@@ -146,11 +146,14 @@ class UserRentalController extends Controller
                 'name' => $customer->name ?? $user->name,
                 'contact_number' => $customer?->contact_number ?: $user->phone,
                 'saved_address' => $this->savedAddress($customer),
+                'saved_barangay' => $customer?->barangay,
             ],
             'pricing' => [
                 'rate_basis_days' => RentalQuote::basisDays(),
                 'security_deposit' => (float) config('tanks.minimum_deposit', 0),
                 'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
+                // A flat fee for these barangays; any other address pays the rate.
+                'delivery_fees' => (object) config('address.delivery_fees', []),
             ],
             'today' => $this->manilaToday(),
             'gcashMerchantKeywords' => config('gcash.merchant_keywords'),
@@ -236,7 +239,7 @@ class UserRentalController extends Controller
         }
 
         // Every figure is worked out here; the page's totals are a preview only.
-        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method);
+        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method, $this->deliveryBarangay($request, $customer));
 
         if ((float) $request->amount_paid > $quote['estimated_total']) {
             return redirect()->back()
@@ -415,6 +418,14 @@ class UserRentalController extends Controller
                 ['title' => 'Settings', 'href' => '/user/settings']
             ],
             'user' => $user,
+            // The default delivery address, by its parts, as asked at sign-up.
+            'address' => [
+                'barangay' => $customer?->barangay,
+                'street' => $customer?->street,
+                'house_no' => $customer?->house_no,
+            ],
+            'barangays' => config('address.barangays'),
+            'streetSuggestions' => \App\Http\Controllers\Auth\RegisteredUserController::streetSuggestions(),
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
             'security' => \App\Http\Controllers\TwoFactorSettingsController::security($user),
@@ -432,10 +443,16 @@ class UserRentalController extends Controller
             'name' => ['required', 'string', 'max:255', new PersonName()],
             // One account per number, like email; your own number is allowed.
             'contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')->ignore($user->id)],
-            'address' => 'nullable|string|max:500',
+            // The default delivery address by its parts; a street needs its barangay.
+            'barangay' => ['nullable', 'required_with:street', 'string', \Illuminate\Validation\Rule::in((array) config('address.barangays'))],
+            'street' => ['nullable', 'required_with:barangay', 'string', 'max:150'],
+            'house_no' => ['nullable', 'string', 'max:100'],
             'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:10240',
         ], [
             'contact_number.unique' => 'This phone number is already used by another account.',
+            'barangay.required_with' => 'Choose the barangay of this street.',
+            'barangay.in' => 'Choose a barangay from the list.',
+            'street.required_with' => 'Enter your street.',
         ]);
 
         // The form's "contact_number" is the account's phone. It used to be
@@ -467,6 +484,23 @@ class UserRentalController extends Controller
         $user->update($updateData);
         if (isset($oldProfileImage)) {
             StoredImage::forget($oldProfileImage);
+        }
+
+        // The default delivery address: "Use Saved Address" on the next order.
+        if (filled($validated['barangay'] ?? null) && filled($validated['street'] ?? null)) {
+            $parts = [
+                'house_no' => filled($validated['house_no'] ?? null) ? trim($validated['house_no']) : null,
+                'street' => trim($validated['street']),
+                'barangay' => $validated['barangay'],
+                'municipality' => config('address.municipality'),
+                'province' => config('address.province'),
+            ];
+            if ($customer) {
+                $customer->update($parts);
+            } else {
+                \App\Http\Controllers\Auth\RegisteredUserController::saveDefaultAddress($user->fresh(), $parts);
+                $customer = \App\Models\Customer::where('name', $user->fresh()->name)->first();
+            }
         }
 
         // The customer record carries the same number the rider and till use.
@@ -710,11 +744,14 @@ class UserRentalController extends Controller
                 'name' => $customer->name,
                 'contact_number' => $customer->contact_number ?: $user->phone,
                 'saved_address' => $this->savedAddress($customer),
+                'saved_barangay' => $customer?->barangay,
             ],
             'pricing' => [
                 'rate_basis_days' => RentalQuote::basisDays(),
                 'security_deposit' => (float) config('tanks.minimum_deposit', 0),
                 'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
+                // A flat fee for these barangays; any other address pays the rate.
+                'delivery_fees' => (object) config('address.delivery_fees', []),
             ],
             'today' => $this->manilaToday(),
             'gcashMerchantKeywords' => config('gcash.merchant_keywords'),
@@ -773,7 +810,7 @@ class UserRentalController extends Controller
             }
         }
 
-        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method);
+        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method, $this->deliveryBarangay($request, $customer));
         if ((float) $rentalRequest->amount_paid > $quote['estimated_total']) {
             return redirect()->back()
                 ->withErrors(['quantity' => 'You have already paid ₱' . number_format((float) $rentalRequest->amount_paid, 2)
@@ -1031,6 +1068,16 @@ class UserRentalController extends Controller
             'municipality' => config('address.municipality'),
             'province' => config('address.province'),
         ]);
+    }
+
+    /** Which barangay the tank goes to, for the delivery fee. */
+    private function deliveryBarangay(Request $request, ?Customer $customer): ?string
+    {
+        $barangay = $request->input('address_source') === 'other'
+            ? $request->input('barangay')
+            : $customer?->barangay;
+
+        return in_array($barangay, (array) config('address.barangays'), true) ? $barangay : null;
     }
 
     /** Request a Rental fields shared by submitting and editing a request. */

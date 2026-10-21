@@ -18,16 +18,10 @@ class ProfileUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // The email cannot be changed here: it is the sign-in and where the
+            // login and reset codes go, so a stolen session could otherwise take
+            // the account over by pointing it at another inbox.
             'name' => ['required', 'string', 'max:255', new PersonName()],
-
-            'email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                Rule::unique(User::class)->ignore($this->user()->id),
-            ],
         ];
     }
 }

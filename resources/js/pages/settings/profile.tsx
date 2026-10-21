@@ -66,11 +66,12 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                                 type="email"
                                 className="mt-1 block w-full"
                                 value={data.email}
-                                onChange={(e) => setData('email', e.target.value)}
-                                required
+                                readOnly
+                                disabled
                                 autoComplete="username"
                                 placeholder="Email address"
                             />
+                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Your email cannot be changed: it is how you sign in and where your codes are sent.</p>
 
                             <InputError className="mt-2" message={errors.email} />
                         </div>

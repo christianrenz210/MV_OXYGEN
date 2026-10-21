@@ -208,10 +208,10 @@ export default function CashierProfile({ auth }: ProfileProps) {
                                                 id="email"
                                                 type="email"
                                                 value={formData.email}
-                                                onChange={(e) => handleInputChange('email', e.target.value)}
-                                                placeholder="Enter your email"
-                                                required
+                                                readOnly
+                                                disabled
                                             />
+                                            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Your email cannot be changed: it is how you sign in and where your codes are sent.</p>
                                         </div>
                                     </div>
                                     

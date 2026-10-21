@@ -717,6 +717,7 @@ Route::middleware(['auth'])->group(function () {
         // Section K: the rider is chosen while the order is prepared; the rider starts the trip.
         Route::post('rentals/{rentalRequest}/assign-rider', [RentalController::class, 'assignRider'])->name('rentals.assign-rider');
         Route::post('rentals/{rentalRequest}/assign-pickup', [RentalController::class, 'assignPickup'])->name('rentals.assign-pickup');
+        Route::post('rentals/{rentalRequest}/release-at-store', [RentalController::class, 'releaseAtStore'])->name('rentals.release-at-store');
     });
 
     // Purchase Request Routes (manual staff step between a low-stock alert and a Purchase Order)

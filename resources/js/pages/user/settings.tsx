@@ -33,6 +33,9 @@ interface UserProfile {
 
 interface PageProps {
     user: UserProfile;
+    address?: { barangay: string | null; street: string | null; house_no: string | null };
+    barangays?: string[];
+    streetSuggestions?: Record<string, string[]>;
     breadcrumbs: BreadcrumbItem[];
     auth: {
         user: {
@@ -48,7 +51,7 @@ interface PageProps {
 
 export default function UserSettings() {
     const { props } = usePage<PageProps>();
-    const { user, breadcrumbs, auth, security } = props;
+    const { user, breadcrumbs, auth, security, address, barangays = [], streetSuggestions = {} } = props;
     const { appearance, updateAppearance } = useAppearance();
 
     // Get flash messages from Inertia
@@ -71,7 +74,9 @@ export default function UserSettings() {
         // users has no contact_number column; the number lives on phone, so
         // reading contact_number left the field blank on every visit.
         contact_number: user.phone || user.contact_number || '',
-        address: user.address || '',
+        barangay: address?.barangay || '',
+        street: address?.street || '',
+        house_no: address?.house_no || '',
         profile_image: null as File | null,
     });
     const [isUploadingImage, setIsUploadingImage] = React.useState(false);
@@ -82,7 +87,9 @@ export default function UserSettings() {
         const data = new FormData();
         data.append('name', formData.name);
         data.append('contact_number', formData.contact_number);
-        data.append('address', formData.address);
+        data.append('barangay', formData.barangay);
+        data.append('street', formData.street);
+        data.append('house_no', formData.house_no);
         if (formData.profile_image) {
             data.append('profile_image', formData.profile_image);
         }
@@ -217,6 +224,7 @@ export default function UserSettings() {
                                         className="mt-1"
                                         disabled
                                     />
+                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Your email cannot be changed: it is how you sign in and where your codes are sent.</p>
                                 </div>
                                 <div>
                                     <Label htmlFor="contact_number">Contact Number</Label>
@@ -234,16 +242,53 @@ export default function UserSettings() {
                                         />
                                     </div>
                                 </div>
-                                <div>
-                                    <Label htmlFor="address">Address</Label>
-                                    <Input
-                                        id="address"
-                                        name="address"
-                                        type="text"
-                                        value={formData.address}
-                                        onChange={handleInputChange}
-                                        className="mt-1"
-                                    />
+                                {/* The default delivery address, by its parts, as at sign-up. */}
+                                <div className="md:col-span-2 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                                    <p className="text-sm font-medium">Delivery Address</p>
+                                    <p className="mb-2 text-xs text-gray-500 dark:text-gray-400">Your default address in General Tinio, Nueva Ecija, used for "Use Saved Address" when you order.</p>
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                        <div>
+                                            <Label htmlFor="barangay">Barangay</Label>
+                                            <select
+                                                id="barangay"
+                                                value={formData.barangay}
+                                                onChange={(e) => setFormData((prev) => ({ ...prev, barangay: e.target.value }))}
+                                                className="mt-1 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm dark:bg-gray-900"
+                                            >
+                                                <option value="">Select barangay</option>
+                                                {barangays.map((b) => (
+                                                    <option key={b} value={b}>{b}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <Label htmlFor="street">Street</Label>
+                                            <Input
+                                                id="street"
+                                                list="settings-street-suggestions"
+                                                value={formData.street}
+                                                disabled={!formData.barangay}
+                                                onChange={(e) => setFormData((prev) => ({ ...prev, street: e.target.value }))}
+                                                placeholder={formData.barangay ? 'e.g., Rizal Street' : 'Choose your barangay first'}
+                                                className="mt-1"
+                                            />
+                                            <datalist id="settings-street-suggestions">
+                                                {(streetSuggestions[formData.barangay] ?? []).map((st) => (
+                                                    <option key={st} value={st} />
+                                                ))}
+                                            </datalist>
+                                        </div>
+                                        <div>
+                                            <Label htmlFor="house_no">House No. / Block / Lot</Label>
+                                            <Input
+                                                id="house_no"
+                                                value={formData.house_no}
+                                                onChange={(e) => setFormData((prev) => ({ ...prev, house_no: e.target.value }))}
+                                                placeholder="e.g., Block 1 Lot 23"
+                                                className="mt-1"
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                             <div className="flex justify-end pt-4">

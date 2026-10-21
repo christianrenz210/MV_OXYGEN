@@ -66,16 +66,19 @@ class RiderController extends Controller
         $rider = $this->rider();
         $today = DeliveryDispatch::today();
         $type = in_array($request->query('type'), [DeliveryTask::TYPE_DELIVERY, DeliveryTask::TYPE_PICKUP], true) ? $request->query('type') : 'all';
-        $when = $request->query('when') === 'today' ? 'today' : 'all';
+        $when = in_array($request->query('when'), ['today', 'delivered'], true) ? $request->query('when') : 'all';
 
-        $open = fn (): Builder => DeliveryTask::forRider($rider)->open()
-            ->when($when === 'today', fn ($q) => $q->whereDate('scheduled_date', '<=', $today->toDateString()));
+        // "Delivered": the trips already done, newest first. Otherwise the open ones.
+        $open = fn (): Builder => $when === 'delivered'
+            ? DeliveryTask::forRider($rider)->where('status', DeliveryTask::STATUS_COMPLETED)
+            : DeliveryTask::forRider($rider)->open()
+                ->when($when === 'today', fn ($q) => $q->whereDate('scheduled_date', '<=', $today->toDateString()));
 
         $tasks = $open()->when($type !== 'all', fn ($q) => $q->where('type', $type))
             ->with($this->with())
-            ->orderBy('scheduled_date')
-            ->orderByRaw("CASE status WHEN 'in_progress' THEN 0 ELSE 1 END")
-            ->orderBy('id')
+            ->when($when === 'delivered',
+                fn ($q) => $q->orderByDesc('completed_at')->limit(50),
+                fn ($q) => $q->orderBy('scheduled_date')->orderByRaw("CASE status WHEN 'in_progress' THEN 0 ELSE 1 END")->orderBy('id'))
             ->get()
             ->map(fn ($t) => $this->present($t, $today));
 

@@ -47,6 +47,23 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
     useLiveRefresh(['tasks', 'kpis', 'history'], 10_000);
     // A delivery or pickup the admin assigns shows up here without a refresh.
     useAnnounceNew(tasks, (t) => t.id, (t) => `New ${t.type === 'pickup' ? 'return pickup' : 'delivery'} assigned: ${t.code} · ${t.customer_name ?? t.recipient ?? ''}`.trim());
+    // A reminder of what is still to be delivered, once per sign-in session.
+    const undelivered = tasks.filter((t) => t.type === 'delivery' && (t.status === 'assigned' || t.status === 'in_progress'));
+    const [reminderOpen, setReminderOpen] = useState(() => {
+        try {
+            return undelivered.length > 0 && sessionStorage.getItem('rider-undelivered-reminder') !== today;
+        } catch {
+            return undelivered.length > 0;
+        }
+    });
+    const closeReminder = () => {
+        setReminderOpen(false);
+        try {
+            sessionStorage.setItem('rider-undelivered-reminder', today);
+        } catch {
+            /* private mode: it just shows again next time */
+        }
+    };
     const [tab, setTab] = useState<TaskTab>('all');
     const [selectedId, setSelectedId] = useState<number | null>(selectedTaskId ?? tasks[0]?.id ?? null);
     const detailsRef = useRef<HTMLDivElement>(null);
@@ -68,10 +85,18 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
     const selected = tasks.find((t) => t.id === selectedId) ?? null;
     const unpinned = tasks.filter((t) => t.lat === null || t.lng === null).length;
 
+    // View always answers: the details come into view and flash, even for
+    // the task already open (with one task, nothing seemed to happen).
+    const [flash, setFlash] = useState(false);
     const select = (t: RiderTask) => {
         setSelectedId(t.id);
-        // On a phone the details sit under the list.
-        if (window.innerWidth < 1280) detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const panel = detailsRef.current;
+        if (panel) {
+            const box = panel.getBoundingClientRect();
+            if (window.innerWidth < 1280 || box.top < 0 || box.top > window.innerHeight - 80) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        setFlash(true);
+        window.setTimeout(() => setFlash(false), 700);
     };
 
     const dateLabel = new Date(`${today}T00:00:00`).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
@@ -150,7 +175,7 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
                         />
                     </section>
 
-                    <aside ref={detailsRef} className="scroll-mt-4 self-start overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm xl:sticky xl:top-4 dark:border-gray-700 dark:bg-gray-800">
+                    <aside ref={detailsRef} className={`scroll-mt-4 self-start overflow-hidden rounded-xl border bg-white shadow-sm transition-shadow duration-300 xl:sticky xl:top-4 dark:bg-gray-800 ${flash ? 'border-blue-400 ring-4 ring-blue-200 dark:ring-blue-900' : 'border-gray-200 dark:border-gray-700'}`}>
                         <TaskDetails task={selected} failReasons={failReasons} />
                     </aside>
                 </div>
@@ -252,6 +277,44 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
                     )}
                 </section>
             </div>
+            {reminderOpen && (
+                <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="undelivered-title">
+                    <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl dark:bg-gray-800">
+                        <h3 id="undelivered-title" className="flex items-center gap-2 text-lg font-bold text-gray-900 dark:text-gray-100">
+                            <Truck className="h-5 w-5 text-blue-600" />
+                            {undelivered.length === 1 ? '1 tank delivery is not delivered yet' : `${undelivered.length} deliveries are not delivered yet`}
+                        </h3>
+                        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">Deliver these, then mark each one as delivered with the proof of delivery.</p>
+                        <ul className="mt-4 max-h-64 space-y-2 overflow-y-auto">
+                            {undelivered.map((t) => (
+                                <li key={t.id}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            closeReminder();
+                                            select(t);
+                                        }}
+                                        className="w-full rounded-lg border border-gray-200 px-3 py-2 text-left text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/50"
+                                    >
+                                        <span className="flex items-center justify-between gap-2">
+                                            <span className="font-semibold text-gray-900 dark:text-gray-100">{t.code}</span>
+                                            <span className={`text-xs font-medium ${t.overdue ? 'text-red-600' : t.status === 'in_progress' ? 'text-amber-600' : 'text-gray-500'}`}>
+                                                {t.overdue ? 'Overdue' : t.status === 'in_progress' ? 'On the way' : t.scheduled_label}
+                                            </span>
+                                        </span>
+                                        <span className="block text-xs text-gray-600 dark:text-gray-400">
+                                            {t.quantity} × {t.tank_type} · {t.customer_name ?? t.recipient}
+                                        </span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                        <button type="button" onClick={closeReminder} className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+                            OK
+                        </button>
+                    </div>
+                </div>
+            )}
         </RiderLayout>
     );
 }

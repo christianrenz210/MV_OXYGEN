@@ -25,7 +25,13 @@ class RentalController extends Controller
 
         return Inertia::render('rentals/index', [
             'rentalRequests' => $rentalRequests,
-            'riders' => \App\Models\User::riders()->where('status', 'active')->get(['id', 'name']),
+            // Each rider says whether their valid ID is verified: only those can be assigned.
+            'riders' => \App\Models\User::riders()->where('status', 'active')->get(['id', 'name'])
+                ->map(fn ($r) => [
+                    'id' => $r->id,
+                    'name' => $r->name,
+                    'id_verified' => \App\Models\StaffRequirement::where('user_id', $r->id)->where('requirement', 'valid_id')->whereNotNull('verified_at')->exists(),
+                ])->values(),
             'today' => \App\Services\DeliveryDispatch::today()->toDateString(),
             'cancellationReasons' => config('tanks.cancellation_reasons'),
             'auth' => [
@@ -330,6 +336,24 @@ class RentalController extends Controller
         }
 
         return redirect()->back()->with('success', "{$task->code} assigned to {$task->rider->name} for " . $task->scheduled_date->format('M j, Y') . '.');
+    }
+
+    /** A Store Pickup order handed to the customer at the counter. */
+    public function releaseAtStore(Request $request, RentalRequest $rentalRequest, \App\Services\DeliveryDispatch $dispatch)
+    {
+        $data = $request->validate([
+            'received_by' => ['required', 'string', 'max:255', new \App\Rules\PersonName()],
+        ], [
+            'received_by.required' => 'Enter the name of the person who took the tanks.',
+        ]);
+
+        try {
+            $dispatch->releaseAtStore($rentalRequest, $request->user(), trim($data['received_by']));
+        } catch (\App\Services\DispatchRefused $e) {
+            return redirect()->back()->with('error', $e->getMessage());
+        }
+
+        return redirect()->back()->with('success', "Released at the store to {$data['received_by']}. The rental is now active.");
     }
 
     /** Section K: send a rider to collect the tanks of a delivered rental. */

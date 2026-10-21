@@ -3,7 +3,6 @@ import { Head, router } from '@inertiajs/react';
 import { usePage } from '@inertiajs/react';
 import AppLayout from '@/layouts/app-layout';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Calendar, MapPin, Phone, Package, User, Clock, CheckCircle, XCircle, AlertCircle, Edit, X, DollarSign, Truck, ClipboardList, ShieldAlert } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
@@ -286,10 +285,11 @@ export default function RentalShow() {
                             </p>
                         </div>
                     </div>
-                    <Badge className={`flex items-center gap-2 ${getStatusColor(rentalRequest.status)}`}>
+                    {/* A status label, not a button: no hover colour. */}
+                    <span className={`inline-flex items-center gap-2 rounded-md border border-transparent px-2.5 py-0.5 text-xs font-semibold ${getStatusColor(rentalRequest.status)}`}>
                         {getStatusIcon(rentalRequest.status)}
                         {getStatusLabel(rentalRequest.status)}
-                    </Badge>
+                    </span>
                 </div>
 
                 {/* Staff found the GCash receipt did not match: cancelled, with a warning. */}

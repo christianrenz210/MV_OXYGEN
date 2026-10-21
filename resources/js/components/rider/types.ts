@@ -33,8 +33,8 @@ export interface RiderTask {
 
 export type TaskTab = 'all' | 'delivery' | 'pickup';
 
-/** Google Maps for directions: the saved pin when there is one, else the address. */
+/** Google Maps turn-by-turn directions from where the rider is: the saved pin when there is one, else the address. */
 export const mapsUrl = (t: Pick<RiderTask, 'lat' | 'lng' | 'address'>) =>
     t.lat !== null && t.lng !== null
-        ? `https://www.google.com/maps/search/?api=1&query=${t.lat},${t.lng}`
-        : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.address ?? '')}`;
+        ? `https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}&travelmode=driving`
+        : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(t.address ?? '')}&travelmode=driving`;

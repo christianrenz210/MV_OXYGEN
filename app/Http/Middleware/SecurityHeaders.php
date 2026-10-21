@@ -32,6 +32,8 @@ class SecurityHeaders
         'fonts' => ['https://fonts.bunny.net'],
         // Cloudflare Turnstile on the "Verifying you are human" page: its script and frame.
         'turnstile' => ['https://challenges.cloudflare.com'],
+        // The rider's direction line: road routes from OpenStreetMap's OSRM.
+        'routing' => ['https://router.project-osrm.org'],
     ];
 
     public function handle(Request $request, Closure $next): Response
@@ -88,7 +90,7 @@ class SecurityHeaders
             "font-src 'self' data: {$fonts}",
             // Map tiles, QR codes, uploaded receipts and profile pictures.
             "img-src 'self' data: blob: https:",
-            "connect-src 'self' {$google} {$ocr} " . implode(' ', self::SOURCES['contact']) . $assets['connect'],
+            "connect-src 'self' {$google} {$ocr} " . implode(' ', self::SOURCES['contact']) . ' ' . implode(' ', self::SOURCES['routing']) . $assets['connect'],
             "frame-src 'self' https://www.google.com https://recaptcha.google.com {$turnstile}",
             "worker-src 'self' blob:",
             "form-action 'self' https://accounts.google.com",

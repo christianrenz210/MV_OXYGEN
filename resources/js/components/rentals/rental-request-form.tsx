@@ -24,12 +24,15 @@ export interface RentalFormProfile {
     name: string;
     contact_number: string | null;
     saved_address: string | null;
+    saved_barangay?: string | null;
 }
 
 export interface RentalFormPricing {
     rate_basis_days: number;
     security_deposit: number;
     delivery_fee_rate: number;
+    /** Flat delivery fee per barangay; others pay the rate. */
+    delivery_fees?: Record<string, number>;
 }
 
 /** A pending request being edited. */
@@ -224,14 +227,18 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     const notEnoughStock = Boolean(tank) && quantity > available;
     const delivery = form.fulfillment_method === 'delivery';
 
+    // Where the tank goes, for the delivery fee: the typed barangay, else the saved one (as the server reads it).
+    const feeBarangay = form.address_source === 'other' ? form.barangay : (profile.saved_barangay ?? '');
+
     // A preview of what the server will charge (RentalQuote); the server recalculates on submit.
     const quote = useMemo(() => {
         const days = daysBetween(form.start_date, form.end_date);
         const blocks = Math.max(Math.ceil(days / pricing.rate_basis_days), 1);
         const rental = (tank?.price ?? 0) * Math.max(quantity, 1) * blocks;
-        const deliveryFee = delivery ? Math.round(rental * pricing.delivery_fee_rate * 100) / 100 : 0;
+        const flat = feeBarangay ? pricing.delivery_fees?.[feeBarangay] : undefined;
+        const deliveryFee = !delivery ? 0 : flat !== undefined ? flat : Math.round(rental * pricing.delivery_fee_rate * 100) / 100;
         return { days, blocks, rental, deliveryFee, deposit: pricing.security_deposit, total: rental + pricing.security_deposit + deliveryFee };
-    }, [form.start_date, form.end_date, tank, quantity, delivery, pricing]);
+    }, [form.start_date, form.end_date, tank, quantity, delivery, pricing, feeBarangay]);
 
     // What a partial payment starts at: the security deposit, or the whole
     // total when that is less.
@@ -326,14 +333,17 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
             recipient_name: form.recipient_name,
             contact_number: form.contact_number,
             alternate_contact_number: form.alternate_contact_number || null,
-            purpose: form.purpose === 'Others' ? form.purpose_other : form.purpose,
+            // "Please specify" is optional: left blank, the purpose is just Others.
+            purpose: form.purpose === 'Others' ? form.purpose_other.trim() || 'Others' : form.purpose,
         };
         if (delivery) {
             data.address_source = form.address_source;
             if (form.address_source === 'other') {
                 data.address = [form.house_number, form.street, form.barangay, 'General Tinio, Nueva Ecija'].filter(Boolean).join(', ');
+                // Sets the delivery fee; kept as the default address only when asked.
+                data.barangay = form.barangay;
                 if (form.save_address) {
-                    Object.assign(data, { save_address: true, barangay: form.barangay, street: form.street, house_no: form.house_number });
+                    Object.assign(data, { save_address: true, street: form.street, house_no: form.house_number });
                 }
             }
             data.landmark = form.landmark || null;
@@ -652,8 +662,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                         </div>
                         {form.purpose === 'Others' && (
                             <div>
-                                <Label htmlFor="purpose_other">Please Specify *</Label>
-                                <textarea id="purpose_other" rows={3} value={form.purpose_other} onChange={(e) => set('purpose_other', e.target.value)} className={input()} required />
+                                <Label htmlFor="purpose_other">Please Specify (optional)</Label>
+                                <textarea id="purpose_other" rows={3} value={form.purpose_other} onChange={(e) => set('purpose_other', e.target.value)} className={input()} placeholder="e.g., backup oxygen for a home patient" />
                             </div>
                         )}
                     </Section>
@@ -683,7 +693,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                 <dt className="text-gray-700 dark:text-gray-300">
                                     Delivery Fee
                                     <span className="block text-xs text-gray-500 dark:text-gray-400">
-                                        {delivery ? `${Math.round(pricing.delivery_fee_rate * 100)}% of the rental charge` : 'None for Store Pickup'}
+                                        {!delivery
+                                            ? 'None for Store Pickup'
+                                            : feeBarangay && pricing.delivery_fees?.[feeBarangay] !== undefined
+                                              ? `Delivery to ${feeBarangay}`
+                                              : `${Math.round(pricing.delivery_fee_rate * 100)}% of the rental charge`}
                                     </span>
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deliveryFee)}</dd>
@@ -763,6 +777,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                         <Label htmlFor="cash_amount">Cash Amount *</Label>
                                         <input id="cash_amount" type="number" step="0.01" min={0} value={form.cash_amount} onChange={(e) => set('cash_amount', e.target.value)} className={input(errors.cash_amount)} placeholder="Amount of cash you will bring" required />
                                         <FieldError message={errors.cash_amount} />
+                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                            {delivery
+                                                ? 'You pay in cash to the rider when the tank is delivered. Enter the cash you will hand over, so the rider brings your change.'
+                                                : 'You pay in cash at the counter when you pick up the tank. Enter the cash you will hand over, so we can prepare your change.'}
+                                        </p>
                                         {cashAmount > 0 && <p className="mt-1 text-xs text-gray-500">Change: {peso(Math.max(cashAmount - amountPaid, 0))}</p>}
                                     </div>
                                 )}

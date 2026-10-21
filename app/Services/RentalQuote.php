@@ -14,7 +14,8 @@ use Carbon\CarbonImmutable;
  *
  *   Rental Charge    = rate × quantity × rate blocks (every started 7 days)
  *   Security Deposit = tanks.minimum_deposit, once per request, refundable
- *   Delivery Fee     = 10% of the rental charge, Delivery only
+ *   Delivery Fee     = the barangay's flat fee (config address.delivery_fees),
+ *                      else 10% of the rental charge; Delivery only
  */
 class RentalQuote
 {
@@ -43,7 +44,17 @@ class RentalQuote
      * @return array{rate: float, days: int, blocks: int, rental_charge: float, security_deposit: float,
      *               delivery_fee: float, estimated_total: float}
      */
-    public function for(string $tankType, int $quantity, string $start, string $end, string $fulfillment): array
+    /** The delivery fee for an address in this barangay, on this rental charge. */
+    public static function deliveryFee(float $rentalCharge, ?string $barangay): float
+    {
+        $fees = (array) config('address.delivery_fees', []);
+
+        return $barangay !== null && array_key_exists($barangay, $fees)
+            ? round((float) $fees[$barangay], 2)
+            : round($rentalCharge * self::DELIVERY_FEE_RATE, 2);
+    }
+
+    public function for(string $tankType, int $quantity, string $start, string $end, string $fulfillment, ?string $barangay = null): array
     {
         $rate = (float) (TankType::where('name', trim($tankType))->value('rental_rate') ?? 0);
         $days = self::days($start, $end);
@@ -51,7 +62,7 @@ class RentalQuote
 
         $rental = round($rate * max($quantity, 1) * $blocks, 2);
         $deposit = round((float) config('tanks.minimum_deposit', 0), 2);
-        $delivery = $fulfillment === 'delivery' ? round($rental * self::DELIVERY_FEE_RATE, 2) : 0.0;
+        $delivery = $fulfillment === 'delivery' ? self::deliveryFee($rental, $barangay) : 0.0;
 
         return [
             'rate' => $rate,

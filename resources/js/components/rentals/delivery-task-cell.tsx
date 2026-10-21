@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { AlertTriangle, CalendarClock, CheckCircle2, PackageCheck, Truck, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, PackageCheck, Store, Truck, UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -21,9 +21,16 @@ export interface AdminTask {
     rider?: { id: number; name: string } | null;
 }
 
+/** A rider in the picker; one without a verified valid ID cannot be chosen. */
+export interface RiderOption {
+    id: number;
+    name: string;
+    id_verified?: boolean;
+}
+
 interface Props {
-    request: { id: number; status: string; delivery_tasks?: AdminTask[] };
-    riders: { id: number; name: string }[];
+    request: { id: number; status: string; delivery_tasks?: AdminTask[]; fulfillment_method?: string | null; address?: string | null; recipient_name?: string | null; customer?: { name?: string } | null };
+    riders: RiderOption[];
     today: string;
     onConfirmReceived: (id: number) => void;
 }
@@ -61,14 +68,43 @@ function Chip({ task }: { task: AdminTask }) {
     );
 }
 
+// The customer collects a Store Pickup order at the counter: no rider goes out.
+const isStorePickup = (r: Props['request']) => r.fulfillment_method === 'pickup' || ['Pickup at Store', 'Pickup'].includes((r.address ?? '').trim());
+
 export function DeliveryTaskCell({ request, riders, today, onConfirmReceived }: Props) {
     const [dialog, setDialog] = useState<null | { kind: 'delivery' | 'pickup'; title: string; riderId: number | '' }>(null);
+    const [releasing, setReleasing] = useState(false);
+    const storePickup = isStorePickup(request);
     const delivery = latest(request.delivery_tasks, 'delivery');
     const pickup = latest(request.delivery_tasks, 'pickup');
     const deliveryOpen = delivery && (delivery.status === 'assigned' || delivery.status === 'in_progress');
     const pickupOpen = pickup && (pickup.status === 'assigned' || pickup.status === 'in_progress');
 
     const button = 'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium text-white transition-colors';
+
+    if (storePickup) {
+        return (
+            <>
+                {request.status === 'preparing' && (
+                    <button type="button" onClick={() => setReleasing(true)} className={`${button} bg-teal-600 hover:bg-teal-700`}>
+                        <Store className="h-3 w-3" /> Release at Store
+                    </button>
+                )}
+                {request.status === 'delivered' && (
+                    <button type="button" onClick={() => onConfirmReceived(request.id)} className={`${button} bg-green-600 hover:bg-green-700`}>
+                        <PackageCheck className="h-3 w-3" /> Returned at Store
+                    </button>
+                )}
+                {releasing && (
+                    <ReleaseDialog
+                        requestId={request.id}
+                        defaultName={request.recipient_name || request.customer?.name || ''}
+                        onClose={() => setReleasing(false)}
+                    />
+                )}
+            </>
+        );
+    }
 
     return (
         <>
@@ -140,6 +176,70 @@ export function DeliveryTaskCell({ request, riders, today, onConfirmReceived }: 
     );
 }
 
+/** Store Pickup handed over at the counter: who took the tanks. */
+function ReleaseDialog({ requestId, defaultName, onClose }: { requestId: number; defaultName: string; onClose: () => void }) {
+    const [name, setName] = useState(defaultName);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+
+    const submit = () => {
+        setBusy(true);
+        router.post(
+            `/rentals/${requestId}/release-at-store`,
+            { received_by: name },
+            {
+                preserveScroll: true,
+                onError: (e) => setError(e.received_by ?? 'Could not release.'),
+                onSuccess: (page) => {
+                    const refused = (page.props as { flash?: { error?: string | null } }).flash?.error;
+                    if (refused) setError(refused);
+                    else onClose();
+                },
+                onFinish: () => setBusy(false),
+            },
+        );
+    };
+
+    return createPortal(
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+            <div className="w-full max-w-sm rounded-xl bg-white p-6 text-left shadow-2xl dark:bg-gray-800">
+                <div className="mb-4 flex items-start justify-between gap-3">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">Release at Store</h3>
+                    <button type="button" onClick={onClose} aria-label="Close" className="text-gray-400 hover:text-gray-600">
+                        <X className="h-5 w-5" />
+                    </button>
+                </div>
+                <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+                    A Store Pickup: the customer takes the tanks at the counter, so no rider is sent. Releasing starts the rental.
+                </p>
+                <label className="block">
+                    <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Received by</span>
+                    <input
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
+                    />
+                    {error && <span className="mt-1 block text-xs text-red-600">{error}</span>}
+                </label>
+                <div className="mt-4 flex gap-2">
+                    <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200">
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        onClick={submit}
+                        disabled={busy || !name.trim()}
+                        className="flex-1 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                    >
+                        {busy ? 'Releasing…' : 'Release'}
+                    </button>
+                </div>
+            </div>
+        </div>,
+        document.body,
+    );
+}
+
 function AssignDialog({
     title,
     kind,
@@ -151,7 +251,7 @@ function AssignDialog({
 }: {
     title: string;
     kind: 'delivery' | 'pickup';
-    riders: { id: number; name: string }[];
+    riders: RiderOption[];
     today: string;
     initialRider: number | '';
     requestId: number;
@@ -167,7 +267,17 @@ function AssignDialog({
         router.post(
             `/rentals/${requestId}/${kind === 'delivery' ? 'assign-rider' : 'assign-pickup'}`,
             { rider_id: riderId, scheduled_date: date },
-            { preserveScroll: true, onError: (e) => setErrors(e), onSuccess: onClose, onFinish: () => setBusy(false) },
+            {
+                preserveScroll: true,
+                onError: (e) => setErrors(e),
+                // A refusal (no verified ID, Store Pickup…) comes back as a flash error: keep the dialog open and say why.
+                onSuccess: (page) => {
+                    const refused = (page.props as { flash?: { error?: string | null } }).flash?.error;
+                    if (refused) setErrors({ rider_id: refused });
+                    else onClose();
+                },
+                onFinish: () => setBusy(false),
+            },
         );
     };
 
@@ -200,12 +310,16 @@ function AssignDialog({
                             <select value={riderId} onChange={(e) => setRiderId(e.target.value ? Number(e.target.value) : '')} className={field}>
                                 <option value="">Choose a rider…</option>
                                 {riders.map((r) => (
-                                    <option key={r.id} value={r.id}>
+                                    <option key={r.id} value={r.id} disabled={r.id_verified === false}>
                                         {r.name}
+                                        {r.id_verified === false ? ' — valid ID not verified' : ''}
                                     </option>
                                 ))}
                             </select>
                             {errors.rider_id && <span className="mt-1 block text-xs text-red-600">{errors.rider_id}</span>}
+                            {riders.some((r) => r.id_verified === false) && (
+                                <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">Riders are assigned once their valid ID is verified on Admin → Staff.</span>
+                            )}
                         </label>
                         <label className="block">
                             <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{kind === 'delivery' ? 'Delivery date' : 'Pickup date'}</span>

@@ -303,7 +303,8 @@ export function RentalReports({ report }: { report: RentalReportData }) {
                     {report.statusSplit.length === 0 ? (
                         <p className="py-10 text-center text-sm text-gray-500">No rentals in this period.</p>
                     ) : (
-                        <div className="flex flex-col items-center gap-4 sm:flex-row">
+                        // The pie and its legend sit in the middle of the card, not to one side.
+                        <div className="flex min-h-[200px] flex-col items-center justify-center gap-6 sm:flex-row sm:gap-10">
                             <ResponsiveContainer width={180} height={180}>
                                 <PieChart>
                                     <Pie data={report.statusSplit} dataKey="count" nameKey="label" innerRadius={50} outerRadius={80} isAnimationActive={false}>

@@ -257,6 +257,7 @@ export default function AdminSettings() {
                                         className="mt-1"
                                         disabled
                                     />
+                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Your email cannot be changed: it is how you sign in and where your codes are sent.</p>
                                 </div>
                                 <div>
                                     <Label htmlFor="phone">Contact Number</Label>

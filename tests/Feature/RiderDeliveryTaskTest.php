@@ -27,6 +27,8 @@ beforeEach(function () {
 
     $this->admin = User::factory()->create(['role' => 'admin']);
     $this->rider = User::factory()->create(['role' => 'rider', 'name' => 'Daniel Reyes', 'first_name' => 'Daniel', 'status' => 'active']);
+    // Riders are assigned only with a verified valid ID.
+    \App\Models\StaffRequirement::create(['user_id' => $this->rider->id, 'requirement' => 'valid_id', 'file_path' => 'media/x', 'verified_at' => now(), 'verified_by' => $this->admin->id]);
     $this->customer = Customer::create([
         'name' => 'Christian Ledesma', 'first_name' => 'Christian', 'last_name' => 'Ledesma',
         'contact_number' => '+639171234567', 'address' => 'Block 4, Lot 12, Rizal St, Concepcion, General Tinio, Nueva Ecija',
@@ -315,4 +317,32 @@ it('uses the panelists\' wording and drops the customer form from the rider', fu
     foreach (['New Rental Request', 'Request Type', 'Priority Level', 'Submit Request', 'Pickup Type', "'My Rentals'", "title: 'History'"] as $old) {
         expect($pages)->not->toContain($old);
     }
+});
+
+it('will not assign a rider whose valid ID is not verified', function () {
+    \App\Models\StaffRequirement::where('user_id', $this->rider->id)->update(['verified_at' => null]);
+
+    assignRider()->assertSessionHas('error', fn ($m) => str_contains($m, 'valid ID is not verified'));
+    expect(DeliveryTask::count())->toBe(0);
+});
+
+it('sends no rider for a Store Pickup, which is released at the counter instead', function () {
+    $this->request->update(['fulfillment_method' => 'pickup', 'address' => 'Pickup at Store']);
+
+    assignRider()->assertSessionHas('error', fn ($m) => str_contains($m, 'Store Pickup'));
+    expect(DeliveryTask::count())->toBe(0);
+
+    $this->actingAs($this->admin)->post("/rentals/{$this->request->id}/release-at-store", ['received_by' => ''])->assertSessionHasErrors('received_by');
+    $this->actingAs($this->admin)->post("/rentals/{$this->request->id}/release-at-store", ['received_by' => 'Christian Ledesma'])->assertSessionHas('success');
+
+    $this->request->refresh();
+    expect($this->request->status)->toBe('delivered')
+        ->and($this->request->pod_signed_by)->toBe('Christian Ledesma')
+        ->and(Tank::where('status', 'rented')->count())->toBe(1);
+});
+
+it('releases at the store only a Store Pickup order', function () {
+    $this->actingAs($this->admin)->post("/rentals/{$this->request->id}/release-at-store", ['received_by' => 'Christian Ledesma'])
+        ->assertSessionHas('error');
+    expect($this->request->fresh()->status)->toBe('preparing');
 });

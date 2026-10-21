@@ -307,3 +307,28 @@ it('takes a partial payment by GCash', function () {
         ->and((float) $r->amount_paid)->toBe(1000.0)
         ->and($r->getBillingSummary()['payment_status'])->toBe('partially_paid');
 });
+
+it('charges the barangay\'s delivery fee where one is set, else 10%', function () {
+    config(['address.delivery_fees' => ['Bago' => 75]]);
+
+    submitRental(['address_source' => 'other', 'address' => 'Rizal St, Bago, General Tinio, Nueva Ecija', 'barangay' => 'Bago'])
+        ->assertSessionHasNoErrors();
+    expect((float) RentalRequest::latest('id')->first()->delivery_fee)->toBe(75.0);
+
+    submitRental(['address_source' => 'other', 'address' => 'Mabini St, Pias, General Tinio, Nueva Ecija', 'barangay' => 'Pias'])
+        ->assertSessionHasNoErrors();
+    $r = RentalRequest::latest('id')->first();
+    expect((float) $r->delivery_fee)->toBe(round((float) $r->rental_charge * 0.10, 2));
+});
+
+it('keeps the default address from Settings by barangay and street', function () {
+    $this->actingAs($this->user)->post('/user/settings/profile', [
+        'name' => $this->user->name, 'barangay' => 'Pias', 'street' => 'Luna Street', 'house_no' => 'Blk 7',
+    ])->assertSessionHasNoErrors();
+
+    expect($this->customer->fresh()->street)->toBe('Luna Street')
+        ->and($this->customer->fresh()->barangay)->toBe('Pias');
+
+    $this->actingAs($this->user)->post('/user/settings/profile', ['name' => $this->user->name, 'street' => 'Luna Street'])
+        ->assertSessionHasErrors('barangay');
+});

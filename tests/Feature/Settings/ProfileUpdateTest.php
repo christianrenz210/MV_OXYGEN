@@ -12,13 +12,15 @@ test('profile page is displayed', function () {
     $response->assertOk();
 });
 
-test('profile information can be updated', function () {
+test('profile information can be updated, but never the email', function () {
     $user = User::factory()->create();
+    $email = $user->email;
 
     $response = $this
         ->actingAs($user)
         ->patch('/settings/profile', [
             'name' => 'Test User',
+            // Sent anyway: the sign-in address stays as it is.
             'email' => 'test@example.com',
         ]);
 
@@ -29,8 +31,8 @@ test('profile information can be updated', function () {
     $user->refresh();
 
     expect($user->name)->toBe('Test User');
-    expect($user->email)->toBe('test@example.com');
-    expect($user->email_verified_at)->toBeNull();
+    expect($user->email)->toBe($email);
+    expect($user->email_verified_at)->not->toBeNull();
 });
 
 test('email verification status is unchanged when the email address is unchanged', function () {

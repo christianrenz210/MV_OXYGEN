@@ -133,14 +133,14 @@ class CashierDashboardController extends Controller
         
         $request->validate([
             'name' => ['required', 'string', 'max:255', new PersonName()],
-            'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             // One account per number, like email; your own number is allowed.
             'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')->ignore($user->id)],
         ], [
             'phone.unique' => 'This phone number is already used by another account.',
         ]);
 
-        $user->update($request->only(['name', 'email', 'phone']));
+        // Not the email: it is the sign-in and where the codes go.
+        $user->update($request->only(['name', 'phone']));
         
         return redirect()->back()->with('success', 'Profile updated successfully.');
     }

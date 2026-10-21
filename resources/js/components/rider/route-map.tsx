@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useMemo } from 'react';
-import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import { useEffect, useMemo, useState } from 'react';
+import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import type { RiderTask } from './types';
 
 /**
@@ -33,11 +33,65 @@ function FitToStops({ points }: { points: [number, number][] }) {
     return null;
 }
 
+/**
+ * The direction line: once a trip is started, the road route from where the
+ * rider is (the phone's location) to the customer's pin, redrawn as they move.
+ * Routes come from OpenStreetMap's public OSRM server; when it cannot be
+ * reached the line is drawn straight.
+ */
+function DirectionLine({ to }: { to: [number, number] }) {
+    const map = useMap();
+    const [here, setHere] = useState<[number, number] | null>(null);
+    const [route, setRoute] = useState<[number, number][] | null>(null);
+
+    useEffect(() => {
+        if (!('geolocation' in navigator)) return;
+        const id = navigator.geolocation.watchPosition(
+            (p) => setHere([p.coords.latitude, p.coords.longitude]),
+            () => setHere(null),
+            { enableHighAccuracy: true, maximumAge: 15_000, timeout: 20_000 },
+        );
+        return () => navigator.geolocation.clearWatch(id);
+    }, []);
+
+    // Re-route when the rider has moved about 100 m, not on every GPS tick.
+    const from = here ? `${here[0].toFixed(3)},${here[1].toFixed(3)}` : null;
+    useEffect(() => {
+        if (!here) return;
+        const ctrl = new AbortController();
+        fetch(`https://router.project-osrm.org/route/v1/driving/${here[1]},${here[0]};${to[1]},${to[0]}?overview=full&geometries=geojson`, { signal: ctrl.signal })
+            .then((r) => (r.ok ? r.json() : Promise.reject()))
+            .then((j) => {
+                const coords: [number, number][] | undefined = j?.routes?.[0]?.geometry?.coordinates?.map((c: [number, number]) => [c[1], c[0]]);
+                setRoute(coords && coords.length > 1 ? coords : null);
+            })
+            .catch(() => setRoute(null));
+        return () => ctrl.abort();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [from, to[0], to[1]]);
+
+    useEffect(() => {
+        if (here) map.fitBounds([here, to], { padding: [40, 40] });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [from === null]);
+
+    if (!here) return null;
+    return (
+        <>
+            <Polyline positions={route ?? [here, to]} pathOptions={{ color: '#2563eb', weight: 5, opacity: 0.85, dashArray: route ? undefined : '8 8' }} />
+            <CircleMarker center={here} radius={8} pathOptions={{ color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }}>
+                <Popup>You are here</Popup>
+            </CircleMarker>
+        </>
+    );
+}
+
 export default function RouteMap({ stops, onSelect }: { stops: RiderTask[]; onSelect?: (task: RiderTask) => void }) {
     // Memoised so the map fits the stops once, not again on every re-render
     // (which would undo the rider's own panning).
     const pinned = useMemo(() => stops.filter((s) => s.lat !== null && s.lng !== null), [stops]);
     const points = useMemo(() => pinned.map((s) => [s.lat as number, s.lng as number] as [number, number]), [pinned]);
+    const active = pinned.find((s) => s.status === 'in_progress') ?? null;
 
     return (
         <MapContainer center={HOME} zoom={11} scrollWheelZoom={false} className="h-full min-h-[220px] w-full rounded-lg" style={{ zIndex: 0 }}>
@@ -64,6 +118,8 @@ export default function RouteMap({ stops, onSelect }: { stops: RiderTask[]; onSe
                 </Marker>
             ))}
             <FitToStops points={points} />
+            {/* The trip in progress gets the line to its customer. */}
+            {active && <DirectionLine to={[active.lat as number, active.lng as number]} />}
         </MapContainer>
     );
 }

@@ -44,7 +44,12 @@ class DeliveryDispatch
         if (! in_array($request->status, ['approved', 'preparing'], true)) {
             throw new DispatchRefused('Only a confirmed or preparing order can be assigned to a rider.');
         }
+        // The customer collects a Store Pickup order at the counter.
+        if (self::isStorePickup($request)) {
+            throw new DispatchRefused('This order is a Store Pickup: the customer collects it at the store, so there is nothing to deliver. Use Release at Store when they come.');
+        }
         $this->guardRider($rider);
+        $this->guardRiderVerified($rider);
         if ($request->deliveryTasks()->where('type', DeliveryTask::TYPE_DELIVERY)->open()->exists()) {
             throw new DispatchRefused('This order already has a rider. Wait for the delivery or a failed attempt before assigning again.');
         }
@@ -87,6 +92,7 @@ class DeliveryDispatch
             throw new DispatchRefused('Only a delivered, active rental can have a return pickup.');
         }
         $this->guardRider($rider);
+        $this->guardRiderVerified($rider);
         if ($request->deliveryTasks()->where('type', DeliveryTask::TYPE_PICKUP)->whereIn('status', [...DeliveryTask::OPEN_STATUSES, DeliveryTask::STATUS_COMPLETED])->exists()) {
             throw new DispatchRefused('This rental already has a return pickup.');
         }
@@ -244,6 +250,54 @@ class DeliveryDispatch
             'status' => DeliveryTask::STATUS_ASSIGNED,
             'scheduled_date' => CarbonImmutable::parse($date)->toDateString(),
         ]);
+    }
+
+    /**
+     * Store Pickup: the customer takes the tanks from the counter. Older
+     * requests only say so in the address line.
+     */
+    public static function isStorePickup(RentalRequest $request): bool
+    {
+        return $request->fulfillment_method === 'pickup'
+            || in_array(trim((string) $request->address), ['Pickup at Store', 'Pickup'], true);
+    }
+
+    /**
+     * Staff: a Store Pickup order handed over at the counter. The tanks leave
+     * and the rental starts, as a delivery would on arrival.
+     */
+    public function releaseAtStore(RentalRequest $request, User $staff, string $receivedBy): void
+    {
+        if (! self::isStorePickup($request)) {
+            throw new DispatchRefused('Only a Store Pickup order is released at the store. Assign a rider for a delivery.');
+        }
+        if (! in_array($request->status, ['approved', 'preparing'], true)) {
+            throw new DispatchRefused('Only a confirmed or preparing order can be released.');
+        }
+        $minimumDeposit = (float) config('tanks.minimum_deposit', 0);
+        $depositPaid = (float) ($request->rental->deposit_amount ?? 0);
+        if ($minimumDeposit > 0 && $depositPaid < $minimumDeposit) {
+            throw new DispatchRefused('Cannot release: deposit of ₱' . number_format($depositPaid, 2) .
+                ' is below the ₱' . number_format($minimumDeposit, 2) . ' minimum required before release.');
+        }
+
+        DB::transaction(function () use ($request, $staff, $receivedBy) {
+            $this->inventory->markRented($request);
+            $request->update(['status' => 'delivered', 'pod_delivered_at' => now(), 'pod_signed_by' => $receivedBy]);
+            $request->rental?->update(['status' => 'active', 'pickup_date' => $request->rental->pickup_date ?? now()]);
+            $this->log($staff, $request, 'store_pickup_released',
+                "{$staff->name} released {$request->tank_type} at the store to {$receivedBy}", 'success');
+            $this->notifyCustomer($request, 'Picked Up', "You picked up your {$request->tank_type} at the store.");
+        });
+    }
+
+    /** A rider is assigned only once an admin has verified their valid ID. */
+    private function guardRiderVerified(User $rider): void
+    {
+        $id = \App\Models\StaffRequirement::where('user_id', $rider->id)->where('requirement', 'valid_id')->first();
+        if (! $id || ! $id->verified_at) {
+            throw new DispatchRefused("{$rider->name}'s valid ID is not verified yet. Verify it on Admin → Staff before assigning them.");
+        }
     }
 
     private function guardRider(User $rider): void
