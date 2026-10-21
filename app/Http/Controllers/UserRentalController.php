@@ -365,25 +365,6 @@ class UserRentalController extends Controller
         ]);
     }
 
-    public function clearHistory()
-    {
-        $user = Auth::user();
-
-        // Find customer record for this user
-        $customer = Customer::where('name', $user->name)->first();
-
-        if ($customer) {
-            // Delete only completed, rejected, and canceled requests
-            // Keep pending and approved requests
-            RentalRequest::where('customer_id', $customer->id)
-                ->whereIn('status', ['completed', 'rejected', 'canceled'])
-                ->delete();
-        }
-
-        return redirect()->route('user.history')
-            ->with('success', 'History cleared successfully!');
-    }
-
     public function settings()
     {
         $user = Auth::user()->fresh();

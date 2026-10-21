@@ -238,7 +238,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('user/rentals/{rentalRequest}/cancel', [UserRentalController::class, 'cancel'])->name('user.rentals.cancel');
         Route::post('user/rentals/{rentalRequest}/pay-remaining', [UserRentalController::class, 'payRemainingBalance'])->name('user.rentals.pay-remaining');
         Route::get('user/history', [UserRentalController::class, 'history'])->name('user.history');
-        Route::post('user/history/clear', [UserRentalController::class, 'clearHistory'])->name('user.history.clear');
         Route::get('user/settings', [UserRentalController::class, 'settings'])->name('user.settings');
         Route::post('user/settings/profile', [UserRentalController::class, 'updateProfile'])->name('user.settings.profile');
         Route::post('user/settings/notifications', [UserRentalController::class, 'updateNotifications'])->name('user.settings.notifications');
