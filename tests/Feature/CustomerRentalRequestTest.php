@@ -295,6 +295,21 @@ it('uses the new wording on the form', function () {
         ->not->toContain("title: 'New Request'");
 });
 
+it('will not take a GCash request without a reference read off the receipt', function () {
+    // "No reference number found": the receipt read gave nothing, so nothing goes in.
+    foreach ([null, ''] as $missing) {
+        submitRental(['payment_method' => 'gcash', 'cash_amount' => null, 'reference_number' => $missing])
+            ->assertSessionHasErrors('reference_number');
+    }
+    expect(RentalRequest::count())->toBe(0);
+
+    // And the Submit button stays off until there is one, terms ticked or not.
+    expect(file_get_contents(resource_path('js/components/rentals/rental-request-form.tsx')))
+        ->toContain("const gcashUnverified = !editing && form.payment_method === 'gcash' && !form.reference_number;")
+        ->toContain('|| notEnoughStock || !tank || gcashUnverified}')
+        ->toContain('Upload a GCash receipt that shows the reference number before you can submit.');
+});
+
 it('takes a deposit by GCash', function () {
     // Partial Payment gave way to Deposit; see DepositPaymentTest.
     submitRental([

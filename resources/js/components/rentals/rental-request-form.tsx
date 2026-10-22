@@ -240,6 +240,9 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     const byDeposit = editing ? request?.payment_type === 'deposit' : form.payment_type === 'deposit';
     const depositAmount = editing ? Number(request?.security_deposit ?? 0) : parseFloat(form.deposit_amount) || 0;
     const depositOutOfRange = !editing && byDeposit && !!plan && (depositAmount < plan.minimum || depositAmount > plan.maximum);
+    // GCash needs a reference read off the receipt (or confirmed by GCash);
+    // until there is one the request cannot go in, terms ticked or not.
+    const gcashUnverified = !editing && form.payment_method === 'gcash' && !form.reference_number;
 
     // A preview of what the server will charge (RentalQuote); the server recalculates on submit.
     const quote = useMemo(() => {
@@ -850,6 +853,13 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                         </div>
                     )}
 
+                    {tank && gcashUnverified && (
+                        <p className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-400 sm:justify-end">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" />
+                            Upload a GCash receipt that shows the reference number before you can submit.
+                        </p>
+                    )}
+
                     <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
                         <Link
                             href={request ? `/user/rentals/${request.id}` : '/user/dashboard'}
@@ -859,7 +869,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                         </Link>
                         <button
                             type="submit"
-                            disabled={processing || (!editing && !form.terms_accepted) || notEnoughStock || !tank}
+                            disabled={processing || (!editing && !form.terms_accepted) || notEnoughStock || !tank || gcashUnverified}
                             className="w-full sm:w-auto justify-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                             <Package className="w-4 h-4 mr-2" />
