@@ -43,6 +43,7 @@ interface Rental {
 }
 
 interface RentalRequest {
+    minimum_release_payment: number;
     id: number;
     customer: Customer;
     product?: Product;
@@ -144,6 +145,7 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
         }).format(Number(value ?? 0));
 
     const depositAmount = rentalRequest.rental?.deposit_amount ?? 0;
+    const minimumReleasePayment = rentalRequest.minimum_release_payment;
     const totalRentalCost = rentalRequest.rental?.total_amount ?? null;
     const remainingBalance = totalRentalCost !== null ? Math.max(totalRentalCost - depositAmount, 0) : null;
     const depositStatus = rentalRequest.rental?.deposit_status ?? 'pending';
@@ -307,8 +309,8 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
 
     const validateDepositAmount = (amount: string) => {
         const numAmount = parseFloat(amount);
-        if (isNaN(numAmount) || numAmount < 1000) {
-            setDepositError('Minimum deposit amount is ₱1,000');
+        if (isNaN(numAmount) || numAmount < minimumReleasePayment) {
+            setDepositError('Minimum payment is ' + formatCurrency(minimumReleasePayment));
             return false;
         }
         setDepositError('');
@@ -339,8 +341,8 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
 
     const handleCloseDepositModal = () => {
         const numAmount = parseFloat(depositForm.amount);
-        if (depositForm.amount !== '' && (isNaN(numAmount) || numAmount < 1000)) {
-            setDepositError('Please enter a valid deposit amount (minimum ₱1,000) before closing.');
+        if (depositForm.amount !== '' && (isNaN(numAmount) || numAmount < minimumReleasePayment)) {
+            setDepositError('Please enter a payment of at least ' + formatCurrency(minimumReleasePayment) + ' before closing.');
             return;
         }
         setShowDepositModal(false);
@@ -942,9 +944,9 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                 <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={(e) => {
                     // Prevent closing when clicking outside if deposit is invalid
                     const numAmount = parseFloat(depositForm.amount);
-                    if (depositForm.amount !== '' && (isNaN(numAmount) || numAmount < 1000)) {
+                    if (depositForm.amount !== '' && (isNaN(numAmount) || numAmount < minimumReleasePayment)) {
                         e.stopPropagation();
-                        setDepositError('Please enter a valid deposit amount (minimum ₱1,000) before closing.');
+                        setDepositError('Please enter a payment of at least ' + formatCurrency(minimumReleasePayment) + ' before closing.');
                     }
                 }}>
                     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -1002,7 +1004,7 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
 
                             <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 dark:bg-yellow-900/20 dark:border-yellow-800">
                                 <p className="text-sm text-yellow-800 font-medium dark:text-yellow-300">
-                                    Minimum deposit: ₱1,000
+                                    Minimum payment: {formatCurrency(minimumReleasePayment)}
                                 </p>
                             </div>
 
@@ -1058,7 +1060,7 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                                         depositError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                     }`}
                                     placeholder="0.00"
-                                    min="1000"
+                                    min={minimumReleasePayment}
                                 />
                                 {depositError && (
                                     <p className="text-red-500 text-sm mt-1 dark:text-red-400">{depositError}</p>
@@ -1150,7 +1152,7 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                                 <button
                                     onClick={rentalRequest.status === 'pending' ? handleApproveWithDeposit : handleUpdateDeposit}
                                     className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                    disabled={!depositForm.amount || parseFloat(depositForm.amount) < 1000 || depositFormGcashMissingReference}
+                                    disabled={!depositForm.amount || parseFloat(depositForm.amount) < minimumReleasePayment || depositFormGcashMissingReference}
                                 >
                                     {rentalRequest.status === 'pending' ? 'Approve with Deposit' : 'Update Deposit'}
                                 </button>

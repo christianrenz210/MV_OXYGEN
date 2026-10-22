@@ -56,7 +56,7 @@ class DeliveryDispatch
 
         // A tank does not leave until the deposit is covered. Checked here now
         // that the rider, not the admin, starts the trip.
-        $minimumDeposit = (float) config('tanks.minimum_deposit', 0);
+        $minimumDeposit = $request->minimum_release_payment;
         $depositPaid = (float) ($request->rental->deposit_amount ?? 0);
         if ($minimumDeposit > 0 && $depositPaid < $minimumDeposit) {
             throw new DispatchRefused('Cannot assign: deposit of ₱' . number_format($depositPaid, 2) .
@@ -274,7 +274,7 @@ class DeliveryDispatch
         if (! in_array($request->status, ['approved', 'preparing'], true)) {
             throw new DispatchRefused('Only a confirmed or preparing order can be released.');
         }
-        $minimumDeposit = (float) config('tanks.minimum_deposit', 0);
+        $minimumDeposit = $request->minimum_release_payment;
         $depositPaid = (float) ($request->rental->deposit_amount ?? 0);
         if ($minimumDeposit > 0 && $depositPaid < $minimumDeposit) {
             throw new DispatchRefused('Cannot release: deposit of ₱' . number_format($depositPaid, 2) .

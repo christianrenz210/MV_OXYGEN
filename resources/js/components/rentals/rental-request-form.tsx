@@ -15,6 +15,7 @@ import { nameOnly } from '@/lib/utils';
 export interface TankOption {
     type: string;
     price: number;
+    deposit?: number | null;
     rate_label?: string;
     quantity: number;
     image?: string | null;
@@ -37,6 +38,7 @@ export interface RentalFormPricing {
     delivery_fees?: Record<string, number>;
     /** Paying by Deposit: its limits, and what is taken from it and how often. */
     deposit_plan?: { minimum: number; maximum: number; deduction: number; every_days: number };
+    deposit_contract_rates: { tank_type: string; deposit: number; contract: number }[];
 }
 
 /** A pending request being edited. */
@@ -240,8 +242,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     // Paying by Deposit (a request being edited keeps how it was paid).
     const plan = pricing.deposit_plan;
     const byDeposit = editing ? request?.payment_type === 'deposit' : form.payment_type === 'deposit';
-    const depositAmount = editing ? Number(request?.security_deposit ?? 0) : parseFloat(form.deposit_amount) || 0;
-    const depositOutOfRange = !editing && byDeposit && !!plan && (depositAmount < plan.minimum || depositAmount > plan.maximum);
+    const fixedDeposit = tank?.deposit != null;
+    const depositAmount = fixedDeposit
+        ? tank.deposit! * Math.max(quantity, 1)
+        : editing ? Number(request?.security_deposit ?? 0) : parseFloat(form.deposit_amount) || 0;
+    const depositOutOfRange = !fixedDeposit && !editing && byDeposit && !!plan && (depositAmount < plan.minimum || depositAmount > plan.maximum);
     // GCash needs a reference read off the receipt (or confirmed by GCash);
     // until there is one the request cannot go in, terms ticked or not.
     const gcashUnverified = !editing && form.payment_method === 'gcash' && !form.reference_number;
@@ -258,9 +263,9 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
             : 0;
         // By Deposit there is no rental charge; the deposit is paid with the delivery fee.
         const rental = byDeposit ? 0 : charge;
-        const deposit = byDeposit ? depositAmount : pricing.security_deposit;
+        const deposit = byDeposit ? depositAmount : fixedDeposit ? 0 : pricing.security_deposit;
         return { days, blocks, rental, deliveryFee, deposit, total: rental + deposit + deliveryFee };
-    }, [form.start_date, form.end_date, tank, quantity, delivery, pricing, feeBarangay, byDeposit, depositAmount]);
+    }, [form.start_date, form.end_date, tank, quantity, delivery, pricing, feeBarangay, byDeposit, depositAmount, fixedDeposit]);
 
     // Both ways settle the whole estimated total up front, cash or GCash: the
     // amount follows the tank, dates, quantity and deposit as they change.
@@ -413,6 +418,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                         <TankPicture src={t.image} />
                                     </div>
                                     <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm">{t.type}</p>
+                                    {t.deposit != null && <p className="text-sm text-gray-600 dark:text-gray-400">Deposit: {peso(t.deposit)} per cylinder</p>}
                                     <p className="text-sm text-gray-600 dark:text-gray-400">{t.rate_label ?? `${peso(t.price)} per ${pricing.rate_basis_days}-day rental`}</p>
                                     <p className="text-xs text-gray-500 dark:text-gray-400">Rent for {pricing.rate_basis_days} days per cylinder; longer rentals are charged per {pricing.rate_basis_days}-day period.</p>
                                     <p className="text-xs text-gray-500 dark:text-gray-400">{t.quantity} available</p>
@@ -424,6 +430,33 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                         </div>
                         {tankTypes.length === 0 && <p className="text-sm text-gray-500">No tanks are available right now.</p>}
                         <FieldError message={errors.tank_type} />
+
+                        {pricing.deposit_contract_rates.length > 0 && (
+                            <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                                <table className="w-full text-sm">
+                                    <caption className="px-4 py-3 text-left font-semibold text-gray-900 dark:text-gray-100">
+                                        Deposit | Contract
+                                        <span className="mt-1 block text-xs font-normal text-gray-500 dark:text-gray-400">Deposit is per cylinder. Contract is per cylinder for each {pricing.rate_basis_days}-day period. Delivery is added separately.</span>
+                                    </caption>
+                                    <thead className="bg-gray-50 text-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                                        <tr>
+                                            <th scope="col" className="px-4 py-3 text-left">Tank Type</th>
+                                            <th scope="col" className="px-4 py-3 text-right">Deposit</th>
+                                            <th scope="col" className="px-4 py-3 text-right">Contract</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                                        {pricing.deposit_contract_rates.map((rate) => (
+                                            <tr key={rate.tank_type}>
+                                                <th scope="row" className="px-4 py-3 text-left font-medium text-gray-800 dark:text-gray-100">{rate.tank_type}</th>
+                                                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-gray-700 dark:text-gray-300">{peso(rate.deposit)}</td>
+                                                <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-gray-700 dark:text-gray-300">{peso(rate.contract)}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
 
                         {tank && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -685,7 +718,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                             {!byDeposit && (
                             <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
-                                    Rental Charge
+                                    {fixedDeposit ? 'Contract Charge' : 'Rental Charge'}
                                     {tank && datesOk && (
                                         <span className="block text-xs text-gray-500 dark:text-gray-400">
                                             {peso(tank.price)} × {Math.max(quantity, 1)} {quantity === 1 ? 'tank' : 'tanks'} × {quote.blocks} {quote.blocks === 1 ? 'period' : 'periods'} of {pricing.rate_basis_days} days
@@ -695,7 +728,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
                             </div>
                             )}
-                            <div className="flex justify-between gap-3">
+                            {(byDeposit || quote.deposit > 0) && <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
                                     {byDeposit ? 'Deposit' : 'Security Deposit'} <span className="text-xs text-gray-500">(refundable)</span>
                                     <span className="block text-xs text-gray-500 dark:text-gray-400">
@@ -705,7 +738,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     </span>
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deposit)}</dd>
-                            </div>
+                            </div>}
                             <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
                                     Delivery Fee
@@ -742,7 +775,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     <div className="space-y-2 text-sm">
                                         <label className="flex items-center gap-2">
                                             <input type="radio" name="payment_type" checked={form.payment_type === 'full'} onChange={() => changePaymentType('full')} />
-                                            Full Payment
+                                            {fixedDeposit ? 'Contract' : 'Full Payment'}
                                         </label>
                                         {plan && (
                                             <label className="flex items-center gap-2">
@@ -777,16 +810,20 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                             id="deposit_amount"
                                             type="number"
                                             step="1"
-                                            min={plan.minimum}
-                                            max={plan.maximum}
-                                            value={form.deposit_amount}
+                                            min={fixedDeposit ? undefined : plan.minimum}
+                                            max={fixedDeposit ? undefined : plan.maximum}
+                                            value={fixedDeposit ? depositAmount : form.deposit_amount}
+                                            readOnly={fixedDeposit}
                                             onChange={(e) => set('deposit_amount', e.target.value)}
                                             className={input(errors.deposit_amount)}
                                             required
                                         />
                                         <FieldError message={errors.deposit_amount} />
                                         <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                            Between {peso(plan.minimum)} and {peso(plan.maximum)} for the whole request. {peso(plan.deduction)} is taken from it every {plan.every_days} days the tank is out; the rest is refunded when you return it.
+                                            {fixedDeposit
+                                                ? `${peso(tank.deposit!)} × ${Math.max(quantity, 1)} ${quantity === 1 ? 'cylinder' : 'cylinders'}. Calculated automatically from the selected tank type. `
+                                                : `Between ${peso(plan.minimum)} and ${peso(plan.maximum)} for the whole request. `}
+                                            {peso(plan.deduction)} is taken from it every {plan.every_days} days the tank is out; the rest is refunded when you return it.
                                         </p>
                                     </div>
                                 )}

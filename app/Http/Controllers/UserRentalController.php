@@ -93,13 +93,7 @@ class UserRentalController extends Controller
         // One entry per type, with how many are on the shelf, counted from the
         // cylinders. The image is the type's upload or its catalogue drawing.
         $tankTypes = app(\App\Services\TankInventory::class)->stockLines(onlyInStock: true)
-            ->map(fn ($line) => [
-                'type' => $line['tank_type'],
-                'price' => $line['price'],
-                'rate_label' => $line['rate_label'],
-                'quantity' => $line['quantity'],
-                'image' => $line['image'] ?? $line['artwork_url'],
-            ])
+            ->map(fn ($line) => RentalQuote::tankOption($line))
             ->values();
 
         // Calculate billing information
@@ -153,6 +147,7 @@ class UserRentalController extends Controller
                 'rate_basis_days' => RentalQuote::basisDays(),
                 'security_deposit' => (float) config('tanks.minimum_deposit', 0),
                 'deposit_plan' => DepositPlan::terms(),
+                'deposit_contract_rates' => config('tanks.deposit_contract_rates', []),
                 'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
                 'delivery_fee_minimum' => RentalQuote::DELIVERY_FEE_MINIMUM,
                 'delivery_fee_maximum' => RentalQuote::DELIVERY_FEE_MAXIMUM,
@@ -183,7 +178,9 @@ class UserRentalController extends Controller
             'terms_accepted' => 'accepted',
             // Partial Payment gave way to Deposit (config tanks.deposit_plan).
             'payment_type' => 'required|in:full,' . DepositPlan::TYPE,
-            'deposit_amount' => 'required_if:payment_type,' . DepositPlan::TYPE . '|nullable|numeric|min:' . DepositPlan::minimum() . '|max:' . DepositPlan::maximum(),
+            'deposit_amount' => RentalQuote::priceTerms((string) $request->tank_type)
+                ? 'nullable|numeric'
+                : 'required_if:payment_type,' . DepositPlan::TYPE . '|nullable|numeric|min:' . DepositPlan::minimum() . '|max:' . DepositPlan::maximum(),
             'payment_method' => 'required|in:cash,gcash',
             'amount_paid' => 'required|numeric|min:0',
             'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
@@ -688,13 +685,7 @@ class UserRentalController extends Controller
         // One entry per type, with how many are on the shelf, counted from the
         // cylinders. The image is the type's upload or its catalogue drawing.
         $tankTypes = app(\App\Services\TankInventory::class)->stockLines(onlyInStock: true)
-            ->map(fn ($line) => [
-                'type' => $line['tank_type'],
-                'price' => $line['price'],
-                'rate_label' => $line['rate_label'],
-                'quantity' => $line['quantity'],
-                'image' => $line['image'] ?? $line['artwork_url'],
-            ])
+            ->map(fn ($line) => RentalQuote::tankOption($line))
             ->values();
 
         // Load assigned tank with image
@@ -767,6 +758,7 @@ class UserRentalController extends Controller
                 'rate_basis_days' => RentalQuote::basisDays(),
                 'security_deposit' => (float) config('tanks.minimum_deposit', 0),
                 'deposit_plan' => DepositPlan::terms(),
+                'deposit_contract_rates' => config('tanks.deposit_contract_rates', []),
                 'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
                 'delivery_fee_minimum' => RentalQuote::DELIVERY_FEE_MINIMUM,
                 'delivery_fee_maximum' => RentalQuote::DELIVERY_FEE_MAXIMUM,
@@ -830,7 +822,7 @@ class UserRentalController extends Controller
             }
         }
 
-        // The payment chosen at submission stands: a Deposit request keeps its deposit.
+        // Keep the payment method; reprice the selected type and quantity on the server.
         $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method, $this->deliveryBarangay($request, $customer),
             (string) $rentalRequest->payment_type, (float) $rentalRequest->security_deposit);
         if ((float) $rentalRequest->amount_paid > $quote['estimated_total']) {

@@ -81,7 +81,19 @@ class RentalRequest extends Model
     protected $appends = [
         'days_until_return',
         'payment_review',
+        'minimum_release_payment',
     ];
+
+    /** Contract and Deposit requests must cover their quoted payment before release. */
+    public function getMinimumReleasePaymentAttribute(): float
+    {
+        if ($this->estimated_total !== null && ($this->payment_type === 'deposit'
+            || ($this->security_deposit !== null && (float) $this->security_deposit === 0.0))) {
+            return (float) $this->estimated_total;
+        }
+
+        return (float) config('tanks.minimum_deposit', 0);
+    }
 
     public function customer(): BelongsTo
     {

@@ -160,7 +160,7 @@ class RentalController extends Controller
             // Validate against the configured minimum, not a hard-coded figure,
             // so this agrees with the dispatch gate and config('tanks.minimum_deposit')
             // — including 0, which turns the requirement off.
-            $minimumDeposit = (float) config('tanks.minimum_deposit', 0);
+            $minimumDeposit = $rentalRequest->minimum_release_payment;
             if ($minimumDeposit > 0 && $depositAmount < $minimumDeposit) {
                 return redirect()->back()
                     ->with('error', 'Minimum deposit amount is PHP ' . number_format($minimumDeposit, 0) . '. Deposits below this amount are not allowed.')
@@ -268,7 +268,7 @@ class RentalController extends Controller
 
         // A tank does not leave until the deposit is covered. The list already
         // flagged anything under the minimum; nothing stopped it going out.
-        $minimumDeposit = (float) config('tanks.minimum_deposit', 0);
+        $minimumDeposit = $rentalRequest->minimum_release_payment;
 
         if ($minimumDeposit > 0) {
             $depositPaid = (float) ($rentalRequest->rental->deposit_amount ?? 0);

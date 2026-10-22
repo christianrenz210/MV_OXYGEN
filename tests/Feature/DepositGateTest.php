@@ -65,6 +65,15 @@ it('dispatches once the deposit reaches the minimum', function () {
     expect($rentalRequest->fresh()->status)->toBe('in_transit');
 });
 
+it('uses the contract total rather than a security deposit before dispatch', function (float $paid, string $status) {
+    $rentalRequest = requestReadyToDispatch($paid);
+    $rentalRequest->update(['payment_type' => 'full', 'rental_charge' => 600, 'security_deposit' => 0, 'delivery_fee' => 60, 'estimated_total' => 660]);
+
+    $this->actingAs($this->admin)->post("/rentals/{$rentalRequest->id}/dispatch");
+
+    expect($rentalRequest->fresh()->status)->toBe($status);
+})->with([[660.0, 'in_transit'], [659.0, 'preparing']]);
+
 it('releases without a deposit when no minimum is configured', function () {
     // Businesses that do not take a deposit should not be blocked by this.
     config(['tanks.minimum_deposit' => 0]);
@@ -73,5 +82,16 @@ it('releases without a deposit when no minimum is configured', function () {
 
     $this->actingAs($this->admin)->post("/rentals/{$rentalRequest->id}/dispatch");
 
+    expect($rentalRequest->fresh()->status)->toBe('in_transit');
+});
+
+it('requires the quoted deposit rather than the old minimum before dispatch', function () {
+    $rentalRequest = requestReadyToDispatch(1000);
+    $rentalRequest->update(['payment_type' => 'deposit', 'rental_charge' => 0, 'security_deposit' => 10000, 'delivery_fee' => 75, 'estimated_total' => 10075]);
+    $this->actingAs($this->admin)->post("/rentals/{$rentalRequest->id}/dispatch");
+    expect($rentalRequest->fresh()->status)->toBe('preparing');
+
+    $rentalRequest->rental->update(['deposit_amount' => 10075]);
+    $this->actingAs($this->admin)->post("/rentals/{$rentalRequest->id}/dispatch");
     expect($rentalRequest->fresh()->status)->toBe('in_transit');
 });

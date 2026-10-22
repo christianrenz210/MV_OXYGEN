@@ -11,8 +11,8 @@ use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia;
 
 /**
- * Paying by Deposit (owner, 22 Oct 2026): the customer leaves ₱3,000 to
- * ₱7,000 for the whole request instead of paying the rental charge. Every
+ * Paying by Deposit: the customer leaves the listed deposit per cylinder
+ * instead of paying the contract charge. Every
  * full 30 days the tank is out, ₱100 is taken from it; the rest is refunded
  * on return. It replaces Partial Payment on the customer's form.
  */
@@ -94,23 +94,18 @@ it('takes a deposit instead of the rental charge, paid with the delivery fee', f
     $r = RentalRequest::sole();
     expect($r->payment_type)->toBe('deposit')
         ->and((float) $r->rental_charge)->toBe(0.0)
-        ->and((float) $r->security_deposit)->toBe(5000.0)
+        ->and((float) $r->security_deposit)->toBe(10000.0)
         ->and((float) $r->delivery_fee)->toBe(75.0)
-        ->and((float) $r->estimated_total)->toBe(5075.0)
+        ->and((float) $r->estimated_total)->toBe(10075.0)
         // Paid whole, whatever the page sent.
-        ->and((float) $r->amount_paid)->toBe(5075.0)
+        ->and((float) $r->amount_paid)->toBe(10075.0)
         ->and($r->getBillingSummary()['payment_status'])->toBe('fully_paid');
 });
 
-it('keeps the deposit between ₱3,000 and ₱7,000', function () {
-    depositRequest(['deposit_amount' => 2999])->assertSessionHasErrors(['deposit_amount' => 'The deposit must be at least ₱3,000.']);
-    depositRequest(['deposit_amount' => 7001])->assertSessionHasErrors(['deposit_amount' => 'The deposit cannot be more than ₱7,000.']);
-    depositRequest(['deposit_amount' => null])->assertSessionHasErrors('deposit_amount');
-
-    depositRequest(['deposit_amount' => 3000])->assertSessionHasNoErrors();
-    depositRequest(['deposit_amount' => 7000])->assertSessionHasNoErrors();
-    expect(RentalRequest::count())->toBe(2);
-});
+it('calculates the deposit from type and quantity regardless of the submitted amount', function (?float $submitted) {
+    depositRequest(['deposit_amount' => $submitted])->assertSessionHasNoErrors();
+    expect((float) RentalRequest::sole()->security_deposit)->toBe(10000.0);
+})->with([null, 1.0, 3000.0, 7000.0, 99999.0]);
 
 it('no longer takes a partial payment from the customer form', function () {
     depositRequest(['payment_type' => 'partial', 'amount_paid' => 1000])->assertSessionHasErrors('payment_type');
@@ -204,6 +199,6 @@ it('keeps the deposit when the customer edits the request', function () {
     ])->assertSessionHasNoErrors();
 
     expect((float) $r->fresh()->rental_charge)->toBe(0.0)
-        ->and((float) $r->fresh()->security_deposit)->toBe(5000.0)
-        ->and((float) $r->fresh()->estimated_total)->toBe(5075.0);
+        ->and((float) $r->fresh()->security_deposit)->toBe(10000.0)
+        ->and((float) $r->fresh()->estimated_total)->toBe(10075.0);
 });

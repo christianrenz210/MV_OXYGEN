@@ -46,7 +46,7 @@ function rentalPayload(array $overrides = []): array
         'terms_accepted' => true,
         'payment_type' => 'full',
         'payment_method' => 'cash',
-        'amount_paid' => 1000,
+        'amount_paid' => 500,
         'cash_amount' => 1000,
     ], $overrides);
 }
@@ -105,6 +105,9 @@ it('fills the form from the profile', function () {
         ->where('pricing.rate_basis_days', 7)
         ->where('pricing.delivery_fee_minimum', 50)
         ->where('pricing.delivery_fee_maximum', 200)
+        ->has('pricing.deposit_contract_rates', 10)
+        ->where('tankTypes.0.price', 500)
+        ->where('tankTypes.0.deposit', 5000)
         ->where('today', '2026-10-03')
     );
 });
@@ -126,10 +129,10 @@ it('saves a delivery to the saved address with the server\'s own totals', functi
         ->and($r->preferred_delivery_at->toDateTimeString())->toBe('2026-10-04 01:30:00') // 09:30 Manila
         ->and($r->start_date->toDateString())->toBe('2026-10-03')
         ->and($r->end_date->toDateString())->toBe('2026-10-10')
-        ->and((float) $r->rental_charge)->toBe(1100.0)
-        ->and((float) $r->security_deposit)->toBe(1000.0)
-        ->and((float) $r->delivery_fee)->toBe(110.0)
-        ->and((float) $r->estimated_total)->toBe(2210.0)
+        ->and((float) $r->rental_charge)->toBe(500.0)
+        ->and((float) $r->security_deposit)->toBe(0.0)
+        ->and((float) $r->delivery_fee)->toBe(50.0)
+        ->and((float) $r->estimated_total)->toBe(550.0)
         ->and($r->priority)->toBe('normal')
         ->and($r->request_type)->toBe('rental')
         ->and($r->terms_accepted_at)->not->toBeNull();
@@ -151,7 +154,7 @@ it('needs no address and charges no delivery fee for Store Pickup', function () 
         ->and($r->address)->toBe('Pickup at Store')
         ->and($r->landmark)->toBeNull()
         ->and((float) $r->delivery_fee)->toBe(0.0)
-        ->and((float) $r->estimated_total)->toBe(2100.0);
+        ->and((float) $r->estimated_total)->toBe(500.0);
 });
 
 it('refuses a saved address when the profile has none', function () {
@@ -164,11 +167,11 @@ it('refuses a saved address when the profile has none', function () {
 it('charges every started seven days as one more period', function () {
     submitRental(['end_date' => '2026-10-13', 'quantity' => 2])->assertSessionHas('success');
 
-    // 10 days = 2 periods × 2 tanks × ₱1,100.
+    // 10 days = 2 periods × 2 tanks × ₱500 contract.
     $r = RentalRequest::sole();
-    expect((float) $r->rental_charge)->toBe(4400.0)
+    expect((float) $r->rental_charge)->toBe(2000.0)
         ->and((float) $r->delivery_fee)->toBe(200.0)
-        ->and((float) $r->estimated_total)->toBe(5600.0);
+        ->and((float) $r->estimated_total)->toBe(2200.0);
 });
 
 it('checks the rental period', function () {
@@ -186,8 +189,8 @@ it('needs the terms acknowledged', function () {
 });
 
 it('refuses a payment above the estimated total', function () {
-    submitRental(['payment_type' => 'full', 'amount_paid' => 2210.01, 'cash_amount' => 2300])->assertSessionHasErrors('amount_paid');
-    submitRental(['payment_type' => 'full', 'amount_paid' => 2210, 'cash_amount' => 2300])->assertSessionHas('success');
+    submitRental(['payment_type' => 'full', 'amount_paid' => 550.01, 'cash_amount' => 600])->assertSessionHasErrors('amount_paid');
+    submitRental(['payment_type' => 'full', 'amount_paid' => 550, 'cash_amount' => 600])->assertSessionHas('success');
 });
 
 /** A real 1×1 PNG: UploadedFile::fake()->image() needs GD, which CI may lack. */
@@ -216,7 +219,7 @@ it('keeps the GCash receipt with the order and shows it to staff', function () {
     $this->actingAs($admin)->get("/rentals/{$r->id}")->assertInertia(fn ($page) => $page
         ->where('rentalRequest.reference_number', '8046087137254')
         ->where('rentalRequest.payment_receipt', $r->payment_receipt)
-        ->where('billing.amount_paid', 1000)
+        ->where('billing.amount_paid', 500)
     );
 });
 
@@ -231,14 +234,14 @@ it('still refuses more tanks than are on the shelf', function () {
 });
 
 it('bills the quoted total on approval and in the billing summary', function () {
-    submitRental()->assertSessionHas('success');
+    submitRental(['amount_paid' => 550])->assertSessionHas('success');
     $r = RentalRequest::sole();
-    expect($r->getBillingSummary()['total_amount'])->toBe(2210.0);
+    expect($r->getBillingSummary()['total_amount'])->toBe(550.0);
 
     $admin = User::factory()->create(['role' => 'admin']);
     $this->actingAs($admin)->post("/rentals/{$r->id}/approve");
 
-    expect((float) Rental::sole()->total_amount)->toBe(2210.0);
+    expect((float) Rental::sole()->total_amount)->toBe(550.0);
 });
 
 it('bills older requests exactly as before', function () {
@@ -263,9 +266,9 @@ it('edits a pending request with the same rules and a fresh quote', function () 
     // The old landmark is replaced, not stacked.
     expect($r->address)->toBe('12, Rizal St, Bago, General Tinio, Nueva Ecija (Near: near the plaza)')
         ->and($r->quantity)->toBe(2)
-        ->and((float) $r->rental_charge)->toBe(4400.0)
+        ->and((float) $r->rental_charge)->toBe(2000.0)
         ->and((float) $r->delivery_fee)->toBe(200.0)
-        ->and((float) $r->estimated_total)->toBe(5600.0);
+        ->and((float) $r->estimated_total)->toBe(2200.0);
 
     // New sign-ups cannot use "current"; it only exists when editing.
     submitRental(['address_source' => 'current'])->assertSessionHasErrors('address_source');
@@ -323,7 +326,7 @@ it('takes a deposit by GCash', function () {
     $r = RentalRequest::sole();
     expect($r->payment_method)->toBe('gcash')
         ->and($r->payment_type)->toBe('deposit')
-        ->and((float) $r->security_deposit)->toBe(3000.0)
+        ->and((float) $r->security_deposit)->toBe(5000.0)
         ->and((float) $r->amount_paid)->toBe((float) $r->estimated_total)
         ->and($r->getBillingSummary()['payment_status'])->toBe('fully_paid');
 });
@@ -342,6 +345,8 @@ it('charges the barangay\'s delivery fee where one is set, else 10%', function (
 });
 
 it('bounds delivery fees for rental and deposit payments', function (float $rate, ?float $flatFee, string $paymentType, float $expectedFee) {
+    // Exercise arbitrary rates for types outside the owner's fixed price list.
+    config(['tanks.deposit_contract_rates' => []]);
     \App\Models\TankType::where('name', 'Medical Oxygen Medium')->update(['rental_rate' => $rate]);
     config(['address.delivery_fees' => $flatFee === null ? [] : ['Bago' => $flatFee]]);
 
@@ -372,4 +377,50 @@ it('keeps the default address from Settings by barangay and street', function ()
 
     $this->actingAs($this->user)->post('/user/settings/profile', ['name' => $this->user->name, 'street' => 'Luna Street'])
         ->assertSessionHasErrors('barangay');
+});
+
+it('charges the owner price list automatically for every tank type', function (string $type, float $deposit, float $contract, string $paymentType) {
+    if ($type !== 'Medical Oxygen Medium') {
+        // Deliberately different from the owner's prices: inventory cannot override the quote.
+        cylinders($type, 2, 'available', 123);
+    }
+    $rental = $paymentType === 'deposit' ? 0.0 : $contract * 2 * 2;
+    $security = $paymentType === 'deposit' ? $deposit * 2 : 0.0;
+    $delivery = min(200.0, max(50.0, round($contract * 4 * 0.1, 2)));
+    $total = $rental + $security + $delivery;
+
+    submitRental([
+        'tank_type' => $type, 'quantity' => 2, 'end_date' => '2026-10-17',
+        'payment_type' => $paymentType, 'deposit_amount' => 1,
+        'amount_paid' => $total, 'cash_amount' => $total,
+        'rental_charge' => 1, 'security_deposit' => 1, 'estimated_total' => 1,
+    ])->assertSessionHasNoErrors();
+
+    $r = RentalRequest::sole();
+    expect((float) $r->rental_charge)->toBe($rental)
+        ->and((float) $r->security_deposit)->toBe($security)
+        ->and((float) $r->delivery_fee)->toBe($delivery)
+        ->and((float) $r->estimated_total)->toBe($total);
+})->with([
+    ['Medical Oxygen Big', 7000.0, 600.0],
+    ['Flask Type Standard', 3500.0, 1540.0],
+    ['Medical Oxygen Medium', 5000.0, 500.0],
+    ['Flask Type Small', 3000.0, 350.0],
+    ['Industrial Oxygen', 7000.0, 570.0],
+    ['Acetylene', 7000.0, 1700.0],
+    ['Argon Big', 7000.0, 2000.0],
+    ['Argon Small', 4000.0, 1100.0],
+    ['Nitro Big', 7000.0, 900.0],
+    ['Nitro Small', 4000.0, 700.0],
+])->with(['deposit', 'full']);
+
+it('recalculates the fixed deposit when a pending request changes quantity', function () {
+    submitRental(['payment_type' => 'deposit', 'deposit_amount' => 1])->assertSessionHasNoErrors();
+    $r = RentalRequest::sole();
+
+    $this->actingAs($this->user)->put("/user/rentals/{$r->id}", rentalPayload(['quantity' => 2]))
+        ->assertSessionHasNoErrors();
+
+    expect((float) $r->fresh()->security_deposit)->toBe(10000.0)
+        ->and((float) $r->fresh()->estimated_total)->toBe(10100.0);
 });

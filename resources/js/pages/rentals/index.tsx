@@ -101,6 +101,7 @@ interface Rental {
 }
 
 interface RentalRequest {
+    minimum_release_payment: number;
     id: number;
     customer: {
         id: number;
@@ -171,6 +172,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
     // Deposit modal state
     const [showDepositModal, setShowDepositModal] = useState(false);
     const [selectedRequest, setSelectedRequest] = useState<number | null>(null);
+    const minimumReleasePayment = rentalRequests.find((request) => request.id === selectedRequest)?.minimum_release_payment ?? 0;
     const [depositAmount, setDepositAmount] = useState('');
     const [depositError, setDepositError] = useState('');
     const [depositPaymentMethod, setDepositPaymentMethod] = useState('cash');
@@ -268,8 +270,8 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
 
     const validateDepositAmount = (amount: string) => {
         const numAmount = parseFloat(amount);
-        if (isNaN(numAmount) || numAmount < 1000) {
-            setDepositError('Minimum deposit amount is ₱1,000');
+        if (isNaN(numAmount) || numAmount < minimumReleasePayment) {
+            setDepositError('Minimum payment is ' + formatCurrency(minimumReleasePayment));
             return false;
         }
         setDepositError('');
@@ -324,9 +326,9 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
 
         // Always validate if there's any deposit amount entered
         if (depositAmount !== '') {
-            if (isNaN(numAmount) || numAmount < 1000) {
+            if (isNaN(numAmount) || numAmount < minimumReleasePayment) {
                 // Don't close modal if deposit amount is below minimum
-                setDepositError('Please enter a valid deposit amount (minimum ₱1,000) before closing.');
+                setDepositError('Please enter a payment of at least ' + formatCurrency(minimumReleasePayment) + ' before closing.');
                 return;
             }
         }
@@ -953,7 +955,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                             <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Deposit Information</h2>
                             <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 dark:bg-yellow-900/20 dark:border-yellow-800">
                                 <p className="text-xs text-yellow-800 font-medium dark:text-yellow-300">
-                                    Minimum deposit: ₱1,000
+                                    Minimum payment follows the rental terms.
                                 </p>
                             </div>
                         </div>
@@ -981,12 +983,12 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                                             <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
                                                 {request.rental?.deposit_amount !== null && request.rental?.deposit_amount !== undefined ? (
                                                     <div>
-                                                        <span className={Number(request.rental.deposit_amount) < 1000 ? "text-red-600 font-semibold dark:text-red-400" : ""}>
+                                                        <span className={Number(request.rental.deposit_amount) < request.minimum_release_payment ? "text-red-600 font-semibold dark:text-red-400" : ""}>
                                                             ₱{Number(request.rental.deposit_amount).toFixed(2)}
                                                         </span>
-                                                        {Number(request.rental.deposit_amount) < 1000 && (
+                                                        {Number(request.rental.deposit_amount) < request.minimum_release_payment && (
                                                             <div className="text-xs text-red-500 mt-1 dark:text-red-400">
-                                                                Below minimum (₱1,000)
+                                                                Below minimum ({formatCurrency(request.minimum_release_payment)})
                                                             </div>
                                                         )}
                                                     </div>
@@ -1037,9 +1039,9 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={(e) => {
                         // Prevent closing when clicking outside if deposit is invalid
                         const numAmount = parseFloat(depositAmount);
-                        if (depositAmount !== '' && (isNaN(numAmount) || numAmount < 1000)) {
+                        if (depositAmount !== '' && (isNaN(numAmount) || numAmount < minimumReleasePayment)) {
                             e.stopPropagation();
-                            setDepositError('Please enter a valid deposit amount (minimum ₱1,000) before closing.');
+                            setDepositError('Please enter a payment of at least ' + formatCurrency(minimumReleasePayment) + ' before closing.');
                         }
                     }}>
                         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
@@ -1058,7 +1060,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                             <div className="mb-4">
                                 <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4 dark:bg-yellow-900/20 dark:border-yellow-800">
                                     <p className="text-sm text-yellow-800 font-medium dark:text-yellow-300">
-                                        Minimum deposit: ₱1,000
+                                        Minimum payment: {formatCurrency(minimumReleasePayment)}
                                     </p>
                                 </div>
 
@@ -1100,7 +1102,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                                             depositError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                         }`}
                                         placeholder="Enter deposit amount"
-                                        min="1000"
+                                        min={minimumReleasePayment}
                                         step="0.01"
                                     />
                                     {depositError && (
@@ -1185,7 +1187,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                                 <button
                                     onClick={handleConfirmApproval}
                                     className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                    disabled={!depositAmount || parseFloat(depositAmount) < 1000 || depositGcashMissingReference}
+                                    disabled={!depositAmount || parseFloat(depositAmount) < minimumReleasePayment || depositGcashMissingReference}
                                 >
                                     Approve with Deposit
                                 </button>

@@ -58,14 +58,43 @@ return [
 
     'minimum_deposit' => 1000,
 
+    // Owner's Deposit | Contract prices per cylinder, used by Request a Rental.
+    'deposit_contract_rates' => [
+        ['tank_type' => 'MO2 (Medical Oxygen Big)', 'deposit' => 7000, 'contract' => 600],
+        ['tank_type' => 'Flask Type Standard', 'deposit' => 3500, 'contract' => 1540],
+        ['tank_type' => 'MO2 Medium', 'deposit' => 5000, 'contract' => 500],
+        ['tank_type' => 'Flask Type Small', 'deposit' => 3000, 'contract' => 350],
+        ['tank_type' => 'IO2 (Industrial Oxygen)', 'deposit' => 7000, 'contract' => 570],
+        ['tank_type' => 'Acetylene', 'deposit' => 7000, 'contract' => 1700],
+        ['tank_type' => 'Argon Big', 'deposit' => 7000, 'contract' => 2000],
+        ['tank_type' => 'Argon Small', 'deposit' => 4000, 'contract' => 1100],
+        ['tank_type' => 'Nitro Big (Nitrogen)', 'deposit' => 7000, 'contract' => 900],
+        ['tank_type' => 'Nitro Small (Nitrogen)', 'deposit' => 4000, 'contract' => 700],
+    ],
+
+    'rental_price_aliases' => [
+        'medical oxygen big' => 'MO2 (Medical Oxygen Big)',
+        'mo2' => 'MO2 (Medical Oxygen Big)',
+        'mo2 big' => 'MO2 (Medical Oxygen Big)',
+        'medical oxygen medium' => 'MO2 Medium',
+        'medical oxygen meduim' => 'MO2 Medium',
+        'industrial oxygen' => 'IO2 (Industrial Oxygen)',
+        'io2' => 'IO2 (Industrial Oxygen)',
+        'nitro' => 'Nitro Big (Nitrogen)',
+        'nitro big' => 'Nitro Big (Nitrogen)',
+        'nitrogen big' => 'Nitro Big (Nitrogen)',
+        'nitro small' => 'Nitro Small (Nitrogen)',
+        'nitrogen small' => 'Nitro Small (Nitrogen)',
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Deposit Payment
     |--------------------------------------------------------------------------
     |
-    | The customer's other way to pay, beside Full Payment (owner, 22 Oct
-    | 2026). Instead of the rental charge they leave a refundable deposit of
-    | ₱3,000 to ₱7,000 for the whole request, however many tanks. Every full
+    | Listed tank types use deposit_contract_rates per cylinder. Types outside
+    | that list retain the configurable ₱3,000–₱7,000 deposit for the request.
+    | Instead of the contract charge they leave that deposit. Every full
     | 30 days the tank is out, ₱100 is taken from it — counted from the day it
     | was delivered or released at the store. What is left comes back when the
     | tank is returned. The delivery fee is still paid on top.
