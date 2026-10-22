@@ -1,7 +1,7 @@
 <?php
 
 /**
- * The service is described as Oxygen Tank Rental, and that is deliberate.
+ * The service is described as Oxygen Tank, and that is deliberate.
  *
  * The panelists asked: if the business is oxygen-only, drop Acetylene; if it
  * rents several gas types, rename everything to Gas Cylinder Rental. The
@@ -24,9 +24,13 @@ function source(string $relative): string
     return file_get_contents($path);
 }
 
-it('describes the service as oxygen tank rental', function () {
+it('describes the service as oxygen-led', function () {
+    // The customer pays a refundable deposit for a tank rather than renting
+    // it, so the home page hero leaves "Rental" out but still leads with Oxygen.
     expect(source('resources/js/pages/welcome.tsx'))
-        ->toContain('Oxygen Tank Rental Services');
+        ->toContain('Oxygen Tank Services')
+        ->toContain('Pay a refundable deposit')
+        ->not->toContain('Oxygen Tank Rental Services');
 
     expect(source('resources/js/components/site-footer.tsx'))
         ->toContain('Oxygen Tank Rental Management System');
