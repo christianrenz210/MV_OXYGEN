@@ -39,13 +39,14 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                         className="font-bold mb-4 leading-[1.15] text-[#1b1b18] dark:text-[#EDEDEC]"
                                         style={{ fontSize: 'clamp(2rem, 5vw, 3rem)' }}
                                     >
-                                        Oxygen Tank Services
+                                        Oxygen Tank Rental Services
                                     </h1>
                                     <p
                                         className="text-[#706f6c] dark:text-[#A1A09A] mb-6 max-w-xl"
                                         style={{ fontSize: 'clamp(1rem, 2vw, 1.125rem)' }}
                                     >
-                                        Check available oxygen tanks, request a tank, and track your request online.
+                                        Check available oxygen tanks, request a rental, and track your rental status
+                                        online.
                                     </p>
                                 </header>
 
@@ -110,24 +111,24 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                         <section className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-10 lg:-mt-12">
                             {[
                                 {
-                                    title: 'Easy Tank Requests',
-                                    desc: "Choose an available oxygen tank and how long you need it. Pay a refundable deposit, and we'll prepare it for pickup or delivery.",
+                                    title: 'Flexible Tank Rental',
+                                    desc: 'Choose an available oxygen tank and select the rental period that fits your needs.',
                                     icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
                                     delay: '0.4s',
                                     linkHref: '/#rental-options',
-                                    linkLabel: 'View Tank Options',
+                                    linkLabel: 'View Rental Options',
                                 },
                                 {
                                     title: 'Tank Availability',
-                                    desc: 'See which oxygen tanks are available right now.',
+                                    desc: 'See which oxygen tanks are currently available for rental.',
                                     icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
                                     delay: '0.5s',
                                     linkHref: '/#rental-options',
                                     linkLabel: 'Check Availability',
                                 },
                                 {
-                                    title: 'Request Tracking',
-                                    desc: 'Follow your tank request, due date, and return status from your account.',
+                                    title: 'Rental Tracking',
+                                    desc: 'Monitor your confirmed rental, due date, and return status from your account.',
                                     icon: 'M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z',
                                     delay: '0.6s',
                                     linkHref: null,

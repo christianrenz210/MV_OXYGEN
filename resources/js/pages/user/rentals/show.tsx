@@ -231,7 +231,7 @@ export default function RentalShow() {
 
     const getStatusLabel = (status: string) => {
         const labels: Record<string, string> = {
-            pending: 'Tank Request Placed',
+            pending: 'Rental Request Placed',
             approved: 'Confirmed',
             preparing: 'Preparing',
             in_transit: 'Out for Delivery',
@@ -261,7 +261,7 @@ export default function RentalShow() {
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title={`Tank Request #${rentalRequest.id}`} />
+            <Head title={`Rental Request #${rentalRequest.id}`} />
 
             <div className="w-full p-4 sm:p-6 space-y-6">
                 {/* Header */}
@@ -278,7 +278,7 @@ export default function RentalShow() {
                         </Button>
                         <div>
                             <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
-                                Tank Request Details
+                                Rental Request Details
                             </h1>
                             <p className="text-sm text-gray-500 dark:text-gray-400">
                                 Request #{rentalRequest.id}
@@ -401,12 +401,12 @@ export default function RentalShow() {
                             </CardContent>
                         </Card>
 
-                        {/* Usage Period */}
+                        {/* Rental Period */}
                         <Card>
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2">
                                     <Calendar className="w-5 h-5" />
-                                    Usage Period
+                                    Rental Period
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
@@ -438,7 +438,7 @@ export default function RentalShow() {
                                 <CardContent>
                                     <dl className="space-y-2 text-sm">
                                         {([
-                                            ['Tank Charge', rentalRequest.rental_charge],
+                                            ['Rental Charge', rentalRequest.rental_charge],
                                             ['Security Deposit (refundable)', rentalRequest.security_deposit],
                                             ['Delivery Fee', rentalRequest.delivery_fee],
                                         ] as const).map(([label, value]) => (
@@ -662,7 +662,7 @@ export default function RentalShow() {
                                     <div className="flex items-start gap-3">
                                         <div className="w-2 h-2 bg-green-500 rounded-full mt-2"></div>
                                         <div>
-                                            <p className="text-sm font-medium">Tank in Use</p>
+                                            <p className="text-sm font-medium">Rental Active</p>
                                             <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(rentalRequest.rental.created_at)}</p>
                                         </div>
                                     </div>
@@ -692,8 +692,8 @@ export default function RentalShow() {
                                         className="w-full flex items-center gap-2"
                                         onClick={() => {
                                             showConfirm(
-                                                'Cancel Tank Request',
-                                                'Are you sure you want to cancel this tank request?',
+                                                'Cancel Rental Request',
+                                                'Are you sure you want to cancel this rental request?',
                                                 () => {
                                                     router.post(`/user/rentals/${rentalRequest.id}/cancel`, {}, {
                                                         onSuccess: () => {
@@ -915,12 +915,12 @@ export default function RentalShow() {
                             </div>
                         </div>
 
-                        {/* Request Status */}
+                        {/* Rental Status */}
                         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4 dark:bg-amber-900/20 dark:border-amber-800">
                             <p className="text-sm text-amber-800 mb-2 dark:text-amber-300">
                                 {billingInfo && parseFloat(billingInfo.remaining_balance) > 0
-                                    ? 'Tank Not Yet Fully Paid?'
-                                    : 'Tank Not Yet Received?'
+                                    ? 'Rental Not Yet Fully Paid?'
+                                    : 'Rental Not Yet Received?'
                                 }
                             </p>
                             <p className="text-xs text-amber-700 mb-3 dark:text-amber-400">

@@ -15,12 +15,12 @@ const mainNavItems: NavItem[] = [
         icon: Home,
     },
     {
-        title: 'Request a Tank',
+        title: 'Request a Rental',
         url: '/user/rentals/create',
         icon: PlusCircle,
     },
     {
-        title: 'My Tanks',
+        title: 'My Rentals',
         url: '/user/rentals',
         icon: Package,
     },

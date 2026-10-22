@@ -71,7 +71,7 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
 
     const getStatusLabel = (status: string) => {
         const labels: Record<string, string> = {
-            pending: 'Tank Request Placed',
+            pending: 'Rental Request Placed',
             approved: 'Confirmed',
             preparing: 'Preparing',
             in_transit: 'Out for Delivery',
@@ -88,17 +88,17 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
     };
 
     // Once an order is delivered (or fully completed), it moves to History —
-    // "My Tanks" only tracks work still in progress.
+    // "My Rentals" only tracks work still in progress.
     const activeRequests = rentalRequests.filter((r) => !['delivered', 'completed'].includes(r.status));
 
     const breadcrumbsWithIndex: BreadcrumbItem[] = [
         ...breadcrumbs,
-        { title: 'My Tanks', href: '/user/rentals' }
+        { title: 'My Rentals', href: '/user/rentals' }
     ];
 
     return (
         <AppLayout>
-            <Head title="My Tanks" />
+            <Head title="My Rentals" />
             <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 w-full">
                 {/* Breadcrumbs */}
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
@@ -107,8 +107,8 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
 
                 {/* Header */}
                 <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">My Tanks</h1>
-                    <p className="text-gray-600 dark:text-gray-400">View and manage your tank requests</p>
+                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">My Rentals</h1>
+                    <p className="text-gray-600 dark:text-gray-400">View and manage your rental requests</p>
                 </div>
 
                 {/* Stats Cards */}
@@ -184,9 +184,9 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                     </div>
                 </div>
 
-                {/* Tank Requests Table */}
+                {/* Rental Requests Table */}
                 <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-                    <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Active Tank Requests</h2>
+                    <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100 mb-4">Active Rental Requests</h2>
 
                     <div className="overflow-x-auto">
                         {activeRequests.length > 0 && (
@@ -276,8 +276,8 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                         {activeRequests.length === 0 && (
                             <div className="text-center py-12 text-gray-500 dark:text-gray-400">
                                 <Package className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                                <p className="font-medium text-gray-700 dark:text-gray-300">No active tank requests yet</p>
-                                <p className="text-sm text-gray-500 mt-1 dark:text-gray-400">Your tank requests will appear here once you place one.</p>
+                                <p className="font-medium text-gray-700 dark:text-gray-300">No active rentals yet</p>
+                                <p className="text-sm text-gray-500 mt-1 dark:text-gray-400">Your rental requests will appear here once you place one.</p>
                                 <button
                                     onClick={handleCreateNew}
                                     className="mt-4 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors inline-flex items-center"

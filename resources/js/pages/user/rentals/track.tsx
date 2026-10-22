@@ -45,10 +45,10 @@ export default function RentalTracking({
   if (!rental) {
     return (
       <AppLayout>
-        <Head title="Request Not Found" />
+        <Head title="Rental Not Found" />
        <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 w-full">
           <div className="text-center">
-            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-4">Request Not Found</h1>
+            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-4">Rental Not Found</h1>
             <a href="/user/dashboard" className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300">
               Return to Dashboard
             </a>
@@ -98,7 +98,7 @@ export default function RentalTracking({
            <div className="flex items-center justify-center min-w-max px-2">
             {(() => {
               const steps = [
-                { key: 'pending', label: 'Tank Request Placed', icon: CheckCircle },
+                { key: 'pending', label: 'Rental Request Placed', icon: CheckCircle },
                 { key: 'approved', label: 'Confirmed', icon: ClipboardList },
                 { key: 'preparing', label: 'Preparing', icon: Package },
                 { key: 'in_transit', label: 'Out for Delivery', icon: Truck },

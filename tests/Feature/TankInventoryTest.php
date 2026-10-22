@@ -184,7 +184,7 @@ it('keeps the shape the older pages read', function () {
     $lines = app(TankInventory::class)->stockLines();
 
     expect($lines->firstWhere('tank_type', 'Acetylene'))->toMatchArray([
-        'quantity' => 4, 'price' => 1100.0, 'rate_label' => '₱1,100 per 7-day period',
+        'quantity' => 4, 'price' => 1100.0, 'rate_label' => '₱1,100 per 7-day rental',
     ]);
     expect(app(TankInventory::class)->stockLines(onlyInStock: true)->pluck('tank_type')->all())->toBe(['Acetylene']);
 });
