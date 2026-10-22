@@ -44,7 +44,7 @@ function rentalPayload(array $overrides = []): array
         'address_source' => 'saved',
         'purpose' => 'Medical Use',
         'terms_accepted' => true,
-        'payment_type' => 'partial',
+        'payment_type' => 'full',
         'payment_method' => 'cash',
         'amount_paid' => 1000,
         'cash_amount' => 1000,
@@ -295,17 +295,19 @@ it('uses the new wording on the form', function () {
         ->not->toContain("title: 'New Request'");
 });
 
-it('takes a partial payment by GCash', function () {
+it('takes a deposit by GCash', function () {
+    // Partial Payment gave way to Deposit; see DepositPaymentTest.
     submitRental([
-        'payment_method' => 'gcash', 'payment_type' => 'partial', 'amount_paid' => 1000,
+        'payment_method' => 'gcash', 'payment_type' => 'deposit', 'deposit_amount' => 3000, 'amount_paid' => 0,
         'cash_amount' => null, 'reference_number' => '1012345678909',
     ])->assertSessionHasNoErrors();
 
     $r = RentalRequest::sole();
     expect($r->payment_method)->toBe('gcash')
-        ->and($r->payment_type)->toBe('partial')
-        ->and((float) $r->amount_paid)->toBe(1000.0)
-        ->and($r->getBillingSummary()['payment_status'])->toBe('partially_paid');
+        ->and($r->payment_type)->toBe('deposit')
+        ->and((float) $r->security_deposit)->toBe(3000.0)
+        ->and((float) $r->amount_paid)->toBe((float) $r->estimated_total)
+        ->and($r->getBillingSummary()['payment_status'])->toBe('fully_paid');
 });
 
 it('charges the barangay\'s delivery fee where one is set, else 10%', function () {

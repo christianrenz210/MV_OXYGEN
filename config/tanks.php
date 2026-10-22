@@ -60,6 +60,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Deposit Payment
+    |--------------------------------------------------------------------------
+    |
+    | The customer's other way to pay, beside Full Payment (owner, 22 Oct
+    | 2026). Instead of the rental charge they leave a refundable deposit of
+    | ₱3,000 to ₱7,000 for the whole request, however many tanks. Every full
+    | 30 days the tank is out, ₱100 is taken from it — counted from the day it
+    | was delivered or released at the store. What is left comes back when the
+    | tank is returned. The delivery fee is still paid on top.
+    |
+    */
+
+    'deposit_plan' => [
+        'minimum' => 3000,
+        'maximum' => 7000,
+        'deduction' => 100,
+        'every_days' => 30,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Rental Rate Basis
     |--------------------------------------------------------------------------
     |

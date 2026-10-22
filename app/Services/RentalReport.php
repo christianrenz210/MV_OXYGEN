@@ -142,6 +142,10 @@ class RentalReport
 
                 $tankIds = $request->tanks->pluck('tank_id')->filter()->values();
 
+                // Paid by Deposit, only what was taken from it (and the delivery
+                // fee) is a sale; the rest of the deposit is held, then refunded.
+                $earned = DepositPlan::applies($request) ? DepositPlan::earned($request) : null;
+
                 return [
                     'key' => 'rental-' . $rental->id,
                     'number' => 'RNT-' . str_pad((string) $request->id, 4, '0', STR_PAD_LEFT),
@@ -152,9 +156,10 @@ class RentalReport
                     'tank_ids' => $tankIds->isNotEmpty() ? $tankIds->implode(', ') : ($request->assigned_tank_id ?: null),
                     'status' => $status,
                     // Null, not 0: a charge that was never set must not look like a free rental.
-                    'charge' => (float) $rental->total_amount > 0 ? (float) $rental->total_amount : null,
-                    'paid' => (float) $rental->deposit_amount,
+                    'charge' => $earned ?? ((float) $rental->total_amount > 0 ? (float) $rental->total_amount : null),
+                    'paid' => $earned ?? (float) $rental->deposit_amount,
                     'online' => true,
+                    'deposit_plan' => $earned !== null,
                     'link' => "/rentals/{$request->id}",
                 ];
             });
@@ -248,7 +253,8 @@ class RentalReport
 
         $minimum = (float) config('tanks.minimum_deposit', 0);
 
-        return round($rows->where('online', true)->sum(fn ($r) => min($r['paid'], $minimum)), 2);
+        // A Deposit row already counts only what was taken from the deposit.
+        return round($rows->where('online', true)->where('deposit_plan', false)->sum(fn ($r) => min($r['paid'], $minimum)), 2);
     }
 
     /**

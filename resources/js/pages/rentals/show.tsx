@@ -10,6 +10,7 @@ import { showAlert } from '@/lib/toast';
 import PromptModal from '@/components/prompt-modal';
 import { storageUrl } from '@/utils/storage';
 import { PaymentDetailsCard, type PaymentDetails, type BillingSummary } from '@/components/rentals/payment-details-card';
+import DepositPlanCard, { type DepositPlanStatus } from '@/components/rentals/deposit-plan-card';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface Customer {
@@ -68,6 +69,8 @@ interface RentalRequest {
 interface Props {
     rentalRequest: RentalRequest & PaymentDetails;
     billing?: BillingSummary | null;
+    /** Paid by Deposit: deductions so far and the refund due on return. */
+    depositPlan?: DepositPlanStatus | null;
     // Offered when rejecting the GCash payment (config/gcash.php).
     paymentRejectionReasons?: string[];
 }
@@ -96,9 +99,9 @@ const STATUS_LABELS: Record<string, string> = {
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
-export default function RentalShow({ rentalRequest, billing, paymentRejectionReasons = [] }: Props) {
+export default function RentalShow({ rentalRequest, billing, depositPlan, paymentRejectionReasons = [] }: Props) {
     // The status moves on as the rider starts and delivers; no refresh needed.
-    useLiveRefresh(['rentalRequest', 'billing', 'navCounts']);
+    useLiveRefresh(['rentalRequest', 'billing', 'depositPlan', 'navCounts']);
     // What the server said about the last action: approve refused, payment
     // confirmed, request cancelled. Nothing on this page showed it before.
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
@@ -610,6 +613,8 @@ export default function RentalShow({ rentalRequest, billing, paymentRejectionRea
                             audience="staff"
                             reviewActions={paymentAwaiting ? { onConfirm: handleConfirmPayment, onReject: () => setShowRejectPayment(true) } : undefined}
                         />
+
+                        {depositPlan && <DepositPlanCard plan={depositPlan} audience="staff" />}
 
                         {/* Rental Information (if approved) */}
                         {rentalRequest.rental && (

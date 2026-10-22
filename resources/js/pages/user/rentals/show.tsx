@@ -10,6 +10,7 @@ import ConfirmModal from '@/components/confirm-modal';
 import { showAlert } from '@/lib/toast';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { PaymentDetailsCard, ReceiptImage, type PaymentDetails } from '@/components/rentals/payment-details-card';
+import DepositPlanCard, { type DepositPlanStatus } from '@/components/rentals/deposit-plan-card';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface RentalRequest {
@@ -55,6 +56,8 @@ interface PageProps {
     rentalRequest: RentalRequest;
     breadcrumbs: BreadcrumbItem[];
     billingInfo?: any;
+    /** Paid by Deposit: deductions so far and what comes back on return. */
+    depositPlan?: DepositPlanStatus | null;
     auth: {
         user: {
             id: number;
@@ -67,9 +70,9 @@ interface PageProps {
 
 export default function RentalShow() {
     // Approved, payment checked, out for delivery: each change shows without a refresh.
-    useLiveRefresh(['rentalRequest', 'billingInfo']);
+    useLiveRefresh(['rentalRequest', 'billingInfo', 'depositPlan']);
     const { props } = usePage<PageProps>();
-    const { rentalRequest, breadcrumbs, auth, billingInfo } = props;
+    const { rentalRequest, breadcrumbs, auth, billingInfo, depositPlan } = props;
     const isPickup = rentalRequest.fulfillment_method === 'pickup' || rentalRequest.address === 'Pickup at Store';
     const peso = (value: string | number | null | undefined) =>
         `₱${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -437,11 +440,17 @@ export default function RentalShow() {
                                 </CardHeader>
                                 <CardContent>
                                     <dl className="space-y-2 text-sm">
-                                        {([
-                                            ['Rental Charge', rentalRequest.rental_charge],
-                                            ['Security Deposit (refundable)', rentalRequest.security_deposit],
-                                            ['Delivery Fee', rentalRequest.delivery_fee],
-                                        ] as const).map(([label, value]) => (
+                                        {(depositPlan
+                                            ? [
+                                                  ['Deposit (refundable)', rentalRequest.security_deposit],
+                                                  ['Delivery Fee', rentalRequest.delivery_fee],
+                                              ]
+                                            : [
+                                                  ['Rental Charge', rentalRequest.rental_charge],
+                                                  ['Security Deposit (refundable)', rentalRequest.security_deposit],
+                                                  ['Delivery Fee', rentalRequest.delivery_fee],
+                                              ]
+                                        ).map(([label, value]) => (
                                             <div key={label} className="flex justify-between gap-3">
                                                 <dt className="text-gray-600 dark:text-gray-400">{label}</dt>
                                                 <dd className="font-medium">{peso(value)}</dd>
@@ -523,6 +532,8 @@ export default function RentalShow() {
 
                         {/* What was paid with the order, and the GCash proof */}
                         <PaymentDetailsCard payment={rentalRequest as unknown as PaymentDetails} audience="customer" />
+
+                        {depositPlan && <DepositPlanCard plan={depositPlan} audience="customer" />}
 
                         {/* Payment Billing — not for a request cancelled over a rejected receipt,
                             where nothing was accepted and nothing is owed. */}

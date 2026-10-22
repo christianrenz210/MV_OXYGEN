@@ -1,0 +1,209 @@
+<?php
+
+use App\Models\Customer;
+use App\Models\Rental;
+use App\Models\RentalRequest;
+use App\Models\Sale;
+use App\Models\User;
+use App\Services\DepositPlan;
+use App\Services\RentalReport;
+use Carbon\CarbonImmutable;
+use Inertia\Testing\AssertableInertia;
+
+/**
+ * Paying by Deposit (owner, 22 Oct 2026): the customer leaves ₱3,000 to
+ * ₱7,000 for the whole request instead of paying the rental charge. Every
+ * full 30 days the tank is out, ₱100 is taken from it; the rest is refunded
+ * on return. It replaces Partial Payment on the customer's form.
+ */
+
+beforeEach(function () {
+    $this->travelTo('2026-10-03 02:00:00');
+    config([
+        'tanks.minimum_deposit' => 1000,
+        'tanks.rate_basis_days' => 7,
+        'tanks.deposit_plan' => ['minimum' => 3000, 'maximum' => 7000, 'deduction' => 100, 'every_days' => 30],
+        'address.delivery_fees' => ['Bago' => 75],
+    ]);
+
+    $this->user = User::factory()->create(['role' => 'user', 'name' => 'Diego Santos', 'first_name' => 'Diego', 'phone' => '+639171234567']);
+    $this->admin = User::factory()->create(['role' => 'admin']);
+    $this->customer = Customer::create([
+        'name' => 'Diego Santos', 'contact_number' => '+639171234567',
+        'address' => '12 Rizal St, Bago, General Tinio, Nueva Ecija',
+        'house_no' => '12', 'street' => 'Rizal St', 'barangay' => 'Bago',
+        'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+    cylinders('Medical Oxygen Medium', 5, 'available', 1100);
+});
+
+function depositRequest(array $overrides = [])
+{
+    return test()->actingAs(test()->user)->post('/user/rentals', array_merge([
+        'tank_type' => 'Medical Oxygen Medium', 'tank_size' => '20,000 mL (20 L)', 'quantity' => 2,
+        'start_date' => '2026-10-03', 'end_date' => '2026-10-10',
+        'fulfillment_method' => 'delivery', 'recipient_name' => 'Diego Santos', 'contact_number' => '+639171234567',
+        'address_source' => 'saved', 'purpose' => 'Medical Use', 'terms_accepted' => true,
+        'payment_type' => 'deposit', 'deposit_amount' => 5000,
+        'payment_method' => 'cash', 'amount_paid' => 0, 'cash_amount' => 6000,
+    ], $overrides));
+}
+
+/** A Deposit request whose tank went out $daysAgo days ago. */
+function depositOut(int $daysAgo, float $deposit = 3000, float $fee = 75): RentalRequest
+{
+    $request = RentalRequest::create([
+        'customer_id' => test()->customer->id, 'tank_type' => 'Medical Oxygen Medium', 'quantity' => 1,
+        'contact_number' => '+639171234567', 'address' => 'a', 'purpose' => 'p', 'status' => 'delivered',
+        'start_date' => now()->subDays($daysAgo), 'end_date' => now()->addDays(30),
+        'payment_type' => 'deposit', 'rental_charge' => 0, 'security_deposit' => $deposit, 'delivery_fee' => $fee,
+        'estimated_total' => $deposit + $fee, 'amount_paid' => $deposit + $fee,
+        'pod_delivered_at' => now()->subDays($daysAgo),
+    ]);
+
+    Rental::create([
+        'rental_request_id' => $request->id, 'customer_id' => test()->customer->id,
+        'start_date' => now()->subDays($daysAgo), 'end_date' => now()->addDays(30), 'status' => 'active',
+        'total_amount' => $deposit + $fee, 'deposit_amount' => $deposit + $fee, 'deposit_status' => 'paid',
+        'payment_type' => 'deposit',
+    ]);
+
+    return $request->fresh();
+}
+
+it('offers Full Payment and Deposit, with the deposit limits, on the form', function () {
+    $this->actingAs($this->user)->get('/user/rentals/create')->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('user/rentals/create')
+        ->where('pricing.deposit_plan.minimum', 3000)
+        ->where('pricing.deposit_plan.maximum', 7000)
+        ->where('pricing.deposit_plan.deduction', 100)
+        ->where('pricing.deposit_plan.every_days', 30)
+    );
+
+    $form = file_get_contents(resource_path('js/components/rentals/rental-request-form.tsx'));
+    expect($form)
+        ->toContain('Full Payment')
+        ->toContain("changePaymentType('deposit')")
+        ->toContain('Deposit Amount (₱) *')
+        ->not->toContain('Partial Payment');
+});
+
+it('takes a deposit instead of the rental charge, paid with the delivery fee', function () {
+    depositRequest()->assertSessionHasNoErrors();
+
+    $r = RentalRequest::sole();
+    expect($r->payment_type)->toBe('deposit')
+        ->and((float) $r->rental_charge)->toBe(0.0)
+        ->and((float) $r->security_deposit)->toBe(5000.0)
+        ->and((float) $r->delivery_fee)->toBe(75.0)
+        ->and((float) $r->estimated_total)->toBe(5075.0)
+        // Paid whole, whatever the page sent.
+        ->and((float) $r->amount_paid)->toBe(5075.0)
+        ->and($r->getBillingSummary()['payment_status'])->toBe('fully_paid');
+});
+
+it('keeps the deposit between ₱3,000 and ₱7,000', function () {
+    depositRequest(['deposit_amount' => 2999])->assertSessionHasErrors(['deposit_amount' => 'The deposit must be at least ₱3,000.']);
+    depositRequest(['deposit_amount' => 7001])->assertSessionHasErrors(['deposit_amount' => 'The deposit cannot be more than ₱7,000.']);
+    depositRequest(['deposit_amount' => null])->assertSessionHasErrors('deposit_amount');
+
+    depositRequest(['deposit_amount' => 3000])->assertSessionHasNoErrors();
+    depositRequest(['deposit_amount' => 7000])->assertSessionHasNoErrors();
+    expect(RentalRequest::count())->toBe(2);
+});
+
+it('no longer takes a partial payment from the customer form', function () {
+    depositRequest(['payment_type' => 'partial', 'amount_paid' => 1000])->assertSessionHasErrors('payment_type');
+    expect(RentalRequest::count())->toBe(0);
+});
+
+it('takes ₱100 after every full 30 days out', function (int $days, float $deducted, float $balance) {
+    $status = DepositPlan::status(depositOut($days));
+
+    expect($status['deducted'])->toBe($deducted)
+        ->and($status['balance'])->toBe($balance)
+        ->and($status['periods'])->toBe((int) ($deducted / 100));
+})->with([
+    'just delivered' => [0, 0.0, 3000.0],
+    'day 29' => [29, 0.0, 3000.0],
+    'day 30' => [30, 100.0, 2900.0],
+    'day 59' => [59, 100.0, 2900.0],
+    'day 65' => [65, 200.0, 2800.0],
+    'a year' => [365, 1200.0, 1800.0],
+]);
+
+it('says when the next deduction falls, and starts counting only once the tank is out', function () {
+    $status = DepositPlan::status(depositOut(35));
+    expect($status['started_at'])->toBe('2026-08-29')
+        ->and($status['next_deduction_at'])->toBe('2026-10-28');
+
+    $notOut = depositOut(0);
+    $notOut->update(['pod_delivered_at' => null, 'status' => 'approved']);
+    expect(DepositPlan::status($notOut->fresh()))
+        ->toMatchArray(['started_at' => null, 'deducted' => 0.0, 'next_deduction_at' => null]);
+});
+
+it('never takes more than the deposit', function () {
+    $status = DepositPlan::status(depositOut(31 * 30, 3000));
+
+    expect($status['deducted'])->toBe(3000.0)
+        ->and($status['balance'])->toBe(0.0)
+        ->and($status['used_up'])->toBeTrue();
+});
+
+it('refunds the rest on return and books only the deductions and delivery fee as the sale', function () {
+    $request = depositOut(65, 3000, 75);
+
+    $this->actingAs($this->admin)->post("/rentals/{$request->id}/return")
+        ->assertSessionHas('success', 'Tank marked as returned. Refund ₱2,800.00 of the ₱3,000.00 deposit (₱200.00 deducted).');
+
+    $sale = Sale::sole();
+    expect((float) $sale->total_amount)->toBe(275.0)
+        ->and((float) $sale->amount_paid)->toBe(275.0)
+        ->and($sale->payment_type)->toBe('deposit');
+
+    // Settled as of the return: a later look does not keep deducting.
+    $this->travel(90)->days();
+    expect(DepositPlan::status($request->fresh()))->toMatchArray(['deducted' => 200.0, 'balance' => 2800.0, 'returned' => true]);
+});
+
+it('counts only what was taken from a deposit as rental sales', function () {
+    depositOut(65, 3000, 75);
+
+    $rows = app(RentalReport::class)->rows(CarbonImmutable::parse('2026-07-01'), CarbonImmutable::parse('2026-10-31'), ['status' => '', 'tank_type' => '', 'customer' => '']);
+
+    expect($rows->sole()['paid'])->toBe(275.0)
+        ->and($rows->sole()['charge'])->toBe(275.0);
+});
+
+it('shows the customer and staff where the deposit stands', function () {
+    $request = depositOut(65, 3000, 75);
+    $this->customer->update(['name' => $this->user->name]);
+
+    $this->actingAs($this->user)->get("/user/rentals/{$request->id}")->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('user/rentals/show')
+        ->where('depositPlan.deducted', 200)
+        ->where('depositPlan.balance', 2800)
+    );
+
+    $this->actingAs($this->admin)->get("/rentals/{$request->id}")->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('rentals/show')
+        ->where('depositPlan.balance', 2800)
+    );
+});
+
+it('keeps the deposit when the customer edits the request', function () {
+    depositRequest()->assertSessionHasNoErrors();
+    $r = RentalRequest::sole();
+
+    $this->actingAs($this->user)->put("/user/rentals/{$r->id}", [
+        'tank_type' => 'Medical Oxygen Medium', 'tank_size' => '20,000 mL (20 L)', 'quantity' => 2,
+        'start_date' => '2026-10-04', 'end_date' => '2026-10-20',
+        'fulfillment_method' => 'delivery', 'recipient_name' => 'Diego Santos', 'contact_number' => '+639171234567',
+        'address_source' => 'saved', 'purpose' => 'Medical Use',
+    ])->assertSessionHasNoErrors();
+
+    expect((float) $r->fresh()->rental_charge)->toBe(0.0)
+        ->and((float) $r->fresh()->security_deposit)->toBe(5000.0)
+        ->and((float) $r->fresh()->estimated_total)->toBe(5075.0);
+});

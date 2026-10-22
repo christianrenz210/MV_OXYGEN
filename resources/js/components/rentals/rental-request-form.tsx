@@ -33,6 +33,8 @@ export interface RentalFormPricing {
     delivery_fee_rate: number;
     /** Flat delivery fee per barangay; others pay the rate. */
     delivery_fees?: Record<string, number>;
+    /** Paying by Deposit: its limits, and what is taken from it and how often. */
+    deposit_plan?: { minimum: number; maximum: number; deduction: number; every_days: number };
 }
 
 /** A pending request being edited. */
@@ -52,6 +54,8 @@ export interface EditableRequest {
     landmark?: string | null;
     preferred_delivery_at?: string | null;
     amount_paid?: number | string | null;
+    payment_type?: string | null;
+    security_deposit?: number | string | null;
 }
 
 interface Props {
@@ -202,7 +206,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         preferred_delivery_at: toManilaInput(request?.preferred_delivery_at),
         purpose: knownPurpose ? initialPurpose : 'Others',
         purpose_other: knownPurpose ? '' : initialPurpose,
-        payment_type: 'partial',
+        payment_type: 'full' as 'full' | 'deposit',
+        deposit_amount: String(pricing.deposit_plan?.minimum ?? ''),
         payment_method: 'cash',
         amount_paid: '',
         cash_amount: '',
@@ -230,43 +235,35 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     // Where the tank goes, for the delivery fee: the typed barangay, else the saved one (as the server reads it).
     const feeBarangay = form.address_source === 'other' ? form.barangay : (profile.saved_barangay ?? '');
 
+    // Paying by Deposit (a request being edited keeps how it was paid).
+    const plan = pricing.deposit_plan;
+    const byDeposit = editing ? request?.payment_type === 'deposit' : form.payment_type === 'deposit';
+    const depositAmount = editing ? Number(request?.security_deposit ?? 0) : parseFloat(form.deposit_amount) || 0;
+    const depositOutOfRange = !editing && byDeposit && !!plan && (depositAmount < plan.minimum || depositAmount > plan.maximum);
+
     // A preview of what the server will charge (RentalQuote); the server recalculates on submit.
     const quote = useMemo(() => {
         const days = daysBetween(form.start_date, form.end_date);
         const blocks = Math.max(Math.ceil(days / pricing.rate_basis_days), 1);
-        const rental = (tank?.price ?? 0) * Math.max(quantity, 1) * blocks;
+        const charge = (tank?.price ?? 0) * Math.max(quantity, 1) * blocks;
         const flat = feeBarangay ? pricing.delivery_fees?.[feeBarangay] : undefined;
-        const deliveryFee = !delivery ? 0 : flat !== undefined ? flat : Math.round(rental * pricing.delivery_fee_rate * 100) / 100;
-        return { days, blocks, rental, deliveryFee, deposit: pricing.security_deposit, total: rental + pricing.security_deposit + deliveryFee };
-    }, [form.start_date, form.end_date, tank, quantity, delivery, pricing, feeBarangay]);
+        const deliveryFee = !delivery ? 0 : flat !== undefined ? flat : Math.round(charge * pricing.delivery_fee_rate * 100) / 100;
+        // By Deposit there is no rental charge; the deposit is paid with the delivery fee.
+        const rental = byDeposit ? 0 : charge;
+        const deposit = byDeposit ? depositAmount : pricing.security_deposit;
+        return { days, blocks, rental, deliveryFee, deposit, total: rental + deposit + deliveryFee };
+    }, [form.start_date, form.end_date, tank, quantity, delivery, pricing, feeBarangay, byDeposit, depositAmount]);
 
-    // What a partial payment starts at: the security deposit, or the whole
-    // total when that is less.
-    const partialDefault = Math.min(pricing.security_deposit || quote.total, quote.total);
-
-    // The amount follows the choice as it is made, for cash and GCash alike.
-    // Full settles the whole estimated total; partial starts at the deposit
-    // and is kept within the total as the tank, dates or quantity change.
+    // Both ways settle the whole estimated total up front, cash or GCash: the
+    // amount follows the tank, dates, quantity and deposit as they change.
     useEffect(() => {
         if (editing || !tank) return;
-        if (form.payment_type === 'full') {
-            setForm((prev) => ({ ...prev, amount_paid: quote.total.toFixed(2) }));
-        } else if (form.amount_paid === '') {
-            // Partial is the default choice, so it starts filled in too.
-            setForm((prev) => ({ ...prev, amount_paid: partialDefault.toFixed(2) }));
-        } else if ((parseFloat(form.amount_paid) || 0) > quote.total) {
-            setForm((prev) => ({ ...prev, amount_paid: quote.total.toFixed(2) }));
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [editing, form.payment_type, form.payment_method, quote.total, tank]);
+        setForm((prev) => ({ ...prev, amount_paid: quote.total.toFixed(2) }));
+    }, [editing, quote.total, tank]);
 
-    const changePaymentType = (type: 'partial' | 'full') => {
-        setForm((prev) => ({
-            ...prev,
-            payment_type: type,
-            amount_paid: type === 'partial' ? partialDefault.toFixed(2) : quote.total.toFixed(2),
-        }));
-        setErrors((prev) => ({ ...prev, payment_type: '', amount_paid: '' }));
+    const changePaymentType = (type: 'full' | 'deposit') => {
+        setForm((prev) => ({ ...prev, payment_type: type }));
+        setErrors((prev) => ({ ...prev, payment_type: '', amount_paid: '', deposit_amount: '' }));
     };
 
     const amountPaid = parseFloat(form.amount_paid) || 0;
@@ -317,6 +314,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
             setErrors((prev) => ({ ...prev, terms_accepted: 'Please acknowledge the safety guidelines and rental terms.' }));
             return;
         }
+        if (depositOutOfRange && plan) {
+            setErrors((prev) => ({ ...prev, deposit_amount: `The deposit must be between ${peso(plan.minimum)} and ${peso(plan.maximum)}.` }));
+            setSubmitError('Some details need your attention below. Please review and try again.');
+            return;
+        }
         if (!editing && form.payment_method === 'gcash' && !form.reference_number) {
             setErrors((prev) => ({ ...prev, reference_number: 'Upload a GCash receipt screenshot showing the reference number before submitting.' }));
             setSubmitError('Your GCash payment cannot be processed without a reference number.');
@@ -356,6 +358,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                 payment_method: form.payment_method,
                 amount_paid: amountPaid,
             });
+            if (byDeposit) data.deposit_amount = depositAmount;
             if (form.payment_method === 'cash') data.cash_amount = cashAmount;
             else {
                 data.reference_number = form.reference_number;
@@ -671,6 +674,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                     {/* 7. Estimated Charges */}
                     <Section n={delivery ? 7 : 6} title="Estimated Charges">
                         <dl className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-800 dark:bg-blue-900/20 space-y-2">
+                            {!byDeposit && (
                             <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
                                     Rental Charge
@@ -682,10 +686,15 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
                             </div>
+                            )}
                             <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
-                                    Security Deposit <span className="text-xs text-gray-500">(refundable)</span>
-                                    <span className="block text-xs text-gray-500 dark:text-gray-400">Returned when the tank comes back in good condition.</span>
+                                    {byDeposit ? 'Deposit' : 'Security Deposit'} <span className="text-xs text-gray-500">(refundable)</span>
+                                    <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                        {byDeposit && plan
+                                            ? `No rental charge: ${peso(plan.deduction)} is taken from it every ${plan.every_days} days the tank is out, and the rest is refunded when you return it.`
+                                            : 'Returned when the tank comes back in good condition.'}
+                                    </span>
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deposit)}</dd>
                             </div>
@@ -697,7 +706,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                             ? 'None for Store Pickup'
                                             : feeBarangay && pricing.delivery_fees?.[feeBarangay] !== undefined
                                               ? `Delivery to ${feeBarangay}`
-                                              : `${Math.round(pricing.delivery_fee_rate * 100)}% of the rental charge`}
+                                              : `${Math.round(pricing.delivery_fee_rate * 100)}% of the rental rate for the period`}
                                     </span>
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deliveryFee)}</dd>
@@ -723,13 +732,15 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     <Label>Payment Type *</Label>
                                     <div className="space-y-2 text-sm">
                                         <label className="flex items-center gap-2">
-                                            <input type="radio" name="payment_type" checked={form.payment_type === 'partial'} onChange={() => changePaymentType('partial')} />
-                                            Partial Payment
-                                        </label>
-                                        <label className="flex items-center gap-2">
                                             <input type="radio" name="payment_type" checked={form.payment_type === 'full'} onChange={() => changePaymentType('full')} />
                                             Full Payment
                                         </label>
+                                        {plan && (
+                                            <label className="flex items-center gap-2">
+                                                <input type="radio" name="payment_type" checked={form.payment_type === 'deposit'} onChange={() => changePaymentType('deposit')} />
+                                                Deposit
+                                            </label>
+                                        )}
                                     </div>
                                     <FieldError message={errors.payment_type} />
                                 </div>
@@ -750,27 +761,44 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                             </div>
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                {byDeposit && plan && (
+                                    <div>
+                                        <Label htmlFor="deposit_amount">Deposit Amount (₱) *</Label>
+                                        <input
+                                            id="deposit_amount"
+                                            type="number"
+                                            step="1"
+                                            min={plan.minimum}
+                                            max={plan.maximum}
+                                            value={form.deposit_amount}
+                                            onChange={(e) => set('deposit_amount', e.target.value)}
+                                            className={input(errors.deposit_amount)}
+                                            required
+                                        />
+                                        <FieldError message={errors.deposit_amount} />
+                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                            Between {peso(plan.minimum)} and {peso(plan.maximum)} for the whole request. {peso(plan.deduction)} is taken from it every {plan.every_days} days the tank is out; the rest is refunded when you return it.
+                                        </p>
+                                    </div>
+                                )}
                                 <div>
-                                    <Label htmlFor="amount_paid">Amount Paid (₱) *</Label>
+                                    <Label htmlFor="amount_paid">Amount to Pay (₱) *</Label>
                                     <input
                                         id="amount_paid"
                                         type="number"
                                         step="0.01"
-                                        min={0}
-                                        max={quote.total}
                                         value={form.amount_paid}
-                                        onChange={(e) => set('amount_paid', e.target.value)}
-                                        disabled={form.payment_type === 'full'}
-                                        className={`${input(errors.amount_paid)} ${form.payment_type === 'full' ? 'bg-gray-100 dark:bg-gray-800' : ''}`}
+                                        disabled
+                                        className={`${input(errors.amount_paid)} bg-gray-100 dark:bg-gray-800`}
                                         placeholder="0.00"
                                         required
                                     />
                                     <FieldError message={errors.amount_paid} />
-                                    {form.payment_type === 'partial' && (
-                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                            Starts at the {peso(partialDefault)} security deposit; pay more if you like, up to {peso(quote.total)}. The rest is paid on delivery.
-                                        </p>
-                                    )}
+                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                        {byDeposit
+                                            ? quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee.' : 'Your deposit.'
+                                            : 'The estimated total, paid in full.'}
+                                    </p>
                                 </div>
                                 {form.payment_method === 'cash' && (
                                     <div>

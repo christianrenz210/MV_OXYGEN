@@ -250,7 +250,7 @@ export function PaymentDetailsCard({
                 </div>
                 <div>
                     <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Payment Type</label>
-                    <p className="text-gray-800 dark:text-gray-100">{payment.payment_type === 'full' ? 'Full payment' : payment.payment_type === 'partial' ? 'Partial payment' : '—'}</p>
+                    <p className="text-gray-800 dark:text-gray-100">{payment.payment_type === 'full' ? 'Full payment' : payment.payment_type === 'deposit' ? 'Deposit' : payment.payment_type === 'partial' ? 'Partial payment' : '—'}</p>
                 </div>
                 <div>
                     <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Amount Paid at Order</label>

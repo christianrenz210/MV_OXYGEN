@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use App\Rules\UnusedGcashReference;
+use App\Services\DepositPlan;
 use App\Services\RentalQuote;
 use Carbon\CarbonImmutable;
 
@@ -151,6 +152,7 @@ class UserRentalController extends Controller
             'pricing' => [
                 'rate_basis_days' => RentalQuote::basisDays(),
                 'security_deposit' => (float) config('tanks.minimum_deposit', 0),
+                'deposit_plan' => DepositPlan::terms(),
                 'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
                 // A flat fee for these barangays; any other address pays the rate.
                 'delivery_fees' => (object) config('address.delivery_fees', []),
@@ -177,7 +179,9 @@ class UserRentalController extends Controller
 
         $validator = Validator::make($request->all(), $rules + [
             'terms_accepted' => 'accepted',
-            'payment_type' => 'required|in:partial,full',
+            // Partial Payment gave way to Deposit (config tanks.deposit_plan).
+            'payment_type' => 'required|in:full,' . DepositPlan::TYPE,
+            'deposit_amount' => 'required_if:payment_type,' . DepositPlan::TYPE . '|nullable|numeric|min:' . DepositPlan::minimum() . '|max:' . DepositPlan::maximum(),
             'payment_method' => 'required|in:cash,gcash',
             'amount_paid' => 'required|numeric|min:0',
             'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
@@ -196,6 +200,9 @@ class UserRentalController extends Controller
             'payment_receipt.image' => 'The GCash receipt must be an image.',
             'payment_receipt.max' => 'The GCash receipt image must be 8 MB or smaller.',
             'terms_accepted.accepted' => 'Please acknowledge the safety guidelines and rental terms.',
+            'deposit_amount.required_if' => 'Enter the deposit you will leave.',
+            'deposit_amount.min' => 'The deposit must be at least ₱' . number_format(DepositPlan::minimum()) . '.',
+            'deposit_amount.max' => 'The deposit cannot be more than ₱' . number_format(DepositPlan::maximum()) . '.',
             'reference_number.unique' => 'This GCash reference number has already been used for another order. Upload the receipt for a new payment.',
         ]);
         $validator->after(fn ($v) => $this->checkAddressAndDelivery($v, $request, $customer));
@@ -239,7 +246,15 @@ class UserRentalController extends Controller
         }
 
         // Every figure is worked out here; the page's totals are a preview only.
-        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method, $this->deliveryBarangay($request, $customer));
+        $byDeposit = $request->payment_type === DepositPlan::TYPE;
+        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method, $this->deliveryBarangay($request, $customer),
+            $request->payment_type, $byDeposit ? (float) $request->deposit_amount : null);
+
+        // A deposit is paid whole, with the delivery fee: it is what the
+        // monthly deductions come out of.
+        if ($byDeposit) {
+            $request->merge(['amount_paid' => $quote['estimated_total']]);
+        }
 
         if ((float) $request->amount_paid > $quote['estimated_total']) {
             return redirect()->back()
@@ -749,6 +764,7 @@ class UserRentalController extends Controller
             'pricing' => [
                 'rate_basis_days' => RentalQuote::basisDays(),
                 'security_deposit' => (float) config('tanks.minimum_deposit', 0),
+                'deposit_plan' => DepositPlan::terms(),
                 'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
                 // A flat fee for these barangays; any other address pays the rate.
                 'delivery_fees' => (object) config('address.delivery_fees', []),
@@ -810,7 +826,9 @@ class UserRentalController extends Controller
             }
         }
 
-        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method, $this->deliveryBarangay($request, $customer));
+        // The payment chosen at submission stands: a Deposit request keeps its deposit.
+        $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method, $this->deliveryBarangay($request, $customer),
+            (string) $rentalRequest->payment_type, (float) $rentalRequest->security_deposit);
         if ((float) $rentalRequest->amount_paid > $quote['estimated_total']) {
             return redirect()->back()
                 ->withErrors(['quantity' => 'You have already paid ₱' . number_format((float) $rentalRequest->amount_paid, 2)
@@ -947,6 +965,8 @@ class UserRentalController extends Controller
                 ['title' => 'Request Details', 'href' => "/user/rentals/{$rentalRequest->id}"]
             ],
             'rentalRequest' => $rentalRequest,
+            // Paid by Deposit: what has been taken from it so far, and what is left.
+            'depositPlan' => DepositPlan::applies($rentalRequest) ? DepositPlan::status($rentalRequest) + DepositPlan::terms() : null,
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
             'auth' => [

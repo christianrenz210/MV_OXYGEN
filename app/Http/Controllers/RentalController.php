@@ -148,6 +148,12 @@ class RentalController extends Controller
         $paymentMethod = $request->input('payment_method', $rentalRequest->payment_method);
         $referenceNumber = $request->input('deposit_reference_number', $rentalRequest->reference_number);
         $paymentType = $request->input('payment_type', $rentalRequest->payment_type);
+
+        // Chosen by the customer; the approval dialog's Full / Partial toggle does not change it.
+        if (\App\Services\DepositPlan::applies($rentalRequest)) {
+            $paymentType = \App\Services\DepositPlan::TYPE;
+            $rentalData['deposit_type'] = 'Deposit';
+        }
         $cashAmount = $request->input('cash_amount', $rentalRequest->cash_amount);
 
         if ($depositAmount) {
@@ -547,6 +553,10 @@ class RentalController extends Controller
             'rentalRequest' => $rentalRequest,
             // Total / paid / balance, so staff can see whether it is settled.
             'billing' => $rentalRequest->getBillingSummary(),
+            // Paid by Deposit: deductions so far and the refund due on return.
+            'depositPlan' => \App\Services\DepositPlan::applies($rentalRequest)
+                ? \App\Services\DepositPlan::status($rentalRequest) + \App\Services\DepositPlan::terms()
+                : null,
             'paymentRejectionReasons' => config('gcash.rejection_reasons'),
             'auth' => [
                 'user' => auth()->user()
@@ -662,6 +672,12 @@ class RentalController extends Controller
         $totalAmount = (float) ($rental->total_amount ?? 0);
         $amountPaid = (float) ($rental->deposit_amount ?? $rentalRequest->amount_paid ?? 0);
 
+        // Paid by Deposit, the sale is what was taken from the deposit plus
+        // the delivery fee; the rest of the deposit goes back to the customer.
+        if (\App\Services\DepositPlan::applies($rentalRequest)) {
+            $totalAmount = $amountPaid = \App\Services\DepositPlan::earned($rentalRequest);
+        }
+
         if ($totalAmount <= 0 && $amountPaid <= 0) {
             return;
         }
@@ -711,6 +727,9 @@ class RentalController extends Controller
             return redirect()->back()->with('error', 'Only an active rental can be marked as returned.');
         }
 
+        // Paid by Deposit: settle it as of today, before anything changes.
+        $deposit = \App\Services\DepositPlan::applies($rentalRequest) ? \App\Services\DepositPlan::status($rentalRequest) : null;
+
         $rentalRequest->update(['status' => 'completed']);
 
         // Taken back without a rider: a pickup still waiting is no longer needed.
@@ -749,7 +768,9 @@ class RentalController extends Controller
                 'user_id' => $customerUser->id,
                 'type' => 'success',
                 'title' => 'Rental Returned',
-                'message' => "Your rental for {$rentalRequest->tank_type} has been marked as returned",
+                'message' => "Your rental for {$rentalRequest->tank_type} has been marked as returned"
+                    . ($deposit ? '. ₱' . number_format($deposit['deducted'], 2) . ' was deducted from your deposit; ₱'
+                        . number_format($deposit['balance'], 2) . ' will be refunded to you.' : ''),
                 'link' => "/user/rentals/{$rentalRequest->id}",
                 'read' => false,
             ]);
@@ -760,10 +781,15 @@ class RentalController extends Controller
             $rentalRequest->rental->update([
                 'status' => 'completed',
                 'return_date' => now()
-            ]);
+            ] + ($deposit ? ['notes' => trim(($rentalRequest->rental->notes ? $rentalRequest->rental->notes . "
+" : '')
+                . "Deposit ₱{$deposit['deposit']}: ₱{$deposit['deducted']} deducted for {$deposit['periods']} × " . \App\Services\DepositPlan::everyDays() . " days, ₱{$deposit['balance']} refunded.")] : []));
         }
 
-        return redirect()->back()->with('success', 'Tank marked as returned successfully.');
+        return redirect()->back()->with('success', $deposit
+            ? 'Tank marked as returned. Refund ₱' . number_format($deposit['balance'], 2) . ' of the ₱' . number_format($deposit['deposit'], 2)
+                . ' deposit (₱' . number_format($deposit['deducted'], 2) . ' deducted).'
+            : 'Tank marked as returned successfully.');
     }
 
     public function payRemainingBalance(Request $request, RentalRequest $rentalRequest)
