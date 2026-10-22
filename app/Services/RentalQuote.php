@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
  *   Rental Charge    = rate × quantity × rate blocks (every started 7 days)
  *   Security Deposit = tanks.minimum_deposit, once per request, refundable
  *   Delivery Fee     = the barangay's flat fee (config address.delivery_fees),
- *                      else 10% of the rental charge; Delivery only
+ *                      else 10% of the rental charge, bounded to 50–200; Delivery only
  *
  * Paid by Deposit (DepositPlan) there is no rental charge: the customer's
  * chosen deposit stands in the security deposit's place, and ₱100 is taken
@@ -25,6 +25,10 @@ class RentalQuote
 {
     /** The delivery fee as a share of the rental charge. */
     public const DELIVERY_FEE_RATE = 0.10;
+
+    public const DELIVERY_FEE_MINIMUM = 50.0;
+
+    public const DELIVERY_FEE_MAXIMUM = 200.0;
 
     public static function basisDays(): int
     {
@@ -53,9 +57,11 @@ class RentalQuote
     {
         $fees = (array) config('address.delivery_fees', []);
 
-        return $barangay !== null && array_key_exists($barangay, $fees)
+        $fee = $barangay !== null && array_key_exists($barangay, $fees)
             ? round((float) $fees[$barangay], 2)
             : round($rentalCharge * self::DELIVERY_FEE_RATE, 2);
+
+        return min(self::DELIVERY_FEE_MAXIMUM, max(self::DELIVERY_FEE_MINIMUM, $fee));
     }
 
     public function for(string $tankType, int $quantity, string $start, string $end, string $fulfillment, ?string $barangay = null,

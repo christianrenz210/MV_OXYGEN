@@ -45,7 +45,8 @@ return [
     | The delivery fee depends on where the tank goes: a flat amount for each
     | barangay, e.g. 'Poblacion Central' => 50, 'Pulong Matong' => 150. A
     | barangay not listed here (or an address with none) is charged 10% of
-    | the rental charge, as before. The owner sets the amounts.
+    | the rental charge. All delivery fees have a minimum of 50 and a maximum
+    | of 200. The owner sets the barangay amounts.
     |
     */
 

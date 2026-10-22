@@ -103,6 +103,8 @@ it('fills the form from the profile', function () {
         ->where('profile.saved_address', '12, Rizal St, Bago, General Tinio, Nueva Ecija')
         ->where('pricing.security_deposit', 1000)
         ->where('pricing.rate_basis_days', 7)
+        ->where('pricing.delivery_fee_minimum', 50)
+        ->where('pricing.delivery_fee_maximum', 200)
         ->where('today', '2026-10-03')
     );
 });
@@ -165,8 +167,8 @@ it('charges every started seven days as one more period', function () {
     // 10 days = 2 periods × 2 tanks × ₱1,100.
     $r = RentalRequest::sole();
     expect((float) $r->rental_charge)->toBe(4400.0)
-        ->and((float) $r->delivery_fee)->toBe(440.0)
-        ->and((float) $r->estimated_total)->toBe(5840.0);
+        ->and((float) $r->delivery_fee)->toBe(200.0)
+        ->and((float) $r->estimated_total)->toBe(5600.0);
 });
 
 it('checks the rental period', function () {
@@ -262,7 +264,8 @@ it('edits a pending request with the same rules and a fresh quote', function () 
     expect($r->address)->toBe('12, Rizal St, Bago, General Tinio, Nueva Ecija (Near: near the plaza)')
         ->and($r->quantity)->toBe(2)
         ->and((float) $r->rental_charge)->toBe(4400.0)
-        ->and((float) $r->estimated_total)->toBe(5840.0);
+        ->and((float) $r->delivery_fee)->toBe(200.0)
+        ->and((float) $r->estimated_total)->toBe(5600.0);
 
     // New sign-ups cannot use "current"; it only exists when editing.
     submitRental(['address_source' => 'current'])->assertSessionHasErrors('address_source');
@@ -337,6 +340,27 @@ it('charges the barangay\'s delivery fee where one is set, else 10%', function (
     $r = RentalRequest::latest('id')->first();
     expect((float) $r->delivery_fee)->toBe(round((float) $r->rental_charge * 0.10, 2));
 });
+
+it('bounds delivery fees for rental and deposit payments', function (float $rate, ?float $flatFee, string $paymentType, float $expectedFee) {
+    \App\Models\TankType::where('name', 'Medical Oxygen Medium')->update(['rental_rate' => $rate]);
+    config(['address.delivery_fees' => $flatFee === null ? [] : ['Bago' => $flatFee]]);
+
+    submitRental(['payment_type' => $paymentType, 'deposit_amount' => 3000, 'delivery_fee' => 1])
+        ->assertSessionHasNoErrors();
+
+    $r = RentalRequest::sole();
+    expect((float) $r->delivery_fee)->toBe($expectedFee)
+        ->and((float) $r->estimated_total)->toBe(($paymentType === 'deposit' ? 3000.0 : $rate + 1000.0) + $expectedFee);
+})->with([
+    'below minimum' => [100.0, null, 'full', 50.0],
+    'at minimum' => [500.0, null, 'full', 50.0],
+    'at maximum' => [2000.0, null, 'full', 200.0],
+    'above maximum' => [3000.0, null, 'full', 200.0],
+    'flat below minimum' => [1100.0, 25.0, 'full', 50.0],
+    'flat above maximum' => [1100.0, 250.0, 'full', 200.0],
+    'deposit minimum' => [100.0, null, 'deposit', 50.0],
+    'deposit maximum' => [3000.0, null, 'deposit', 200.0],
+]);
 
 it('keeps the default address from Settings by barangay and street', function () {
     $this->actingAs($this->user)->post('/user/settings/profile', [

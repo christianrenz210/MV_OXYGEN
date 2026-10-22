@@ -31,6 +31,8 @@ export interface RentalFormPricing {
     rate_basis_days: number;
     security_deposit: number;
     delivery_fee_rate: number;
+    delivery_fee_minimum: number;
+    delivery_fee_maximum: number;
     /** Flat delivery fee per barangay; others pay the rate. */
     delivery_fees?: Record<string, number>;
     /** Paying by Deposit: its limits, and what is taken from it and how often. */
@@ -250,7 +252,10 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         const blocks = Math.max(Math.ceil(days / pricing.rate_basis_days), 1);
         const charge = (tank?.price ?? 0) * Math.max(quantity, 1) * blocks;
         const flat = feeBarangay ? pricing.delivery_fees?.[feeBarangay] : undefined;
-        const deliveryFee = !delivery ? 0 : flat !== undefined ? flat : Math.round(charge * pricing.delivery_fee_rate * 100) / 100;
+        const calculatedFee = Math.round((flat ?? charge * pricing.delivery_fee_rate) * 100) / 100;
+        const deliveryFee = delivery
+            ? Math.min(pricing.delivery_fee_maximum, Math.max(pricing.delivery_fee_minimum, calculatedFee))
+            : 0;
         // By Deposit there is no rental charge; the deposit is paid with the delivery fee.
         const rental = byDeposit ? 0 : charge;
         const deposit = byDeposit ? depositAmount : pricing.security_deposit;
@@ -710,6 +715,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                             : feeBarangay && pricing.delivery_fees?.[feeBarangay] !== undefined
                                               ? `Delivery to ${feeBarangay}`
                                               : `${Math.round(pricing.delivery_fee_rate * 100)}% of the rental rate for the period`}
+                                        {delivery && ` · Minimum ${peso(pricing.delivery_fee_minimum)}, maximum ${peso(pricing.delivery_fee_maximum)}`}
                                     </span>
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deliveryFee)}</dd>

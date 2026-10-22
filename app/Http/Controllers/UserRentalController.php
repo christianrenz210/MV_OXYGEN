@@ -154,6 +154,8 @@ class UserRentalController extends Controller
                 'security_deposit' => (float) config('tanks.minimum_deposit', 0),
                 'deposit_plan' => DepositPlan::terms(),
                 'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
+                'delivery_fee_minimum' => RentalQuote::DELIVERY_FEE_MINIMUM,
+                'delivery_fee_maximum' => RentalQuote::DELIVERY_FEE_MAXIMUM,
                 // A flat fee for these barangays; any other address pays the rate.
                 'delivery_fees' => (object) config('address.delivery_fees', []),
             ],
@@ -766,6 +768,8 @@ class UserRentalController extends Controller
                 'security_deposit' => (float) config('tanks.minimum_deposit', 0),
                 'deposit_plan' => DepositPlan::terms(),
                 'delivery_fee_rate' => RentalQuote::DELIVERY_FEE_RATE,
+                'delivery_fee_minimum' => RentalQuote::DELIVERY_FEE_MINIMUM,
+                'delivery_fee_maximum' => RentalQuote::DELIVERY_FEE_MAXIMUM,
                 // A flat fee for these barangays; any other address pays the rate.
                 'delivery_fees' => (object) config('address.delivery_fees', []),
             ],
