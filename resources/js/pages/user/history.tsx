@@ -124,7 +124,7 @@ export default function UserHistory() {
 
     return (
         <AppLayout>
-            <Head title="Rental History" />
+            <Head title="Tank History" />
 
             <div className="w-full space-y-6 p-4 sm:p-6">
                 {/* Breadcrumbs at the bottom */}
@@ -134,8 +134,8 @@ export default function UserHistory() {
                 {/* Header */}
                 <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Rental History</h1>
-                        <p className="text-gray-600 dark:text-gray-400">View your complete rental request history</p>
+                        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Tank History</h1>
+                        <p className="text-gray-600 dark:text-gray-400">View your complete tank request history</p>
                     </div>
                 </div>
 
@@ -243,8 +243,8 @@ export default function UserHistory() {
                         ) : (
                             <div className="text-center py-12 text-gray-500 dark:text-gray-400">
                                 <Package className="w-16 h-16 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
-                                <p className="text-lg font-medium mb-2">No rental requests yet</p>
-                                <p className="text-sm mb-4">Create your first rental request to get started</p>
+                                <p className="text-lg font-medium mb-2">No tank requests yet</p>
+                                <p className="text-sm mb-4">Create your first tank request to get started</p>
                                 <Button onClick={handleCreateRequest}>
                                     <PlusCircle className="w-4 h-4 mr-2" />
                                     Create Your First Request

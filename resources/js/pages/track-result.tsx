@@ -154,10 +154,10 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
                             {step.label}
                           </span>
                           {step.key === 'packed' && order.status === 'approved' && (
-                            <span className="mt-1 text-xs text-orange-600 font-medium text-center">Preparing your rental</span>
+                            <span className="mt-1 text-xs text-orange-600 font-medium text-center">Preparing your tank</span>
                           )}
                           {step.key === 'in_transit' && order.status === 'in_transit' && (
-                            <span className="mt-1 text-xs text-orange-600 font-medium">Your rental is on the way!</span>
+                            <span className="mt-1 text-xs text-orange-600 font-medium">Your tank is on the way!</span>
                           )}
                           {step.key === 'delivered' && order.status === 'delivered' && (
                             <span className="mt-1 text-xs text-green-600 font-medium text-center max-w-[120px]">Delivery complete!</span>

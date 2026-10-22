@@ -25,7 +25,7 @@ interface Props {
 export default function RentalRequestEdit({ breadcrumbs, rentalRequest, tankTypes = [], tankSizes = [], profile, pricing, today }: Props) {
     return (
         <AppLayout>
-            <Head title={`Edit Rental Request #${rentalRequest.id}`} />
+            <Head title={`Edit Tank Request #${rentalRequest.id}`} />
             <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 w-full">
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -33,7 +33,7 @@ export default function RentalRequestEdit({ breadcrumbs, rentalRequest, tankType
 
                 <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Edit Rental Request</h1>
+                        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Edit Tank Request</h1>
                         <p className="text-gray-600 dark:text-gray-400">You can change a request until our team reviews it.</p>
                     </div>
                     <Link href={`/user/rentals/${rentalRequest.id}`} className="flex items-center text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">

@@ -34,7 +34,7 @@ export default function RentalRequestCreate({
 
     return (
         <AppLayout>
-            <Head title="Request a Rental" />
+            <Head title="Request a Tank" />
             <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 w-full">
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
@@ -42,8 +42,8 @@ export default function RentalRequestCreate({
 
                 <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Request a Rental</h1>
-                        <p className="text-gray-600 dark:text-gray-400">Fill in the details below to request an oxygen tank rental.</p>
+                        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Request a Tank</h1>
+                        <p className="text-gray-600 dark:text-gray-400">Fill in the details below to request an oxygen tank.</p>
                     </div>
                     <Link href="/user/dashboard" className="flex items-center text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">
                         <ArrowLeft className="w-4 h-4 mr-2" />
@@ -67,27 +67,27 @@ export default function RentalRequestCreate({
                                 <div className="w-16 h-16 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center mb-4">
                                     <CheckCircle className="w-8 h-8 text-green-600 dark:text-green-300" />
                                 </div>
-                                <DialogTitle className="text-2xl">Rental Request Placed!</DialogTitle>
+                                <DialogTitle className="text-2xl">Tank Request Placed!</DialogTitle>
                                 <DialogDescription className="text-base mt-2">
                                     {flash?.new_tracking_number ? (
-                                        <>Your rental request <span className="font-semibold text-gray-800 dark:text-gray-100">#{flash.new_tracking_number}</span> has been submitted.</>
+                                        <>Your tank request <span className="font-semibold text-gray-800 dark:text-gray-100">#{flash.new_tracking_number}</span> has been submitted.</>
                                     ) : (
-                                        'Your rental request has been submitted successfully.'
+                                        'Your tank request has been submitted successfully.'
                                     )}
                                 </DialogDescription>
                             </div>
                         </DialogHeader>
                         <div className="mt-2 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300">
                             <p className="font-semibold">What happens next</p>
-                            <p className="mt-1">Our team will review and confirm your rental request shortly. You'll be notified as it moves through Confirmed → Preparing → Out for Delivery.</p>
+                            <p className="mt-1">Our team will review and confirm your tank request shortly. You'll be notified as it moves through Confirmed → Preparing → Out for Delivery.</p>
                         </div>
                         <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
                             <Link href="/user/rentals" className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">
-                                View My Rentals
+                                View My Tanks
                             </Link>
                             {flash?.new_request_id ? (
                                 <Link href={`/user/rentals/${flash.new_request_id}`} className="w-full sm:w-auto text-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                                    Track Rental
+                                    Track Request
                                 </Link>
                             ) : (
                                 <button onClick={() => setShowSuccess(false)} className="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">

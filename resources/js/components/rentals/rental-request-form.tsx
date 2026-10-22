@@ -7,7 +7,7 @@ import { formatPhoneNumber, isValidPhilippinePhone, sanitizePhoneDigits, stripCo
 import { nameOnly } from '@/lib/utils';
 
 /**
- * Request a Rental (Section L), shared by submitting a new request and
+ * Request a Tank (Section L), shared by submitting a new request and
  * editing one still pending. Editing leaves out Payment and the terms
  * checkbox: both were settled when the request was first submitted.
  */
@@ -314,7 +314,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
             return;
         }
         if (!editing && !form.terms_accepted) {
-            setErrors((prev) => ({ ...prev, terms_accepted: 'Please acknowledge the safety guidelines and rental terms.' }));
+            setErrors((prev) => ({ ...prev, terms_accepted: 'Please acknowledge the safety guidelines and tank terms.' }));
             return;
         }
         if (!editing && form.payment_method === 'gcash' && !form.reference_number) {
@@ -402,8 +402,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                         <TankPicture src={t.image} />
                                     </div>
                                     <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm">{t.type}</p>
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">{t.rate_label ?? `${peso(t.price)} per ${pricing.rate_basis_days}-day rental`}</p>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400">Rent for {pricing.rate_basis_days} days per cylinder; longer rentals are charged per {pricing.rate_basis_days}-day period.</p>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400">{t.rate_label ?? `${peso(t.price)} per ${pricing.rate_basis_days}-day period`}</p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">The rate covers {pricing.rate_basis_days} days per cylinder; longer use is charged per {pricing.rate_basis_days}-day period.</p>
                                     <p className="text-xs text-gray-500 dark:text-gray-400">{t.quantity} available</p>
                                     {form.tank_type === t.type && (
                                         <CheckCircle className="absolute top-2 right-2 w-6 h-6 text-blue-600" />
@@ -445,8 +445,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                         )}
                     </Section>
 
-                    {/* 2. Rental Period */}
-                    <Section n={2} title="Rental Period" hint={`The rate covers ${pricing.rate_basis_days} days; each started ${pricing.rate_basis_days} days is charged as one period.`}>
+                    {/* 2. Usage Period */}
+                    <Section n={2} title="Usage Period" hint={`The rate covers ${pricing.rate_basis_days} days; each started ${pricing.rate_basis_days} days is charged as one period.`}>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
                                 <Label htmlFor="start_date">Start Date *</Label>
@@ -673,7 +673,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                         <dl className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-800 dark:bg-blue-900/20 space-y-2">
                             <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
-                                    Rental Charge
+                                    Tank Charge
                                     {tank && datesOk && (
                                         <span className="block text-xs text-gray-500 dark:text-gray-400">
                                             {peso(tank.price)} × {Math.max(quantity, 1)} {quantity === 1 ? 'tank' : 'tanks'} × {quote.blocks} {quote.blocks === 1 ? 'period' : 'periods'} of {pricing.rate_basis_days} days
@@ -697,7 +697,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                             ? 'None for Store Pickup'
                                             : feeBarangay && pricing.delivery_fees?.[feeBarangay] !== undefined
                                               ? `Delivery to ${feeBarangay}`
-                                              : `${Math.round(pricing.delivery_fee_rate * 100)}% of the rental charge`}
+                                              : `${Math.round(pricing.delivery_fee_rate * 100)}% of the tank charge`}
                                     </span>
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deliveryFee)}</dd>
@@ -806,7 +806,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                             <span>
                                 I acknowledge the safety guidelines and the{' '}
                                 <button type="button" onClick={() => setShowTerms(true)} className="font-medium text-blue-600 underline dark:text-blue-400">
-                                    Rental Terms and Conditions
+                                    Tank Terms and Conditions
                                 </button>
                                 , and that the security deposit is refunded when the tank is returned.
                             </span>
@@ -835,7 +835,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                             className="w-full sm:w-auto justify-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                             <Package className="w-4 h-4 mr-2" />
-                            {processing ? 'Saving…' : editing ? 'Save Changes' : 'Submit Rental Request'}
+                            {processing ? 'Saving…' : editing ? 'Save Changes' : 'Submit Tank Request'}
                         </button>
                     </div>
                 </form>

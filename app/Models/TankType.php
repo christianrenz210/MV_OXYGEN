@@ -58,7 +58,7 @@ class TankType extends Model
     public function getRateLabelAttribute(): string
     {
         $days = (int) config('tanks.rate_basis_days', 7);
-        $basis = $days === 1 ? 'day' : "{$days}-day rental";
+        $basis = $days === 1 ? 'day' : "{$days}-day period";
 
         return '₱' . number_format((float) $this->rental_rate, 0) . " per {$basis}";
     }

@@ -55,9 +55,9 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
 
     const kpis = [
         { label: 'Pending Requests', value: stats.pending_requests, icon: Clock, tone: 'border-yellow-500 bg-yellow-100 text-yellow-600 dark:bg-yellow-900/30 dark:text-yellow-400' },
-        { label: 'Active Rentals', value: stats.active_rentals, icon: Package, tone: 'border-green-500 bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400' },
+        { label: 'Tanks in Use', value: stats.active_rentals, icon: Package, tone: 'border-green-500 bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400' },
         { label: 'Due Soon / Overdue', value: stats.due_soon_overdue, icon: AlarmClock, tone: 'border-red-500 bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400', detail: dueDetail || 'Nothing due in the next 3 days' },
-        { label: 'Completed Rentals', value: stats.completed_rentals, icon: CheckCircle, tone: 'border-blue-500 bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' },
+        { label: 'Completed Requests', value: stats.completed_rentals, icon: CheckCircle, tone: 'border-blue-500 bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400' },
     ];
 
     return (
@@ -70,7 +70,7 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
 
                 <div className="mb-8">
                     <h1 className="text-3xl font-bold text-foreground mb-2">Welcome back, {firstName}!</h1>
-                    <p className="text-muted-foreground">Manage your rental requests, active rentals, payments, and returns.</p>
+                    <p className="text-muted-foreground">Manage your tank requests, tanks in use, payments, and returns.</p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
@@ -98,21 +98,21 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                             className="flex items-center justify-center p-4 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                         >
                             <PlusCircle className="w-5 h-5 mr-2" />
-                            Request a Rental
+                            Request a Tank
                         </Link>
                         <Link
                             href="/user/rentals"
                             className="flex items-center justify-center p-4 border border-blue-600 text-blue-700 rounded-lg hover:bg-blue-50 transition-colors dark:text-blue-300 dark:border-blue-400 dark:hover:bg-blue-900/20"
                         >
                             <History className="w-5 h-5 mr-2" />
-                            View My Rentals
+                            View My Tanks
                         </Link>
                     </div>
                 </div>
 
                 <div className="bg-card rounded-xl shadow-lg p-6 dark:shadow-xl">
                     <div className="flex items-center justify-between gap-3 mb-4">
-                        <h2 className="text-xl font-bold text-foreground">Recent Rental Activity</h2>
+                        <h2 className="text-xl font-bold text-foreground">Recent Tank Activity</h2>
                         <Link href="/user/rentals" className="text-blue-600 hover:text-blue-800 text-sm font-medium dark:text-blue-400">
                             View All
                         </Link>
@@ -123,7 +123,7 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                             <table className="w-full text-sm">
                                 <thead>
                                     <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-                                        <th className="py-2 pr-3 font-medium">Rental No.</th>
+                                        <th className="py-2 pr-3 font-medium">Request No.</th>
                                         <th className="py-2 pr-3 font-medium">Tank Type</th>
                                         <th className="py-2 pr-3 font-medium">Request Date</th>
                                         <th className="py-2 pr-3 font-medium">Due Date</th>
@@ -166,12 +166,12 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                     ) : (
                         <div className="text-center py-8 text-muted-foreground">
                             <Package className="w-12 h-12 mx-auto mb-3 text-muted-foreground/30" />
-                            <p>No rental requests yet.</p>
+                            <p>No tank requests yet.</p>
                             <Link
                                 href="/user/rentals/create"
                                 className="mt-4 inline-block px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                             >
-                                Request a Rental
+                                Request a Tank
                             </Link>
                         </div>
                     )}

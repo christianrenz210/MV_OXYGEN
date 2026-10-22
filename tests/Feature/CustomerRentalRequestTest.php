@@ -7,7 +7,7 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia;
 
 /**
- * Section L — the customer's dashboard and Request a Rental form.
+ * Section L — the customer's dashboard and Request a Tank form.
  */
 
 beforeEach(function () {
@@ -85,12 +85,12 @@ it('shows the dashboard wording, the four KPIs and the last five requests', func
 
     $page = file_get_contents(resource_path('js/pages/user/dashboard.tsx'));
     expect($page)
-        ->toContain('Manage your rental requests, active rentals, payments, and returns.')
+        ->toContain('Manage your tank requests, tanks in use, payments, and returns.')
         ->toContain('Due Soon / Overdue')
-        ->toContain('Completed Rentals')
-        ->toContain('Request a Rental')
-        ->toContain('View My Rentals')
-        ->toContain('Recent Rental Activity')
+        ->toContain('Completed Requests')
+        ->toContain('Request a Tank')
+        ->toContain('View My Tanks')
+        ->toContain('Recent Tank Activity')
         ->not->toContain('New Request')
         ->not->toContain('View All Rentals');
 });
@@ -272,7 +272,7 @@ it('uses the new wording on the form', function () {
     $form = file_get_contents(resource_path('js/components/rentals/rental-request-form.tsx'));
 
     expect($form)
-        ->toContain('Submit Rental Request')
+        ->toContain('Submit Tank Request')
         ->toContain('Fulfillment Method')
         ->toContain('Store Pickup')
         ->toContain('Recipient is different from account holder')
@@ -289,10 +289,39 @@ it('uses the new wording on the form', function () {
     // The customer's menu is user-sidebar.tsx; app-sidebar.tsx is the admin's
     // and no longer carries a copy of it.
     expect(file_get_contents(resource_path('js/components/user-sidebar.tsx')))
-        ->toContain("title: 'Request a Rental'")
+        ->toContain("title: 'Request a Tank'")
         ->not->toContain("title: 'New Request'");
     expect(file_get_contents(resource_path('js/components/app-sidebar.tsx')))
         ->not->toContain("title: 'New Request'");
+});
+
+// The customer pays a deposit for a tank; they do not rent it, so the
+// customer portal speaks of tank requests, not rentals.
+it('calls them tank requests on the customer side', function () {
+    $pages = collect([
+        'components/user-sidebar.tsx',
+        'components/rentals/rental-request-form.tsx',
+        'pages/user/dashboard.tsx',
+        'pages/user/history.tsx',
+        'pages/user/rentals/create.tsx',
+        'pages/user/rentals/edit.tsx',
+        'pages/user/rentals/index.tsx',
+        'pages/user/rentals/show.tsx',
+        'pages/user/rentals/track.tsx',
+        'pages/track-result.tsx',
+    ])->map(fn ($f) => file_get_contents(resource_path("js/{$f}")))->implode("\n");
+
+    expect($pages)
+        ->toContain("title: 'My Tanks'")
+        ->toContain('Tank Request Placed')
+        ->toContain('Tank History')
+        ->toContain('Your tank is on the way!');
+
+    foreach (['Request a Rental', 'My Rentals', 'Rental History', 'Rental Request', 'rental request',
+        'Rental Not Found', 'Rental Active', 'Rental Period', 'Rental Charge', 'Rental No.',
+        'your rental', 'Track Rental', 'Active Rentals', 'Completed Rentals'] as $old) {
+        expect($pages)->not->toContain($old);
+    }
 });
 
 it('takes a partial payment by GCash', function () {

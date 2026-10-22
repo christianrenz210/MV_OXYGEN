@@ -70,7 +70,7 @@ class UserRentalController extends Controller
         return Inertia::render('user/rentals/index', [
             'breadcrumbs' => [
                 ['title' => 'Dashboard', 'href' => '/user/dashboard'],
-                ['title' => 'My Rentals', 'href' => '/user/rentals']
+                ['title' => 'My Tanks', 'href' => '/user/rentals']
             ],
             'rentalRequests' => $rentalRequests,
             'billingInfo' => $billingInfo,
@@ -136,8 +136,8 @@ class UserRentalController extends Controller
         return Inertia::render('user/rentals/create', [
             'breadcrumbs' => [
                 ['title' => 'Dashboard', 'href' => '/user/dashboard'],
-                ['title' => 'My Rentals', 'href' => '/user/rentals'],
-                ['title' => 'Request a Rental', 'href' => '/user/rentals/create']
+                ['title' => 'My Tanks', 'href' => '/user/rentals'],
+                ['title' => 'Request a Tank', 'href' => '/user/rentals/create']
             ],
             'tankTypes' => $tankTypes,
             'tankSizes' => config('tanks.sizes'),
@@ -195,7 +195,7 @@ class UserRentalController extends Controller
         ], $this->requestMessages() + [
             'payment_receipt.image' => 'The GCash receipt must be an image.',
             'payment_receipt.max' => 'The GCash receipt image must be 8 MB or smaller.',
-            'terms_accepted.accepted' => 'Please acknowledge the safety guidelines and rental terms.',
+            'terms_accepted.accepted' => 'Please acknowledge the safety guidelines and tank terms.',
             'reference_number.unique' => 'This GCash reference number has already been used for another order. Upload the receipt for a new payment.',
         ]);
         $validator->after(fn ($v) => $this->checkAddressAndDelivery($v, $request, $customer));
@@ -296,7 +296,7 @@ class UserRentalController extends Controller
         }
 
         return redirect()->back()
-            ->with('success', 'Rental request submitted successfully!')
+            ->with('success', 'Tank request submitted successfully!')
             ->with('new_request_id', $rentalRequest->id)
             ->with('new_tracking_number', $rentalRequest->tracking_number);
     }
@@ -734,7 +734,7 @@ class UserRentalController extends Controller
         return Inertia::render('user/rentals/edit', [
             'breadcrumbs' => [
                 ['title' => 'Dashboard', 'href' => '/user/dashboard'],
-                ['title' => 'My Rentals', 'href' => '/user/rentals'],
+                ['title' => 'My Tanks', 'href' => '/user/rentals'],
                 ['title' => 'Edit Request', 'href' => "/user/rentals/{$rentalRequest->id}/edit"]
             ],
             'rentalRequest' => $rentalRequest,
@@ -823,7 +823,7 @@ class UserRentalController extends Controller
         ]);
 
         return redirect()->route('user.rentals.show', $rentalRequest)
-            ->with('success', 'Rental request updated successfully!');
+            ->with('success', 'Tank request updated successfully!');
     }
 
     public function cancel(RentalRequest $rentalRequest)
@@ -869,7 +869,7 @@ class UserRentalController extends Controller
         ]);
 
         return redirect()->route('user.rentals.index')
-            ->with('success', 'Rental request cancelled successfully!');
+            ->with('success', 'Tank request cancelled successfully!');
     }
 
     public function show(RentalRequest $rentalRequest)
@@ -887,7 +887,7 @@ class UserRentalController extends Controller
         }
         
         if ($rentalRequest->customer_id !== $customer->id) {
-            abort(403, 'You do not have permission to view this rental request.');
+            abort(403, 'You do not have permission to view this tank request.');
         }
 
         // Calculate billing info for this specific rental/order (works whether
@@ -943,7 +943,7 @@ class UserRentalController extends Controller
         return Inertia::render('user/rentals/show', [
             'breadcrumbs' => [
                 ['title' => 'Dashboard', 'href' => '/user/dashboard'],
-                ['title' => 'My Rentals', 'href' => '/user/rentals'],
+                ['title' => 'My Tanks', 'href' => '/user/rentals'],
                 ['title' => 'Request Details', 'href' => "/user/rentals/{$rentalRequest->id}"]
             ],
             'rentalRequest' => $rentalRequest,
