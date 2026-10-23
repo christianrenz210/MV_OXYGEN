@@ -227,6 +227,8 @@ Route::middleware(['auth'])->group(function () {
         })->middleware('admin')->name('user.dashboard.test');
     
         // User Rental Routes
+        Route::get('user/refills', [\App\Http\Controllers\UserRefillController::class, 'index'])->name('user.refills.index');
+        Route::post('user/refills', [\App\Http\Controllers\UserRefillController::class, 'store'])->name('user.refills.store');
         Route::get('user/rentals', [UserRentalController::class, 'index'])->name('user.rentals.index');
         Route::get('user/rentals/create', [UserRentalController::class, 'create'])->name('user.rentals.create');
         Route::post('user/rentals', [UserRentalController::class, 'store'])->name('user.rentals.store');

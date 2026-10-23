@@ -27,7 +27,7 @@ class UserRentalController extends Controller
         $user = Auth::user();
         
         // Find customer record for this user
-        $customer = Customer::where('name', $user->name)->first();
+        $customer = app(\App\Services\ActiveRentalRequests::class)->customer($user);
         
         if (!$customer) {
             $rentalRequests = collect([]);
@@ -666,6 +666,10 @@ class UserRentalController extends Controller
 
     public function edit(RentalRequest $rentalRequest)
     {
+        if ($rentalRequest->source_rental_id) {
+            abort_unless(app(\App\Services\ActiveRentalRequests::class)->customer(Auth::user())?->id === $rentalRequest->customer_id, 403);
+            return redirect()->route('user.refills.index')->with('error', 'Cancel the pending request and submit a new one to change its details.');
+        }
         $user = Auth::user();
 
         // Find customer record for this user
@@ -778,6 +782,10 @@ class UserRentalController extends Controller
 
     public function update(Request $request, RentalRequest $rentalRequest)
     {
+        if ($rentalRequest->source_rental_id) {
+            abort_unless(app(\App\Services\ActiveRentalRequests::class)->customer(Auth::user())?->id === $rentalRequest->customer_id, 403);
+            return redirect()->route('user.refills.index')->with('error', 'Cancel the pending request and submit a new one to change its details.');
+        }
         $user = Auth::user();
 
         // Find customer record for this user
@@ -845,7 +853,9 @@ class UserRentalController extends Controller
         $user = Auth::user();
         
         // Find customer record for this user
-        $customer = Customer::where('name', $user->name)->first();
+        $customer = $rentalRequest->source_rental_id
+            ? app(\App\Services\ActiveRentalRequests::class)->customer($user)
+            : ($user->customer ?? Customer::where('name', $user->name)->first());
         
         // Ensure user can only cancel their own requests
         if (!$customer || $rentalRequest->customer_id !== $customer->id) {
@@ -890,10 +900,10 @@ class UserRentalController extends Controller
     {
         $user = Auth::user();
         
-        // Find customer record for this user (try by name or contact number)
-        $customer = Customer::where('name', $user->name)
-            ->orWhere('contact_number', $user->phone)
-            ->first();
+        $customer = $rentalRequest->source_rental_id
+            ? app(\App\Services\ActiveRentalRequests::class)->customer($user)
+            : ($user->customer ?? Customer::where('name', $user->name)
+                ->orWhere('contact_number', $user->phone)->first());
         
         // Ensure user can only view their own requests
         if (!$customer) {

@@ -15,12 +15,20 @@ export interface NavGroup {
     items: NavItem[];
 }
 
+export interface NavSubItem {
+    title: string;
+    url: string;
+    icon?: LucideIcon | null;
+}
+
 export interface NavItem {
     title: string;
     url: string;
     icon?: LucideIcon | null;
     isActive?: boolean;
     disabled?: boolean;
+    // Turns the item into an expandable menu (My Rentals → View Rentals, Refills).
+    subItems?: NavSubItem[];
     // A count beside the title (rental requests waiting for review), and what
     // it counts, for screen readers and the collapsed sidebar's tooltip.
     badge?: number;

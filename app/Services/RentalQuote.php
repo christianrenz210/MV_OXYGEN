@@ -13,7 +13,7 @@ use Carbon\CarbonImmutable;
  * never trusted.
  *
  *   Rental Charge    = rate × quantity × rate blocks (every started 7 days)
- *   Contract         = the listed contract rate per cylinder and rate period,
+ *   Content          = the listed gas/refill price per cylinder, once per request,
  *                      without a security deposit for listed tank types
  *   Delivery Fee     = the barangay's flat fee (config address.delivery_fees),
  *                      else 10% of the rental charge, bounded to 50–200; Delivery only
@@ -57,7 +57,7 @@ class RentalQuote
         return [
             'type' => $line['tank_type'],
             'price' => $rate,
-            'rate_label' => $terms ? 'Contract: ₱' . number_format($rate, 2) . ' per ' . self::basisDays() . '-day period' : $line['rate_label'],
+            'rate_label' => $terms ? 'Content / Refill: ₱' . number_format($rate, 2) . ' per cylinder' : $line['rate_label'],
             'deposit' => $terms ? (float) $terms['deposit'] : null,
             'quantity' => $line['quantity'],
             'image' => $line['image'] ?? $line['artwork_url'],
@@ -106,7 +106,8 @@ class RentalQuote
         $days = self::days($start, $end);
         $blocks = self::blocks($days);
 
-        $rental = round($rate * max($quantity, 1) * $blocks, 2);
+        // Gas content is not a recurring rental-period fee.
+        $rental = round($rate * max($quantity, 1) * ($terms ? 1 : $blocks), 2);
         $deposit = $terms ? 0.0 : round((float) config('tanks.minimum_deposit', 0), 2);
         $delivery = $fulfillment === 'delivery' ? self::deliveryFee($rental, $barangay) : 0.0;
 

@@ -3,7 +3,7 @@ import { NavMain } from '@/components/nav-main';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarGroup, SidebarGroupLabel, SidebarGroupContent } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { BookOpen, Package, ShoppingCart, User, Settings, Home, PlusCircle, History, DollarSign } from 'lucide-react';
+import { BookOpen, Package, ShoppingCart, User, Settings, Home, PlusCircle, History, DollarSign, Eye, RefreshCw } from 'lucide-react';
 import AppLogo from './app-logo';
 import { usePage } from '@inertiajs/react';
 import { type SharedData } from '@/types';
@@ -23,6 +23,10 @@ const mainNavItems: NavItem[] = [
         title: 'My Rentals',
         url: '/user/rentals',
         icon: Package,
+        subItems: [
+            { title: 'View Rentals', url: '/user/rentals', icon: Eye },
+            { title: 'Refills', url: '/user/refills', icon: RefreshCw },
+        ],
     },
     {
         title: 'History',

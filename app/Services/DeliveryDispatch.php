@@ -57,7 +57,7 @@ class DeliveryDispatch
         // A tank does not leave until the deposit is covered. Checked here now
         // that the rider, not the admin, starts the trip.
         $minimumDeposit = $request->minimum_release_payment;
-        $depositPaid = (float) ($request->rental->deposit_amount ?? 0);
+        $depositPaid = $request->getBillingSummary()['amount_paid'];
         if ($minimumDeposit > 0 && $depositPaid < $minimumDeposit) {
             throw new DispatchRefused('Cannot assign: deposit of ₱' . number_format($depositPaid, 2) .
                 ' is below the ₱' . number_format($minimumDeposit, 2) . ' minimum required before release.');
@@ -164,6 +164,7 @@ class DeliveryDispatch
                 // The request keeps its own copy: the customer's tracking page reads it.
                 $request->update(['status' => 'delivered', 'pod_delivered_at' => now()] + array_filter($proof, fn ($v) => $v !== null));
                 $request->rental?->update(['status' => 'active', 'pickup_date' => $request->rental->pickup_date ?? now()]);
+                app(ActiveRentalRequests::class)->complete($request);
                 $this->log($rider, $request, 'delivery_completed',
                     "Rider {$rider->name} delivered {$request->tank_type} to {$this->recipient($request)} (received by {$proof['pod_signed_by']})", 'success');
                 $this->notifyCustomer($request, 'Delivery Complete', "Your delivery for {$request->tank_type} has been delivered.");
@@ -275,7 +276,7 @@ class DeliveryDispatch
             throw new DispatchRefused('Only a confirmed or preparing order can be released.');
         }
         $minimumDeposit = $request->minimum_release_payment;
-        $depositPaid = (float) ($request->rental->deposit_amount ?? 0);
+        $depositPaid = $request->getBillingSummary()['amount_paid'];
         if ($minimumDeposit > 0 && $depositPaid < $minimumDeposit) {
             throw new DispatchRefused('Cannot release: deposit of ₱' . number_format($depositPaid, 2) .
                 ' is below the ₱' . number_format($minimumDeposit, 2) . ' minimum required before release.');
@@ -285,6 +286,7 @@ class DeliveryDispatch
             $this->inventory->markRented($request);
             $request->update(['status' => 'delivered', 'pod_delivered_at' => now(), 'pod_signed_by' => $receivedBy]);
             $request->rental?->update(['status' => 'active', 'pickup_date' => $request->rental->pickup_date ?? now()]);
+            app(ActiveRentalRequests::class)->complete($request);
             $this->log($staff, $request, 'store_pickup_released',
                 "{$staff->name} released {$request->tank_type} at the store to {$receivedBy}", 'success');
             $this->notifyCustomer($request, 'Picked Up', "You picked up your {$request->tank_type} at the store.");

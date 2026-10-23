@@ -59,6 +59,29 @@ class RentalController extends Controller
 
         $rentalRequest->load('product');
 
+        if ($rentalRequest->source_rental_id) {
+            return \Illuminate\Support\Facades\DB::transaction(function () use ($rentalRequest) {
+                $rentalRequest = RentalRequest::whereKey($rentalRequest->id)->lockForUpdate()->firstOrFail();
+                if ($rentalRequest->status !== 'pending') {
+                    return back()->with('error', 'This request is no longer pending.');
+                }
+                app(\App\Services\ActiveRentalRequests::class)->selection(
+                    $rentalRequest->customer, $rentalRequest->source_rental_id, $rentalRequest->tanks()->firstOrFail()->id,
+                );
+                // The customer already holds this cylinder. Keep its original rental
+                // and assignment, and let the existing preparation/payment flow continue.
+                $rentalRequest->update(['status' => 'approved']);
+                \App\Models\Activity::create([
+                    'user_id' => auth()->id(), 'customer_id' => $rentalRequest->customer_id,
+                    'rental_request_id' => $rentalRequest->id, 'action' => 'rental_approved',
+                    'description' => 'Approved '.$rentalRequest->request_type.' for active tank '.$rentalRequest->assigned_tank_id,
+                    'type' => 'success',
+                ]);
+
+                return back()->with('success', 'Request approved for the selected active tank.');
+            });
+        }
+
         \Log::info('Approving rental request: ' . $rentalRequest->id . ' with status: ' . $rentalRequest->status);
 
         // tank_type may be a comma-separated list when multiple tanks were
@@ -271,7 +294,7 @@ class RentalController extends Controller
         $minimumDeposit = $rentalRequest->minimum_release_payment;
 
         if ($minimumDeposit > 0) {
-            $depositPaid = (float) ($rentalRequest->rental->deposit_amount ?? 0);
+            $depositPaid = $rentalRequest->getBillingSummary()['amount_paid'];
 
             if ($depositPaid < $minimumDeposit) {
                 return redirect()->back()->with(

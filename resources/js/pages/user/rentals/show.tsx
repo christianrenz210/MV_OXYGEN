@@ -15,6 +15,7 @@ import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface RentalRequest {
     id: number;
+    source_rental_id?: number | null;
     request_type: string;
     recipient_name?: string;
     tank_type: string;
@@ -371,7 +372,7 @@ export default function RentalShow() {
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Fulfillment Method</label>
-                                        <p className="text-lg font-semibold">{isPickup ? 'Store Pickup' : 'Delivery'}</p>
+                                        <p className="text-lg font-semibold">{isPickup ? 'Pickup' : 'Deliver'}</p>
                                     </div>
                                     <div>
                                         <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Tank Type</label>
@@ -405,7 +406,7 @@ export default function RentalShow() {
                         </Card>
 
                         {/* Rental Period */}
-                        <Card>
+                        {rentalRequest.request_type !== 'refill' && <Card>
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2">
                                     <Calendar className="w-5 h-5" />
@@ -430,7 +431,7 @@ export default function RentalShow() {
                                     </p>
                                 </div>
                             </CardContent>
-                        </Card>
+                        </Card>}
 
                         {/* Estimated Charges, quoted when the request was submitted */}
                         {rentalRequest.estimated_total != null && (
@@ -440,7 +441,12 @@ export default function RentalShow() {
                                 </CardHeader>
                                 <CardContent>
                                     <dl className="space-y-2 text-sm">
-                                        {(depositPlan
+                                        {(rentalRequest.source_rental_id
+                                            ? [
+                                                  ['Content Price', rentalRequest.rental_charge],
+                                                  ...(rentalRequest.request_type === 'rental' ? [['Deposit', rentalRequest.security_deposit]] : []),
+                                              ]
+                                            : depositPlan
                                             ? [
                                                   ['Deposit (refundable)', rentalRequest.security_deposit],
                                                   ['Delivery Fee', rentalRequest.delivery_fee],
@@ -589,7 +595,7 @@ export default function RentalShow() {
                                             <p className="font-semibold">{formatCurrency(billingInfo.total_amount)}</p>
                                         </div>
                                         <div>
-                                            <p className="text-gray-500 dark:text-gray-400">Deposit Paid</p>
+                                            <p className="text-gray-500 dark:text-gray-400">{rentalRequest.source_rental_id ? 'Amount Paid' : 'Deposit Paid'}</p>
                                             <p className="font-semibold">{formatCurrency(billingInfo.deposit_amount)}</p>
                                         </div>
                                         <div>
@@ -688,7 +694,7 @@ export default function RentalShow() {
                                     <CardTitle>Actions</CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-3">
-                                    <Button
+                                    {!rentalRequest.source_rental_id && <Button
                                         variant="outline"
                                         size="sm"
                                         className="w-full flex items-center gap-2"
@@ -696,7 +702,7 @@ export default function RentalShow() {
                                     >
                                         <Edit className="w-4 h-4" />
                                         Edit Request
-                                    </Button>
+                                    </Button>}
                                     <Button
                                         variant="destructive"
                                         size="sm"

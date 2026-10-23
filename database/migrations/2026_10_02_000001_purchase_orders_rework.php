@@ -31,7 +31,8 @@ return new class extends Migration
     {
         // The old status was an enum plus a CHECK list (added on Postgres and
         // MySQL/MariaDB by 2026_05_02_170000); the new values need a plain column.
-        if (DB::getDriverName() !== 'sqlite') {
+        // MySQL has no DROP CONSTRAINT IF EXISTS; it never had this check.
+        if (in_array(DB::getDriverName(), ['pgsql', 'mariadb'], true)) {
             DB::statement('ALTER TABLE purchase_orders DROP CONSTRAINT IF EXISTS purchase_orders_status_check');
         }
         if (DB::getDriverName() === 'pgsql') {

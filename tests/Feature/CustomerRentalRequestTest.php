@@ -164,15 +164,15 @@ it('refuses a saved address when the profile has none', function () {
     expect(RentalRequest::count())->toBe(0);
 });
 
-it('charges every started seven days as one more period', function () {
-    submitRental(['end_date' => '2026-10-13', 'quantity' => 2])->assertSessionHas('success');
+it('charges gas content once per cylinder regardless of rental duration', function (string $endDate) {
+    submitRental(['end_date' => $endDate, 'quantity' => 2])->assertSessionHas('success');
 
-    // 10 days = 2 periods × 2 tanks × ₱500 contract.
+    // Two fills at ₱500 each; keeping the cylinders longer does not buy more gas.
     $r = RentalRequest::sole();
-    expect((float) $r->rental_charge)->toBe(2000.0)
-        ->and((float) $r->delivery_fee)->toBe(200.0)
-        ->and((float) $r->estimated_total)->toBe(2200.0);
-});
+    expect((float) $r->rental_charge)->toBe(1000.0)
+        ->and((float) $r->delivery_fee)->toBe(100.0)
+        ->and((float) $r->estimated_total)->toBe(1100.0);
+})->with(['2026-10-10', '2026-10-13', '2026-11-03']);
 
 it('checks the rental period', function () {
     submitRental(['start_date' => '2026-10-02'])->assertSessionHasErrors(['start_date' => 'The start date cannot be in the past.']);
@@ -266,9 +266,9 @@ it('edits a pending request with the same rules and a fresh quote', function () 
     // The old landmark is replaced, not stacked.
     expect($r->address)->toBe('12, Rizal St, Bago, General Tinio, Nueva Ecija (Near: near the plaza)')
         ->and($r->quantity)->toBe(2)
-        ->and((float) $r->rental_charge)->toBe(2000.0)
-        ->and((float) $r->delivery_fee)->toBe(200.0)
-        ->and((float) $r->estimated_total)->toBe(2200.0);
+        ->and((float) $r->rental_charge)->toBe(1000.0)
+        ->and((float) $r->delivery_fee)->toBe(100.0)
+        ->and((float) $r->estimated_total)->toBe(1100.0);
 
     // New sign-ups cannot use "current"; it only exists when editing.
     submitRental(['address_source' => 'current'])->assertSessionHasErrors('address_source');
@@ -379,14 +379,14 @@ it('keeps the default address from Settings by barangay and street', function ()
         ->assertSessionHasErrors('barangay');
 });
 
-it('charges the owner price list automatically for every tank type', function (string $type, float $deposit, float $contract, string $paymentType) {
+it('charges the owner content price once per cylinder for every tank type', function (string $type, float $deposit, float $content, string $paymentType) {
     if ($type !== 'Medical Oxygen Medium') {
         // Deliberately different from the owner's prices: inventory cannot override the quote.
         cylinders($type, 2, 'available', 123);
     }
-    $rental = $paymentType === 'deposit' ? 0.0 : $contract * 2 * 2;
+    $rental = $paymentType === 'deposit' ? 0.0 : $content * 2;
     $security = $paymentType === 'deposit' ? $deposit * 2 : 0.0;
-    $delivery = min(200.0, max(50.0, round($contract * 4 * 0.1, 2)));
+    $delivery = min(200.0, max(50.0, round($content * 2 * 0.1, 2)));
     $total = $rental + $security + $delivery;
 
     submitRental([

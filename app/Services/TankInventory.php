@@ -162,6 +162,9 @@ class TankInventory
     /** The reserved cylinders leave the premises. */
     public function markRented(RentalRequest $request): void
     {
+        if ($request->source_rental_id) {
+            return;
+        }
         Tank::whereIn('id', $request->tanks()->pluck('tanks.id'))
             ->where('status', Tank::STATUS_RESERVED)
             ->update(['status' => Tank::STATUS_RENTED]);
@@ -173,6 +176,9 @@ class TankInventory
      */
     public function backToReserved(RentalRequest $request): void
     {
+        if ($request->source_rental_id) {
+            return;
+        }
         Tank::whereIn('id', $request->tanks()->pluck('tanks.id'))
             ->where('status', Tank::STATUS_RENTED)
             ->update(['status' => Tank::STATUS_RESERVED]);
@@ -186,6 +192,9 @@ class TankInventory
      */
     public function release(RentalRequest $request): int
     {
+        if ($request->source_rental_id) {
+            return 0;
+        }
         return Tank::whereIn('id', $request->tanks()->pluck('tanks.id'))
             ->whereIn('status', [Tank::STATUS_RESERVED, Tank::STATUS_RENTED])
             ->update(['status' => Tank::STATUS_AVAILABLE]);

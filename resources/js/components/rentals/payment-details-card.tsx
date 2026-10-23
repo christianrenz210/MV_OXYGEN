@@ -6,6 +6,7 @@ import { storageUrl } from '@/utils/storage';
 export type PaymentReview = 'awaiting' | 'confirmed' | 'rejected' | null;
 
 export interface PaymentDetails {
+    source_rental_id?: number | null;
     payment_method?: string | null;
     payment_type?: string | null;
     amount_paid?: number | string | null;
@@ -248,10 +249,10 @@ export function PaymentDetailsCard({
                     <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Payment Method</label>
                     <p className="text-gray-800 dark:text-gray-100">{isGcash ? 'GCash' : payment.payment_method === 'cash' ? 'Cash' : '—'}</p>
                 </div>
-                <div>
+                {!payment.source_rental_id && <div>
                     <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Payment Type</label>
                     <p className="text-gray-800 dark:text-gray-100">{payment.payment_type === 'full' ? 'Full payment' : payment.payment_type === 'deposit' ? 'Deposit' : payment.payment_type === 'partial' ? 'Partial payment' : '—'}</p>
-                </div>
+                </div>}
                 <div>
                     <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Amount Paid at Order</label>
                     <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">{peso(payment.amount_paid)}</p>

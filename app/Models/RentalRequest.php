@@ -12,6 +12,7 @@ class RentalRequest extends Model
 {
     protected $fillable = [
         'customer_id',
+        'source_rental_id',
         'recipient_name',
         'request_type',
         'product_id',
@@ -87,6 +88,10 @@ class RentalRequest extends Model
     /** Contract and Deposit requests must cover their quoted payment before release. */
     public function getMinimumReleasePaymentAttribute(): float
     {
+        if ($this->source_rental_id) {
+            return (float) $this->estimated_total;
+        }
+
         if ($this->estimated_total !== null && ($this->payment_type === 'deposit'
             || ($this->security_deposit !== null && (float) $this->security_deposit === 0.0))) {
             return (float) $this->estimated_total;
@@ -148,6 +153,11 @@ class RentalRequest extends Model
     public function rental(): HasOne
     {
         return $this->hasOne(Rental::class);
+    }
+
+    public function sourceRental(): BelongsTo
+    {
+        return $this->belongsTo(Rental::class, 'source_rental_id');
     }
 
     public function assignedTank(): BelongsTo

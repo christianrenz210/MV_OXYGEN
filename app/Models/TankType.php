@@ -18,11 +18,15 @@ class TankType extends Model
     protected $fillable = [
         'name',
         'rental_rate',
+        'content_price',
+        'deposit_price',
         'image',
     ];
 
     protected $casts = [
         'rental_rate' => 'decimal:2',
+        'content_price' => 'decimal:2',
+        'deposit_price' => 'decimal:2',
     ];
 
     protected $appends = [
