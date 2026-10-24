@@ -870,7 +870,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                             <span>
                                 I acknowledge the safety guidelines and the{' '}
                                 <button type="button" onClick={() => setShowTerms(true)} className="font-medium text-blue-600 underline dark:text-blue-400">
-                                    Rental Terms and Conditions
+                                    Terms and Conditions
                                 </button>
                                 , and that the security deposit is refunded when the tank is returned.
                             </span>
