@@ -695,10 +695,12 @@ class RentalController extends Controller
         $totalAmount = (float) ($rental->total_amount ?? 0);
         $amountPaid = (float) ($rental->deposit_amount ?? $rentalRequest->amount_paid ?? 0);
 
-        // Paid by Deposit, the sale is what was taken from the deposit plus
-        // the delivery fee; the rest of the deposit goes back to the customer.
+        // Paid by Deposit, the sale is the content charge, what was taken from
+        // the deposit and the delivery fee; the rest of the deposit goes back
+        // to the customer. Content still owed stays unpaid on the sale.
         if (\App\Services\DepositPlan::applies($rentalRequest)) {
-            $totalAmount = $amountPaid = \App\Services\DepositPlan::earned($rentalRequest);
+            $totalAmount = \App\Services\DepositPlan::earned($rentalRequest);
+            $amountPaid = \App\Services\DepositPlan::collected($rentalRequest);
         }
 
         if ($totalAmount <= 0 && $amountPaid <= 0) {

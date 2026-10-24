@@ -262,18 +262,22 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         const deliveryFee = delivery
             ? Math.min(pricing.delivery_fee_maximum, Math.max(pricing.delivery_fee_minimum, calculatedFee))
             : 0;
-        // By Deposit there is no rental charge; the deposit is paid with the delivery fee.
-        const rental = byDeposit ? 0 : charge;
-        const deposit = byDeposit ? depositAmount : fixedDeposit ? 0 : pricing.security_deposit;
-        return { days, blocks, rental, deliveryFee, deposit, total: rental + deposit + deliveryFee };
+        // Both types are charged content, tank deposit and delivery fee. By Deposit,
+        // the deposit and delivery fee are paid now and the content is the balance.
+        const rental = charge;
+        const deposit = fixedDeposit || byDeposit ? depositAmount : pricing.security_deposit;
+        const total = rental + deposit + deliveryFee;
+        const due = byDeposit ? deposit + deliveryFee : total;
+        return { days, blocks, rental, deliveryFee, deposit, total, due };
     }, [form.start_date, form.end_date, tank, quantity, delivery, pricing, feeBarangay, byDeposit, depositAmount, fixedDeposit]);
 
-    // Both ways settle the whole estimated total up front, cash or GCash: the
-    // amount follows the tank, dates, quantity and deposit as they change.
+    // What is paid now, cash or GCash: the whole total, or by Deposit the deposit
+    // and delivery fee. It follows the tank, dates, quantity, payment type and
+    // fulfillment method as they change.
     useEffect(() => {
         if (editing || !tank) return;
-        setForm((prev) => ({ ...prev, amount_paid: quote.total.toFixed(2) }));
-    }, [editing, quote.total, tank]);
+        setForm((prev) => ({ ...prev, amount_paid: quote.due.toFixed(2) }));
+    }, [editing, quote.due, tank]);
 
     const changePaymentType = (type: 'full' | 'deposit') => {
         setForm((prev) => ({ ...prev, payment_type: type }));
@@ -282,6 +286,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
 
     const amountPaid = parseFloat(form.amount_paid) || 0;
     const cashAmount = parseFloat(form.cash_amount) || 0;
+    const cashShort = form.payment_method === 'cash' && form.cash_amount !== '' && cashAmount < amountPaid;
     const datesOk = quote.days > 0;
 
     const chooseTank = (type: string) => {
@@ -330,6 +335,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         }
         if (depositOutOfRange && plan) {
             setErrors((prev) => ({ ...prev, deposit_amount: `The deposit must be between ${peso(plan.minimum)} and ${peso(plan.maximum)}.` }));
+            setSubmitError('Some details need your attention below. Please review and try again.');
+            return;
+        }
+        if (!editing && cashShort) {
+            setErrors((prev) => ({ ...prev, cash_amount: `Cash must cover the amount to pay of ${peso(amountPaid)}.` }));
             setSubmitError('Some details need your attention below. Please review and try again.');
             return;
         }
@@ -689,7 +699,6 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                     {/* 7. Estimated Charges */}
                     <Section n={delivery ? 7 : 6} title="Estimated Charges">
                         <dl className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-800 dark:bg-blue-900/20 space-y-2">
-                            {!byDeposit && (
                             <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
                                     {fixedDeposit ? 'Content Charge' : 'Rental Charge'}
@@ -699,17 +708,19 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                             {!fixedDeposit && <> × {quote.blocks} {quote.blocks === 1 ? 'period' : 'periods'} of {pricing.rate_basis_days} days</>}
                                         </span>
                                     )}
+                                    {byDeposit && <span className="block text-xs text-gray-500 dark:text-gray-400">Paid later: it stays as your balance.</span>}
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
                             </div>
-                            )}
-                            {(byDeposit || quote.deposit > 0) && <div className="flex justify-between gap-3">
+                            {quote.deposit > 0 && <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
-                                    {byDeposit ? 'Deposit' : 'Security Deposit'} <span className="text-xs text-gray-500">(refundable)</span>
+                                    {fixedDeposit ? 'Tank Deposit' : byDeposit ? 'Deposit' : 'Security Deposit'} <span className="text-xs text-gray-500">(refundable)</span>
                                     <span className="block text-xs text-gray-500 dark:text-gray-400">
                                         {byDeposit && plan
-                                            ? `No rental charge: ${peso(plan.deduction)} is taken from it every ${plan.every_days} days the tank is out, and the rest is refunded when you return it.`
-                                            : 'Returned when the tank comes back in good condition.'}
+                                            ? `For the cylinder: ${peso(plan.deduction)} is taken from it every ${plan.every_days} days the tank is out, and the rest is refunded when you return it.`
+                                            : fixedDeposit
+                                              ? 'For the cylinder; returned when the tank comes back in good condition.'
+                                              : 'Returned when the tank comes back in good condition.'}
                                     </span>
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deposit)}</dd>
@@ -817,8 +828,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     <FieldError message={errors.amount_paid} />
                                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                         {byDeposit
-                                            ? quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee.' : 'Your deposit.'
-                                            : 'The estimated total, paid in full.'}
+                                            ? `${quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee.' : 'Your deposit.'} The content charge of ${peso(quote.rental)} is your balance, paid later.`
+                                            : `Content, deposit${quote.deliveryFee > 0 ? ' and delivery fee' : ''}: the estimated total, paid in full.`}
                                     </p>
                                 </div>
                                 {form.payment_method === 'cash' && (
@@ -831,7 +842,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                                 ? 'You pay in cash to the rider when the tank is delivered. Enter the cash you will hand over, so the rider brings your change.'
                                                 : 'You pay in cash at the counter when you pick up the tank. Enter the cash you will hand over, so we can prepare your change.'}
                                         </p>
-                                        {cashAmount > 0 && <p className="mt-1 text-xs text-gray-500">Change: {peso(Math.max(cashAmount - amountPaid, 0))}</p>}
+                                        {cashShort ? (
+                                            <p className="mt-1 text-xs text-red-600 dark:text-red-400">Cash must cover the amount to pay of {peso(amountPaid)}.</p>
+                                        ) : (
+                                            cashAmount > 0 && <p className="mt-1 text-xs text-gray-500">Change: {peso(Math.max(cashAmount - amountPaid, 0))}</p>
+                                        )}
                                     </div>
                                 )}
                             </div>

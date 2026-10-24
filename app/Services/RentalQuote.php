@@ -12,16 +12,18 @@ use Carbon\CarbonImmutable;
  * the saved request always takes them from here: the page's totals are
  * never trusted.
  *
- *   Rental Charge    = rate × quantity × rate blocks (every started 7 days)
- *   Content          = the listed gas/refill price per cylinder, once per request,
- *                      without a security deposit for listed tank types
+ *   Content          = the type's gas/refill price per cylinder, once per request
+ *   Tank Deposit     = the type's deposit per cylinder, for the physical cylinder
  *   Delivery Fee     = the barangay's flat fee (config address.delivery_fees),
- *                      else 10% of the rental charge, bounded to 50–200; Delivery only
+ *                      else 10% of the content charge, bounded to 50–200; Delivery only
  *
- * Paid by Deposit (DepositPlan) there is no rental charge: the listed deposit
- * is multiplied by the cylinder quantity, and ₱100 is taken
- * from it every 30 days instead. The delivery fee is the same either way.
- * Types outside the price list keep their existing inventory pricing.
+ * Both payment types are charged all three. Full Payment pays the whole total
+ * up front. Paid by Deposit (DepositPlan), only the deposit and the delivery
+ * fee are paid up front; the content charge stays as the balance, and ₱100 is
+ * taken from the deposit every 30 days the tank is out.
+ * Types outside the price list keep their existing inventory pricing: the
+ * rental rate per 7-day block, with the minimum deposit (Full Payment) or
+ * the deposit the customer enters (Deposit).
  */
 class RentalQuote
 {
@@ -32,9 +34,18 @@ class RentalQuote
 
     public const DELIVERY_FEE_MAXIMUM = 200.0;
 
-    /** The owner's per-cylinder Deposit | Contract prices, including inventory names. */
+    /**
+     * The per-cylinder Deposit | Contract prices: the type's own
+     * tank_types.content_price / deposit_price, else the owner's list in
+     * config, including inventory names.
+     */
     public static function priceTerms(string $tankType): ?array
     {
+        $type = TankType::where('name', trim($tankType))->first(['name', 'content_price', 'deposit_price']);
+        if ($type && $type->content_price !== null && $type->deposit_price !== null && (float) $type->content_price > 0) {
+            return ['tank_type' => $type->name, 'deposit' => (float) $type->deposit_price, 'contract' => (float) $type->content_price];
+        }
+
         $name = strtolower(trim($tankType));
         $aliases = (array) config('tanks.rental_price_aliases', []);
         $name = strtolower($aliases[$name] ?? $name);
@@ -82,10 +93,6 @@ class RentalQuote
         return max((int) ceil($days / self::basisDays()), 1);
     }
 
-    /**
-     * @return array{rate: float, days: int, blocks: int, rental_charge: float, security_deposit: float,
-     *               delivery_fee: float, estimated_total: float}
-     */
     /** The delivery fee for an address in this barangay, on this rental charge. */
     public static function deliveryFee(float $rentalCharge, ?string $barangay): float
     {
@@ -98,6 +105,10 @@ class RentalQuote
         return min(self::DELIVERY_FEE_MAXIMUM, max(self::DELIVERY_FEE_MINIMUM, $fee));
     }
 
+    /**
+     * @return array{rate: float, days: int, blocks: int, rental_charge: float, security_deposit: float,
+     *               delivery_fee: float, estimated_total: float, amount_due: float, balance: float}
+     */
     public function for(string $tankType, int $quantity, string $start, string $end, string $fulfillment, ?string $barangay = null,
         string $paymentType = 'full', ?float $depositAmount = null): array
     {
@@ -108,13 +119,17 @@ class RentalQuote
 
         // Gas content is not a recurring rental-period fee.
         $rental = round($rate * max($quantity, 1) * ($terms ? 1 : $blocks), 2);
-        $deposit = $terms ? 0.0 : round((float) config('tanks.minimum_deposit', 0), 2);
+        $byDeposit = $paymentType === DepositPlan::TYPE;
+        $deposit = round(match (true) {
+            (bool) $terms => (float) $terms['deposit'] * max($quantity, 1),
+            $byDeposit => (float) $depositAmount,
+            default => (float) config('tanks.minimum_deposit', 0),
+        }, 2);
         $delivery = $fulfillment === 'delivery' ? self::deliveryFee($rental, $barangay) : 0.0;
+        $total = round($rental + $deposit + $delivery, 2);
 
-        if ($paymentType === DepositPlan::TYPE) {
-            $rental = 0.0;
-            $deposit = round($terms ? (float) $terms['deposit'] * max($quantity, 1) : (float) $depositAmount, 2);
-        }
+        // By Deposit the content charge is left as the balance, paid later.
+        $due = $byDeposit ? round($deposit + $delivery, 2) : $total;
 
         return [
             'rate' => $rate,
@@ -123,7 +138,9 @@ class RentalQuote
             'rental_charge' => $rental,
             'security_deposit' => $deposit,
             'delivery_fee' => $delivery,
-            'estimated_total' => round($rental + $deposit + $delivery, 2),
+            'estimated_total' => $total,
+            'amount_due' => $due,
+            'balance' => round($total - $due, 2),
         ];
     }
 }

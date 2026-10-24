@@ -85,14 +85,22 @@ class RentalRequest extends Model
         'minimum_release_payment',
     ];
 
-    /** Contract and Deposit requests must cover their quoted payment before release. */
+    /**
+     * Contract and Full Payment requests must cover their quoted total before
+     * release; Deposit requests their deposit and delivery fee, since the
+     * content charge is the balance paid later.
+     */
     public function getMinimumReleasePaymentAttribute(): float
     {
         if ($this->source_rental_id) {
             return (float) $this->estimated_total;
         }
 
-        if ($this->estimated_total !== null && ($this->payment_type === 'deposit'
+        if ($this->estimated_total !== null && $this->payment_type === 'deposit') {
+            return round((float) $this->estimated_total - (float) $this->rental_charge, 2);
+        }
+
+        if ($this->estimated_total !== null && ($this->payment_type === 'full'
             || ($this->security_deposit !== null && (float) $this->security_deposit === 0.0))) {
             return (float) $this->estimated_total;
         }

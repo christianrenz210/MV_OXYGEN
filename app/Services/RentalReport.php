@@ -142,8 +142,9 @@ class RentalReport
 
                 $tankIds = $request->tanks->pluck('tank_id')->filter()->values();
 
-                // Paid by Deposit, only what was taken from it (and the delivery
-                // fee) is a sale; the rest of the deposit is held, then refunded.
+                // Paid by Deposit, only the content charge, what was taken from the
+                // deposit and the delivery fee are a sale; the rest of the deposit
+                // is held, then refunded.
                 $earned = DepositPlan::applies($request) ? DepositPlan::earned($request) : null;
 
                 return [
@@ -157,7 +158,7 @@ class RentalReport
                     'status' => $status,
                     // Null, not 0: a charge that was never set must not look like a free rental.
                     'charge' => $earned ?? ((float) $rental->total_amount > 0 ? (float) $rental->total_amount : null),
-                    'paid' => $earned ?? (float) $rental->deposit_amount,
+                    'paid' => $earned !== null ? DepositPlan::collected($request) : (float) $rental->deposit_amount,
                     'online' => true,
                     'deposit_plan' => $earned !== null,
                     'link' => "/rentals/{$request->id}",

@@ -448,6 +448,8 @@ export default function RentalShow() {
                                               ]
                                             : depositPlan
                                             ? [
+                                                  // Requests from before content was charged on Deposit have none.
+                                                  ...(Number(rentalRequest.rental_charge) > 0 ? [['Content Charge (paid later)', rentalRequest.rental_charge]] : []),
                                                   ['Deposit (refundable)', rentalRequest.security_deposit],
                                                   ['Delivery Fee', rentalRequest.delivery_fee],
                                               ]

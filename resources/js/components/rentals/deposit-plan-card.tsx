@@ -37,8 +37,7 @@ export default function DepositPlanCard({ plan, audience }: { plan: DepositPlanS
                 Deposit
             </h2>
             <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
-                No rental charge: {peso(plan.deduction)} is taken from the deposit every {plan.every_days} days the tank is out, and the rest is refunded on
-                return.
+                {peso(plan.deduction)} is taken from the deposit every {plan.every_days} days the tank is out, and the rest is refunded on return.
             </p>
 
             <dl className="space-y-2 text-sm">

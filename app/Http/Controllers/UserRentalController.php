@@ -249,15 +249,14 @@ class UserRentalController extends Controller
         $quote = app(RentalQuote::class)->for($primaryTankType, $quantity, $request->start_date, $request->end_date, $request->fulfillment_method, $this->deliveryBarangay($request, $customer),
             $request->payment_type, $byDeposit ? (float) $request->deposit_amount : null);
 
-        // A deposit is paid whole, with the delivery fee: it is what the
-        // monthly deductions come out of.
-        if ($byDeposit) {
-            $request->merge(['amount_paid' => $quote['estimated_total']]);
-        }
+        // Full Payment settles the whole total. By Deposit, the deposit and the
+        // delivery fee are paid now (the deposit is what the monthly
+        // deductions come out of) and the content charge stays as the balance.
+        $request->merge(['amount_paid' => $quote['amount_due']]);
 
-        if ((float) $request->amount_paid > $quote['estimated_total']) {
+        if ($request->payment_method === 'cash' && (float) $request->cash_amount < $quote['amount_due']) {
             return redirect()->back()
-                ->withErrors(['amount_paid' => 'Amount paid cannot exceed the estimated total of PHP ' . number_format($quote['estimated_total'], 2) . '.'])
+                ->withErrors(['cash_amount' => 'Cash must cover the amount to pay of PHP ' . number_format($quote['amount_due'], 2) . '.'])
                 ->withInput();
         }
 

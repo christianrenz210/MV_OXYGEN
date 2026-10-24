@@ -94,10 +94,11 @@ return [
     |
     | Listed tank types use deposit_contract_rates per cylinder. Types outside
     | that list retain the configurable ₱3,000–₱7,000 deposit for the request.
-    | Instead of the contract charge they leave that deposit. Every full
-    | 30 days the tank is out, ₱100 is taken from it — counted from the day it
-    | was delivered or released at the store. What is left comes back when the
-    | tank is returned. The delivery fee is still paid on top.
+    | The deposit and the delivery fee are paid up front; the content charge
+    | stays as the balance, paid later. Every full 30 days the tank is out,
+    | ₱100 is taken from the deposit — counted from the day it was delivered
+    | or released at the store. What is left comes back when the tank is
+    | returned. Full Payment pays content, deposit and delivery fee at once.
     |
     */
 

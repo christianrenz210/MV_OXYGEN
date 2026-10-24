@@ -8,9 +8,10 @@ use Carbon\CarbonImmutable;
 /**
  * The Deposit way of paying (config tanks.deposit_plan).
  *
- * The customer leaves a refundable deposit instead of paying the rental
- * charge. Every full 30 days the tank is out, ₱100 is taken from it; what is
- * left is refunded on return. The clock starts when the tank is delivered or
+ * The customer pays the refundable deposit and the delivery fee up front and
+ * owes the content charge as a balance, paid later. Every full 30 days the
+ * tank is out, ₱100 is taken from the deposit; what is left is refunded on
+ * return. The clock starts when the tank is delivered or
  * released at the store (pod_delivered_at) and stops when it comes back.
  */
 class DepositPlan
@@ -88,9 +89,15 @@ class DepositPlan
         ];
     }
 
-    /** What the business has earned from it so far: the deductions plus the delivery fee. */
+    /** What the business has earned from it so far: the content charge, the deductions and the delivery fee. */
     public static function earned(RentalRequest $request, ?CarbonImmutable $asOf = null): float
     {
-        return round(self::status($request, $asOf)['deducted'] + (float) $request->delivery_fee, 2);
+        return round((float) $request->rental_charge + self::status($request, $asOf)['deducted'] + (float) $request->delivery_fee, 2);
+    }
+
+    /** What of that has been paid: all of it, less any content charge still owed. */
+    public static function collected(RentalRequest $request, ?CarbonImmutable $asOf = null): float
+    {
+        return round(max(self::earned($request, $asOf) - $request->getBillingSummary()['outstanding_balance'], 0), 2);
     }
 }
