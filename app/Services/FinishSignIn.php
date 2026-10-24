@@ -52,6 +52,14 @@ class FinishSignIn
             $this->alerts->recordLogin($user, $request);
         }
 
+        // A customer sent to sign in from "Rent Now" goes back to that tank's
+        // request form. Only a customer page: anything else, and every staff
+        // sign-in, lands on the dashboard as before.
+        $intended = (string) $request->session()->pull('url.intended');
+        if ($user->isCustomer() && str_starts_with((string) parse_url($intended, PHP_URL_PATH), '/user/')) {
+            return redirect()->to($intended);
+        }
+
         return redirect()->route($user->getDashboardRoute());
     }
 }

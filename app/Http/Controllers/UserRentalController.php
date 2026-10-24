@@ -135,6 +135,8 @@ class UserRentalController extends Controller
                 ['title' => 'Request a Rental', 'href' => '/user/rentals/create']
             ],
             'tankTypes' => $tankTypes,
+            // "Rent Now" on the home page opens the form on that tank.
+            'selectedTank' => $tankTypes->firstWhere('type', (string) request()->query('tank'))['type'] ?? null,
             'tankSizes' => config('tanks.sizes'),
             // Recipient & Contact and the saved address start from the profile.
             'profile' => [
