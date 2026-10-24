@@ -143,6 +143,7 @@ export default function Refills({ activeTanks, profile, today, flash, recentRequ
                     {activeTanks.length === 0 ? (
                         <div className="space-y-4 py-6 text-center">
                             <div className="space-y-2 text-gray-500 dark:text-gray-400">
+                                <p className="font-semibold text-gray-900 dark:text-gray-100">No Active Rentals Found</p>
                                 <p>You have no active rented tanks available for a request.</p>
                                 <p className="text-sm">Request a tank rental first. Once your rental is active, you can request a refill here.</p>
                             </div>
