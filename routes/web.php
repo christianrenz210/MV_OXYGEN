@@ -45,12 +45,26 @@ use App\Http\Controllers\TrackingController;
 use Illuminate\Support\Facades\Mail;
 
 Route::get('/', function () {
+    // The same content price and deposit Request a Rental charges, and what
+    // is in the cylinder, for the details a visitor opens before signing in.
+    $details = function (array $line) {
+        $terms = \App\Services\RentalQuote::priceTerms($line['tank_type']);
+        $about = \App\Support\TankDescription::for($line['tank_type']);
+
+        return [
+            'price' => (float) ($terms['contract'] ?? $line['price']),
+            'deposit' => $terms ? (float) $terms['deposit'] : null,
+            'contents' => $about['contents'] ?? null,
+            'description' => $about['description'] ?? null,
+        ];
+    };
+
     // One row per tank type, built from real inventory so the public page can
     // never advertise stock or a price the system does not actually hold.
     // `quantity` is the number of cylinders of that type on the shelf, counted
     // from the cylinders themselves.
     $tanks = app(\App\Services\TankInventory::class)->stockLines()
-        ->map(fn ($line) => [
+        ->map(fn ($line) => array_merge([
             'tank_type' => $line['tank_type'],
             'price' => $line['price'],
             'rate_label' => $line['rate_label'],
@@ -59,7 +73,7 @@ Route::get('/', function () {
             // Catalogue drawing, matched on the gas in the type. Stands in
             // where no photo was uploaded, which is every tank today.
             'artwork_url' => $line['artwork_url'],
-        ]);
+        ], $details($line)));
 
     return Inertia::render('welcome', [
         'tanks' => $tanks,

@@ -1,23 +1,17 @@
 import { type SharedData } from '@/types';
 import { TankArt } from '@/components/tank-art';
-import { AllTanksModal } from '@/components/all-tanks-modal';
+import { AllTanksModal, type TankOption } from '@/components/all-tanks-modal';
+import { TankDetailsDialog } from '@/components/tank-details-dialog';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { useState } from 'react';
 
-interface TankOption {
-    tank_type: string;
-    price: number;
-    quantity: number;
-    image?: string | null;
-    /** Catalogue cylinder for this gas; shown when no photo was uploaded. */
-    artwork_url?: string | null;
-}
-
 export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold = 10 }: { tanks?: TankOption[]; tankSizes?: string[]; lowStockThreshold?: number }) {
     const { props: { auth } } = usePage<SharedData>();
     const [showAllTanks, setShowAllTanks] = useState(false);
+    // The tank whose details are open: description, content, Rent Now.
+    const [selectedTank, setSelectedTank] = useState<TankOption | null>(null);
 
 
 
@@ -211,7 +205,8 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                 return (
                                     <article
                                         key={tank.tank_type}
-                                        className="flex flex-col rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-5 shadow-sm hover:shadow-md transition-shadow"
+                                        onClick={() => setSelectedTank(tank)}
+                                        className="flex cursor-pointer flex-col rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-5 shadow-sm hover:shadow-md hover:border-blue-300 dark:hover:border-blue-700 transition-shadow"
                                     >
                                         {/* Artwork sits beside the details, so the card stays compact
                                             enough for four to sit in a row without towering. */}
@@ -224,11 +219,17 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                                 <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 leading-snug">
                                                     {tank.tank_type}
                                                 </h3>
+                                                {tank.contents && <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{tank.contents}</p>}
 
                                                 <p className="mt-2 text-xl font-bold text-gray-900 dark:text-gray-100">
                                                     ₱{tank.price.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                                 </p>
-                                                <p className="text-xs text-gray-500 dark:text-gray-400">per tank</p>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400">content per cylinder</p>
+                                                {tank.deposit != null && (
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                                                        + ₱{tank.deposit.toLocaleString('en-PH')} refundable deposit
+                                                    </p>
+                                                )}
 
                                                 <div className="mt-3">
                                                     {outOfStock ? (
@@ -248,17 +249,16 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                             </div>
                                         </div>
 
-                                        <Link
-                                            href={auth?.user ? '/user/rentals/create' : '/register'}
-                                            aria-disabled={outOfStock}
-                                            className={`mt-5 block rounded-lg px-4 py-3 sm:py-2.5 text-center text-sm font-semibold transition-colors ${
-                                                outOfStock
-                                                    ? 'bg-gray-200 text-gray-500 pointer-events-none dark:bg-gray-700 dark:text-gray-400'
-                                                    : 'border border-blue-600 text-blue-600 hover:bg-blue-600 hover:text-white dark:border-blue-500 dark:text-blue-400 dark:hover:bg-blue-600 dark:hover:text-white'
-                                            }`}
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                setSelectedTank(tank);
+                                            }}
+                                            className="mt-5 block w-full rounded-lg border border-blue-600 px-4 py-3 sm:py-2.5 text-center text-sm font-semibold text-blue-600 transition-colors hover:bg-blue-600 hover:text-white dark:border-blue-500 dark:text-blue-400 dark:hover:bg-blue-600 dark:hover:text-white"
                                         >
-                                            {outOfStock ? 'Unavailable' : auth?.user ? 'Request this tank' : 'Sign up to request'}
-                                        </Link>
+                                            {outOfStock ? 'View details' : 'View details & Rent'}
+                                        </button>
                                     </article>
                                 );
                             })}
@@ -273,6 +273,17 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                 onOpenChange={setShowAllTanks}
                 tanks={tanks}
                 tankSizes={tankSizes}
+                isSignedIn={Boolean(auth?.user)}
+                lowStockThreshold={lowStockThreshold}
+                onSelect={(tank) => {
+                    setShowAllTanks(false);
+                    setSelectedTank(tank);
+                }}
+            />
+
+            <TankDetailsDialog
+                tank={selectedTank}
+                onOpenChange={(open) => !open && setSelectedTank(null)}
                 isSignedIn={Boolean(auth?.user)}
                 lowStockThreshold={lowStockThreshold}
             />

@@ -71,6 +71,8 @@ interface Props {
     /** Present when editing a pending request. */
     request?: EditableRequest;
     onSubmitted?: () => void;
+    /** A new request opened from "Rent Now" starts on this tank. */
+    initialTank?: string | null;
 }
 
 const BARANGAYS = [
@@ -172,7 +174,7 @@ const toManilaInput = (iso?: string | null) => {
 
 type AddressSource = 'saved' | 'other' | 'current';
 
-export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, today, request, onSubmitted }: Props) {
+export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, today, request, onSubmitted, initialTank }: Props) {
     const editing = Boolean(request);
     const profilePhone = formatPhoneNumber(profile.contact_number ?? '');
     const profilePhoneOk = isValidPhilippinePhone(profilePhone);
@@ -186,11 +188,12 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         currentAddress && currentAddress !== profile.saved_address ? 'current' : profile.saved_address ? 'saved' : 'other';
     const initialRecipient = request?.recipient_name ?? profile.name;
     const initialContact = formatPhoneNumber(request?.contact_number ?? profile.contact_number ?? '');
-    const initialPurpose = request?.purpose ?? '';
+    const startTank = request ? request.tank_type.split(',')[0].trim() : (initialTank ?? '');
+    const initialPurpose = request?.purpose ?? (startTank ? autoPurpose(startTank) : '');
     const knownPurpose = PURPOSES.includes(initialPurpose) || initialPurpose === '';
 
     const [form, setForm] = useState({
-        tank_type: request ? request.tank_type.split(',')[0].trim() : '',
+        tank_type: startTank,
         tank_size: request ? (request.tank_size ?? '').split(',')[0].trim() : '',
         quantity: String(request?.quantity ?? 1),
         start_date: request?.start_date?.slice(0, 10) ?? today,

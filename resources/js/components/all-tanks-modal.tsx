@@ -13,10 +13,16 @@ import { TankArt } from '@/components/tank-art';
 
 export interface TankOption {
     tank_type: string;
+    /** Content / refill price per cylinder, as Request a Rental charges it. */
     price: number;
     quantity: number;
     image?: string | null;
     artwork_url?: string | null;
+    /** Refundable tank deposit per cylinder, where the price list has one. */
+    deposit?: number | null;
+    /** What is in the cylinder, e.g. "Argon gas (Ar)". */
+    contents?: string | null;
+    description?: string | null;
 }
 
 type Filter = 'all' | 'available' | 'unavailable';
@@ -30,12 +36,14 @@ interface Props {
     isSignedIn?: boolean;
     /** At or below this many cylinders a tank reads as low stock. */
     lowStockThreshold?: number;
+    /** Opens the tank's details (description, content, Rent Now). */
+    onSelect?: (tank: TankOption) => void;
 }
 
 const peso = (n: number) =>
     `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSignedIn = false, lowStockThreshold = 10 }: Props) {
+export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSignedIn = false, lowStockThreshold = 10, onSelect }: Props) {
     const [filter, setFilter] = useState<Filter>('all');
 
     const availableCount = tanks.filter((t) => t.quantity > 0).length;
@@ -110,10 +118,11 @@ export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSig
                                         <p className="font-semibold text-gray-900 dark:text-gray-100 truncate">
                                             {tank.tank_type}
                                         </p>
+                                        {tank.contents && <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{tank.contents}</p>}
                                         <p className="text-sm text-gray-900 dark:text-gray-100 font-bold">
                                             {peso(tank.price)}{' '}
                                             <span className="font-normal text-xs text-gray-500 dark:text-gray-400">
-                                                per tank
+                                                content per cylinder
                                             </span>
                                         </p>
                                         <span
@@ -133,7 +142,15 @@ export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSig
                                         </span>
                                     </div>
 
-                                    {outOfStock ? (
+                                    {onSelect ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => onSelect(tank)}
+                                            className="flex-none rounded-lg bg-blue-600 px-4 py-3 sm:py-2 text-xs font-semibold text-white hover:bg-blue-700 transition-colors"
+                                        >
+                                            View details
+                                        </button>
+                                    ) : outOfStock ? (
                                         <span className="flex-none rounded-lg bg-gray-200 px-4 py-3 sm:py-2 text-xs font-semibold text-gray-500 dark:bg-gray-700 dark:text-gray-400">
                                             Unavailable
                                         </span>

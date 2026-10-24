@@ -239,4 +239,55 @@ return [
         'oxygen' => 'industrial-oxygen',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Product Descriptions
+    |--------------------------------------------------------------------------
+    |
+    | What the home page shows when a visitor opens a tank: what is inside the
+    | cylinder and what it is for, so someone sent to buy one knows they have
+    | the right tank before signing in. Matched like artwork_keywords — on the
+    | type's name, case-insensitively, first match wins, specific before
+    | general. A type with no match simply shows no description.
+    |
+    | Written from what each gas is generally used for. The owner should read
+    | them over, above all the Flask Type entries.
+    |
+    */
+
+    'descriptions' => [
+        'medical oxygen' => [
+            'contents' => 'Medical-grade oxygen (O2)',
+            'description' => 'Breathable oxygen for patients who need oxygen therapy at home or in a clinic, as prescribed by a doctor. Used with an oxygen regulator and flowmeter.',
+        ],
+        'mo2' => [
+            'contents' => 'Medical-grade oxygen (O2)',
+            'description' => 'Breathable oxygen for patients who need oxygen therapy at home or in a clinic, as prescribed by a doctor. Used with an oxygen regulator and flowmeter.',
+        ],
+        'flask type' => [
+            'contents' => 'Oxygen (O2), portable flask-type cylinder',
+            'description' => 'A smaller, lighter oxygen cylinder that is easy to carry and store — handy for home use, travel or as a back-up supply.',
+        ],
+        'industrial oxygen' => [
+            'contents' => 'Industrial-grade oxygen (O2)',
+            'description' => 'Oxygen for welding, cutting and heating, usually paired with acetylene. Not for breathing or medical use.',
+        ],
+        'io2' => [
+            'contents' => 'Industrial-grade oxygen (O2)',
+            'description' => 'Oxygen for welding, cutting and heating, usually paired with acetylene. Not for breathing or medical use.',
+        ],
+        'acetylene' => [
+            'contents' => 'Acetylene gas (C2H2)',
+            'description' => 'Fuel gas for oxy-acetylene welding, cutting, brazing and heating. Used together with an industrial oxygen tank.',
+        ],
+        'argon' => [
+            'contents' => 'Argon gas (Ar)',
+            'description' => 'Inert shielding gas for MIG and TIG welding, especially stainless steel and aluminum. It keeps air away from the weld for a clean finish.',
+        ],
+        'nitro' => [
+            'contents' => 'Nitrogen gas (N2)',
+            'description' => 'Dry, inert gas for purging and pressure-testing aircon and refrigeration lines, inflating tires, and other industrial uses. Not for breathing.',
+        ],
+    ],
+
 ];

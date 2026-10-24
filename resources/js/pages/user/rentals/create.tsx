@@ -11,6 +11,8 @@ interface Props {
     breadcrumbs?: BreadcrumbItem[];
     tankTypes?: TankOption[];
     tankSizes?: string[];
+    /** Chosen with "Rent Now" on the home page. */
+    selectedTank?: string | null;
     profile: RentalFormProfile;
     pricing: RentalFormPricing;
     today: string;
@@ -21,6 +23,7 @@ export default function RentalRequestCreate({
     breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }],
     tankTypes = [],
     tankSizes = [],
+    selectedTank = null,
     profile,
     pricing,
     today,
@@ -54,6 +57,7 @@ export default function RentalRequestCreate({
                 <RentalRequestForm
                     tankTypes={tankTypes}
                     tankSizes={tankSizes}
+                    initialTank={selectedTank}
                     profile={profile}
                     pricing={pricing}
                     today={today}
