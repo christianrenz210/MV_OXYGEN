@@ -21,7 +21,9 @@ class RentalController extends Controller
     {
         $rentalRequests = RentalRequest::with(['customer', 'product', 'rental', 'deliveryTasks.rider:id,name'])
             ->orderBy('created_at', 'desc')
-            ->get();
+            ->get()
+            // What the customer pays on delivery or pickup, for the Approve summary.
+            ->each(fn (RentalRequest $r) => $r->setAttribute('collection', $r->collection()));
 
         return Inertia::render('rentals/index', [
             'rentalRequests' => $rentalRequests,

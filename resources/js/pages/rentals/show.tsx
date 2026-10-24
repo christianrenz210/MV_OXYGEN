@@ -11,6 +11,7 @@ import PromptModal from '@/components/prompt-modal';
 import { storageUrl } from '@/utils/storage';
 import { PaymentDetailsCard, type PaymentDetails, type BillingSummary } from '@/components/rentals/payment-details-card';
 import DepositPlanCard, { type DepositPlanStatus } from '@/components/rentals/deposit-plan-card';
+import { ApproveRequestModal, type Collection } from '@/components/rentals/approve-request-modal';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface Customer {
@@ -71,16 +72,6 @@ interface RentalRequest {
     pod_signed_by?: string | null;
     pod_notes?: string | null;
     pod_delivered_at?: string | null;
-}
-
-/** What the customer pays on delivery or pickup, as they chose it (RentalRequest::collection()). */
-interface Collection {
-    method: 'cash' | 'gcash';
-    amount: number;
-    cash_amount: number | null;
-    change: number;
-    collect: number;
-    balance_later: number;
 }
 
 interface Props {
@@ -910,107 +901,13 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, collec
 
             {/* Approve: the payment as the customer chose it, to check before approving */}
             {showApproveModal && (
-                <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => !approving && setShowApproveModal(false)}>
-                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-between gap-3 mb-4">
-                            <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center">
-                                <CheckCircle className="w-5 h-5 mr-2 text-green-600" />
-                                Approve Request
-                            </h3>
-                            <button onClick={() => setShowApproveModal(false)} disabled={approving} className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300">
-                                <X className="w-5 h-5" />
-                            </button>
-                        </div>
-
-                        <div className="space-y-4 text-sm">
-                            <div className="flex items-center justify-between gap-3">
-                                <span className="text-gray-600 dark:text-gray-400">Payment Type</span>
-                                <span className="rounded-full bg-blue-100 px-3 py-1 font-semibold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                                    {rentalRequest.payment_type === 'deposit' ? 'Deposit' : rentalRequest.payment_type === 'partial' ? 'Partial (older request)' : 'Full Payment'}
-                                </span>
-                            </div>
-
-                            {rentalRequest.estimated_total != null && (
-                                <dl className="space-y-1.5 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-                                    {Number(rentalRequest.rental_charge) > 0 && (
-                                        <div className="flex justify-between gap-3">
-                                            <dt className="text-gray-600 dark:text-gray-400">{rentalRequest.security_deposit != null && Number(rentalRequest.security_deposit) > 0 ? 'Content' : 'Rental Charge'}</dt>
-                                            <dd className="font-medium">{formatCurrency(rentalRequest.rental_charge)}</dd>
-                                        </div>
-                                    )}
-                                    {Number(rentalRequest.security_deposit) > 0 && (
-                                        <div className="flex justify-between gap-3">
-                                            <dt className="text-gray-600 dark:text-gray-400">Tank Deposit <span className="text-xs">(refundable)</span></dt>
-                                            <dd className="font-medium">{formatCurrency(rentalRequest.security_deposit)}</dd>
-                                        </div>
-                                    )}
-                                    <div className="flex justify-between gap-3">
-                                        <dt className="text-gray-600 dark:text-gray-400">Delivery Fee</dt>
-                                        <dd className="font-medium">{formatCurrency(rentalRequest.delivery_fee)}</dd>
-                                    </div>
-                                    <div className="flex justify-between gap-3 border-t border-gray-200 pt-1.5 font-semibold dark:border-gray-700">
-                                        <dt>Total</dt>
-                                        <dd>{formatCurrency(rentalRequest.estimated_total)}</dd>
-                                    </div>
-                                </dl>
-                            )}
-
-                            {collection && (
-                                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
-                                    {collection.method === 'gcash' ? (
-                                        <>
-                                            <p className="font-semibold">Paid via GCash: {formatCurrency(collection.amount)}</p>
-                                            {rentalRequest.reference_number && <p className="text-xs">Reference {rentalRequest.reference_number}</p>}
-                                        </>
-                                    ) : (
-                                        <>
-                                            <p className="font-semibold">
-                                                {rentalRequest.fulfillment_method === 'pickup' ? 'Collect at the counter on pickup' : 'Rider collects on delivery'}:{' '}
-                                                <span className="text-base">{formatCurrency(collection.collect)}</span> cash
-                                            </p>
-                                            {collection.cash_amount !== null && (
-                                                <p className="text-xs">
-                                                    Customer gives {formatCurrency(collection.cash_amount)} · change {formatCurrency(collection.change)}
-                                                </p>
-                                            )}
-                                        </>
-                                    )}
-                                    <div className="mt-2 flex justify-between border-t border-blue-200 pt-2 font-semibold dark:border-blue-800">
-                                        <span>Balance after this payment</span>
-                                        <span>{formatCurrency(collection.balance_later)}</span>
-                                    </div>
-                                    {collection.balance_later > 0 && rentalRequest.payment_type === 'deposit' && (
-                                        <p className="mt-1 text-xs">The content charge, paid later.</p>
-                                    )}
-                                </div>
-                            )}
-
-                            {Number(rentalRequest.amount_paid ?? 0) < minimumReleasePayment && (
-                                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-                                    This request's payment is below the {formatCurrency(minimumReleasePayment)} needed before the tank can be released.
-                                </p>
-                            )}
-
-                            <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
-                                <button
-                                    onClick={() => setShowApproveModal(false)}
-                                    disabled={approving}
-                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    onClick={confirmApprove}
-                                    disabled={approving}
-                                    className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
-                                >
-                                    <CheckCircle className="w-4 h-4 mr-2" />
-                                    {approving ? 'Approving…' : 'Approve Request'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <ApproveRequestModal
+                    request={rentalRequest}
+                    collection={collection}
+                    approving={approving}
+                    onConfirm={confirmApprove}
+                    onClose={() => setShowApproveModal(false)}
+                />
             )}
 
             {/* Deposit Modal */}

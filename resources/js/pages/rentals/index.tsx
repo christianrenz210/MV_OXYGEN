@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
+import { ApproveRequestModal, type Collection } from '@/components/rentals/approve-request-modal';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck, Info } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { showAlert } from '@/lib/toast';
@@ -129,6 +129,16 @@ interface RentalRequest {
     delivery_tasks?: AdminTask[];
     // Staff's check of the GCash receipt; 'awaiting' holds back approval.
     payment_review?: 'awaiting' | 'confirmed' | 'rejected' | null;
+    payment_type?: string | null;
+    amount_paid?: number | string | null;
+    reference_number?: string | null;
+    rental_charge?: number | string | null;
+    security_deposit?: number | string | null;
+    delivery_fee?: number | string | null;
+    estimated_total?: number | string | null;
+    fulfillment_method?: 'delivery' | 'pickup' | null;
+    /** What the customer pays on delivery or pickup (RentalRequest::collection()). */
+    collection?: Collection | null;
 }
 
 // The server answers a refused action with a flash error on a normal
@@ -169,16 +179,10 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
     const [customerNameSort, setCustomerNameSort] = useState<'asc' | 'desc' | null>(null);
     const [selectedTankType, setSelectedTankType] = useState<string>('all');
 
-    // Deposit modal state
-    const [showDepositModal, setShowDepositModal] = useState(false);
+    // Approve: the payment as the customer chose it, shown before approving.
     const [selectedRequest, setSelectedRequest] = useState<number | null>(null);
-    const minimumReleasePayment = rentalRequests.find((request) => request.id === selectedRequest)?.minimum_release_payment ?? 0;
-    const [depositAmount, setDepositAmount] = useState('');
-    const [depositError, setDepositError] = useState('');
-    const [depositPaymentMethod, setDepositPaymentMethod] = useState('cash');
-    const [depositReferenceNumber, setDepositReferenceNumber] = useState('');
-    const [depositPaymentType, setDepositPaymentType] = useState<'partial' | 'full'>('full');
-    const [depositCashAmount, setDepositCashAmount] = useState('');
+    const [approving, setApproving] = useState(false);
+    const approvingRequest = rentalRequests.find((request) => request.id === selectedRequest) ?? null;
 
     // Alert modal state
     // Confirm modal state
@@ -259,53 +263,13 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
     const paginatedRequests = filteredRequests.slice(startIndex, startIndex + itemsPerPage);
     const handleApprove = (id: number) => {
         setSelectedRequest(id);
-        setDepositAmount('');
-        setDepositError('');
-        setDepositPaymentMethod('cash');
-        setDepositReferenceNumber('');
-        setDepositPaymentType('full');
-        setDepositCashAmount('');
-        setShowDepositModal(true);
-    };
-
-    const validateDepositAmount = (amount: string) => {
-        const numAmount = parseFloat(amount);
-        if (isNaN(numAmount) || numAmount < minimumReleasePayment) {
-            setDepositError('Minimum payment is ' + formatCurrency(minimumReleasePayment));
-            return false;
-        }
-        setDepositError('');
-        return true;
-    };
-
-    const handleDepositAmountChange = (value: string) => {
-        setDepositAmount(value);
-        if (value) {
-            validateDepositAmount(value);
-        } else {
-            setDepositError('');
-        }
     };
 
     const handleConfirmApproval = () => {
-        if (!validateDepositAmount(depositAmount)) {
-            return;
-        }
-
-        if (depositPaymentMethod === 'gcash' && !depositReferenceNumber.trim()) {
-            setDepositError('Upload the GCash receipt so the reference number can be verified.');
-            return;
-        }
-
-        router.post(`/rentals/${selectedRequest}/approve`, {
-            deposit_amount: depositAmount,
-            payment_method: depositPaymentMethod,
-            deposit_payment_method: depositPaymentMethod,
-            reference_number: depositReferenceNumber,
-            deposit_reference_number: depositReferenceNumber,
-            payment_type: depositPaymentType,
-            cash_amount: depositPaymentMethod === 'cash' ? depositCashAmount : undefined,
-        }, {
+        setApproving(true);
+        // No overrides: the server records the request's own payment type, method, amount and cash.
+        router.post(`/rentals/${selectedRequest}/approve`, {}, {
+            preserveScroll: true,
             onSuccess: (page) => {
                 const error = flashError(page);
                 if (error) {
@@ -313,33 +277,11 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                 } else {
                     showAlert('Success', 'Rental request approved successfully!', 'success');
                 }
-                handleCloseModal();
+                setSelectedRequest(null);
             },
-            onError: (errors) => {
-                setDepositError(errors.deposit_amount || 'Failed to approve request. Please try again.');
-            }
+            onError: () => showAlert('Not approved', 'Failed to approve request. Please try again.', 'error'),
+            onFinish: () => setApproving(false),
         });
-    };
-
-    const handleCloseModal = () => {
-        const numAmount = parseFloat(depositAmount);
-
-        // Always validate if there's any deposit amount entered
-        if (depositAmount !== '') {
-            if (isNaN(numAmount) || numAmount < minimumReleasePayment) {
-                // Don't close modal if deposit amount is below minimum
-                setDepositError('Please enter a payment of at least ' + formatCurrency(minimumReleasePayment) + ' before closing.');
-                return;
-            }
-        }
-
-        setShowDepositModal(false);
-        setSelectedRequest(null);
-        setDepositAmount('');
-        setDepositError('');
-        setDepositReferenceNumber('');
-        setDepositPaymentType('full');
-        setDepositCashAmount('');
     };
 
     const handleReject = (id: number) => {
@@ -433,10 +375,6 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
     ];
 
     // Deposit modal computed payment values
-    const depositAmountNum = parseFloat(depositAmount) || 0;
-    const depositCashAmountNum = parseFloat(depositCashAmount) || 0;
-    const depositChange = depositPaymentMethod === 'cash' ? Math.max(depositCashAmountNum - depositAmountNum, 0) : 0;
-    const depositGcashMissingReference = depositPaymentMethod === 'gcash' && !depositReferenceNumber.trim();
 
     return (
         <AppLayout>
@@ -1034,166 +972,15 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                     </div>
                 )}
 
-                {/* Deposit Modal */}
-                {showDepositModal && (
-                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4" onClick={(e) => {
-                        // Prevent closing when clicking outside if deposit is invalid
-                        const numAmount = parseFloat(depositAmount);
-                        if (depositAmount !== '' && (isNaN(numAmount) || numAmount < minimumReleasePayment)) {
-                            e.stopPropagation();
-                            setDepositError('Please enter a payment of at least ' + formatCurrency(minimumReleasePayment) + ' before closing.');
-                        }
-                    }}>
-                        <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-                            <div className="flex items-start justify-between gap-3 mb-4">
-                                <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">Deposit Information</h3>
-                                <button
-                                    onClick={handleCloseModal}
-                                    className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
-                                >
-                                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                </button>
-                            </div>
-
-                            <div className="mb-4">
-                                <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3 mb-4 dark:bg-yellow-900/20 dark:border-yellow-800">
-                                    <p className="text-sm text-yellow-800 font-medium dark:text-yellow-300">
-                                        Minimum payment: {formatCurrency(minimumReleasePayment)}
-                                    </p>
-                                </div>
-
-                                <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Type</label>
-                                    <div className="flex gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setDepositPaymentType('partial')}
-                                            className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                                                depositPaymentType === 'partial'
-                                                    ? 'bg-blue-600 text-white border-blue-600'
-                                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
-                                            }`}
-                                        >
-                                            Partial Payment
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => setDepositPaymentType('full')}
-                                            className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                                                depositPaymentType === 'full'
-                                                    ? 'bg-blue-600 text-white border-blue-600'
-                                                    : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
-                                            }`}
-                                        >
-                                            Full Payment
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deposit Amount (₱)</label>
-                                    <input
-                                        type="number"
-                                        value={depositAmount}
-                                        onChange={(e) => handleDepositAmountChange(e.target.value)}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
-                                            depositError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
-                                        }`}
-                                        placeholder="Enter deposit amount"
-                                        min={minimumReleasePayment}
-                                        step="0.01"
-                                    />
-                                    {depositError && (
-                                        <p className="text-red-500 text-sm mt-1 dark:text-red-400">{depositError}</p>
-                                    )}
-                                    {depositPaymentType === 'full' && (
-                                        <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">
-                                            Total rental cost isn't calculated until after approval — enter the full amount the customer is paying now.
-                                        </p>
-                                    )}
-                                </div>
-
-                                <div className="mb-4">
-                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Method</label>
-                                    <select
-                                        value={depositPaymentMethod}
-                                        onChange={(e) => setDepositPaymentMethod(e.target.value)}
-                                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
-                                    >
-                                        <option value="cash">Cash</option>
-                                        <option value="gcash">GCash</option>
-                                    </select>
-                                </div>
-
-                                {depositPaymentMethod === 'cash' && (
-                                    <div className="mb-4 grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cash Amount (₱)</label>
-                                            <input
-                                                type="number"
-                                                value={depositCashAmount}
-                                                onChange={(e) => setDepositCashAmount(e.target.value)}
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900 dark:border-gray-600 dark:text-gray-100"
-                                                placeholder="Amount tendered"
-                                                min="0"
-                                                step="0.01"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Change (₱)</label>
-                                            <input
-                                                type="text"
-                                                value={depositChange.toFixed(2)}
-                                                disabled
-                                                className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 text-gray-600 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400"
-                                            />
-                                        </div>
-                                    </div>
-                                )}
-
-                                {depositPaymentMethod === 'gcash' && (
-                                    <div className="mb-4">
-                                        <GcashPaymentField
-                                            audience="staff"
-                                            amount={depositAmountNum}
-                                            value={depositReferenceNumber}
-                                            onChange={setDepositReferenceNumber}
-                                            error={depositGcashMissingReference ? 'Scan the QR or upload the GCash receipt to verify this payment.' : undefined}
-                                        />
-                                    </div>
-                                )}
-
-                                <div className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300">
-                                    <div className="flex justify-between">
-                                        <span>Amount Paying Now:</span>
-                                        <span className="font-semibold">₱{depositAmountNum.toFixed(2)}</span>
-                                    </div>
-                                    <div className="flex justify-between font-bold mt-1">
-                                        <span>Outstanding Balance:</span>
-                                        <span>Calculated after approval</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="flex flex-col-reverse sm:flex-row gap-3">
-                                <button
-                                    onClick={handleCloseModal}
-                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-                                >
-                                    Cancel
-                                </button>
-                                <button
-                                    onClick={handleConfirmApproval}
-                                    className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                    disabled={!depositAmount || parseFloat(depositAmount) < minimumReleasePayment || depositGcashMissingReference}
-                                >
-                                    Approve with Deposit
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+                {/* Approve: the payment as the customer chose it, to check before approving */}
+                {approvingRequest && (
+                    <ApproveRequestModal
+                        request={approvingRequest}
+                        collection={approvingRequest.collection}
+                        approving={approving}
+                        onConfirm={handleConfirmApproval}
+                        onClose={() => setSelectedRequest(null)}
+                    />
                 )}
             </div>
 

@@ -279,9 +279,28 @@ it('approves with the payment the customer chose, nothing typed again', function
         ->and($rental->fresh()->deposit_status)->toBe('paid');
 });
 
-it('no longer offers Partial Payment to staff on the rental page', function () {
-    expect(file_get_contents(resource_path('js/pages/rentals/show.tsx')))
-        ->not->toContain('Partial Payment')
-        ->not->toContain('Approve with Deposit')
-        ->toContain('Rider collects on delivery');
+it('no longer offers Partial Payment to staff on the rental pages', function () {
+    foreach (['js/pages/rentals/show.tsx', 'js/pages/rentals/index.tsx'] as $page) {
+        expect(file_get_contents(resource_path($page)))
+            ->not->toContain('Partial Payment')
+            ->not->toContain('Approve with Deposit')
+            // Tailwind v4 has no bg-opacity-*: the overlay rendered solid black.
+            ->not->toContain('bg-opacity-')
+            ->toContain('<ApproveRequestModal');
+    }
+    expect(file_get_contents(resource_path('js/components/rentals/approve-request-modal.tsx')))
+        ->toContain('Rider collects on delivery')
+        ->toContain('backdrop-blur-sm');
+});
+
+it('gives the rentals list what each request collects, for its Approve summary', function () {
+    depositRequest(['cash_amount' => 10500])->assertSessionHasNoErrors();
+
+    $this->actingAs($this->admin)->get('/rentals')->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('rentals/index')
+        ->where('rentalRequests.0.payment_type', 'deposit')
+        ->where('rentalRequests.0.collection.collect', 10075)
+        ->where('rentalRequests.0.collection.change', 425)
+        ->where('rentalRequests.0.collection.balance_later', 1000)
+    );
 });
