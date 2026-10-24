@@ -20,6 +20,19 @@ const BUSY_RETRY_MS = 3000;
  * 404, 403 and 419 keep their own handling.
  */
 
+/**
+ * Sign-in and sign-up pages. An error there never sends the visitor away on
+ * a timer: a countdown that left Register in a second or two was too quick to
+ * read, and the visitor came back not knowing whether an account was made.
+ */
+const AUTH_PAGES = ['/register', '/login', '/email-verification-otp', '/auth/google/complete', '/forgot-password', '/reset-password'];
+
+const authPage = (): 'register' | 'login' | null => {
+    const path = pathOf(window.location.href);
+    if (!AUTH_PAGES.some((p) => path === p || path.startsWith(`${p}/`))) return null;
+    return path === '/login' || path === '/forgot-password' || path.startsWith('/reset-password') ? 'login' : 'register';
+};
+
 export interface ServerErrorDestinations {
     dashboard: string | null;
     home: string;
@@ -32,6 +45,8 @@ interface ServerErrorState {
     toDashboard: boolean;
     retryUrl: string | null;
     details: string | null;
+    /** Failed on a sign-in or sign-up page: stays open until dismissed. */
+    authPage?: 'register' | 'login' | null;
 }
 
 const COUNTDOWN = 5;
@@ -96,9 +111,10 @@ export function ServerErrorModal({ destinations }: { destinations?: ServerErrorD
     );
 
     const open = useCallback((next: ServerErrorState) => {
-        setError(next);
+        const onAuthPage = authPage();
+        setError({ ...next, authPage: onAuthPage });
         setSeconds(COUNTDOWN);
-        setAutoRedirect(next.target !== null && recentRedirects().length < GUARD_MAX);
+        setAutoRedirect(!onAuthPage && next.target !== null && recentRedirects().length < GUARD_MAX);
     }, []);
 
     useEffect(() => {
@@ -217,7 +233,18 @@ export function ServerErrorModal({ destinations }: { destinations?: ServerErrorD
                         ? `The server could not finish your request (${error.status}). Please try again in a moment.`
                         : 'The server did not answer. Please check your connection and try again in a moment.'}
                 </p>
-                {error.target &&
+                {error.authPage === 'register' && (
+                    <p className="mb-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-300">
+                        Your registration did not go through, and <strong>no account was created</strong>. Your details are still in the form, so you
+                        can press <strong>Try again</strong>.
+                    </p>
+                )}
+                {error.authPage === 'login' && (
+                    <p className="mb-3 rounded-lg bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-900/20 dark:text-blue-300">
+                        You are not logged in yet. Press <strong>Try again</strong> to log in again.
+                    </p>
+                )}
+                {error.target && !error.authPage &&
                     (autoRedirect ? (
                         <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
                             We're taking you to {destination} in <strong>{Math.max(seconds, 0)}</strong> seconds…

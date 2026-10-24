@@ -65,8 +65,18 @@ Route::middleware('guest')->group(function () {
 
     // OTP Routes
     Route::get('email-verification-otp', function() {
+        $registering = app(\App\Services\PendingRegistration::class)->email();
+        if (! $registering && ! session('pending_otp_user_id')) {
+            // Nothing waiting for a code (it expired, or was finished): start over.
+            return redirect()->route('register');
+        }
+
         return Inertia::render('auth/email-verification-otp', [
             'user_id' => session('pending_otp_user_id'),
+            // A sign-up waiting for its code: no account exists until it is entered.
+            'registering' => $registering !== null,
+            'email' => $registering,
+            'test_otp_code' => session('otp_code'),
             'status' => session('status'),
             'otp_error' => session('otp_error'),
             // Shown on screen, so it can never contradict what the server enforces.

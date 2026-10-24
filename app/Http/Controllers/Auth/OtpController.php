@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\PendingRegistration;
 use App\Models\Otp;
 use App\Services\OtpService;
 use Illuminate\Http\Request;
@@ -80,6 +81,23 @@ class OtpController extends Controller
      */
     public function verify(Request $request)
     {
+        // A sign-up waiting for its code: the account is created now.
+        $registration = app(PendingRegistration::class);
+        if ($registration->current()) {
+            $request->validate(['otp' => 'required|string|size:6']);
+
+            if (! $registration->codeMatches($request->otp)) {
+                return back()->withErrors(['otp' => 'Invalid or expired OTP code']);
+            }
+
+            $user = $registration->complete();
+
+            Auth::login($user);
+            $request->session()->regenerate();
+
+            return app(\App\Services\FinishSignIn::class)->finish($user, $request, 'registered and verified their email');
+        }
+
         // Recover the pending user when the verification page was refreshed
         // and its client-side user_id prop is no longer available.
         $request->merge([
@@ -130,6 +148,22 @@ class OtpController extends Controller
      */
     public function resend(Request $request)
     {
+        $registration = app(PendingRegistration::class);
+        if ($email = $registration->email()) {
+            try {
+                Mail::to($email)->send(new OtpVerificationMail($registration->newCode(), (object) [
+                    'name' => $registration->current()['data']['first_name'] ?? 'Customer',
+                    'email' => $email,
+                ]));
+            } catch (\Throwable $e) {
+                \Log::error('Registration code could not be resent: ' . $e->getMessage());
+
+                return back()->withErrors(['otp' => 'We could not send a new code right now. Please try again in a minute.']);
+            }
+
+            return back()->with('status', 'A new code has been sent to your email.');
+        }
+
         return $this->send($request);
     }
 

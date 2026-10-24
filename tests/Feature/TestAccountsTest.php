@@ -84,11 +84,11 @@ it('does not grant the exemption by a test email or public registration input', 
         'password' => 'StrongTest123!', 'password_confirmation' => 'StrongTest123!',
         'is_test_account' => true, 'two_factor_enabled' => false,
         'barangay' => 'Bago', 'street' => 'Rizal St',
-    ])->assertOk();
+    ])->assertRedirect('/email-verification-otp');
+    $this->post('/otp/verify', ['otp' => session(\App\Services\PendingRegistration::SESSION . '.otp')]);
 
     $user = User::where('email', 'test.user@mvoxygen.test')->firstOrFail();
     expect($user->is_test_account)->toBeFalse()
-        ->and($user->hasVerifiedEmail())->toBeFalse()
         ->and(app(TwoFactor::class)->requiredFor($user))->toBeTrue()
         ->and($user->isFillable('is_test_account'))->toBeFalse();
 });
