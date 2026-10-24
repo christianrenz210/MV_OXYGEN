@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import TermsModal from '@/components/terms-modal';
 import PrivacyModal from '@/components/privacy-modal';
 import { GoogleButton } from '@/components/google-button';
-import { nameOnly } from '@/lib/utils';
+import { NAME_SUFFIXES, nameOnly } from '@/lib/utils';
 
 declare global {
     interface Window {
@@ -553,7 +553,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 autoComplete="honorific-suffix"
                                             >
                                                 <option value="">None</option>
-                                                {['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'].map((x) => (
+                                                {NAME_SUFFIXES.map((x) => (
                                                     <option key={x} value={x}>{x}</option>
                                                 ))}
                                             </select>

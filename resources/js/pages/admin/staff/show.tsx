@@ -9,6 +9,7 @@ import { showAlert } from '@/lib/toast';
 import { storageUrl } from '@/utils/storage';
 import { formatPhoneNumber, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
 import { Chip, RoleBadge, StaffAvatar } from '@/components/staff/staff-ui';
+import { NAME_SUFFIXES } from '@/lib/utils';
 
 // What the business keeps for each staff member: where they live, when they
 // were hired and, for a rider, the driver's license number.
@@ -273,7 +274,7 @@ function DetailsForm({ staff, onDone }: { staff: Staff; onDone: () => void }) {
                     <label className="mb-1 block text-xs font-semibold text-gray-600 dark:text-gray-300">Suffix</label>
                     <select className={field} value={data.suffix} onChange={(e) => setData('suffix', e.target.value)}>
                         <option value="">None</option>
-                        {['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'].map((x) => <option key={x} value={x}>{x}</option>)}
+                        {NAME_SUFFIXES.map((x) => <option key={x} value={x}>{x}</option>)}
                     </select>
                 </div>
                 {input('email', 'Email *', { type: 'email', required: true })}

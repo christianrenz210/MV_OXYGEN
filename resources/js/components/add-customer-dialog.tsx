@@ -16,7 +16,7 @@ import { Plus, Eye, EyeOff, Mail, Shield, CheckCircle, AlertTriangle, Info } fro
 import { useForm } from '@inertiajs/react';
 import { formatPhoneNumber, stripCountryCode, sanitizePhoneDigits } from '@/utils/phone';
 import OtpVerificationModal from './otp-verification-modal';
-import { nameOnly } from '@/lib/utils';
+import { NAME_SUFFIXES, nameOnly } from '@/lib/utils';
 
 interface AddCustomerDialogProps {
     onSuccess?: () => void;
@@ -327,12 +327,17 @@ export default function AddCustomerDialog({ onSuccess }: AddCustomerDialogProps)
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="suffix">Suffix</Label>
-                                    <Input
+                                    <select
                                         id="suffix"
                                         value={data.suffix}
-                                        onChange={(e) => setData('suffix', nameOnly(e.target.value))}
-                                        placeholder="Jr., III — optional"
-                                    />
+                                        onChange={(e) => setData('suffix', e.target.value)}
+                                        className="border-input flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm dark:bg-input/30"
+                                    >
+                                        <option value="">None</option>
+                                        {NAME_SUFFIXES.map((x) => (
+                                            <option key={x} value={x}>{x}</option>
+                                        ))}
+                                    </select>
                                 </div>
                             </div>
 

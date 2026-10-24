@@ -160,7 +160,7 @@ class GoogleAuthController extends Controller
             'first_name' => ['required', 'string', 'max:100', new PersonName()],
             'middle_name' => ['nullable', 'string', 'max:100', new PersonName()],
             'last_name' => ['required', 'string', 'max:100', new PersonName()],
-            'suffix' => ['nullable', 'string', 'max:20', new PersonName()],
+            'suffix' => ['nullable', 'string', \Illuminate\Validation\Rule::in(PersonName::SUFFIXES)],
             'phone' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')],
             'accept_terms' => 'accepted',
             // Asked here too: a Google sign-up skipped the address step, so

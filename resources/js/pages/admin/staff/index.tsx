@@ -7,7 +7,7 @@ import { FormEventHandler, useEffect, useMemo, useState } from 'react';
 import { showAlert } from '@/lib/toast';
 import { Chip, RoleBadge, StaffAvatar } from '@/components/staff/staff-ui';
 import { formatPhoneNumber, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
-import { nameOnly } from '@/lib/utils';
+import { NAME_SUFFIXES, nameOnly } from '@/lib/utils';
 
 interface RequirementSummary {
     required_total: number;
@@ -374,7 +374,7 @@ function AddStaffDialog({ roles, onClose }: { roles: Record<string, string>; onC
                         <label className={label}>Suffix</label>
                         <select className={field} value={data.suffix} onChange={(e) => setData('suffix', e.target.value)}>
                             <option value="">None</option>
-                            {['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'].map((x) => <option key={x} value={x}>{x}</option>)}
+                            {NAME_SUFFIXES.map((x) => <option key={x} value={x}>{x}</option>)}
                         </select>
                     </div>
                     <div className="sm:col-span-2">

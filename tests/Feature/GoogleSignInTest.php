@@ -161,6 +161,20 @@ it('refuses numbers in the name on Complete', function () {
     expect(User::count())->toBe(0);
 });
 
+it('takes only a listed suffix on Complete, so "n/a" never reaches the name', function () {
+    googleReturns(googleAccount());
+    googleCallbackFrom('register');
+
+    foreach (['n/a', 'NA', 'none', 'asd'] as $notASuffix) {
+        $this->post('/auth/google/complete', completeForm(['suffix' => $notASuffix]))->assertSessionHasErrors('suffix');
+    }
+    expect(User::count())->toBe(0);
+
+    $this->post('/auth/google/complete', completeForm(['suffix' => '']))->assertRedirect('/user/dashboard');
+    expect(User::sole()->suffix)->toBeNull()
+        ->and(User::sole()->name)->not->toContain('n/a');
+});
+
 it('needs the terms ticked and a valid mobile number on Complete', function () {
     googleReturns(googleAccount());
     googleCallbackFrom('register');

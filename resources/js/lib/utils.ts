@@ -10,6 +10,9 @@ export function cn(...inputs: ClassValue[]) {
  * spaces, periods, hyphens and apostrophes — so digits never reach the
  * field. The server checks the same (App\Rules\PersonName).
  */
+/** The suffixes a name may take; the server checks the same list (PersonName::SUFFIXES). */
+export const NAME_SUFFIXES = ['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
+
 export function nameOnly(value: string): string {
     return value.replace(/[^\p{L}\p{M}\s.'-]/gu, '');
 }

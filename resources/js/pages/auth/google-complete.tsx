@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import TermsModal from '@/components/terms-modal';
 import PrivacyModal from '@/components/privacy-modal';
 import { formatPhoneNumber, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
-import { nameOnly } from '@/lib/utils';
+import { NAME_SUFFIXES, nameOnly } from '@/lib/utils';
 
 interface Props {
     email: string;
@@ -94,7 +94,18 @@ export default function GoogleComplete({ email, firstName, lastName, avatar, bar
                             </div>
                             <div>
                                 <Label htmlFor="suffix" className="font-semibold text-black">Suffix</Label>
-                                <Input id="suffix" value={data.suffix} onChange={(e) => setData('suffix', nameOnly(e.target.value))} placeholder="Jr., III" />
+                                <select
+                                    id="suffix"
+                                    value={data.suffix}
+                                    onChange={(e) => setData('suffix', e.target.value)}
+                                    className="border-input flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm"
+                                    autoComplete="honorific-suffix"
+                                >
+                                    <option value="">None</option>
+                                    {NAME_SUFFIXES.map((x) => (
+                                        <option key={x} value={x}>{x}</option>
+                                    ))}
+                                </select>
                                 <InputError message={errors.suffix} />
                             </div>
                         </div>

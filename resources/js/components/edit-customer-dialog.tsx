@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Edit, AlertTriangle } from 'lucide-react';
 import { useForm, usePage } from '@inertiajs/react';
 import { formatPhoneNumber, stripCountryCode, sanitizePhoneDigits } from '@/utils/phone';
+import { NAME_SUFFIXES } from '@/lib/utils';
 
 interface Customer {
     id: number;
@@ -63,7 +64,8 @@ function initialFrom(customer: Customer) {
         first_name: customer.first_name ?? parts[0] ?? '',
         middle_name: customer.middle_name ?? (parts.length > 2 ? parts.slice(1, -1).join(' ') : ''),
         last_name: customer.last_name ?? (parts.length > 1 ? parts[parts.length - 1] : ''),
-        suffix: customer.suffix ?? '',
+        // Anything outside the list ("n/a", "none") is not a suffix: start from None.
+        suffix: NAME_SUFFIXES.includes(customer.suffix ?? '') ? customer.suffix! : '',
         contact_number: customer.contact_number ?? '',
         house_no: customer.house_no ?? '',
         // An older single-line address has nowhere better to go than Street,
@@ -192,7 +194,21 @@ export default function EditCustomerDialog({ customer, onSuccess }: EditCustomer
                                 {field('first_name', 'First Name', { required: true })}
                                 {field('middle_name', 'Middle Name', { placeholder: 'Optional' })}
                                 {field('last_name', 'Last Name', { required: true })}
-                                {field('suffix', 'Suffix', { placeholder: 'Jr., III — optional' })}
+                                <div className="grid gap-1.5">
+                                    <Label htmlFor="suffix">Suffix</Label>
+                                    <select
+                                        id="suffix"
+                                        value={data.suffix}
+                                        onChange={(e) => setData('suffix', e.target.value)}
+                                        className="border-input flex h-9 w-full rounded-md border bg-transparent px-3 py-1 text-base shadow-xs md:text-sm dark:bg-input/30"
+                                    >
+                                        <option value="">None</option>
+                                        {NAME_SUFFIXES.map((x) => (
+                                            <option key={x} value={x}>{x}</option>
+                                        ))}
+                                    </select>
+                                    {errors.suffix && <p className="text-sm text-red-600">{errors.suffix}</p>}
+                                </div>
                             </div>
                         </section>
 
