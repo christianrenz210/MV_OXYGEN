@@ -259,6 +259,30 @@ class RentalRequest extends Model
         ];
     }
 
+    /**
+     * What the customer hands over when the tank arrives, from what they chose
+     * on the request: the amount paid now (the whole total by Full Payment, the
+     * deposit and delivery fee by Deposit), in cash to the rider or at the
+     * counter, or nothing when it was paid by GCash. Content owed by Deposit is
+     * the balance, paid later, not on delivery.
+     *
+     * @return array{method: string, amount: float, cash_amount: ?float, change: float, collect: float, balance_later: float}
+     */
+    public function collection(): array
+    {
+        $amount = round((float) $this->amount_paid, 2);
+        $cash = $this->payment_method === 'gcash' ? null : ($this->cash_amount !== null ? round((float) $this->cash_amount, 2) : null);
+
+        return [
+            'method' => $this->payment_method === 'gcash' ? 'gcash' : 'cash',
+            'amount' => $amount,
+            'cash_amount' => $cash,
+            'change' => $cash !== null ? round(max($cash - $amount, 0), 2) : 0.0,
+            'collect' => $this->payment_method === 'gcash' ? 0.0 : $amount,
+            'balance_later' => $this->estimated_total !== null ? round(max((float) $this->estimated_total - $amount, 0), 2) : 0.0,
+        ];
+    }
+
     public function getDaysUntilReturnAttribute(): int
     {
         $today = now()->startOfDay();

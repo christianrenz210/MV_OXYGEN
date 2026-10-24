@@ -271,6 +271,8 @@ class RiderController extends Controller
             'pod_signed_by' => $task->pod_signed_by,
             'pod_notes' => $task->pod_notes,
             'pod_photo_url' => $task->pod_photo ? '/storage/' . ltrim($task->pod_photo, '/') : null,
+            // A delivery: what to collect from the customer. A return pickup collects nothing.
+            'collection' => $task->isDelivery() ? $r->collection() : null,
         ];
     }
 }

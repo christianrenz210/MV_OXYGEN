@@ -37,13 +37,19 @@ interface Rental {
     deposit_payment_date?: string;
     deposit_status?: string;
     deposit_reference_number?: string;
-    payment_type?: 'partial' | 'full';
+    /** Deposit or Full Payment; 'partial' only on older rentals. */
+    payment_type?: 'partial' | 'full' | 'deposit';
     cash_amount?: number;
     change_amount?: number;
 }
 
 interface RentalRequest {
     minimum_release_payment: number;
+    rental_charge?: number | string | null;
+    security_deposit?: number | string | null;
+    delivery_fee?: number | string | null;
+    estimated_total?: number | string | null;
+    fulfillment_method?: 'delivery' | 'pickup' | null;
     id: number;
     customer: Customer;
     product?: Product;
@@ -67,8 +73,19 @@ interface RentalRequest {
     pod_delivered_at?: string | null;
 }
 
+/** What the customer pays on delivery or pickup, as they chose it (RentalRequest::collection()). */
+interface Collection {
+    method: 'cash' | 'gcash';
+    amount: number;
+    cash_amount: number | null;
+    change: number;
+    collect: number;
+    balance_later: number;
+}
+
 interface Props {
     rentalRequest: RentalRequest & PaymentDetails;
+    collection?: Collection | null;
     billing?: BillingSummary | null;
     /** Paid by Deposit: deductions so far and the refund due on return. */
     depositPlan?: DepositPlanStatus | null;
@@ -100,7 +117,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
-export default function RentalShow({ rentalRequest, billing, depositPlan, paymentRejectionReasons = [] }: Props) {
+export default function RentalShow({ rentalRequest, billing, depositPlan, collection = null, paymentRejectionReasons = [] }: Props) {
     // The status moves on as the rider starts and delivers; no refresh needed.
     useLiveRefresh(['rentalRequest', 'billing', 'depositPlan', 'navCounts']);
     // What the server said about the last action: approve refused, payment
@@ -123,7 +140,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
         type: 'security',
         reference_number: '',
         notes: '',
-        payment_type: 'full' as 'partial' | 'full',
         cash_amount: ''
     });
     const [paymentForm, setPaymentForm] = useState({
@@ -131,7 +147,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
         payment_method: 'cash',
         reference_number: '',
         notes: '',
-        payment_type: 'full' as 'partial' | 'full',
         cash_amount: ''
     });
     const [depositError, setDepositError] = useState('');
@@ -164,14 +179,16 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
     const paymentFormGcashMissingReference = paymentForm.payment_method === 'gcash' && !paymentForm.reference_number.trim();
     const paymentFormOutstandingBalance = totalRentalCost !== null ? Math.max(totalRentalCost - depositAmount - paymentFormAmountNum, 0) : null;
 
-    // "Amount to Collect Upon Delivery" — outstanding balance still owed while the order is being prepared/out for delivery
-    const outstandingOnRecord = totalRentalCost !== null ? Math.max(totalRentalCost - depositAmount, 0) : null;
+    // "Amount to Collect Upon Delivery": the cash the customer chose to hand over
+    // (nothing for GCash). Content owed by Deposit is paid later, not on delivery.
     const amountToCollectUponDelivery =
-        outstandingOnRecord !== null &&
-        outstandingOnRecord > 0 &&
-        (rentalRequest.status === 'preparing' || rentalRequest.status === 'in_transit')
-            ? outstandingOnRecord
+        collection && collection.collect > 0 && (rentalRequest.status === 'preparing' || rentalRequest.status === 'in_transit')
+            ? collection.collect
             : null;
+
+    // Approve shows the payment the customer chose; it is not entered again here.
+    const [showApproveModal, setShowApproveModal] = useState(false);
+    const [approving, setApproving] = useState(false);
 
     // Modal states
     const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -211,7 +228,17 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
     };
 
     const handleApprove = () => {
-        handleOpenDepositModal();
+        setShowApproveModal(true);
+    };
+
+    const confirmApprove = () => {
+        setApproving(true);
+        // No overrides: the server records the request's own payment type, method, amount and cash.
+        router.post(`/rentals/${rentalRequest.id}/approve`, {}, {
+            preserveScroll: true,
+            onSuccess: () => setShowApproveModal(false),
+            onFinish: () => setApproving(false),
+        });
     };
 
     const handleConfirmPayment = () => {
@@ -246,31 +273,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
             deposit_type: depositForm.type,
             reference_number: depositForm.reference_number,
             notes: depositForm.notes,
-            payment_type: depositForm.payment_type,
-            cash_amount: depositForm.payment_method === 'cash' ? depositForm.cash_amount : undefined,
-        }, {
-            onSuccess: () => {
-                setShowDepositModal(false);
-                router.reload();
-            }
-        });
-    };
-
-    const handleApproveWithDeposit = () => {
-        if (!validateDepositAmount(depositForm.amount)) {
-            return;
-        }
-        if (depositForm.payment_method === 'gcash' && !depositForm.reference_number.trim()) {
-            setDepositError('Reference number is required for GCash payments.');
-            return;
-        }
-        router.post(`/rentals/${rentalRequest.id}/approve`, {
-            ...depositForm,
-            deposit_amount: depositForm.amount,
-            deposit_payment_method: depositForm.payment_method,
-            deposit_type: depositForm.type,
-            deposit_reference_number: depositForm.reference_number,
-            payment_type: depositForm.payment_type,
             cash_amount: depositForm.payment_method === 'cash' ? depositForm.cash_amount : undefined,
         }, {
             onSuccess: () => {
@@ -289,7 +291,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                 type: rentalRequest.rental.deposit_type || 'security',
                 reference_number: rentalRequest.rental.deposit_reference_number || '',
                 notes: '',
-                payment_type: rentalRequest.rental.payment_type || 'full',
                 cash_amount: rentalRequest.rental.cash_amount?.toString() || ''
             });
         } else {
@@ -299,7 +300,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                 type: 'security',
                 reference_number: '',
                 notes: '',
-                payment_type: 'full',
                 cash_amount: ''
             });
         }
@@ -326,19 +326,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
         }
     };
 
-    const handleDepositPaymentTypeChange = (type: 'partial' | 'full') => {
-        setDepositForm(prev => {
-            const next = { ...prev, payment_type: type };
-            if (type === 'full' && totalRentalCost !== null) {
-                next.amount = totalRentalCost.toFixed(2);
-            }
-            return next;
-        });
-        if (type === 'full' && totalRentalCost !== null) {
-            setDepositError('');
-        }
-    };
-
     const handleCloseDepositModal = () => {
         const numAmount = parseFloat(depositForm.amount);
         if (depositForm.amount !== '' && (isNaN(numAmount) || numAmount < minimumReleasePayment)) {
@@ -352,7 +339,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
             type: 'security',
             reference_number: '',
             notes: '',
-            payment_type: 'full',
             cash_amount: ''
         });
         setDepositError('');
@@ -366,7 +352,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                 payment_method: 'cash',
                 reference_number: '',
                 notes: '',
-                payment_type: 'full',
                 cash_amount: ''
             });
         } else {
@@ -375,25 +360,11 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                 payment_method: 'cash',
                 reference_number: '',
                 notes: '',
-                payment_type: 'full',
                 cash_amount: ''
             });
         }
         setPaymentError('');
         setShowPaymentModal(true);
-    };
-
-    const handlePaymentTypeChange = (type: 'partial' | 'full') => {
-        setPaymentForm(prev => {
-            const next = { ...prev, payment_type: type };
-            if (type === 'full' && remainingBalance !== null) {
-                next.amount = remainingBalance.toString();
-            }
-            return next;
-        });
-        if (type === 'full') {
-            setPaymentError('');
-        }
     };
 
     const handleClosePaymentModal = () => {
@@ -403,7 +374,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
             payment_method: 'cash',
             reference_number: '',
             notes: '',
-            payment_type: 'full',
             cash_amount: ''
         });
         setPaymentError('');
@@ -425,7 +395,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
             payment_method: paymentForm.payment_method,
             reference_number: paymentForm.reference_number,
             notes: paymentForm.notes,
-            payment_type: paymentForm.payment_type,
             cash_amount: paymentForm.payment_method === 'cash' ? paymentForm.cash_amount : undefined,
         }, {
             onSuccess: () => {
@@ -939,6 +908,111 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                 </div>
             </div>
 
+            {/* Approve: the payment as the customer chose it, to check before approving */}
+            {showApproveModal && (
+                <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => !approving && setShowApproveModal(false)}>
+                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-between gap-3 mb-4">
+                            <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100 flex items-center">
+                                <CheckCircle className="w-5 h-5 mr-2 text-green-600" />
+                                Approve Request
+                            </h3>
+                            <button onClick={() => setShowApproveModal(false)} disabled={approving} className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="space-y-4 text-sm">
+                            <div className="flex items-center justify-between gap-3">
+                                <span className="text-gray-600 dark:text-gray-400">Payment Type</span>
+                                <span className="rounded-full bg-blue-100 px-3 py-1 font-semibold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                                    {rentalRequest.payment_type === 'deposit' ? 'Deposit' : rentalRequest.payment_type === 'partial' ? 'Partial (older request)' : 'Full Payment'}
+                                </span>
+                            </div>
+
+                            {rentalRequest.estimated_total != null && (
+                                <dl className="space-y-1.5 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                                    {Number(rentalRequest.rental_charge) > 0 && (
+                                        <div className="flex justify-between gap-3">
+                                            <dt className="text-gray-600 dark:text-gray-400">{rentalRequest.security_deposit != null && Number(rentalRequest.security_deposit) > 0 ? 'Content' : 'Rental Charge'}</dt>
+                                            <dd className="font-medium">{formatCurrency(rentalRequest.rental_charge)}</dd>
+                                        </div>
+                                    )}
+                                    {Number(rentalRequest.security_deposit) > 0 && (
+                                        <div className="flex justify-between gap-3">
+                                            <dt className="text-gray-600 dark:text-gray-400">Tank Deposit <span className="text-xs">(refundable)</span></dt>
+                                            <dd className="font-medium">{formatCurrency(rentalRequest.security_deposit)}</dd>
+                                        </div>
+                                    )}
+                                    <div className="flex justify-between gap-3">
+                                        <dt className="text-gray-600 dark:text-gray-400">Delivery Fee</dt>
+                                        <dd className="font-medium">{formatCurrency(rentalRequest.delivery_fee)}</dd>
+                                    </div>
+                                    <div className="flex justify-between gap-3 border-t border-gray-200 pt-1.5 font-semibold dark:border-gray-700">
+                                        <dt>Total</dt>
+                                        <dd>{formatCurrency(rentalRequest.estimated_total)}</dd>
+                                    </div>
+                                </dl>
+                            )}
+
+                            {collection && (
+                                <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+                                    {collection.method === 'gcash' ? (
+                                        <>
+                                            <p className="font-semibold">Paid via GCash: {formatCurrency(collection.amount)}</p>
+                                            {rentalRequest.reference_number && <p className="text-xs">Reference {rentalRequest.reference_number}</p>}
+                                        </>
+                                    ) : (
+                                        <>
+                                            <p className="font-semibold">
+                                                {rentalRequest.fulfillment_method === 'pickup' ? 'Collect at the counter on pickup' : 'Rider collects on delivery'}:{' '}
+                                                <span className="text-base">{formatCurrency(collection.collect)}</span> cash
+                                            </p>
+                                            {collection.cash_amount !== null && (
+                                                <p className="text-xs">
+                                                    Customer gives {formatCurrency(collection.cash_amount)} · change {formatCurrency(collection.change)}
+                                                </p>
+                                            )}
+                                        </>
+                                    )}
+                                    <div className="mt-2 flex justify-between border-t border-blue-200 pt-2 font-semibold dark:border-blue-800">
+                                        <span>Balance after this payment</span>
+                                        <span>{formatCurrency(collection.balance_later)}</span>
+                                    </div>
+                                    {collection.balance_later > 0 && rentalRequest.payment_type === 'deposit' && (
+                                        <p className="mt-1 text-xs">The content charge, paid later.</p>
+                                    )}
+                                </div>
+                            )}
+
+                            {Number(rentalRequest.amount_paid ?? 0) < minimumReleasePayment && (
+                                <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+                                    This request's payment is below the {formatCurrency(minimumReleasePayment)} needed before the tank can be released.
+                                </p>
+                            )}
+
+                            <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
+                                <button
+                                    onClick={() => setShowApproveModal(false)}
+                                    disabled={approving}
+                                    className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    onClick={confirmApprove}
+                                    disabled={approving}
+                                    className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                    <CheckCircle className="w-4 h-4 mr-2" />
+                                    {approving ? 'Approving…' : 'Approve Request'}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Deposit Modal */}
             {showDepositModal && (
                 <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={(e) => {
@@ -1009,34 +1083,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                             </div>
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Type</label>
-                                <div className="flex gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => handleDepositPaymentTypeChange('partial')}
-                                        className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                                            depositForm.payment_type === 'partial'
-                                                ? 'bg-blue-600 text-white border-blue-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
-                                        }`}
-                                    >
-                                        Partial Payment
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleDepositPaymentTypeChange('full')}
-                                        className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                                            depositForm.payment_type === 'full'
-                                                ? 'bg-blue-600 text-white border-blue-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
-                                        }`}
-                                    >
-                                        Full Payment
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Method</label>
                                 <select
                                     value={depositForm.payment_method}
@@ -1055,7 +1101,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                                     step="0.01"
                                     value={depositForm.amount}
                                     onChange={(e) => handleDepositAmountChange(e.target.value)}
-                                    disabled={depositForm.payment_type === 'full' && totalRentalCost !== null}
                                     className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:disabled:bg-gray-700 dark:disabled:text-gray-400 ${
                                         depositError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                     }`}
@@ -1064,11 +1109,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                                 />
                                 {depositError && (
                                     <p className="text-red-500 text-sm mt-1 dark:text-red-400">{depositError}</p>
-                                )}
-                                {depositForm.payment_type === 'full' && totalRentalCost === null && (
-                                    <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">
-                                        Total rental cost isn't calculated yet — enter the full amount manually.
-                                    </p>
                                 )}
                             </div>
 
@@ -1150,11 +1190,11 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                                     Cancel
                                 </button>
                                 <button
-                                    onClick={rentalRequest.status === 'pending' ? handleApproveWithDeposit : handleUpdateDeposit}
+                                    onClick={handleUpdateDeposit}
                                     className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                     disabled={!depositForm.amount || parseFloat(depositForm.amount) < minimumReleasePayment || depositFormGcashMissingReference}
                                 >
-                                    {rentalRequest.status === 'pending' ? 'Approve with Deposit' : 'Update Deposit'}
+                                    Update Deposit
                                 </button>
                             </div>
                         </div>
@@ -1216,34 +1256,6 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                             )}
 
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Type</label>
-                                <div className="flex gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => handlePaymentTypeChange('partial')}
-                                        className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                                            paymentForm.payment_type === 'partial'
-                                                ? 'bg-green-600 text-white border-green-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
-                                        }`}
-                                    >
-                                        Partial Payment
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handlePaymentTypeChange('full')}
-                                        className={`flex-1 px-3 py-2 rounded-lg text-sm font-medium border transition-colors ${
-                                            paymentForm.payment_type === 'full'
-                                                ? 'bg-green-600 text-white border-green-600'
-                                                : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50 dark:bg-gray-900 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700'
-                                        }`}
-                                    >
-                                        Full Payment
-                                    </button>
-                                </div>
-                            </div>
-
-                            <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Method</label>
                                 <select
                                     value={paymentForm.payment_method}
@@ -1262,7 +1274,7 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, paymen
                                     step="0.01"
                                     value={paymentForm.amount}
                                     onChange={(e) => setPaymentForm({ ...paymentForm, amount: e.target.value })}
-                                    disabled={paymentForm.payment_type === 'full' && remainingBalance !== null}
+                                    disabled
                                     className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:text-gray-500 dark:bg-gray-900 dark:text-gray-100 dark:disabled:bg-gray-700 dark:disabled:text-gray-400 ${
                                         paymentError ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
                                     }`}

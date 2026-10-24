@@ -1,10 +1,12 @@
 import { router } from '@inertiajs/react';
-import { AlertTriangle, Calendar, Camera, CheckCircle2, MapPin, Navigation, Package, Phone, Play, StickyNote, User, X } from 'lucide-react';
+import { AlertTriangle, Banknote, Calendar, Camera, CheckCircle2, MapPin, Navigation, Package, Phone, Play, StickyNote, User, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { TaskStatusBadge, TaskTypeBadge } from './task-badges';
 import { MapModal } from './map-modal';
 import { type RiderTask } from './types';
+
+const peso = (n: number) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Assigned Task Details — what the rider needs for one trip, all read-only and
@@ -130,6 +132,30 @@ export function TaskDetails({ task, failReasons, onClose }: { task: RiderTask | 
                         </table>
                     </div>
                 </Row>
+
+                {task.collection && (
+                    <Row icon={<Banknote className="h-4 w-4" />} label="Payment to Collect">
+                        {task.collection.method === 'cash' ? (
+                            <>
+                                <p className="text-gray-800 dark:text-gray-100">
+                                    Collect <strong className="text-base">{peso(task.collection.collect)}</strong> cash
+                                </p>
+                                {task.collection.cash_amount !== null && (
+                                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                                        Customer gives {peso(task.collection.cash_amount)} · change {peso(task.collection.change)}
+                                    </p>
+                                )}
+                            </>
+                        ) : (
+                            <p className="text-gray-800 dark:text-gray-100">Paid via GCash, nothing to collect</p>
+                        )}
+                        {task.collection.balance_later > 0 && (
+                            <p className="text-xs text-amber-700 dark:text-amber-400">
+                                Content {peso(task.collection.balance_later)} is paid later; do not collect it now.
+                            </p>
+                        )}
+                    </Row>
+                )}
 
                 {task.notes && (
                     <Row icon={<StickyNote className="h-4 w-4" />} label={isDelivery ? 'Delivery Notes' : 'Notes'}>

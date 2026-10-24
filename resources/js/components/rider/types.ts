@@ -27,6 +27,15 @@ export interface RiderTask {
     pod_signed_by: string | null;
     pod_notes: string | null;
     pod_photo_url: string | null;
+    /** A delivery: what to collect from the customer (RentalRequest::collection()). Null for a return pickup. */
+    collection: {
+        method: 'cash' | 'gcash';
+        amount: number;
+        cash_amount: number | null;
+        change: number;
+        collect: number;
+        balance_later: number;
+    } | null;
     /** Position in today's route (dashboard only). */
     sequence?: number;
 }

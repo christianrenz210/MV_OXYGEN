@@ -1018,7 +1018,8 @@ class UserRentalController extends Controller
             'deposit_payment_date' => now(),
             'deposit_reference_number' => $request->reference_number,
             'deposit_status' => ($newTotalDeposit >= $totalRentalCost) ? 'paid' : 'partial_paid',
-            'payment_type' => ($newTotalDeposit >= $totalRentalCost) ? 'full' : 'partial',
+            // A Deposit rental stays one: paying its content balance does not make it Full Payment.
+            'payment_type' => $rental->payment_type === 'deposit' ? 'deposit' : (($newTotalDeposit >= $totalRentalCost) ? 'full' : 'partial'),
             'cash_amount' => $cashAmount,
             'change_amount' => $cashAmount ? max($cashAmount - $newPaymentAmount, 0) : null,
         ]);

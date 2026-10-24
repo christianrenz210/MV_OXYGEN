@@ -248,3 +248,40 @@ it('keeps the deposit when the customer edits the request', function () {
         ->and((float) $r->fresh()->security_deposit)->toBe(10000.0)
         ->and((float) $r->fresh()->estimated_total)->toBe(11075.0);
 });
+
+it('approves with the payment the customer chose, nothing typed again', function () {
+    depositRequest(['cash_amount' => 10500])->assertSessionHasNoErrors();
+    $r = RentalRequest::sole();
+
+    // What the Approve summary shows.
+    $this->actingAs($this->admin)->get("/rentals/{$r->id}")->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('rentals/show')
+        ->where('collection.method', 'cash')
+        ->where('collection.collect', 10075)
+        ->where('collection.change', 425)
+        ->where('collection.balance_later', 1000)
+    );
+
+    $this->actingAs($this->admin)->post("/rentals/{$r->id}/approve")->assertSessionHas('success');
+
+    $rental = Rental::sole();
+    expect($r->fresh()->status)->toBe('approved')
+        ->and($rental->payment_type)->toBe('deposit')
+        ->and((float) $rental->total_amount)->toBe(11075.0)
+        ->and((float) $rental->deposit_amount)->toBe(10075.0)
+        ->and((float) $rental->change_amount)->toBe(425.0);
+
+    // Paying the content balance later keeps it a Deposit rental.
+    $this->actingAs($this->admin)->post("/rentals/{$r->id}/pay-remaining-balance", [
+        'amount' => 1000, 'payment_method' => 'cash', 'cash_amount' => 1000,
+    ])->assertSessionHasNoErrors();
+    expect($rental->fresh()->payment_type)->toBe('deposit')
+        ->and($rental->fresh()->deposit_status)->toBe('paid');
+});
+
+it('no longer offers Partial Payment to staff on the rental page', function () {
+    expect(file_get_contents(resource_path('js/pages/rentals/show.tsx')))
+        ->not->toContain('Partial Payment')
+        ->not->toContain('Approve with Deposit')
+        ->toContain('Rider collects on delivery');
+});

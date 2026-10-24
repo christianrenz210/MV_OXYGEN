@@ -346,3 +346,47 @@ it('releases at the store only a Store Pickup order', function () {
         ->assertSessionHas('error');
     expect($this->request->fresh()->status)->toBe('preparing');
 });
+
+it('tells the rider how much cash to collect on a delivery, and nothing on a return pickup', function () {
+    // Deposit, cash: deposit and delivery fee now; the content is paid later.
+    $this->request->update([
+        'payment_type' => 'deposit', 'payment_method' => 'cash', 'rental_charge' => 500, 'security_deposit' => 5000,
+        'delivery_fee' => 50, 'estimated_total' => 5550, 'amount_paid' => 5050, 'cash_amount' => 6000,
+    ]);
+    $this->request->rental->update(['total_amount' => 5550, 'deposit_amount' => 5050, 'deposit_status' => 'partial_paid']);
+    assignRider()->assertSessionHas('success');
+    $delivery = DeliveryTask::sole();
+
+    $this->actingAs($this->rider)->get('/rider/tasks')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('tasks.0.collection.method', 'cash')
+        ->where('tasks.0.collection.collect', 5050)
+        ->where('tasks.0.collection.cash_amount', 6000)
+        ->where('tasks.0.collection.change', 950)
+        ->where('tasks.0.collection.balance_later', 500)
+    );
+
+    $this->actingAs($this->rider)->post("/rider/tasks/{$delivery->id}/start");
+    $this->actingAs($this->rider)->post("/rider/tasks/{$delivery->id}/complete", ['pod_signed_by' => 'Christian Ledesma']);
+    $this->actingAs($this->admin)->post("/rentals/{$this->request->id}/assign-pickup", [
+        'rider_id' => $this->rider->id, 'scheduled_date' => '2026-10-08',
+    ])->assertSessionHas('success');
+
+    $this->actingAs($this->rider)->get('/rider/tasks')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('tasks.0.type', 'pickup')
+        ->where('tasks.0.collection', null)
+    );
+});
+
+it('tells the rider there is nothing to collect when it was paid by GCash', function () {
+    $this->request->update([
+        'payment_type' => 'full', 'payment_method' => 'gcash', 'estimated_total' => 1150, 'amount_paid' => 1150, 'reference_number' => '1012345678909',
+    ]);
+    $this->request->rental->update(['total_amount' => 1150, 'deposit_amount' => 1150]);
+    assignRider()->assertSessionHas('success');
+
+    $this->actingAs($this->rider)->get('/rider/tasks')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('tasks.0.collection.method', 'gcash')
+        ->where('tasks.0.collection.collect', 0)
+        ->where('tasks.0.collection.balance_later', 0)
+    );
+});
