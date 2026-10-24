@@ -1,13 +1,27 @@
 <?php
 
+use App\Mail\OtpVerificationMail;
 use App\Models\Customer;
 use App\Models\User;
+use App\Services\PendingRegistration;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+
+beforeEach(fn () => Mail::fake());
 
 test('registration screen can be rendered', function () {
     $response = $this->get('/register');
 
     $response->assertStatus(200);
 });
+
+/** Register, then enter the emailed code: the way an account is made. */
+function registerAndVerify(array $form): \Illuminate\Testing\TestResponse
+{
+    test()->post('/register', $form)->assertRedirect('/email-verification-otp');
+
+    return test()->post('/otp/verify', ['otp' => session(PendingRegistration::SESSION . '.otp')]);
+}
 
 test('new users can register', function () {
     $response = $this->post('/register', [
@@ -20,19 +34,100 @@ test('new users can register', function () {
         'street' => 'Rizal St',
     ]);
 
-    $response->assertStatus(200);
-
-    // Registration does not sign anyone in: the account is unusable until the
-    // emailed code is entered, so the response is the verification screen.
+    // Nothing is created yet: the account waits for the emailed code.
+    $response->assertRedirect('/email-verification-otp');
     $this->assertGuest();
+    expect(User::where('email', 'test@example.com')->exists())->toBeFalse();
+    Mail::assertSent(OtpVerificationMail::class, fn ($mail) => $mail->hasTo('test@example.com'));
 
-    $user = User::where('email', 'test@example.com')->first();
-    expect($user)->not->toBeNull();
-    expect($user->hasVerifiedEmail())->toBeFalse();
+    $this->get('/email-verification-otp')->assertInertia(fn ($page) => $page
+        ->component('auth/email-verification-otp')
+        ->where('registering', true)
+        ->where('email', 'test@example.com')
+    );
+
+    // The right code creates the account, verified, and signs it in.
+    $this->post('/otp/verify', ['otp' => session(PendingRegistration::SESSION . '.otp')])
+        ->assertRedirect('/user/dashboard');
+
+    $user = User::where('email', 'test@example.com')->sole();
+    expect($user->hasVerifiedEmail())->toBeTrue();
+    expect(Hash::check('password1', $user->password))->toBeTrue();
+    $this->assertAuthenticatedAs($user);
+    expect(session(PendingRegistration::SESSION))->toBeNull();
+});
+
+test('a wrong code creates nothing', function () {
+    $this->post('/register', [
+        'first_name' => 'Test', 'last_name' => 'User', 'email' => 'wrong@example.com',
+        'password' => 'password1', 'password_confirmation' => 'password1',
+        'barangay' => 'Bago', 'street' => 'Rizal St',
+    ]);
+    $code = session(PendingRegistration::SESSION . '.otp');
+
+    $this->post('/otp/verify', ['otp' => $code === '000000' ? '111111' : '000000'])->assertSessionHasErrors('otp');
+
+    $this->assertGuest();
+    expect(User::where('email', 'wrong@example.com')->exists())->toBeFalse();
+    expect(Customer::count())->toBe(0);
+});
+
+test('when the code cannot be sent, nothing is created and the form says so', function () {
+    Mail::shouldReceive('to')->andThrow(new RuntimeException('SMTP down'));
+
+    $this->from('/register')->post('/register', [
+        'first_name' => 'Test', 'last_name' => 'User', 'email' => 'nomail@example.com',
+        'password' => 'password1', 'password_confirmation' => 'password1',
+        'barangay' => 'Bago', 'street' => 'Rizal St',
+    ])->assertRedirect('/register')->assertSessionHasErrors('email');
+
+    expect(User::where('email', 'nomail@example.com')->exists())->toBeFalse();
+    expect(session(PendingRegistration::SESSION))->toBeNull();
+});
+
+test('an older sign-up that was never verified can be finished by registering again', function () {
+    // Made the old way: the account first, then a code that was never entered.
+    $old = User::factory()->create([
+        'email' => 'stuck@example.com', 'name' => 'Old Name', 'first_name' => 'Old', 'last_name' => 'Name',
+        'role' => 'user', 'email_verified_at' => null, 'phone' => '+639171234500',
+    ]);
+    Customer::create([
+        'first_name' => 'Old', 'last_name' => 'Name', 'contact_number' => '+639171234500',
+        'barangay' => 'Pias', 'street' => 'Old St', 'status' => 'active', 'total_rentals' => 0, 'join_date' => now(),
+    ]);
+
+    $this->postJson('/register/check-contact', ['email' => 'stuck@example.com', 'phone' => '+639171234500'])
+        ->assertExactJson(['email' => null, 'phone' => null]);
+
+    registerAndVerify([
+        'first_name' => 'Arky', 'last_name' => 'Takashi', 'email' => 'stuck@example.com', 'phone' => '+639171234500',
+        'password' => 'newpass12', 'password_confirmation' => 'newpass12',
+        'barangay' => 'Bago', 'street' => 'Rizal St',
+    ])->assertRedirect('/user/dashboard');
+
+    $user = User::where('email', 'stuck@example.com')->sole();
+    expect($user->id)->toBe($old->id)
+        ->and($user->name)->toBe('Arky Takashi')
+        ->and($user->hasVerifiedEmail())->toBeTrue()
+        ->and(Hash::check('newpass12', $user->password))->toBeTrue();
+    // Its customer record followed the new name; an address it had is kept.
+    $customer = Customer::sole();
+    expect($customer->name)->toBe('Arky Takashi')->and($customer->street)->toBe('Old St');
+    $this->assertAuthenticatedAs($user);
+});
+
+test('a verified account is still refused as already registered', function () {
+    User::factory()->create(['email' => 'done@example.com', 'email_verified_at' => now()]);
+
+    $this->post('/register', [
+        'first_name' => 'Test', 'last_name' => 'User', 'email' => 'done@example.com',
+        'password' => 'password1', 'password_confirmation' => 'password1',
+        'barangay' => 'Bago', 'street' => 'Rizal St',
+    ])->assertSessionHasErrors(['email' => 'This email address is already registered.']);
 });
 
 test('the assembled name is stored alongside the parts', function () {
-    $this->post('/register', [
+    registerAndVerify([
         'first_name' => 'Juan',
         'middle_name' => 'Santos',
         'last_name' => 'Dela Cruz',
@@ -107,7 +202,7 @@ test('the password rules the form advertises are enforced', function () {
 });
 
 test('the sign-up address becomes the saved delivery address', function () {
-    $this->post('/register', [
+    registerAndVerify([
         'first_name' => 'Maria',
         'last_name' => 'Reyes',
         'email' => 'maria@example.com',
@@ -117,7 +212,7 @@ test('the sign-up address becomes the saved delivery address', function () {
         'barangay' => 'Pias',
         'street' => 'Mabini St',
         'house_no' => 'Blk 2 Lot 5',
-    ])->assertOk();
+    ])->assertRedirect('/user/dashboard');
 
     $customer = Customer::where('name', 'Maria Reyes')->sole();
     expect($customer->barangay)->toBe('Pias');
@@ -127,9 +222,8 @@ test('the sign-up address becomes the saved delivery address', function () {
     expect($customer->account_source)->toBe('online');
     expect($customer->contact_number)->toBe('+639171234568');
 
-    // Once verified, the rental form starts on this address.
+    // The rental form starts on this address.
     $user = User::where('email', 'maria@example.com')->sole();
-    $user->forceFill(['email_verified_at' => now()])->save();
     $this->actingAs($user)->get('/user/rentals/create')->assertInertia(fn ($page) => $page
         ->where('profile.saved_address', 'Blk 2 Lot 5, Mabini St, Pias, General Tinio, Nueva Ecija')
     );

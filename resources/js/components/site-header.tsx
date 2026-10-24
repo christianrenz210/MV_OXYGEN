@@ -5,8 +5,10 @@ import { type SharedData } from '@/types';
 
 /**
  * The public site's top bar — Home, FAQ and Contact all render this one, so
- * the links, Register and the light/dark switch cannot drift apart between
- * pages. Log in lives on the home page's hero, beside View Available Tanks.
+ * the links, Log in / Sign up and the light/dark switch cannot drift apart
+ * between pages. Log in and Sign up sit side by side at every width: on a
+ * tablet Log in also stays in the bar, and on a phone or tablet both are at
+ * the top of the menu.
  *
  * The logo takes the visitor back to the top of whatever page they are on.
  */
@@ -27,7 +29,8 @@ export function SiteHeader() {
                 : 'text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400'
         }`;
     const mobileLink = 'inline-block px-5 py-2 text-sm leading-normal text-[#1b1b18] hover:text-blue-600 dark:text-[#EDEDEC] dark:hover:text-blue-400 transition-colors';
-    const registerBtn = 'inline-block rounded-sm border border-blue-600 bg-white px-5 py-2 text-sm leading-normal text-blue-600 hover:bg-blue-50 dark:border-blue-500 dark:bg-transparent dark:text-blue-400 dark:hover:bg-blue-950 transition-colors';
+    const loginBtn = 'inline-flex whitespace-nowrap items-center justify-center rounded-md border border-blue-600 bg-white px-4 py-2 text-sm font-semibold leading-normal text-blue-600 hover:bg-blue-50 dark:border-blue-500 dark:bg-transparent dark:text-blue-400 dark:hover:bg-blue-950 transition-colors';
+    const signUpBtn = 'inline-flex whitespace-nowrap items-center justify-center rounded-md border border-blue-600 bg-blue-600 px-4 py-2 text-sm font-semibold leading-normal text-white hover:bg-blue-700 dark:border-blue-500 transition-colors';
 
     return (
         <header className="fixed top-0 left-0 right-0 z-50 w-full px-6 pt-4 pb-3 text-sm bg-white/95 backdrop-blur-sm border-b border-gray-200 dark:bg-[#0a0a0af2] dark:border-gray-800 transition-all duration-300 ease-in-out">
@@ -53,15 +56,23 @@ export function SiteHeader() {
                     )}
                 </div>
 
-                {/* Theme + Register */}
-                <div className="hidden lg:flex items-center gap-3">
+                {/* Theme + Log in / Sign up */}
+                <div className="hidden lg:flex items-center gap-2">
                     <ThemeToggle />
-                    {!auth.user && <Link href={route('register')} className={registerBtn}>Register</Link>}
+                    {!auth.user && (
+                        <>
+                            <Link href={route('login')} className={loginBtn}>Log in</Link>
+                            <Link href={route('register')} className={signUpBtn}>Sign up</Link>
+                        </>
+                    )}
                 </div>
 
-                {/* Mobile: theme + menu button */}
+                {/* Phone / tablet: theme, Log in, menu button */}
                 <div className="flex items-center gap-1 lg:hidden">
                     <ThemeToggle />
+                    {!auth.user && (
+                        <Link href={route('login')} className={`${loginBtn.replace('inline-flex', 'hidden sm:inline-flex')} mr-1 px-3 py-1.5`}>Log in</Link>
+                    )}
                     <button
                         type="button"
                         onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -83,14 +94,16 @@ export function SiteHeader() {
             <div className={`lg:hidden overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
                 <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
                     <div className="flex flex-col space-y-3">
+                        {!auth.user && (
+                            <div className="grid grid-cols-2 gap-2 px-5 pb-1">
+                                <Link href={route('login')} className={loginBtn}>Log in</Link>
+                                <Link href={route('register')} className={signUpBtn}>Sign up</Link>
+                            </div>
+                        )}
                         <a href="/" className={mobileLink}>Home</a>
                         <Link href="/faq" className={mobileLink}>FAQ</Link>
                         <Link href="/contact" className={mobileLink}>Contact</Link>
-                        {auth.user ? (
-                            <Link href={route('dashboard')} className={mobileLink}>Dashboard</Link>
-                        ) : (
-                            <Link href={route('register')} className={registerBtn}>Register</Link>
-                        )}
+                        {auth.user && <Link href={route('dashboard')} className={mobileLink}>Dashboard</Link>}
                     </div>
                 </div>
             </div>

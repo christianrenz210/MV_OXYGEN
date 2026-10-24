@@ -14,9 +14,12 @@ interface EmailVerificationOtpProps {
     otp_error?: string;
     test_otp_code?: string;
     verified?: boolean;
+    /** A sign-up waiting for this code: the account is created once it is entered. */
+    registering?: boolean;
+    email?: string | null;
 }
 
-export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_error, test_otp_code, verified, expiryMinutes = 15, resendCooldownSeconds = 60 }: EmailVerificationOtpProps & { expiryMinutes?: number; resendCooldownSeconds?: number }) {
+export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_error, test_otp_code, verified, registering = false, email = null, expiryMinutes = 15, resendCooldownSeconds = 60 }: EmailVerificationOtpProps & { expiryMinutes?: number; resendCooldownSeconds?: number }) {
     const { data, setData, post, processing, errors, reset } = useForm({
         otp: '',
         user_id: user_id || '',
@@ -74,13 +77,14 @@ export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_er
     // here, not after waiting for a code that will never come.
     const [bounceMessage, setBounceMessage] = useState<string | null>(null);
     useEffect(() => {
-        if (!data.user_id || verified) return;
+        if ((!data.user_id && !registering) || verified) return;
         let tries = 0;
         let stopped = false;
         const check = async () => {
             tries += 1;
             try {
-                const res = await fetch(`/register/email-status?user_id=${encodeURIComponent(data.user_id)}`, { headers: { Accept: 'application/json' } });
+                const query = data.user_id ? `?user_id=${encodeURIComponent(data.user_id)}` : '';
+                const res = await fetch(`/register/email-status${query}`, { headers: { Accept: 'application/json' } });
                 if (res.ok) {
                     const status = (await res.json()) as { bounced: boolean; message: string | null };
                     if (status.bounced && !stopped) {
@@ -100,7 +104,7 @@ export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_er
             stopped = true;
             clearInterval(timer);
         };
-    }, [data.user_id, verified]);
+    }, [data.user_id, registering, verified]);
 
     const handleResendOtp = () => {
         if (resendIn > 0) return;
@@ -161,6 +165,14 @@ export default function EmailVerificationOtp({ user_id, status, otp_sent, otp_er
                         <p className="text-gray-600 text-lg mb-2">
                             Enter the 6-digit verification code
                         </p>
+                        {email && (
+                            <p className="text-sm text-gray-600 mb-2">
+                                Sent to <span className="font-semibold text-gray-800">{email}</span>
+                            </p>
+                        )}
+                        {registering && (
+                            <p className="text-xs text-gray-500 mb-2">Your account is created as soon as you enter the code.</p>
+                        )}
                         <div className="flex items-center justify-center gap-2 text-sm text-gray-500">
                             <Clock className="w-4 h-4" />
                             <span>Code expires in {expiryMinutes} minutes</span>
