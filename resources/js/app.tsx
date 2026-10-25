@@ -8,6 +8,7 @@ import { initializeTheme } from './hooks/use-appearance';
 import { Toaster } from '@/components/ui/sonner';
 import { ServerErrorModal, type ServerErrorDestinations } from '@/components/server-error-modal';
 import { keepDeviceId } from '@/lib/device-id';
+import { blockInspect } from '@/lib/block-inspect';
 
 declare global {
     const route: typeof routeFn;
@@ -70,6 +71,9 @@ initializeTheme();
 
 // Admin → Security: keep this browser's device id in its cookie and its storage.
 keepDeviceId();
+
+// No Inspect / View Source from the keyboard or the right-click menu.
+blockInspect();
 
 // Progressive Web App: install + offline viewing of already-visited pages.
 // Registered here (not inline in the blade) so it runs under the bundle's CSP.
