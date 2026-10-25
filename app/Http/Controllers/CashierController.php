@@ -129,14 +129,17 @@ class CashierController extends Controller
         }
 
         $data = $request->validate([
-            'customer_id' => ['required', 'exists:customers,id'],
+            // A customer on file, or just the name of a walk-in typed at the till.
+            'customer_id' => ['required_without:customer_name', 'nullable', 'exists:customers,id'],
+            'customer_name' => ['required_without:customer_id', 'nullable', 'string', 'max:150', new PersonName()],
             'lines' => ['required', 'array', 'min:1', 'max:20'],
             'lines.*.tank_type_id' => ['required', 'exists:tank_types,id'],
             'lines.*.tank_id' => ['nullable', 'exists:tanks,id'],
             'start_date' => ['required', 'date', 'after_or_equal:today'],
             'days' => ['required', 'integer', Rule::in(CounterCheckout::DURATIONS)],
             'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
-            'payment_type' => ['required', Rule::in(['full', 'partial'])],
+            // Full Payment only: the counter no longer takes partial payments.
+            'payment_type' => ['required', Rule::in(['full'])],
             'amount_paid' => ['required', 'numeric', 'gt:0'],
             'cash_tendered' => ['nullable', 'numeric', 'min:0'],
             'gcash_reference' => ['required_if:payment_method,gcash', 'nullable', 'string', 'max:255', new UnusedGcashReference()],
@@ -144,10 +147,17 @@ class CashierController extends Controller
             'confirmed' => ['accepted_if:payment_method,gcash'],
         ], [
             'lines.required' => 'Add at least one tank to the rental.',
+            'customer_id.required_without' => 'Select a customer or type the walk-in customer\'s name.',
+            'customer_name.required_without' => 'Select a customer or type the walk-in customer\'s name.',
+            'payment_type.in' => 'The counter takes Full Payment only.',
             'gcash_reference.required_if' => 'Enter the GCash reference number shown on the verified transaction.',
             'confirmed.accepted_if' => 'Confirm that you verified the payment details.',
             'amount_paid.gt' => 'Enter the amount paid.',
         ]);
+
+        if (empty($data['customer_id'])) {
+            $data['customer_id'] = $this->walkInNamed(trim($data['customer_name']), $request)->id;
+        }
 
         try {
             $rental = $checkout->checkout($shift, $request->user(), $data);
@@ -356,6 +366,41 @@ class CashierController extends Controller
                 'method' => $r->payment_method === 'gcash' ? 'GCash' : 'Cash',
             ])->all(),
         ];
+    }
+
+    /**
+     * A walk-in known only by the name typed at the till. The same name typed
+     * again is the same walk-in record, so the customers list does not fill
+     * with copies; it has no phone or address.
+     */
+    private function walkInNamed(string $name, Request $request): Customer
+    {
+        $existing = Customer::where('account_source', Customer::SOURCE_WALK_IN)
+            ->whereRaw('LOWER(name) = ?', [mb_strtolower($name)])
+            ->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $customer = Customer::create([
+            'name' => $name,
+            'contact_number' => '',
+            'address' => 'Picked up at the counter',
+            'account_source' => Customer::SOURCE_WALK_IN,
+            'status' => 'active',
+            'total_rentals' => 0,
+            'join_date' => now(),
+        ]);
+
+        Activity::create([
+            'user_id' => $request->user()->id,
+            'customer_id' => $customer->id,
+            'action' => 'walk_in_registered',
+            'description' => "{$request->user()->name} added walk-in customer {$customer->name} by name at the counter",
+            'type' => 'success',
+        ]);
+
+        return $customer;
     }
 
     private function customerCard(Customer $c): array

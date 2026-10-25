@@ -7,6 +7,7 @@ import { GcashReceiptUpload } from '@/components/gcash-receipt-upload';
 import { showAlert } from '@/lib/toast';
 import { SelfieCapture } from '@/components/selfie-capture';
 import { storageUrl } from '@/utils/storage';
+import { nameOnly } from '@/lib/utils';
 
 /**
  * Cashier Rental Checkout.
@@ -114,6 +115,9 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
 
     // --------------------------------------------------------- customer --
     const [customer, setCustomer] = useState<Customer | null>(null);
+    // Or just the walk-in's name, typed: no customer record to look up first.
+    const [walkInName, setWalkInName] = useState('');
+    const hasCustomer = !!customer || walkInName.trim().length >= 2;
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<Customer[]>([]);
     const [searching, setSearching] = useState(false);
@@ -139,24 +143,22 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
 
     // ---------------------------------------------------------- payment --
     const [method, setMethod] = useState<'cash' | 'gcash'>('cash');
-    const [type, setType] = useState<'full' | 'partial'>('full');
-    const [partialAmount, setPartialAmount] = useState('');
     const [cashTendered, setCashTendered] = useState('');
     const [gcashReference, setGcashReference] = useState('');
     const [gcashConfirmed, setGcashConfirmed] = useState(false);
     const [showGcash, setShowGcash] = useState(false);
     const [busy, setBusy] = useState(false);
 
-    const amountPaid = type === 'full' ? amountDue : Number(partialAmount || 0);
+    // Full Payment only: the counter takes the whole amount due.
+    const amountPaid = amountDue;
     const remaining = Math.max(amountDue - amountPaid, 0);
     const change = method === 'cash' && cashTendered ? Math.max(Number(cashTendered) - amountPaid, 0) : 0;
 
     const paymentProblem = (() => {
         if (!shift) return 'Start your shift first.';
-        if (!customer) return 'Select a customer.';
+        if (!hasCustomer) return 'Select a customer or type the walk-in customer\'s name.';
         if (lines.length === 0) return 'Add at least one tank.';
         if (amountPaid <= 0) return 'Enter the amount paid.';
-        if (type === 'partial' && amountPaid >= amountDue) return 'A partial payment must be less than the amount due.';
         if (method === 'cash' && cashTendered && Number(cashTendered) < amountPaid) return 'Cash received is less than the amount paid.';
         if (method === 'gcash' && (!gcashReference.trim() || !gcashConfirmed)) return 'Verify the GCash payment first.';
         return null;
@@ -165,9 +167,8 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
     const reset = () => {
         setLines([]);
         setCustomer(null);
+        setWalkInName('');
         setQuery('');
-        setType('full');
-        setPartialAmount('');
         setCashTendered('');
         setGcashReference('');
         setGcashConfirmed(false);
@@ -176,17 +177,17 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
     };
 
     const checkout = () => {
-        if (paymentProblem || !customer) return;
+        if (paymentProblem || !hasCustomer) return;
         setBusy(true);
         router.post(
             '/cashier/checkout',
             {
-                customer_id: customer.id,
+                ...(customer ? { customer_id: customer.id } : { customer_name: walkInName.trim() }),
                 lines: lines.map((l) => ({ tank_type_id: l.typeId, tank_id: l.tankId })),
                 start_date: startDate,
                 days,
                 payment_method: method,
-                payment_type: type,
+                payment_type: 'full',
                 amount_paid: Number(amountPaid.toFixed(2)),
                 cash_tendered: method === 'cash' && cashTendered ? Number(cashTendered) : null,
                 gcash_reference: method === 'gcash' ? gcashReference.trim() : null,
@@ -473,6 +474,20 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                             )}
                                         </div>
                                     )}
+                                    <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-700">
+                                        <label className="block text-sm">
+                                            <span className="mb-1 block text-xs font-medium text-gray-500">Or walk-in customer name — no need to register</span>
+                                            <input
+                                                value={walkInName}
+                                                onChange={(e) => setWalkInName(nameOnly(e.target.value))}
+                                                placeholder="Type the name, e.g. Juan Dela Cruz"
+                                                className={input}
+                                            />
+                                        </label>
+                                        {walkInName.trim().length >= 2 && (
+                                            <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">This rental will be under walk-in “{walkInName.trim()}”.</p>
+                                        )}
+                                    </div>
                                 </div>
                             )}
                         </Panel>
@@ -507,14 +522,7 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                 </label>
                                 <div className="text-sm">
                                     <span className="mb-1 block text-xs font-medium text-gray-500">Payment Type</span>
-                                    <div className="flex h-10 items-center gap-4">
-                                        {(['full', 'partial'] as const).map((v) => (
-                                            <label key={v} className="flex cursor-pointer items-center gap-2 text-gray-700 dark:text-gray-200">
-                                                <input type="radio" checked={type === v} onChange={() => { setType(v); setPartialAmount(''); }} />
-                                                {v === 'full' ? 'Full Payment' : 'Partial Payment'}
-                                            </label>
-                                        ))}
-                                    </div>
+                                    <p className="flex h-10 items-center font-medium text-gray-700 dark:text-gray-200">Full Payment</p>
                                 </div>
                             </div>
 
@@ -525,18 +533,13 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                 </div>
                                 <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40">
                                     <p className="text-xs text-gray-500">Amount Paid</p>
-                                    {type === 'full' ? (
-                                        <p className="mt-1 text-lg font-bold text-gray-900 dark:text-gray-100">{peso(amountPaid)}</p>
-                                    ) : (
-                                        <input type="number" min="0" step="0.01" value={partialAmount} onChange={(e) => setPartialAmount(e.target.value)} placeholder="0.00" className="mt-1 h-8 w-full rounded-md border border-gray-300 px-2 text-base font-bold dark:border-gray-600 dark:bg-gray-900" />
-                                    )}
+                                    <p className="mt-1 text-lg font-bold text-gray-900 dark:text-gray-100">{peso(amountPaid)}</p>
                                 </div>
                                 <div className={`rounded-xl p-3 ${remaining > 0 ? 'bg-amber-50 dark:bg-amber-900/20' : 'bg-emerald-50 dark:bg-emerald-900/20'}`}>
                                     <p className="text-xs text-gray-500">Remaining Balance</p>
                                     <p className={`mt-1 text-lg font-bold ${remaining > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>{peso(remaining)}</p>
                                 </div>
                             </div>
-                            {type === 'partial' && <p className="mt-2 text-xs text-gray-500">More than ₱0 and less than {peso(amountDue)}. The rest stays as the rental's balance.</p>}
 
                             {method === 'cash' ? (
                                 <div className="mt-4 grid grid-cols-2 gap-3">
@@ -557,7 +560,7 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                             {gcashConfirmed && gcashReference ? `Verified · reference ${gcashReference}` : 'Enter the GCash reference and confirm the payment.'}
                                         </p>
                                     </div>
-                                    <button type="button" disabled={!customer || amountPaid <= 0} onClick={() => setShowGcash(true)} className="rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:bg-gray-800 dark:text-blue-300">
+                                    <button type="button" disabled={!hasCustomer || amountPaid <= 0} onClick={() => setShowGcash(true)} className="rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40 dark:border-blue-800 dark:bg-gray-800 dark:text-blue-300">
                                         {gcashConfirmed ? 'Edit' : 'Open GCash Verification'}
                                     </button>
                                 </div>
@@ -625,7 +628,7 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                 </Modal>
             )}
 
-            {showGcash && customer && (
+            {showGcash && hasCustomer && (
                 <Modal title="GCash Payment Verification" onClose={() => setShowGcash(false)}>
                     <div className="space-y-4 text-sm">
                         <div className="grid grid-cols-2 gap-3">
@@ -635,7 +638,7 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                             </div>
                             <div>
                                 <p className="text-xs text-gray-500">Customer Phone</p>
-                                <p className="font-semibold">{customer.contact_number ?? '—'}</p>
+                                <p className="font-semibold">{customer?.contact_number || '—'}</p>
                             </div>
                         </div>
                         <p className="rounded-lg bg-gray-50 p-2 text-xs text-gray-500 dark:bg-gray-900/40">Payment time is recorded by the server when you confirm — nothing to type.</p>

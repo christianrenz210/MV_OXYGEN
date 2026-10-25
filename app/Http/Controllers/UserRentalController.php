@@ -635,6 +635,7 @@ class UserRentalController extends Controller
             'pickup_type' => $rentalRequest->fulfillment_method ?? ($rentalRequest->delivery_address ? 'delivery' : 'pickup'),
             'created_at' => $rentalRequest->created_at,
             'activities' => $activities,
+            'order' => $this->trackOrder($rentalRequest),
         ];
 
         if ($rentalRequest->delivery_address) {
@@ -1106,6 +1107,40 @@ class UserRentalController extends Controller
             : $customer?->barangay;
 
         return in_array($barangay, (array) config('address.barangays'), true) ? $barangay : null;
+    }
+
+    /**
+     * What was ordered and what is left to pay, for Track Delivery: the tank,
+     * its size and quantity, the price, and the cash to hand over on
+     * delivery or pickup, like an order page in a shopping app.
+     *
+     * @return array<string, mixed>
+     */
+    private function trackOrder(RentalRequest $request): array
+    {
+        $quantity = max((int) $request->quantity, 1);
+        $content = $request->rental_charge !== null ? round((float) $request->rental_charge, 2) : null;
+        $collection = $request->collection();
+        $released = in_array($request->status, ['delivered', 'completed'], true);
+        $billing = $request->getBillingSummary();
+
+        return [
+            'tank_type' => $request->primary_tank_type ?: $request->tank_type,
+            'tank_size' => $request->tank_size,
+            'quantity' => $quantity,
+            'unit_price' => $content !== null ? round($content / $quantity, 2) : null,
+            'content' => $content,
+            'deposit' => $request->security_deposit !== null ? round((float) $request->security_deposit, 2) : null,
+            'delivery_fee' => $request->delivery_fee !== null ? round((float) $request->delivery_fee, 2) : null,
+            'total' => $request->estimated_total !== null ? round((float) $request->estimated_total, 2) : round($billing['total_amount'], 2),
+            'payment_type' => $request->payment_type,
+            'payment_method' => $request->payment_method,
+            // Cash is handed over when the tank arrives (or at the counter for
+            // pickup); a GCash order was paid when it was placed.
+            'pay_on_arrival' => $released || $request->status === 'canceled' || $request->status === 'rejected' ? 0.0 : $collection['collect'],
+            // Left after that payment: the content charge on a Deposit order.
+            'balance' => $released ? round($billing['outstanding_balance'], 2) : $collection['balance_later'],
+        ];
     }
 
     /** Request a Rental fields shared by submitting and editing a request. */

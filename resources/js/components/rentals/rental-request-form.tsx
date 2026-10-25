@@ -215,7 +215,9 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         purpose_other: knownPurpose ? '' : initialPurpose,
         payment_type: 'full' as 'full' | 'deposit',
         deposit_amount: String(pricing.deposit_plan?.minimum ?? ''),
-        payment_method: 'cash',
+        // Nothing chosen until the customer picks Cash or GCash, so no cash or
+        // reference field shows before then.
+        payment_method: '' as '' | 'cash' | 'gcash',
         amount_paid: '',
         cash_amount: '',
         reference_number: '',
@@ -314,7 +316,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         }));
     };
 
-    const changePaymentMethod = (method: string) => {
+    const changePaymentMethod = (method: 'cash' | 'gcash') => {
         setForm((prev) => ({
             ...prev,
             payment_method: method,
@@ -334,6 +336,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         }
         if (!editing && !form.terms_accepted) {
             setErrors((prev) => ({ ...prev, terms_accepted: 'Please acknowledge the safety guidelines and rental terms.' }));
+            return;
+        }
+        if (!editing && !form.payment_method) {
+            setErrors((prev) => ({ ...prev, payment_method: 'Choose how you will pay: Cash or GCash.' }));
+            setSubmitError('Some details need your attention below. Please review and try again.');
             return;
         }
         if (depositOutOfRange && plan) {

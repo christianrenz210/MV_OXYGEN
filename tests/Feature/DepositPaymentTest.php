@@ -324,3 +324,28 @@ it('gives the rentals list what each request collects, for its Approve summary',
         ->where('rentalRequests.0.collection.balance_later', 1000)
     );
 });
+
+it('shows on Track Delivery what was ordered and the cash to pay on delivery', function () {
+    $this->customer->update(['name' => $this->user->name]);
+    // Deposit, cash: the deposit and delivery fee are paid on arrival, the content later.
+    $request = depositOut(0, 3000, 75, 1100);
+    $request->update(['status' => 'in_transit', 'quantity' => 2, 'tank_size' => '20,000 mL (20 L)', 'payment_method' => 'cash',
+        'fulfillment_method' => 'delivery']);
+
+    $this->actingAs($this->user)->get("/user/rentals/{$request->id}/track")->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('user/rentals/track')
+        ->where('rental.order.tank_type', 'Medical Oxygen Medium')
+        ->where('rental.order.tank_size', '20,000 mL (20 L)')
+        ->where('rental.order.quantity', 2)
+        ->where('rental.order.unit_price', 550)
+        ->where('rental.order.total', 4175)
+        ->where('rental.order.pay_on_arrival', 3075)
+        ->where('rental.order.balance', 1100)
+    );
+
+    // Paid by GCash when ordered: nothing to hand over.
+    $request->update(['payment_method' => 'gcash']);
+    $this->actingAs($this->user)->get("/user/rentals/{$request->id}/track")->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('rental.order.pay_on_arrival', 0)
+    );
+});

@@ -158,16 +158,38 @@ it('prices per 7 days and only accepts the offered durations', function () {
     expect((float) RentalRequest::sole()->rental->total_amount)->toBe(3300.0);
 });
 
-it('checks full, partial and zero payments', function () {
+it('takes Full Payment only: the whole amount due', function () {
     openShift();
 
     checkout(['payment_type' => 'full', 'amount_paid' => 5000])->assertSessionHasErrors('amount_paid');
-    checkout(['payment_type' => 'partial', 'amount_paid' => 6600])->assertSessionHasErrors('amount_paid');
-    checkout(['payment_type' => 'partial', 'amount_paid' => 0])->assertSessionHasErrors('amount_paid');
+    checkout(['payment_type' => 'full', 'amount_paid' => 0])->assertSessionHasErrors('amount_paid');
+    // Partial is no longer offered at the counter.
+    checkout(['payment_type' => 'partial', 'amount_paid' => 2000, 'cash_tendered' => 2000])->assertSessionHasErrors('payment_type');
     expect(RentalRequest::count())->toBe(0);
 
-    checkout(['payment_type' => 'partial', 'amount_paid' => 2000, 'cash_tendered' => 2000])->assertSessionHas('success');
-    expect(RentalRequest::sole()->rental->outstanding_balance)->toBe(4600.0);
+    checkout()->assertSessionHas('success');
+    expect(RentalRequest::sole()->rental->outstanding_balance)->toBe(0.0);
+});
+
+it('checks out a walk-in by the name typed, without registering them', function () {
+    openShift();
+
+    checkout(['customer_id' => null])->assertSessionHasErrors('customer_id');
+    checkout(['customer_id' => null, 'customer_name' => 'Juan 23'])->assertSessionHasErrors('customer_name');
+    expect(RentalRequest::count())->toBe(0);
+
+    checkout(['customer_id' => null, 'customer_name' => 'Pedro Santos'])->assertSessionHas('success');
+
+    $walkIn = Customer::where('name', 'Pedro Santos')->sole();
+    expect($walkIn->account_source)->toBe(Customer::SOURCE_WALK_IN)
+        ->and(RentalRequest::sole()->customer_id)->toBe($walkIn->id)
+        ->and(RentalRequest::sole()->recipient_name)->toBe('Pedro Santos');
+
+    // The same name again is the same walk-in, not a copy.
+    checkout(['customer_id' => null, 'customer_name' => 'pedro santos', 'lines' => [['tank_type_id' => test()->oxygen->id]], 'amount_paid' => 2200, 'cash_tendered' => 2200])
+        ->assertSessionHas('success');
+    expect(Customer::where('account_source', Customer::SOURCE_WALK_IN)->count())->toBe(1)
+        ->and(RentalRequest::where('customer_id', $walkIn->id)->count())->toBe(2);
 });
 
 it('needs a verified GCash reference and records the server time', function () {

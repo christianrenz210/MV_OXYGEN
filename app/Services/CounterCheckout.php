@@ -150,10 +150,6 @@ class CounterCheckout
             throw ValidationException::withMessages(['amount_paid' => 'A full payment is the whole amount due: ₱' . number_format($due, 2) . '.']);
         }
 
-        if ($data['payment_type'] === 'partial' && $paid >= $due) {
-            throw ValidationException::withMessages(['amount_paid' => 'A partial payment must be less than the amount due. Use Full Payment instead.']);
-        }
-
         if ($data['payment_method'] === 'cash' && isset($data['cash_tendered']) && (float) $data['cash_tendered'] < $paid) {
             throw ValidationException::withMessages(['cash_tendered' => 'Cash received is less than the amount paid.']);
         }
