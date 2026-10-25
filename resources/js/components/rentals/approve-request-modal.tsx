@@ -1,4 +1,5 @@
 import { CheckCircle, X } from 'lucide-react';
+import { paymentTypeLabel } from '@/lib/payment-type';
 
 /** What the customer pays on delivery or pickup, as they chose it (RentalRequest::collection()). */
 export interface Collection {
@@ -64,7 +65,10 @@ export function ApproveRequestModal({
                     <div className="flex items-center justify-between gap-3">
                         <span className="text-gray-600 dark:text-gray-400">Payment Type</span>
                         <span className="rounded-full bg-blue-100 px-3 py-1 font-semibold text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                            {request.payment_type === 'deposit' ? 'Deposit' : request.payment_type === 'partial' ? 'Partial (older request)' : 'Full Payment'}
+                            {paymentTypeLabel(
+                                request.payment_type ?? 'full',
+                                collection?.balance_later ?? Number(request.estimated_total ?? 0) - Number(request.amount_paid ?? 0),
+                            )}
                         </span>
                     </div>
 
@@ -118,6 +122,7 @@ export function ApproveRequestModal({
                                 <span>{peso(collection.balance_later)}</span>
                             </div>
                             {collection.balance_later > 0 && request.payment_type === 'deposit' && <p className="mt-1 text-xs">The content charge, paid later.</p>}
+                            {collection.balance_later > 0 && request.payment_type === 'partial' && <p className="mt-1 text-xs">The rest of the total, paid later.</p>}
                         </div>
                     )}
 
