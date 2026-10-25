@@ -308,6 +308,28 @@ class RentalReport
         return $this->buckets($unit, $from, $to);
     }
 
+    /**
+     * Rental revenue per day, week or month for the dashboard card, counted
+     * exactly as Reports counts Rental Sales: what was paid on released
+     * rentals by their start date, plus walk-in sales, less any deposit held.
+     * The dashboard used to count only sales booked when a tank came back, so
+     * a week of paid rentals still out read ₱0.
+     *
+     * @param  'day'|'week'|'month'  $unit
+     * @return list<array{label: string, amount: float}>
+     */
+    public function revenueSeries(string $unit, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $rows = $this->rows($from, $to, ['status' => '', 'tank_type' => '', 'customer' => '']);
+
+        return array_map(fn (array $bucket) => [
+            'label' => $bucket['label'],
+            'amount' => $this->totals($rows->filter(
+                fn ($row) => $row['date']->startOfDay()->betweenIncluded($bucket['start'], $bucket['end'])
+            ))['sales'],
+        ], $this->buckets($unit, $from, $to));
+    }
+
     /** @return array<int, array{label: string, start: CarbonImmutable, end: CarbonImmutable}> */
     private function buckets(string $unit, CarbonImmutable $from, CarbonImmutable $to): array
     {

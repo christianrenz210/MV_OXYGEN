@@ -161,7 +161,8 @@ interface Props {
     upcomingReturns?: UpcomingReturn[];
     rentalRequestsChartData?: { label: string; count: number }[];
     rentalActivityLast7Days?: { label: string; count: number }[];
-    revenueLast7Days?: { label: string; amount: number }[];
+    /** Rental Revenue per day (last 7 days), week (last 8 weeks) and month (last 12 months), as Reports counts Rental Sales. */
+    revenueSeries?: Record<RevenuePeriod, { label: string; amount: number }[]>;
     /** Percent change in rentals started week-on-week; null when there is no prior week. */
     activeRentalsDelta?: number | null;
     today?: string;
@@ -188,6 +189,15 @@ const EMPTY_OPERATIONS_KPIS: OperationsKpis = {
     rentedTanks: 0,
 };
 
+type RevenuePeriod = 'daily' | 'weekly' | 'monthly';
+
+/** The Rental Revenue card's three views (routes/web.php revenueSeries). */
+const REVENUE_VIEWS: Record<RevenuePeriod, { title: string; unitLabel: string; per: string }> = {
+    daily: { title: 'Last 7 Days', unitLabel: 'Daily', per: 'day' },
+    weekly: { title: 'Last 8 Weeks', unitLabel: 'Weekly', per: 'week' },
+    monthly: { title: 'Last 12 Months', unitLabel: 'Monthly', per: 'month' },
+};
+
 export default function Dashboard({
     breadcrumbs = [{ title: 'Dashboard', href: '/dashboard' }],
     activities: initialActivities = [],
@@ -203,7 +213,7 @@ export default function Dashboard({
     upcomingReturns = [],
     rentalRequestsChartData = [],
     rentalActivityLast7Days = [],
-    revenueLast7Days = [],
+    revenueSeries = { daily: [], weekly: [], monthly: [] },
     activeRentalsDelta = null,
     today = ''
 }: Props) {
@@ -287,7 +297,10 @@ export default function Dashboard({
     };
 
     const totalSalesInChart = salesChart.reduce((sum, entry) => sum + entry.amount, 0);
-    const revenueLast7DaysTotal = revenueLast7Days.reduce((sum, entry) => sum + entry.amount, 0);
+    const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriod>('daily');
+    const revenue = revenueSeries[revenuePeriod] ?? [];
+    const revenueTotal = revenue.reduce((sum, entry) => sum + entry.amount, 0);
+    const revenueView = REVENUE_VIEWS[revenuePeriod];
     const bestSalesDay = salesChart.reduce(
         (best, entry) => (entry.amount > best.amount ? entry : best),
         salesChart[0] ?? { label: 'N/A', amount: 0 },
@@ -780,32 +793,51 @@ export default function Dashboard({
                     </div>
 
                     <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-                        <h3 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Rental Revenue — Last 7 Days</h3>
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                            <h3 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Rental Revenue — {revenueView.title}</h3>
+                            <div className="flex gap-1" role="group" aria-label="Rental revenue period">
+                                {(['daily', 'weekly', 'monthly'] as const).map((period) => (
+                                    <button
+                                        key={period}
+                                        type="button"
+                                        onClick={() => setRevenuePeriod(period)}
+                                        aria-pressed={revenuePeriod === period}
+                                        className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize transition ${
+                                            revenuePeriod === period
+                                                ? 'bg-blue-600 text-white'
+                                                : 'border border-gray-200 bg-white text-gray-600 hover:text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:text-gray-100'
+                                        }`}
+                                    >
+                                        {period}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
 
                         <div className="mt-3 flex flex-wrap gap-7">
                             <div>
                                 <span className="block text-xs text-gray-600 dark:text-gray-400">Total Revenue</span>
                                 <span className="mt-0.5 block text-xl font-extrabold text-gray-900 dark:text-gray-100">
-                                    {formatCurrency(revenueLast7DaysTotal)}
+                                    {formatCurrency(revenueTotal)}
                                 </span>
                             </div>
                             <div>
-                                <span className="block text-xs text-gray-600 dark:text-gray-400">Average Daily Revenue</span>
+                                <span className="block text-xs text-gray-600 dark:text-gray-400">Average {revenueView.unitLabel} Revenue</span>
                                 <span className="mt-0.5 block text-xl font-extrabold text-gray-900 dark:text-gray-100">
-                                    {formatCurrency(revenueLast7Days.length ? revenueLast7DaysTotal / revenueLast7Days.length : 0)}
-                                    <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">/day</span>
+                                    {formatCurrency(revenue.length ? revenueTotal / revenue.length : 0)}
+                                    <span className="text-sm font-semibold text-gray-500 dark:text-gray-400">/{revenueView.per}</span>
                                 </span>
                             </div>
                         </div>
 
                         <div className="mt-3 h-[200px]">
-                            {revenueLast7DaysTotal === 0 ? (
+                            {revenueTotal === 0 ? (
                                 <div className="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400">
-                                    No rental sales recorded in the last 7 days.
+                                    No rental sales recorded in the {revenueView.title.toLowerCase()}.
                                 </div>
                             ) : (
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <AreaChart data={revenueLast7Days} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
+                                    <AreaChart data={revenue} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                                         <CartesianGrid vertical={false} stroke="#e5e7eb" />
                                         <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 10.5, fill: '#9ca3af' }} />
                                         <YAxis

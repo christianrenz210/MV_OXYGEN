@@ -458,9 +458,9 @@ Route::middleware(['auth'])->group(function () {
             ];
         }
 
-        // The two "Last 7 Days" cards are deliberately fixed to a week, whatever
-        // the Daily/Weekly/Monthly selector is set to — they are a standing
-        // at-a-glance read, not part of the analytics panel below.
+        // Rental Activity is fixed to the last 7 days, whatever the analytics
+        // panel's Daily/Weekly/Monthly selector says; Rental Revenue has its own
+        // switch on the card (revenueSeries below).
         $sevenDayStart = now()->subDays(6)->startOfDay();
 
         $weekRequestsPerDay = \App\Models\RentalRequest::selectRaw('DATE(created_at) as request_date')
@@ -469,14 +469,17 @@ Route::middleware(['auth'])->group(function () {
             ->groupBy('request_date')
             ->pluck('total', 'request_date');
 
-        $weekRevenuePerDay = \App\Models\Sale::selectRaw('DATE(created_at) as sale_date')
-            ->selectRaw('SUM(total_amount) as total')
-            ->whereBetween('created_at', [$sevenDayStart, now()->endOfDay()])
-            ->groupBy('sale_date')
-            ->pluck('total', 'sale_date');
+        // Rental Revenue: Daily (last 7 days), Weekly (last 8 weeks) or Monthly
+        // (last 12 months), counted as Reports counts Rental Sales.
+        $report = app(\App\Services\RentalReport::class);
+        $reportToday = \Carbon\CarbonImmutable::today();
+        $revenueSeries = [
+            'daily' => $report->revenueSeries('day', $reportToday->subDays(6), $reportToday),
+            'weekly' => $report->revenueSeries('week', $reportToday->startOfWeek()->subWeeks(7), $reportToday),
+            'monthly' => $report->revenueSeries('month', $reportToday->startOfMonth()->subMonths(11), $reportToday),
+        ];
 
         $rentalActivityLast7Days = [];
-        $revenueLast7Days = [];
 
         for ($i = 6; $i >= 0; $i--) {
             $day = now()->copy()->subDays($i);
@@ -485,11 +488,6 @@ Route::middleware(['auth'])->group(function () {
             $rentalActivityLast7Days[] = [
                 'label' => $day->format('M j'),
                 'count' => (int) ($weekRequestsPerDay[$key] ?? 0),
-            ];
-
-            $revenueLast7Days[] = [
-                'label' => $day->format('M j'),
-                'amount' => (float) ($weekRevenuePerDay[$key] ?? 0),
             ];
         }
 
@@ -560,7 +558,7 @@ Route::middleware(['auth'])->group(function () {
             'upcomingReturns' => $upcomingReturns,
             'rentalRequestsChartData' => $rentalRequestsChartData,
             'rentalActivityLast7Days' => $rentalActivityLast7Days,
-            'revenueLast7Days' => $revenueLast7Days,
+            'revenueSeries' => $revenueSeries,
             'activeRentalsDelta' => $activeRentalsDelta,
             'today' => now()->format('l, F j, Y'),
             'auth' => [
