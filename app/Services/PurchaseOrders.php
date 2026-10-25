@@ -202,8 +202,8 @@ class PurchaseOrders
 
     /**
      * A payment to the supplier for what has arrived (PurchaseOrder::amount_due):
-     * never for units only ordered, never more than is owed, and only by a
-     * method the supplier accepts. Also after the PO is fully received, which
+     * never for units only ordered, and never more than is owed. Cash or
+     * GCash is chosen on the payment itself. Also after the PO is fully received, which
      * the old receive dialogs never allowed.
      *
      * @param  array{amount:float, payment_method:string, reference_number?:?string, paid_at:string, proof_image?:?string, notes?:?string}  $data
@@ -216,11 +216,6 @@ class PurchaseOrders
         $po->loadMissing(['items', 'payments', 'supplier']);
         if ($po->items->isNotEmpty() && $po->received_count === 0) {
             throw new PurchaseOrderRefused('Nothing has been received on this purchase order yet. The supplier is paid for what arrives: receive the items first.');
-        }
-        $accepted = (array) ($po->supplier?->payment_methods ?? []);
-        if ($accepted && ! in_array($data['payment_method'], $accepted, true)) {
-            $names = implode(' or ', array_map(fn ($m) => \App\Models\Supplier::PAYMENT_METHODS[$m] ?? $m, $accepted));
-            throw new PurchaseOrderRefused("{$po->supplier->name} accepts {$names} only.");
         }
         $balance = $po->outstanding_balance;
         if ((float) $data['amount'] > $balance + 0.001) {

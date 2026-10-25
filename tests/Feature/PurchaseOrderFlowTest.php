@@ -371,11 +371,12 @@ it('will not cancel a purchase order that has payments on it', function () {
     expect($po->fresh()->status)->toBe('awaiting_delivery');
 });
 
-it('takes only a payment method the supplier accepts', function () {
-    $this->supplier->update(['payment_methods' => ['cash']]);
+it('takes Cash or GCash on any purchase order, chosen on the payment itself', function () {
+    // How a supplier is paid is decided on the purchase order, not the supplier.
     $po = makePo();
     receive($po, [['item_id' => $po->items->first()->id, 'quantity' => 6]]);
 
-    pay($po, 1000, ['payment_method' => 'gcash', 'reference_number' => '1234567890123'])->assertSessionHas('error');
+    pay($po, 1000, ['payment_method' => 'gcash', 'reference_number' => '1234567890123'])->assertSessionHas('success');
     pay($po, 1000)->assertSessionHas('success');
+    expect($po->fresh()->payments->pluck('payment_method')->sort()->values()->all())->toBe(['cash', 'gcash']);
 });

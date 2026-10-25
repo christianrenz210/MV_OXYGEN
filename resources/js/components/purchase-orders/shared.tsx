@@ -35,7 +35,6 @@ export interface PoRow {
     amount_due: number;
     outstanding_balance: number;
     /** The payment methods this supplier accepts. */
-    supplier_payment_methods: ('cash' | 'gcash')[];
     status: FulfillmentStatus;
     status_label: string;
     payment_status: PaymentStatus;

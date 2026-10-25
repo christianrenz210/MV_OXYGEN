@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
-import { SupplierPaymentFields } from '@/components/supplier-payment-fields';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 
@@ -17,10 +16,6 @@ interface Supplier {
     address: string;
     contact_person: string;
     contact_number: string;
-    gcash_name?: string | null;
-    gcash_number?: string | null;
-    gcash_qr?: string | null;
-    payment_methods?: string[] | null;
     email?: string;
     notes?: string;
     is_active: boolean;
@@ -30,42 +25,18 @@ interface Supplier {
 
 interface Props {
     supplier: Supplier;
-    paymentMethods: Record<string, string>;
 }
 
-export default function SupplierEdit({ supplier, paymentMethods }: Props) {
+export default function SupplierEdit({ supplier }: Props) {
     const { data, setData, put, processing, errors } = useForm({
         name: supplier.name,
         plant_name: supplier.plant_name || '',
         address: supplier.address,
         contact_person: supplier.contact_person,
         contact_number: supplier.contact_number,
-        gcash_name: supplier.gcash_name || '',
-        gcash_number: supplier.gcash_number || '',
-        gcash_qr: supplier.gcash_qr || '',
-        payment_methods: (supplier.payment_methods ?? ['cash']) as string[],
         email: supplier.email || '',
         notes: supplier.notes || '',
     });
-
-    /**
-     * Unticking GCash clears its details: the server rejects them when GCash
-     * is not a chosen method, so leaving them behind would fail validation on
-     * a field the form is no longer showing.
-     */
-    const toggleMethod = (method: string, checked: boolean) => {
-        const next = checked
-            ? [...data.payment_methods, method]
-            : data.payment_methods.filter((m) => m !== method);
-
-        setData((current) => ({
-            ...current,
-            payment_methods: next,
-            ...(method === 'gcash' && !checked
-                ? { gcash_name: '', gcash_number: '', gcash_qr: '' }
-                : {}),
-        }));
-    };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -193,16 +164,6 @@ export default function SupplierEdit({ supplier, paymentMethods }: Props) {
                                     <InputError message={errors.contact_number} />
                                 </div>
 
-                                <SupplierPaymentFields
-                                    methods={paymentMethods}
-                                    selected={data.payment_methods}
-                                    gcashName={data.gcash_name}
-                                    gcashNumber={data.gcash_number}
-                                    gcashQr={data.gcash_qr}
-                                    onToggleMethod={toggleMethod}
-                                    onChange={(field, value) => setData(field as never, value as never)}
-                                    errors={errors}
-                                />
 
 
                                 <div>

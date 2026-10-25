@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import InputError from '@/components/input-error';
-import { SupplierPaymentFields } from '@/components/supplier-payment-fields';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useState, useEffect } from 'react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
@@ -17,7 +16,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     { title: 'Add Supplier', href: '/suppliers/create' },
 ];
 
-export default function SupplierCreate({ paymentMethods }: { paymentMethods: Record<string, string> }) {
+export default function SupplierCreate() {
     const { data, setData, post, processing, errors } = useForm({
         name: '',
         plant_name: '',
@@ -26,30 +25,7 @@ export default function SupplierCreate({ paymentMethods }: { paymentMethods: Rec
         contact_number: '',
         email: '',
         notes: '',
-        gcash_name: '',
-        gcash_number: '',
-        gcash_qr: '',
-        payment_methods: ['cash'] as string[],
     });
-
-    /**
-     * Unticking GCash clears its details: the server rejects them when GCash
-     * is not a chosen method, so leaving them behind would fail validation on
-     * a field the form is no longer showing.
-     */
-    const toggleMethod = (method: string, checked: boolean) => {
-        const next = checked
-            ? [...data.payment_methods, method]
-            : data.payment_methods.filter((m) => m !== method);
-
-        setData((current) => ({
-            ...current,
-            payment_methods: next,
-            ...(method === 'gcash' && !checked
-                ? { gcash_name: '', gcash_number: '', gcash_qr: '' }
-                : {}),
-        }));
-    };
 
 
     // A supplier is a company record. Portal access is granted separately
@@ -165,16 +141,6 @@ export default function SupplierCreate({ paymentMethods }: { paymentMethods: Rec
                                 <InputError message={errors.contact_number} />
                             </div>
 
-                            <SupplierPaymentFields
-                                methods={paymentMethods}
-                                selected={data.payment_methods}
-                                gcashName={data.gcash_name}
-                                gcashNumber={data.gcash_number}
-                                gcashQr={data.gcash_qr}
-                                onToggleMethod={toggleMethod}
-                                onChange={(field, value) => setData(field as never, value as never)}
-                                errors={errors}
-                            />
 
                         </div>
 

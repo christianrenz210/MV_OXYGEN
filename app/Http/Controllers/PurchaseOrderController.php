@@ -286,8 +286,6 @@ class PurchaseOrderController extends Controller
             // Owed so far: what has arrived (plus charges), not the whole order.
             'amount_due' => $po->amount_due,
             'outstanding_balance' => $po->outstanding_balance,
-            // The methods this supplier accepts; payments are limited to them.
-            'supplier_payment_methods' => array_values((array) ($po->supplier?->payment_methods ?: ['cash', 'gcash'])),
             'status' => $po->status,
             'status_label' => $po->status_label,
             'payment_status' => $po->payment_status,

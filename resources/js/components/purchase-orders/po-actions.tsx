@@ -198,15 +198,14 @@ export function PaymentDialog({
         amount_paid: number;
         outstanding_balance: number;
         payment_method: 'cash' | 'gcash';
-        supplier_payment_methods: ('cash' | 'gcash')[];
     };
     today: string;
     onClose: () => void;
 }) {
     const [amount, setAmount] = useState<number | ''>(po.outstanding_balance);
-    // Only the methods the supplier accepts.
-    const methods = po.supplier_payment_methods.length ? po.supplier_payment_methods : (['cash', 'gcash'] as const);
-    const [method, setMethod] = useState<'cash' | 'gcash'>(methods.includes(po.payment_method) ? po.payment_method : methods[0]);
+    // Cash or GCash, chosen here on the payment; it starts from the purchase order's own method.
+    const methods = ['cash', 'gcash'] as const;
+    const [method, setMethod] = useState<'cash' | 'gcash'>(po.payment_method === 'gcash' ? 'gcash' : 'cash');
     const [reference, setReference] = useState('');
     const [paidAt, setPaidAt] = useState(today);
     const [proof, setProof] = useState<File | null>(null);

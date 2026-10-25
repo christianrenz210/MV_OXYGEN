@@ -36,18 +36,6 @@ class Supplier extends Model
         'Other',
     ];
 
-    /**
-     * How a supplier can be paid.
-     *
-     * These are the methods purchase order payments actually support
-     * (purchase_order_payments.payment_method). Adding Bank Transfer here is
-     * all that is needed to offer it, once payments accept it.
-     */
-    public const PAYMENT_METHODS = [
-        'cash' => 'Cash',
-        'gcash' => 'GCash',
-    ];
-
     protected $fillable = [
         'user_id',
         'supplier_code',
@@ -58,10 +46,6 @@ class Supplier extends Model
         'address',
         'contact_person',
         'contact_number',
-        'gcash_name',
-        'gcash_number',
-        'gcash_qr',
-        'payment_methods',
         'email',
         'notes',
         'is_active',
@@ -82,7 +66,6 @@ class Supplier extends Model
     ];
 
     protected $casts = [
-        'payment_methods' => 'array',
         'is_active' => 'boolean',
         'oxygen_tank_price' => 'decimal:2',
         'argon_small_price' => 'decimal:2',
@@ -136,12 +119,6 @@ class Supplier extends Model
     public function scopeVisible($query)
     {
         return $query->where('status', '!=', self::STATUS_ARCHIVED);
-    }
-
-    /** Whether GCash details are relevant for this supplier at all. */
-    public function acceptsGcash(): bool
-    {
-        return in_array('gcash', $this->payment_methods ?? [], true);
     }
 
     public function isArchived(): bool
