@@ -23,7 +23,9 @@ function createWindow() {
         autoHideMenuBar: true,
         webPreferences: {
             contextIsolation: true,
-            nodeIntegration: false
+            nodeIntegration: false,
+            // No developer tools in the app: no shortcut or menu can open them.
+            devTools: false
         }
     });
 
