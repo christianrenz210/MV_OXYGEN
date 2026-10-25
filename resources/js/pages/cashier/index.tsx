@@ -1,6 +1,6 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { CalendarDays, CheckCircle2, Clock, CreditCard, Package, Play, Plus, Printer, Search, ShieldCheck, Trash2, Users, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import CashierLayout from '@/layouts/cashier-layout';
 import { TankArt } from '@/components/tank-art';
 import { GcashReceiptUpload } from '@/components/gcash-receipt-upload';
@@ -12,7 +12,7 @@ import { nameOnly } from '@/lib/utils';
 /**
  * Cashier Rental Checkout.
  *
- * The till releases rentals, not sales: a real customer, specific Tank IDs, a
+ * The till releases rentals, not sales: the customer's name, specific Tank IDs, a
  * start and due date, and a payment recorded on the cashier's shift. Payment
  * sits below the summary so the amount due is settled before it is taken.
  */
@@ -21,7 +21,6 @@ interface Cylinder { id: number; tank_id: string }
 interface TankLine { id: number; tank_type: string; quantity: number; price: number; rate_label: string; image: string | null; artwork_url: string | null; cylinders: Cylinder[] }
 interface Shift { code: string; cashier: string; started_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number }
 interface Recent { id: number; number: string; time: string; customer: string; tanks: number; total: number; paid: number; method: string }
-interface Customer { id: number; code: string; name: string; contact_number: string | null; address: string | null; status: string; walk_in: boolean }
 interface Receipt { number: string; tracking: string; customer: string; contact: string | null; tanks: { tank_id: string; tank_type: string }[]; start: string; due: string; total: number; paid: number; change: number; method: string; reference: string | null; cashier: string; issued_at: string }
 interface ShiftReport { code: string; cashier: string; started_at: string; ended_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; rentals: number; tanks: number; charged: number; rows: { number: string; customer: string; tanks: string; total: number; paid: number; method: string }[] }
 
@@ -113,31 +112,9 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
     const amountDue = lines.reduce((sum, l) => sum + (typeById[l.typeId]?.price ?? 0) * weeks, 0);
 
     // --------------------------------------------------------- customer --
-    const [customer, setCustomer] = useState<Customer | null>(null);
-    // Or just the walk-in's name, typed: no customer record to look up first.
+    // The customer is the name typed at the till: no search, no registration.
     const [walkInName, setWalkInName] = useState('');
-    const hasCustomer = !!customer || walkInName.trim().length >= 2;
-    const [query, setQuery] = useState('');
-    const [results, setResults] = useState<Customer[]>([]);
-    const [searching, setSearching] = useState(false);
-    const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-    useEffect(() => {
-        if (searchTimer.current) clearTimeout(searchTimer.current);
-        if (query.trim().length < 2 || customer) {
-            setResults([]);
-            return;
-        }
-        searchTimer.current = setTimeout(async () => {
-            setSearching(true);
-            try {
-                const res = await fetch('/cashier/customers?q=' + encodeURIComponent(query.trim()), { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-                if (res.ok) setResults((await res.json()).customers);
-            } finally {
-                setSearching(false);
-            }
-        }, 250);
-    }, [query, customer]);
+    const hasCustomer = walkInName.trim().length >= 2;
 
     // ---------------------------------------------------------- payment --
     const [method, setMethod] = useState<'cash' | 'gcash'>('cash');
@@ -154,7 +131,7 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
 
     const paymentProblem = (() => {
         if (!shift) return 'Start your shift first.';
-        if (!hasCustomer) return 'Select a customer or type the walk-in customer\'s name.';
+        if (!hasCustomer) return 'Type the customer\'s name.';
         if (lines.length === 0) return 'Add at least one tank.';
         if (amountPaid <= 0) return 'Enter the amount paid.';
         if (method === 'cash' && cashTendered && Number(cashTendered) < amountPaid) return 'Cash received is less than the amount paid.';
@@ -164,9 +141,7 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
 
     const reset = () => {
         setLines([]);
-        setCustomer(null);
         setWalkInName('');
-        setQuery('');
         setCashTendered('');
         setGcashReference('');
         setGcashConfirmed(false);
@@ -180,7 +155,7 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
         router.post(
             '/cashier/checkout',
             {
-                ...(customer ? { customer_id: customer.id } : { customer_name: walkInName.trim() }),
+                customer_name: walkInName.trim(),
                 lines: lines.map((l) => ({ tank_type_id: l.typeId, tank_id: l.tankId })),
                 start_date: startDate,
                 days,
@@ -429,55 +404,16 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                             icon={<Users className="h-5 w-5" />}
                             title="Customer Information"
                         >
-                            {customer ? (
-                                <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 dark:border-blue-900 dark:bg-blue-900/20">
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div>
-                                            <p className="font-semibold text-gray-900 dark:text-gray-100">
-                                                {customer.name}
-                                                <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">{customer.walk_in ? 'Walk-in' : 'Active'}</span>
-                                            </p>
-                                            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Customer ID: {customer.code}</p>
-                                            {customer.contact_number && <p className="text-sm text-gray-600 dark:text-gray-300">{customer.contact_number}</p>}
-                                            {customer.address && <p className="text-sm text-gray-600 dark:text-gray-300">{customer.address}</p>}
-                                        </div>
-                                        <button type="button" onClick={() => { setCustomer(null); setQuery(''); }} className="text-sm font-medium text-blue-600 hover:underline">Change</button>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="relative">
-                                    <Search className="absolute left-3 top-5 h-4 w-4 -translate-y-1/2 text-gray-400" />
-                                    <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Select Customer — search by name, phone or ID…" className={`${input} pl-9`} />
-                                    {query.trim().length >= 2 && (
-                                        <div className="mt-2 overflow-hidden rounded-xl border border-gray-100 dark:border-gray-700">
-                                            {searching && <p className="px-3 py-2 text-sm text-gray-500">Searching…</p>}
-                                            {!searching && results.map((c) => (
-                                                <button key={c.id} type="button" onClick={() => setCustomer(c)} className="flex w-full items-center justify-between gap-3 border-b border-gray-50 px-3 py-2 text-left text-sm last:border-0 hover:bg-blue-50 dark:border-gray-700 dark:hover:bg-gray-700">
-                                                    <span className="font-medium text-gray-900 dark:text-gray-100">{c.name}</span>
-                                                    <span className="text-xs text-gray-500">{c.code} · {c.contact_number ?? 'no phone'}</span>
-                                                </button>
-                                            ))}
-                                            {!searching && results.length === 0 && (
-                                                <p className="px-3 py-3 text-sm text-gray-600 dark:text-gray-300">No customer found. For a walk-in, type the name below.</p>
-                                            )}
-                                        </div>
-                                    )}
-                                    <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-700">
-                                        <label className="block text-sm">
-                                            <span className="mb-1 block text-xs font-medium text-gray-500">Or walk-in customer name</span>
-                                            <input
-                                                value={walkInName}
-                                                onChange={(e) => setWalkInName(nameOnly(e.target.value))}
-                                                placeholder="Type the name, e.g. Juan Dela Cruz"
-                                                className={input}
-                                            />
-                                        </label>
-                                        {walkInName.trim().length >= 2 && (
-                                            <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">This rental will be under walk-in “{walkInName.trim()}”.</p>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
+                            <label className="block text-sm">
+                                <span className="mb-1 block text-xs font-medium text-gray-500">Customer Name</span>
+                                <input
+                                    value={walkInName}
+                                    onChange={(e) => setWalkInName(nameOnly(e.target.value))}
+                                    placeholder="Type the name, e.g. Juan Dela Cruz"
+                                    className={input}
+                                />
+                            </label>
+                            {hasCustomer && <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-400">This rental will be under “{walkInName.trim()}”.</p>}
                         </Panel>
 
                         <Panel icon={<CalendarDays className="h-5 w-5" />} title="Rental Details">
@@ -625,8 +561,8 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                 <p className="font-semibold">{peso(amountPaid)}</p>
                             </div>
                             <div>
-                                <p className="text-xs text-gray-500">Customer Phone</p>
-                                <p className="font-semibold">{customer?.contact_number || '—'}</p>
+                                <p className="text-xs text-gray-500">Customer</p>
+                                <p className="font-semibold">{walkInName.trim()}</p>
                             </div>
                         </div>
                         <p className="rounded-lg bg-gray-50 p-2 text-xs text-gray-500 dark:bg-gray-900/40">Payment time is recorded by the server when you confirm — nothing to type.</p>

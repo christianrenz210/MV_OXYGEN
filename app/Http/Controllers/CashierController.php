@@ -14,7 +14,6 @@ use App\Rules\UnusedGcashReference;
 use App\Services\CounterCheckout;
 use App\Services\InsufficientTanks;
 use App\Services\TankInventory;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -42,38 +41,6 @@ class CashierController extends Controller
         $this->authoriseCashier($request);
 
         return Inertia::render('cashier/index', $this->pageProps($request));
-    }
-
-    /** Select Customer: suggestions by name, phone or customer ID. */
-    public function searchCustomers(Request $request): JsonResponse
-    {
-        $this->authoriseCashier($request);
-
-        $q = trim((string) $request->query('q', ''));
-        if (mb_strlen($q) < 2) {
-            return response()->json(['customers' => []]);
-        }
-
-        $id = (int) preg_replace('/\D/', '', $q);
-        $digits = preg_replace('/\D/', '', $q);
-
-        $customers = Customer::query()
-            ->where('status', '!=', 'archived')
-            ->where(function ($w) use ($q, $id, $digits) {
-                $w->where('name', 'like', "%{$q}%");
-                if (strlen($digits) >= 4) {
-                    $w->orWhere('contact_number', 'like', '%' . substr($digits, -10) . '%');
-                }
-                if ($id > 0 && preg_match('/^(cus-?)?0*\d+$/i', $q)) {
-                    $w->orWhere('id', $id);
-                }
-            })
-            ->orderBy('name')
-            ->limit(8)
-            ->get()
-            ->map(fn (Customer $c) => $this->customerCard($c));
-
-        return response()->json(['customers' => $customers]);
     }
 
     /** Confirm Payment & Complete Rental Checkout. */
@@ -359,19 +326,6 @@ class CashierController extends Controller
         ]);
 
         return $customer;
-    }
-
-    private function customerCard(Customer $c): array
-    {
-        return [
-            'id' => $c->id,
-            'code' => 'CUS-' . str_pad((string) $c->id, 4, '0', STR_PAD_LEFT),
-            'name' => $c->name,
-            'contact_number' => $c->contact_number,
-            'address' => $c->address,
-            'status' => $c->status,
-            'walk_in' => $c->account_source === Customer::SOURCE_WALK_IN,
-        ];
     }
 
     /** Cashiers and admins. The routes have no role middleware. */
