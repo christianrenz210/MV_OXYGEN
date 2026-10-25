@@ -10,7 +10,6 @@ use App\Models\RentalRequest;
 use App\Models\Tank;
 use App\Models\TankType;
 use App\Rules\PersonName;
-use App\Rules\PhilippineMobileNumber;
 use App\Rules\UnusedGcashReference;
 use App\Services\CounterCheckout;
 use App\Services\InsufficientTanks;
@@ -75,47 +74,6 @@ class CashierController extends Controller
             ->map(fn (Customer $c) => $this->customerCard($c));
 
         return response()->json(['customers' => $customers]);
-    }
-
-    /** "+ Register Walk-in Customer": a customer record, no login account. */
-    public function registerWalkIn(Request $request): JsonResponse
-    {
-        $this->authoriseCashier($request);
-
-        // Cashiers type numbers the way customers say them: 0917…, 917…
-        // Stored as +63 like every other number in the system.
-        $digits = preg_replace('/\D/', '', (string) $request->input('contact_number'));
-        $request->merge(['contact_number' => match (true) {
-            strlen($digits) === 11 && str_starts_with($digits, '09') => '+63' . substr($digits, 1),
-            strlen($digits) === 10 && str_starts_with($digits, '9') => '+63' . $digits,
-            strlen($digits) === 12 && str_starts_with($digits, '639') => '+' . $digits,
-            default => $request->input('contact_number'),
-        }]);
-
-        $validated = $request->validate([
-            'first_name' => ['required', 'string', 'max:100', new PersonName()],
-            'last_name' => ['required', 'string', 'max:100', new PersonName()],
-            'contact_number' => ['required', 'string', new PhilippineMobileNumber()],
-            'municipality' => ['nullable', 'string', 'max:100'],
-            'address' => ['nullable', 'string', 'max:255'],
-        ]);
-
-        $customer = Customer::create($validated + [
-            'account_source' => Customer::SOURCE_WALK_IN,
-            'status' => 'active',
-            'total_rentals' => 0,
-            'join_date' => now(),
-        ]);
-
-        Activity::create([
-            'user_id' => $request->user()->id,
-            'customer_id' => $customer->id,
-            'action' => 'walk_in_registered',
-            'description' => "{$request->user()->name} registered walk-in customer {$customer->name} at the counter",
-            'type' => 'success',
-        ]);
-
-        return response()->json(['customer' => $this->customerCard($customer)], 201);
     }
 
     /** Confirm Payment & Complete Rental Checkout. */

@@ -206,17 +206,17 @@ it('needs a verified GCash reference and records the server time', function () {
     expect($payment->payment_date->toDateString())->toBe('2026-09-30');
 });
 
-it('finds customers and registers walk-ins', function () {
+it('finds customers; a walk-in is typed by name, not registered', function () {
     $this->actingAs($this->cashier)->getJson('/cashier/customers?q=mario')
         ->assertOk()->assertJsonPath('customers.0.name', 'Mario Cruz');
     $this->actingAs($this->cashier)->getJson('/cashier/customers?q=CUS-' . $this->customer->id)
         ->assertJsonPath('customers.0.id', $this->customer->id);
 
+    // Register Walk-in Customer is gone: the name typed at checkout is enough.
     $this->actingAs($this->cashier)->postJson('/cashier/customers', [
-        'first_name' => 'Ana', 'last_name' => 'Reyes', 'contact_number' => '09181234567', 'municipality' => 'Gapan',
-    ])->assertCreated()->assertJsonPath('customer.name', 'Ana Reyes')->assertJsonPath('customer.walk_in', true);
-
-    expect(Customer::where('name', 'Ana Reyes')->value('account_source'))->toBe(Customer::SOURCE_WALK_IN);
+        'first_name' => 'Ana', 'last_name' => 'Reyes', 'contact_number' => '09181234567',
+    ])->assertStatus(405);
+    expect(Customer::where('name', 'Ana Reyes')->exists())->toBeFalse();
 });
 
 it('counts the drawer at End Shift', function () {
@@ -276,7 +276,8 @@ it('uses the panelists\' wording', function () {
         'Start your shift to begin processing rental transactions and payments.',
         'Add to Rental',
         'Rental Summary',
-        'Register Walk-in Customer',
+        // Register Walk-in Customer was replaced by typing the walk-in's name.
+        'Or walk-in customer name',
         'Confirm Payment & Complete Rental Checkout',
         'I confirm that I verified the payment details.',
         'Enter the GCash reference number shown on the verified transaction.',

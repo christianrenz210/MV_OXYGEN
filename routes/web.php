@@ -589,7 +589,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('cashier/start-shift', [CashierController::class, 'startShift'])->name('cashier.start-shift');
     Route::post('cashier/checkout', [CashierController::class, 'checkout'])->name('cashier.checkout');
     Route::get('cashier/customers', [CashierController::class, 'searchCustomers'])->name('cashier.customers');
-    Route::post('cashier/customers', [CashierController::class, 'registerWalkIn'])->name('cashier.customers.store');
     Route::post('cashier/end-shift', [CashierController::class, 'endShift'])->name('cashier.end-shift');
     
         
