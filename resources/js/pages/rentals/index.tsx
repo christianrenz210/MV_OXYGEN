@@ -5,6 +5,7 @@ import { Head, router } from '@inertiajs/react';
 import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck, Info } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { showAlert } from '@/lib/toast';
+import { paymentTypeLabel } from '@/lib/payment-type';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import ConfirmModal from '@/components/confirm-modal';
 import PromptModal from '@/components/prompt-modal';
@@ -69,16 +70,6 @@ const STATUS_LABELS: Record<string, string> = {
 const REQUEST_STAGE: StatusFilter[] = ['pending', 'approved', 'rejected', 'canceled'];
 const RENTAL_STAGE: StatusFilter[] = ['preparing', 'in_transit', 'delivered', 'completed'];
 
-/** Deposit states, spelled the way the panelists asked for. */
-const DEPOSIT_LABELS: Record<string, string> = {
-    pending: 'Pending Payment',
-    partial_paid: 'Partially Paid',
-    partially_paid: 'Partially Paid',
-    paid: 'Paid',
-};
-
-const depositLabel = (status?: string | null) => DEPOSIT_LABELS[status ?? 'pending'] ?? 'Pending Payment';
-
 /** Reference shown against a rental and its deposit, e.g. RNT-0012. */
 const rentalRef = (id: number) => `RNT-${String(id).padStart(4, '0')}`;
 
@@ -139,6 +130,17 @@ interface RentalRequest {
     fulfillment_method?: 'delivery' | 'pickup' | null;
     /** What the customer pays on delivery or pickup (RentalRequest::collection()). */
     collection?: Collection | null;
+    /** The tank deposit of an approved rental (RentalRequest::depositInfo). */
+    deposit_info?: {
+        payment_type: string | null;
+        tank_deposit: number;
+        deducted: number;
+        refund_due: number;
+        periods: number;
+        paid: number;
+        balance: number;
+        returned: boolean;
+    } | null;
 }
 
 // The server answers a refused action with a flash error on a normal
@@ -886,16 +888,14 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                     </div>
                 </div>
 
-                {/* Deposit Information Table */}
-                {rentalRequests.some(r => r.rental) && (
+                {/* Tank Deposits: the refundable deposit on each approved rental */}
+                {rentalRequests.some((r) => r.deposit_info) && (
                     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mt-6 animate-fadeInUp" style={{ animationDelay: '0.8s' }}>
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Deposit Information</h2>
-                            <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2 dark:bg-yellow-900/20 dark:border-yellow-800">
-                                <p className="text-xs text-yellow-800 font-medium dark:text-yellow-300">
-                                    Minimum payment follows the rental terms.
-                                </p>
-                            </div>
+                        <div className="mb-4">
+                            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Tank Deposits</h2>
+                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                The refundable deposit for each cylinder out. Full Payment gets it back in full on return; Deposit has ₱100 taken every 30 days the tank is out.
+                            </p>
                         </div>
 
                         <div className="overflow-x-auto">
@@ -903,71 +903,66 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                                 <thead>
                                     <tr className="border-b border-gray-200 dark:border-gray-700">
                                         <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Rental Ref.</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Type</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Deposit Amount</th>
-                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Date</th>
+                                        <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Payment</th>
+                                        <th className="text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Tank Deposit</th>
+                                        <th className="text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Refund on Return</th>
+                                        <th className="text-right py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Paid / Balance</th>
                                         <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Status</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {rentalRequests.filter(r => r.rental).map((request) => (
-                                        <tr key={request.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
-                                            <td className="py-3 px-4 font-mono text-xs text-gray-800 dark:text-gray-100">
-                                                {rentalRef(request.id)}
-                                            </td>
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
-                                                {request.rental?.deposit_type || 'Security Deposit'}
-                                            </td>
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
-                                                {request.rental?.deposit_amount !== null && request.rental?.deposit_amount !== undefined ? (
-                                                    <div>
-                                                        <span className={Number(request.rental.deposit_amount) < request.minimum_release_payment ? "text-red-600 font-semibold dark:text-red-400" : ""}>
-                                                            ₱{Number(request.rental.deposit_amount).toFixed(2)}
-                                                        </span>
-                                                        {Number(request.rental.deposit_amount) < request.minimum_release_payment && (
-                                                            <div className="text-xs text-red-500 mt-1 dark:text-red-400">
-                                                                Below minimum ({formatCurrency(request.minimum_release_payment)})
-                                                            </div>
+                                    {rentalRequests
+                                        .filter((r) => r.deposit_info)
+                                        .map((request) => {
+                                            const info = request.deposit_info!;
+                                            const short = info.paid < request.minimum_release_payment;
+
+                                            return (
+                                                <tr key={request.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
+                                                    <td className="py-3 px-4 font-mono text-xs text-gray-800 dark:text-gray-100">{rentalRef(request.id)}</td>
+                                                    <td className="py-3 px-4 text-gray-800 dark:text-gray-100">{paymentTypeLabel(info.payment_type ?? 'full', info.balance)}</td>
+                                                    <td className="py-3 px-4 text-right text-gray-800 dark:text-gray-100">
+                                                        {info.tank_deposit > 0 ? formatCurrency(info.tank_deposit) : <span className="text-gray-400">—</span>}
+                                                    </td>
+                                                    <td className="py-3 px-4 text-right text-gray-800 dark:text-gray-100">
+                                                        {info.tank_deposit > 0 ? (
+                                                            <>
+                                                                <span className="font-semibold">{formatCurrency(info.refund_due)}</span>
+                                                                {info.deducted > 0 && (
+                                                                    <div className="text-xs text-amber-600 dark:text-amber-400">
+                                                                        −{formatCurrency(info.deducted)} ({info.periods} × 30 days)
+                                                                    </div>
+                                                                )}
+                                                            </>
+                                                        ) : (
+                                                            <span className="text-gray-400">—</span>
                                                         )}
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-red-600 font-semibold dark:text-red-400">₱0.00</span>
-                                                )}
-                                            </td>
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
-                                                {request.rental?.deposit_payment_date ?
-                                                    new Date(request.rental.deposit_payment_date).toLocaleDateString('en-US', {
-                                                        month: '2-digit',
-                                                        day: '2-digit',
-                                                        year: 'numeric'
-                                                    }) :
-                                                    new Date().toLocaleDateString('en-US', {
-                                                        month: '2-digit',
-                                                        day: '2-digit',
-                                                        year: 'numeric'
-                                                    })
-                                                }
-                                            </td>
-                                            <td className="py-3 px-4">
-                                                <span className={`px-2 py-1 text-xs rounded-full ${
-                                                    request.rental?.deposit_status === 'paid' ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' :
-                                                    request.rental?.deposit_status === 'pending' ? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300' :
-                                                    'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
-                                                }`}>
-                                                    {depositLabel(request.rental?.deposit_status)}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))}
+                                                    </td>
+                                                    <td className="py-3 px-4 text-right text-gray-800 dark:text-gray-100">
+                                                        <span className={short ? 'font-semibold text-red-600 dark:text-red-400' : ''}>{formatCurrency(info.paid)}</span>
+                                                        <div className={`text-xs ${info.balance > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                                                            {info.balance > 0 ? `${formatCurrency(info.balance)} balance` : 'Settled'}
+                                                        </div>
+                                                        {short && (
+                                                            <div className="text-xs text-red-500 dark:text-red-400">Below required {formatCurrency(request.minimum_release_payment)}</div>
+                                                        )}
+                                                    </td>
+                                                    <td className="py-3 px-4">
+                                                        <span
+                                                            className={`px-2 py-1 text-xs rounded-full ${
+                                                                info.returned
+                                                                    ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
+                                                                    : 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                                                            }`}
+                                                        >
+                                                            {info.returned ? 'Returned' : 'Held'}
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                 </tbody>
                             </table>
-
-                            {rentalRequests.filter(r => r.rental).length === 0 && (
-                                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                                    <Package className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-                                    <p>No deposit information found.</p>
-                                </div>
-                            )}
                         </div>
                     </div>
                 )}
