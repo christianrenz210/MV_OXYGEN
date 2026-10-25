@@ -34,10 +34,13 @@ export default function Reports({ rentalReport, otherReports, activeTab }: Props
         ? '/reports/rentals.csv?' + toQuery(reportQuery(f))
         : '/reports/other.csv?' + toQuery({ ...periodQuery, slide: otherReports.slide });
 
-    const exportPdf = () => {
-        showAlert('Export PDF', 'In the print window, choose "Save as PDF" as the printer.', 'info');
-        setTimeout(() => window.print(), 400);
-    };
+    // Print Report and Export PDF open the report laid out for paper (A4 /
+    // Letter) in a new tab, the same on a phone as on a computer, and open
+    // the print window there; "Save as PDF" in it gives the PDF file.
+    const printHref =
+        '/reports/print?' +
+        toQuery(onRental ? { ...reportQuery(f), autoprint: 1 } : { tab: 'other', ...periodQuery, slide: otherReports.slide, autoprint: 1 });
+    const exportPdf = () => showAlert('Export PDF', 'In the print window that opens, choose "Save as PDF" as the printer.', 'info');
 
     const tab = (value: 'rental' | 'other', label: string) => (
         <button
@@ -69,12 +72,17 @@ export default function Reports({ rentalReport, otherReports, activeTab }: Props
                         <a href={csvHref} className={outline}>
                             <Download className="h-4 w-4" /> Export CSV
                         </a>
-                        <button type="button" onClick={exportPdf} className={outline}>
+                        <a href={printHref} target="_blank" rel="noopener" onClick={exportPdf} className={outline}>
                             <FileText className="h-4 w-4" /> Export PDF
-                        </button>
-                        <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700">
+                        </a>
+                        <a
+                            href={printHref}
+                            target="_blank"
+                            rel="noopener"
+                            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                        >
                             <Printer className="h-4 w-4" /> Print Report
-                        </button>
+                        </a>
                     </div>
                 </div>
 

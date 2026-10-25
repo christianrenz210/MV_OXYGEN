@@ -34,6 +34,51 @@ class ReportController extends Controller
     }
 
     /**
+     * Print Report / Export PDF: the report as a paper document, laid out for
+     * A4 or Letter whatever screen it is printed from. The on-screen page
+     * printed as it looked, so a phone gave a narrow, faded copy with charts
+     * cut across pages. Same filters as the screen; every row, not one page.
+     */
+    public function print(Request $request, RentalReport $rental, OtherReports $other)
+    {
+        abort_unless($request->user()?->isStaff(), 403);
+
+        $filters = $rental->filters($request);
+        $tab = $request->query('tab') === 'other' ? 'other' : 'rental';
+        [$from, $to] = [CarbonImmutable::parse($filters['from']), CarbonImmutable::parse($filters['to'])];
+
+        $view = [
+            'tab' => $tab,
+            'autoprint' => $request->boolean('autoprint'),
+            'generatedAt' => now()->timezone('Asia/Manila')->format('M j, Y g:i A'),
+            'generatedBy' => $request->user()->name,
+            // The report screen with the same filters.
+            'backUrl' => '/reports' . (($q = http_build_query($request->except('autoprint'))) !== '' ? '?' . $q : ''),
+        ];
+
+        if ($tab === 'rental') {
+            $report = $rental->build($filters);
+
+            return view('reports.print', $view + [
+                'report' => $report,
+                'rows' => $rental->rows($from, $to, $filters)->map(fn ($r) => $rental->present($r))->all(),
+            ]);
+        }
+
+        $data = $other->build($filters, (string) $request->query('slide', 'inventory'));
+        $slide = $data['slide'];
+        $table = $other->csv($slide, $data);
+
+        return view('reports.print', $view + [
+            'other' => $data,
+            'slide' => $slide,
+            'slideData' => $data['slides'][$slide],
+            'tableHead' => array_shift($table),
+            'tableRows' => $table,
+        ]);
+    }
+
+    /**
      * Export CSV for Rental Reports: every row for the filters, not just the
      * page on screen.
      */
