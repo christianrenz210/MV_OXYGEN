@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { Building2, MapPin, Phone, Mail, Plus, Edit, AlertCircle, Package, RotateCcw } from 'lucide-react';
+import { Building2, MapPin, Phone, Mail, Plus, Edit, AlertCircle, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useEffect, useState } from 'react';
@@ -120,10 +120,6 @@ export default function SuppliersIndex({ suppliers, showArchived, archivedCount,
                         <p className="mt-2 text-gray-600 dark:text-gray-400">Manage suppliers, plants, contact details, and procurement information.</p>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
-                        <Link href="/purchase-order" className="w-full sm:w-auto justify-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center">
-                            <Package className="w-4 h-4 mr-2" />
-                            Create Purchase Order
-                        </Link>
                         {(archivedCount > 0 || showArchived) && (
                             <Link
                                 href={showArchived ? '/suppliers' : '/suppliers?archived=1'}
