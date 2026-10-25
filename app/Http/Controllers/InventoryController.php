@@ -140,7 +140,7 @@ class InventoryController extends Controller
     }
 
     /**
-     * Add Stock: units of a product already in Inventory, or of a new product
+     * Register Product: units of a product already in Inventory, or of a new product
      * named here (with its price and picture), each with its own ID — so a
      * new product does not need Add Tank Type first.
      */

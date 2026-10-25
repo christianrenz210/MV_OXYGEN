@@ -29,7 +29,7 @@ import { showAlert } from '@/lib/toast';
  * that let quantity, status and last-refilled be typed over. Each cylinder is
  * now its own record: the summary shows tank types with their counts, derived
  * from the cylinders, and each type opens to its cylinders. Nothing here sets
- * a count or a status directly — they change only through Add Stock,
+ * a count or a status directly — they change only through Register Product,
  * Record Refill, Send Tank to Maintenance, Complete and Retire (plus rentals).
  */
 
@@ -195,7 +195,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
     const [typeForm, setTypeForm] = useState<{ open: boolean; editing: TankType | null; name: string; rate: string; image: File | null }>({
         open: false, editing: null, name: '', rate: '', image: null,
     });
-    // Add Stock: an existing product, or 'new' with its name, price and picture typed here.
+    // Register Product: an existing product, or 'new' with its name, price and picture typed here.
     const emptyUnits = { open: false, typeId: '', count: '1', name: '', rate: '', image: null as File | null };
     const [unitsForm, setUnitsForm] = useState(emptyUnits);
     const [maintenanceForm, setMaintenanceForm] = useState<{ open: boolean; typeId: string; tankIds: number[]; condition: string; issue: string; issueDetail: string }>({
@@ -382,7 +382,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                             className="w-full sm:w-auto justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center disabled:opacity-50"
                         >
                             <Layers className="w-4 h-4 mr-2" />
-                            Add Stock
+                            Register Product
                         </button>
                     </div>
                 </div>
@@ -480,7 +480,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                             onClick={() => setUnitsForm({ ...emptyUnits, open: true, typeId: String(type.id) })}
                                                             className={`${linkButton} text-blue-600 hover:text-blue-800 dark:text-blue-400`}
                                                         >
-                                                            <Layers className="w-3.5 h-3.5" /> Add Stock
+                                                            <Layers className="w-3.5 h-3.5" /> Register Product
                                                         </button>
                                                     </div>
                                                 </td>
@@ -490,7 +490,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                     <td colSpan={9} className="px-4 py-3">
                                                         {cylinders.length === 0 ? (
                                                             <p className="py-4 text-center text-gray-500 dark:text-gray-400">
-                                                                No units to show. Use Add Stock to add them.
+                                                                No units to show. Use Register Product to add them.
                                                             </p>
                                                         ) : (
                                                             <table className="w-full text-sm">
@@ -640,16 +640,16 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                     Quantity, status and last refilled are not edited here — they come from the cylinders themselves.
                                 </p>
                             ) : (
-                                <p className="text-xs text-gray-500 dark:text-gray-400">After adding the type, use Add Stock to add its units.</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400">After adding the type, use Register Product to add its units.</p>
                             )}
                         </div>
                         <ModalActions onCancel={closeTypeForm} onConfirm={saveType} confirmText={typeForm.editing ? 'Save Changes' : 'Add Tank Type'} busy={busy} />
                     </Modal>
                 )}
 
-                {/* Add Stock */}
+                {/* Register Product */}
                 {unitsForm.open && (
-                    <Modal title="Add Stock" onClose={() => setUnitsForm(emptyUnits)}>
+                    <Modal title="Register Product" onClose={() => setUnitsForm(emptyUnits)}>
                         <div className="space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Product</label>
@@ -686,7 +686,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                 Each unit gets its own ID, is marked Available and gets today as its first refill.
                             </p>
                         </div>
-                        <ModalActions onCancel={() => setUnitsForm(emptyUnits)} onConfirm={saveUnits} confirmText="Add Stock" busy={busy} />
+                        <ModalActions onCancel={() => setUnitsForm(emptyUnits)} onConfirm={saveUnits} confirmText="Register Product" busy={busy} />
                     </Modal>
                 )}
 
