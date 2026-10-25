@@ -24,12 +24,14 @@ export function OpenShiftWarning({ shift, onEndShift }: { shift: OpenShift; onEn
     };
 
     return (
-        <div className="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/20 dark:text-amber-200">
-            <p className="flex items-center gap-2 font-semibold">
-                <AlertTriangle className="h-4 w-4 flex-none" />
+        // The same colours in light and dark mode: the cashier's logout dialog
+        // stays white in dark mode, where pale dark-mode text could not be read.
+        <div className="mb-5 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm text-gray-900">
+            <p className="flex items-center gap-2 font-semibold text-amber-800">
+                <AlertTriangle className="h-4 w-4 flex-none text-amber-600" />
                 Your shift {shift.code} is still open
             </p>
-            <p className="mt-1">
+            <p className="mt-1 text-gray-800">
                 {shift.started_at ? `Started ${shift.started_at}. ` : ''}Logging out does not end it. End the shift first so the cash is counted and the
                 end-of-shift report is saved.
             </p>
