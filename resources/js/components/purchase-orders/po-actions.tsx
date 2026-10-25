@@ -190,12 +190,23 @@ export function PaymentDialog({
     today,
     onClose,
 }: {
-    po: { id: number; po_number: string; total_amount: number; amount_paid: number; outstanding_balance: number; payment_method: 'cash' | 'gcash' };
+    po: {
+        id: number;
+        po_number: string;
+        total_amount: number;
+        amount_due: number;
+        amount_paid: number;
+        outstanding_balance: number;
+        payment_method: 'cash' | 'gcash';
+        supplier_payment_methods: ('cash' | 'gcash')[];
+    };
     today: string;
     onClose: () => void;
 }) {
     const [amount, setAmount] = useState<number | ''>(po.outstanding_balance);
-    const [method, setMethod] = useState<'cash' | 'gcash'>(po.payment_method);
+    // Only the methods the supplier accepts.
+    const methods = po.supplier_payment_methods.length ? po.supplier_payment_methods : (['cash', 'gcash'] as const);
+    const [method, setMethod] = useState<'cash' | 'gcash'>(methods.includes(po.payment_method) ? po.payment_method : methods[0]);
     const [reference, setReference] = useState('');
     const [paidAt, setPaidAt] = useState(today);
     const [proof, setProof] = useState<File | null>(null);
@@ -232,12 +243,17 @@ export function PaymentDialog({
     };
 
     return (
-        <Dialog title={`Record Payment — ${po.po_number}`} subtitle="A payment to the supplier. Payment status updates from the recorded payments." onClose={onClose}>
+        <Dialog
+            title={`Record Payment — ${po.po_number}`}
+            subtitle="The supplier is paid for what has arrived. Payment status updates from the recorded payments."
+            onClose={onClose}
+        >
             <div className="space-y-4">
                 <div className="grid grid-cols-3 gap-2 rounded-lg bg-gray-50 p-3 text-center text-sm dark:bg-gray-900/40">
                     <div>
-                        <p className="text-xs text-gray-500">Total</p>
-                        <p className="font-semibold">{peso(po.total_amount)}</p>
+                        <p className="text-xs text-gray-500">Due for items received</p>
+                        <p className="font-semibold">{peso(po.amount_due)}</p>
+                        {po.amount_due < po.total_amount && <p className="text-[11px] text-gray-400">of {peso(po.total_amount)} ordered</p>}
                     </div>
                     <div>
                         <p className="text-xs text-gray-500">Paid</p>
@@ -254,8 +270,8 @@ export function PaymentDialog({
                 <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Payment Method" required error={errors.payment_method}>
                         <select value={method} onChange={(e) => setMethod(e.target.value as 'cash' | 'gcash')} className={fieldClass}>
-                            <option value="cash">Cash</option>
-                            <option value="gcash">GCash</option>
+                            {methods.includes('cash') && <option value="cash">Cash</option>}
+                            {methods.includes('gcash') && <option value="gcash">GCash</option>}
                         </select>
                     </Field>
                     <Field label="Payment Date" required error={errors.paid_at}>
@@ -337,6 +353,60 @@ export function CancelDialog({ po, onClose }: { po: { id: number; po_number: str
                         className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50"
                     >
                         <XCircle className="h-4 w-4" /> {busy ? 'Cancelling…' : 'Cancel PO'}
+                    </button>
+                </div>
+            </div>
+        </Dialog>
+    );
+}
+
+/** Close Short: part of the order arrived and the rest will not come. */
+export function CloseShortDialog({
+    po,
+    onClose,
+}: {
+    po: { id: number; po_number: string; items_count: number; received_count: number; amount_due: number; total_amount: number };
+    onClose: () => void;
+}) {
+    const [reason, setReason] = useState('');
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [busy, setBusy] = useState(false);
+
+    const submit = () => {
+        setBusy(true);
+        router.post(`/purchase-order/${po.id}/close-short`, { reason: reason.trim() }, {
+            preserveScroll: true,
+            onError: (e) => setErrors(e),
+            onSuccess: closeOnSuccess(onClose),
+            onFinish: () => setBusy(false),
+        });
+    };
+
+    return (
+        <Dialog title={`Close Short — ${po.po_number}`} onClose={onClose}>
+            <div className="space-y-4">
+                <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                        {po.received_count} of {po.items_count} units arrived. Closing short ends the order there: the{' '}
+                        {po.items_count - po.received_count} not delivered go back to the supplier’s stock, and the PO total becomes{' '}
+                        <strong>{peso(po.amount_due)}</strong> (was {peso(po.total_amount)}) — what is owed for what arrived.
+                    </span>
+                </p>
+                <Field label="Reason" required error={errors.reason}>
+                    <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} className={fieldClass} placeholder="e.g. Supplier ran out of cylinders" />
+                </Field>
+                <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 sm:flex-row sm:justify-end dark:border-gray-700">
+                    <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 dark:border-gray-600 dark:text-gray-200">
+                        Keep waiting
+                    </button>
+                    <button
+                        type="button"
+                        disabled={reason.trim().length < 5 || busy}
+                        onClick={submit}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                    >
+                        {busy ? 'Closing…' : 'Close Short'}
                     </button>
                 </div>
             </div>

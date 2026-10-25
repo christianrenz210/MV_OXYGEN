@@ -1,6 +1,6 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import ConfirmModal from '@/components/confirm-modal';
-import { CancelDialog, PaymentDialog, ReceiveDialog } from '@/components/purchase-orders/po-actions';
+import { CancelDialog, CloseShortDialog, PaymentDialog, ReceiveDialog } from '@/components/purchase-orders/po-actions';
 import { PoFormDialog } from '@/components/purchase-orders/po-form-dialog';
 import { FulfillmentChip, PaymentChip, peso, Progress, useFlashToasts, type PoRow, type SupplierOption } from '@/components/purchase-orders/shared';
 import AppLayout from '@/layouts/app-layout';
@@ -82,6 +82,7 @@ export default function PurchaseOrders({ purchaseOrders, kpis, suppliers, nextPo
     const [receiving, setReceiving] = useState<PoRow | null>(null);
     const [paying, setPaying] = useState<PoRow | null>(null);
     const [cancelling, setCancelling] = useState<PoRow | null>(null);
+    const [closingShort, setClosingShort] = useState<PoRow | null>(null);
     const [issuing, setIssuing] = useState<PoRow | null>(null);
 
     const filtered = useMemo(() => {
@@ -318,6 +319,11 @@ export default function PurchaseOrders({ purchaseOrders, kpis, suppliers, nextPo
                                                             <Wallet className="h-3.5 w-3.5" /> Record Payment
                                                         </button>
                                                     )}
+                                                    {po.can_close_short && (
+                                                        <button type="button" onClick={() => setClosingShort(po)} className={action('red')}>
+                                                            <XCircle className="h-3.5 w-3.5" /> Close Short
+                                                        </button>
+                                                    )}
                                                     {po.can_cancel && (
                                                         <button type="button" onClick={() => setCancelling(po)} className={action('red')}>
                                                             <XCircle className="h-3.5 w-3.5" /> Cancel PO
@@ -356,6 +362,7 @@ export default function PurchaseOrders({ purchaseOrders, kpis, suppliers, nextPo
             {receiving && <ReceiveDialog poId={receiving.id} poNumber={receiving.po_number} onClose={() => setReceiving(null)} />}
             {paying && <PaymentDialog po={paying} today={today} onClose={() => setPaying(null)} />}
             {cancelling && <CancelDialog po={cancelling} onClose={() => setCancelling(null)} />}
+            {closingShort && <CloseShortDialog po={closingShort} onClose={() => setClosingShort(null)} />}
             <ConfirmModal
                 isOpen={!!issuing}
                 onClose={() => setIssuing(null)}

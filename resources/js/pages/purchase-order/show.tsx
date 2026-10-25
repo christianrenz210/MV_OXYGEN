@@ -1,6 +1,6 @@
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import ConfirmModal from '@/components/confirm-modal';
-import { CancelDialog, PaymentDialog, ReceiveDialog } from '@/components/purchase-orders/po-actions';
+import { CancelDialog, CloseShortDialog, PaymentDialog, ReceiveDialog } from '@/components/purchase-orders/po-actions';
 import { PoFormDialog } from '@/components/purchase-orders/po-form-dialog';
 import { FulfillmentChip, LINE_TYPE_LABEL, PaymentChip, peso, Progress, useFlashToasts, type PoItem, type PoRow, type SupplierOption } from '@/components/purchase-orders/shared';
 import AppLayout from '@/layouts/app-layout';
@@ -68,6 +68,7 @@ export default function PurchaseOrderShow({ po, items, receipts, payments, activ
     const [receiving, setReceiving] = useState(false);
     const [paying, setPaying] = useState(false);
     const [cancelling, setCancelling] = useState(false);
+    const [closingShort, setClosingShort] = useState(false);
 
     const breadcrumbs: BreadcrumbItem[] = [
         { title: 'Dashboard', href: '/dashboard' },
@@ -127,6 +128,11 @@ export default function PurchaseOrderShow({ po, items, receipts, payments, activ
                         >
                             <Printer className="h-4 w-4" /> Print PO / Download PDF
                         </a>
+                        {po.can_close_short && (
+                            <Btn tone="red" onClick={() => setClosingShort(true)} icon={<Ban className="h-4 w-4" />}>
+                                Close Short
+                            </Btn>
+                        )}
                         {po.can_cancel && (
                             <Btn tone="red" onClick={() => setCancelling(true)} icon={<XCircle className="h-4 w-4" />}>
                                 Cancel PO
@@ -312,6 +318,7 @@ export default function PurchaseOrderShow({ po, items, receipts, payments, activ
             {receiving && <ReceiveDialog poId={po.id} poNumber={po.po_number} onClose={() => setReceiving(false)} />}
             {paying && <PaymentDialog po={po} today={today} onClose={() => setPaying(false)} />}
             {cancelling && <CancelDialog po={po} onClose={() => setCancelling(false)} />}
+            {closingShort && <CloseShortDialog po={po} onClose={() => setClosingShort(false)} />}
             <ConfirmModal
                 isOpen={issuing}
                 onClose={() => setIssuing(false)}

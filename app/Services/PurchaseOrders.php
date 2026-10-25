@@ -201,8 +201,10 @@ class PurchaseOrders
     }
 
     /**
-     * A payment to the supplier, at any time after issue — also after the PO
-     * is fully received, which the old receive dialogs never allowed.
+     * A payment to the supplier for what has arrived (PurchaseOrder::amount_due):
+     * never for units only ordered, never more than is owed, and only by a
+     * method the supplier accepts. Also after the PO is fully received, which
+     * the old receive dialogs never allowed.
      *
      * @param  array{amount:float, payment_method:string, reference_number?:?string, paid_at:string, proof_image?:?string, notes?:?string}  $data
      */
@@ -211,9 +213,20 @@ class PurchaseOrders
         if (in_array($po->status, [PurchaseOrder::DRAFT, PurchaseOrder::CANCELLED], true)) {
             throw new PurchaseOrderRefused('Payments are recorded on an issued purchase order.');
         }
+        $po->loadMissing(['items', 'payments', 'supplier']);
+        if ($po->items->isNotEmpty() && $po->received_count === 0) {
+            throw new PurchaseOrderRefused('Nothing has been received on this purchase order yet. The supplier is paid for what arrives: receive the items first.');
+        }
+        $accepted = (array) ($po->supplier?->payment_methods ?? []);
+        if ($accepted && ! in_array($data['payment_method'], $accepted, true)) {
+            $names = implode(' or ', array_map(fn ($m) => \App\Models\Supplier::PAYMENT_METHODS[$m] ?? $m, $accepted));
+            throw new PurchaseOrderRefused("{$po->supplier->name} accepts {$names} only.");
+        }
         $balance = $po->outstanding_balance;
         if ((float) $data['amount'] > $balance + 0.001) {
-            throw new PurchaseOrderRefused('The amount is more than the outstanding balance of ₱' . number_format($balance, 2) . '.');
+            throw new PurchaseOrderRefused($balance > 0
+                ? 'The amount is more than what is owed for the items received: ₱' . number_format($balance, 2) . '.'
+                : 'Everything received so far is already paid. Pay the rest when the remaining items arrive.');
         }
 
         return DB::transaction(function () use ($po, $data, $by, $balance) {
@@ -244,10 +257,15 @@ class PurchaseOrders
     public function cancel(PurchaseOrder $po, string $reason, User $by): void
     {
         $po->loadMissing('items');
+        $po->loadMissing('payments');
         if (! $po->canCancel()) {
-            throw new PurchaseOrderRefused(in_array($po->status, [PurchaseOrder::PARTIAL, PurchaseOrder::RECEIVED, PurchaseOrder::CLOSED], true)
-                ? 'Items have already been received on this purchase order. Correct or return them first; it cannot be cancelled directly.'
-                : 'This purchase order can no longer be cancelled.');
+            throw new PurchaseOrderRefused(match (true) {
+                in_array($po->status, [PurchaseOrder::PARTIAL, PurchaseOrder::RECEIVED, PurchaseOrder::CLOSED], true)
+                    => 'Items have already been received on this purchase order. Use Close Short if the rest will not come; it cannot be cancelled.',
+                $po->amount_paid > 0
+                    => '₱' . number_format($po->amount_paid, 2) . ' has been paid on this purchase order, so it cannot be cancelled.',
+                default => 'This purchase order can no longer be cancelled.',
+            });
         }
 
         DB::transaction(function () use ($po, $reason, $by) {
@@ -265,6 +283,41 @@ class PurchaseOrders
             if ($wasIssued && $po->supplier?->user_id) {
                 $this->notify($po->supplier->user_id, 'Purchase Order Cancelled', "{$po->po_number} has been cancelled: {$reason}", '/supplier/orders');
             }
+        });
+    }
+
+    /**
+     * Close Short: part of the order arrived and the rest will not. Each line
+     * becomes what was received (the ordered amount stays in the log), the
+     * units that never came go back to the supplier's stock, and the total —
+     * and so what is owed — is what was delivered. Paid in full, it closes.
+     */
+    public function closeShort(PurchaseOrder $po, string $reason, User $by): void
+    {
+        $po->load(['items', 'payments']);
+        if (! $po->canCloseShort()) {
+            throw new PurchaseOrderRefused('Only a partially received purchase order can be closed short.');
+        }
+
+        DB::transaction(function () use ($po, $reason, $by) {
+            $parts = [];
+            foreach ($po->items as $item) {
+                $received = min((int) $item->received_quantity, (int) $item->quantity);
+                $short = (int) $item->quantity - $received;
+                if ($short <= 0) {
+                    continue;
+                }
+                SupplierProduct::whereKey($item->supplier_product_id)->increment('stock_quantity', $short);
+                $parts[] = "{$item->product_name}: {$received} of {$item->quantity} received, {$short} not delivered";
+                $item->update(['quantity' => $received, 'total' => round($received * (float) $item->price, 2)]);
+            }
+
+            $subtotal = round((float) $po->items()->sum('total'), 2);
+            $po->update(['subtotal' => $subtotal, 'total_amount' => $subtotal + (float) $po->additional_charges]);
+            $this->log($po, $by, 'closed_short', 'Partially Received', implode('; ', $parts) . ' → total ₱' . number_format((float) $po->total_amount, 2), $reason);
+
+            $po->update(['status' => PurchaseOrder::RECEIVED]);
+            $this->refreshStatus($po, $by);
         });
     }
 

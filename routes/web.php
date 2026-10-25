@@ -686,6 +686,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('purchase-order/{order}/payments', [PurchaseOrderController::class, 'recordPayment'])->name('purchase-order.payments');
         Route::get('purchase-order/{order}/payments/{payment}/proof', [PurchaseOrderController::class, 'proof'])->name('purchase-order.payments.proof');
         Route::post('purchase-order/{order}/cancel', [PurchaseOrderController::class, 'cancel'])->name('purchase-order.cancel');
+        Route::post('purchase-order/{order}/close-short', [PurchaseOrderController::class, 'closeShort'])->name('purchase-order.close-short');
     });
     Route::post('purchase-order/{order}/ship', [PurchaseOrderController::class, 'ship'])->name('purchase-order.ship');
 

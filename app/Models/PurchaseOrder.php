@@ -110,9 +110,33 @@ class PurchaseOrder extends Model
         return (float) $this->payments->sum('amount');
     }
 
+    /** The value of what has arrived: received units × their price. */
+    public function getReceivedValueAttribute(): float
+    {
+        return round((float) $this->items->sum(
+            fn (PurchaseOrderItem $i) => min((int) $i->received_quantity, (int) $i->quantity) * (float) $i->price
+        ), 2);
+    }
+
+    /**
+     * What is owed to the supplier so far: what has arrived, plus the PO's
+     * additional charges once anything has. The supplier is paid for what was
+     * delivered, not for what was only ordered — paying the whole ordered
+     * total let units that never came be paid for.
+     */
+    public function getAmountDueAttribute(): float
+    {
+        // An old PO kept without item lines: nothing to measure, so its total.
+        if ($this->items->isEmpty()) {
+            return round((float) $this->total_amount, 2);
+        }
+
+        return $this->received_count > 0 ? round($this->received_value + (float) $this->additional_charges, 2) : 0.0;
+    }
+
     public function getOutstandingBalanceAttribute(): float
     {
-        return max(round((float) $this->total_amount - $this->amount_paid, 2), 0);
+        return max(round($this->amount_due - $this->amount_paid, 2), 0);
     }
 
     public function getStatusLabelAttribute(): string
@@ -148,10 +172,20 @@ class PurchaseOrder extends Model
         return in_array($this->status, [self::AWAITING, self::PARTIAL], true);
     }
 
-    /** Only before anything has arrived: a draft, or issued with nothing received. */
+    /**
+     * Only before anything has arrived and before anything was paid: a
+     * cancelled PO carrying payments lost track of money given to the supplier.
+     */
     public function canCancel(): bool
     {
-        return $this->status === self::DRAFT || ($this->status === self::AWAITING && $this->received_count === 0);
+        return $this->amount_paid <= 0
+            && ($this->status === self::DRAFT || ($this->status === self::AWAITING && $this->received_count === 0));
+    }
+
+    /** Close Short: some units arrived and the rest will not come. */
+    public function canCloseShort(): bool
+    {
+        return $this->status === self::PARTIAL;
     }
 
     public function canPay(): bool
@@ -170,6 +204,7 @@ class PurchaseOrder extends Model
             return 'unpaid';
         }
 
-        return $this->outstanding_balance <= 0 ? 'paid' : 'partial_paid';
+        // Paid means the whole PO is settled, not only the part that has arrived.
+        return $this->amount_paid + 0.001 >= (float) $this->total_amount ? 'paid' : 'partial_paid';
     }
 }
