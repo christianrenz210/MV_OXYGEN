@@ -1,5 +1,5 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { CalendarDays, CheckCircle2, Clock, CreditCard, Package, Play, Plus, Printer, Search, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Clock, CreditCard, Package, Play, Plus, Printer, Search, ShieldCheck, Trash2, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import CashierLayout from '@/layouts/cashier-layout';
 import { TankArt } from '@/components/tank-art';
@@ -45,7 +45,6 @@ const peso = (n: number) => '₱' + Number(n || 0).toLocaleString('en-PH', { min
  * in (which changes the token without a full reload) it is stale and the
  * request fails with 419.
  */
-const xsrf = () => decodeURIComponent(document.cookie.split('; ').find((c) => c.startsWith('XSRF-TOKEN='))?.split('=')[1] ?? '');
 const addDays = (date: string, days: number) => {
     const d = new Date(date + 'T00:00:00');
     d.setDate(d.getDate() + days);
@@ -121,7 +120,6 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<Customer[]>([]);
     const [searching, setSearching] = useState(false);
-    const [showWalkIn, setShowWalkIn] = useState(false);
     const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
@@ -430,11 +428,6 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                         <Panel
                             icon={<Users className="h-5 w-5" />}
                             title="Customer Information"
-                            action={
-                                <button type="button" onClick={() => setShowWalkIn(true)} className="inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400">
-                                    <UserPlus className="h-4 w-4" /> Register Walk-in Customer
-                                </button>
-                            }
                         >
                             {customer ? (
                                 <div className="rounded-xl border border-blue-100 bg-blue-50/50 p-4 dark:border-blue-900 dark:bg-blue-900/20">
@@ -465,18 +458,13 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                                 </button>
                                             ))}
                                             {!searching && results.length === 0 && (
-                                                <div className="flex items-center justify-between gap-2 px-3 py-3 text-sm text-gray-600 dark:text-gray-300">
-                                                    No customer found.
-                                                    <button type="button" onClick={() => setShowWalkIn(true)} className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline">
-                                                        <UserPlus className="h-4 w-4" /> Register Walk-in Customer
-                                                    </button>
-                                                </div>
+                                                <p className="px-3 py-3 text-sm text-gray-600 dark:text-gray-300">No customer found. For a walk-in, type the name below.</p>
                                             )}
                                         </div>
                                     )}
                                     <div className="mt-4 border-t border-gray-100 pt-3 dark:border-gray-700">
                                         <label className="block text-sm">
-                                            <span className="mb-1 block text-xs font-medium text-gray-500">Or walk-in customer name — no need to register</span>
+                                            <span className="mb-1 block text-xs font-medium text-gray-500">Or walk-in customer name</span>
                                             <input
                                                 value={walkInName}
                                                 onChange={(e) => setWalkInName(nameOnly(e.target.value))}
@@ -667,12 +655,6 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                 </Modal>
             )}
 
-            {showWalkIn && (
-                <WalkInModal
-                    onClose={() => setShowWalkIn(false)}
-                    onCreated={(c) => { setCustomer(c); setShowWalkIn(false); showAlert('Customer registered', `${c.name} (${c.code})`, 'success'); }}
-                />
-            )}
 
             {showReceipt && receipt && (
                 <Modal title="Rental Receipt" onClose={() => setShowReceipt(false)}>
@@ -754,55 +736,5 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
 
             {errors && Object.keys(errors).length > 0 && null}
         </CashierLayout>
-    );
-}
-
-function WalkInModal({ onClose, onCreated }: { onClose: () => void; onCreated: (c: Customer) => void }) {
-    const [form, setForm] = useState({ first_name: '', last_name: '', contact_number: '', municipality: '', address: '' });
-    const [errors, setErrors] = useState<Record<string, string>>({});
-    const [busy, setBusy] = useState(false);
-
-    const save = async () => {
-        setBusy(true);
-        setErrors({});
-        try {
-            const res = await fetch('/cashier/customers', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-XSRF-TOKEN': xsrf() },
-                credentials: 'same-origin',
-                body: JSON.stringify(form),
-            });
-            const body = await res.json();
-            if (res.ok) onCreated(body.customer);
-            else setErrors(Object.fromEntries(Object.entries(body.errors ?? {}).map(([k, v]) => [k, (v as string[])[0]])));
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    const field = (key: keyof typeof form, label: string, placeholder = '') => (
-        <label className="block text-sm">
-            <span className="mb-1 block text-xs font-medium text-gray-500">{label}</span>
-            <input value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} placeholder={placeholder} className={input} />
-            {errors[key] && <span className="mt-1 block text-xs text-rose-600">{errors[key]}</span>}
-        </label>
-    );
-
-    return (
-        <Modal title="Register Walk-in Customer" onClose={onClose}>
-            <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                    {field('first_name', 'First Name')}
-                    {field('last_name', 'Last Name')}
-                </div>
-                {field('contact_number', 'Mobile Number', '09XXXXXXXXX')}
-                {field('municipality', 'Town / Municipality', 'e.g. Gapan')}
-                {field('address', 'Address (optional)')}
-                <p className="text-xs text-gray-500">A customer record for the counter — no login account is created.</p>
-                <button type="button" disabled={busy || !form.first_name || !form.last_name || !form.contact_number} onClick={save} className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40">
-                    {busy ? 'Saving…' : 'Register and Select'}
-                </button>
-            </div>
-        </Modal>
     );
 }
