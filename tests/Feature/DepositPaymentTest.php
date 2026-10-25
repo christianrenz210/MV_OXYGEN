@@ -233,6 +233,26 @@ it('shows the customer and staff where the deposit stands', function () {
     );
 });
 
+it('lists the tank deposit on each rental and what comes back on return', function () {
+    $byDeposit = depositOut(65, 3000, 75, 1100);
+
+    $full = depositOut(10, 1000, 75, 1100);
+    $full->update(['payment_type' => 'full', 'amount_paid' => 2175]);
+    $full->rental->update(['deposit_amount' => 2175, 'payment_type' => 'full']);
+
+    $this->actingAs($this->admin)->get('/rentals')->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('rentals/index')
+        ->where('rentalRequests', fn ($rows) => collect($rows)->firstWhere('id', $byDeposit->id)['deposit_info'] == [
+            'payment_type' => 'deposit', 'tank_deposit' => 3000, 'deducted' => 200, 'refund_due' => 2800,
+            'periods' => 2, 'paid' => 3075, 'balance' => 1100, 'returned' => false,
+        ] && collect($rows)->firstWhere('id', $full->id)['deposit_info'] == [
+            // Full Payment: nothing is taken; the whole deposit comes back.
+            'payment_type' => 'full', 'tank_deposit' => 1000, 'deducted' => 0, 'refund_due' => 1000,
+            'periods' => 0, 'paid' => 2175, 'balance' => 0, 'returned' => false,
+        ])
+    );
+});
+
 it('keeps the deposit when the customer edits the request', function () {
     depositRequest()->assertSessionHasNoErrors();
     $r = RentalRequest::sole();

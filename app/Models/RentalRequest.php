@@ -260,6 +260,33 @@ class RentalRequest extends Model
     }
 
     /**
+     * The tank deposit on an approved rental, as the rentals list shows it:
+     * the refundable deposit for the cylinder, what has been taken from it
+     * (Deposit: ₱100 every 30 days out) and what comes back on return, with
+     * what the customer has paid against the total.
+     *
+     * @return array{payment_type: ?string, tank_deposit: float, deducted: float, refund_due: float,
+     *               periods: int, paid: float, balance: float, returned: bool}
+     */
+    public function depositInfo(): array
+    {
+        $billing = $this->getBillingSummary();
+        $plan = \App\Services\DepositPlan::applies($this) ? \App\Services\DepositPlan::status($this) : null;
+        $deposit = round((float) $this->security_deposit, 2);
+
+        return [
+            'payment_type' => $this->payment_type,
+            'tank_deposit' => $deposit,
+            'deducted' => $plan['deducted'] ?? 0.0,
+            'refund_due' => $plan['balance'] ?? $deposit,
+            'periods' => $plan['periods'] ?? 0,
+            'paid' => round($billing['amount_paid'], 2),
+            'balance' => round($billing['outstanding_balance'], 2),
+            'returned' => $this->status === 'completed',
+        ];
+    }
+
+    /**
      * What the customer hands over when the tank arrives, from what they chose
      * on the request: the amount paid now (the whole total by Full Payment, the
      * deposit and delivery fee by Deposit), in cash to the rider or at the
