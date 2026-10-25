@@ -82,78 +82,44 @@ class AdminController extends Controller
     }
 
     /**
-     * Create database backup and download
+     * Download the whole database as one .sql file (App\Services\DatabaseBackup).
+     *
+     * Sent straight to the browser, not saved on the server first: files
+     * written on Vercel do not last. Vercel also caps a response at 4.5 MB, so
+     * a browser that accepts gzip gets it compressed (it still saves a .sql).
      */
-    public function backup(Request $request)
+    public function backup(Request $request, \App\Services\DatabaseBackup $backup)
     {
         try {
-            // Get database configuration
-            $database = config('database.connections.mysql.database');
-            $username = config('database.connections.mysql.username');
-            $password = config('database.connections.mysql.password');
-            $host = config('database.connections.mysql.host');
-            $port = config('database.connections.mysql.port', 3306);
+            $sql = $backup->sql();
+        } catch (\Throwable $e) {
+            \Log::error('Backup failed: ' . $e->getMessage());
 
-            \Log::info("Starting backup for database: {$database}");
-
-            // Create backup filename with timestamp
-            $timestamp = now()->format('Y-m-d_H-i-s');
-            $filename = "backup_{$timestamp}.sql";
-
-            // Ensure backups directory exists in public storage
-            if (!Storage::disk('public')->exists('backups')) {
-                Storage::disk('public')->makeDirectory('backups');
-                \Log::info("Created backups directory");
-            }
-
-            // Create backup using PHP
-            $sql = "-- Database Backup: {$database}\n";
-            $sql .= "-- Generated: " . now()->toDateTimeString() . "\n";
-            $sql .= "-- --------------------------------------------------------\n\n";
-
-            // Get all tables
-            $tables = DB::select('SHOW TABLES');
-            $tables = array_map('current', (array) $tables);
-
-            foreach ($tables as $table) {
-                $sql .= "-- Table structure for `{$table}`\n";
-                $sql .= "DROP TABLE IF EXISTS `{$table}`;\n";
-
-                $createTable = DB::select("SHOW CREATE TABLE `{$table}`");
-                $sql .= $createTable[0]->{'Create Table'} . ";\n\n";
-
-                // Get table data
-                $rows = DB::table($table)->get();
-                foreach ($rows as $row) {
-                    $values = [];
-                    foreach ((array) $row as $value) {
-                        if ($value === null) {
-                            $values[] = 'NULL';
-                        } else {
-                            $values[] = "'" . addslashes($value) . "'";
-                        }
-                    }
-                    $columns = implode('`, `', array_keys((array) $row));
-                    $valuesStr = implode(', ', $values);
-                    $sql .= "INSERT INTO `{$table}` (`{$columns}`) VALUES ({$valuesStr});\n";
-                }
-                $sql .= "\n";
-            }
-
-            \Log::info("Backup created, size: " . strlen($sql) . " bytes");
-
-            // Save backup file to public storage
-            Storage::disk('public')->put("backups/{$filename}", $sql);
-
-            \Log::info("Backup saved to: backups/{$filename}");
-
-            // Return success with file info for download
-            return back()->with('success', 'Backup created successfully!')->with('download_file', $filename);
-
-        } catch (\Exception $e) {
-            \Log::error("Backup exception: " . $e->getMessage());
             return back()->with('error', 'Failed to create backup: ' . $e->getMessage());
         }
+
+        $counts = $backup->counts();
+        \App\Models\Activity::create([
+            'user_id' => $request->user()->id,
+            'action' => 'database_backup',
+            'description' => "{$request->user()->name} downloaded a database backup ({$counts['tables']} tables, {$counts['rows']} rows).",
+            'type' => 'info',
+        ]);
+
+        $headers = [
+            'Content-Type' => 'application/sql; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . $backup->filename() . '"',
+            'Cache-Control' => 'no-store',
+            'Vary' => 'Accept-Encoding',
+            'X-Backup-Tables' => (string) $counts['tables'],
+            'X-Backup-Rows' => (string) $counts['rows'],
+        ];
+
+        if (str_contains((string) $request->header('Accept-Encoding'), 'gzip')) {
+            return response(gzencode($sql, 6), 200, $headers + ['Content-Encoding' => 'gzip']);
+        }
+
+        return response($sql, 200, $headers);
     }
 
     /**
@@ -258,70 +224,5 @@ class AdminController extends Controller
         }
 
         return $statements;
-    }
-
-    /**
-     * List all backups
-     */
-    public function listBackups()
-    {
-        try {
-            $backups = [];
-            if (Storage::disk('public')->exists('backups')) {
-                $files = Storage::disk('public')->files('backups');
-                foreach ($files as $file) {
-                    $backups[] = [
-                        'filename' => basename($file),
-                        'size' => Storage::disk('public')->size($file),
-                        'created_at' => Storage::disk('public')->lastModified($file),
-                    ];
-                }
-            }
-
-            return response()->json(['backups' => $backups]);
-
-        } catch (\Exception $e) {
-            return response()->json(['error' => $e->getMessage()], 500);
-        }
-    }
-
-    /**
-     * Download backup file
-     */
-    public function downloadBackup($filename)
-    {
-        try {
-            $path = "backups/{$filename}";
-            
-            if (!Storage::disk('public')->exists($path)) {
-                return redirect()->back()->with('error', 'Backup file not found.');
-            }
-
-            return Storage::disk('public')->download($path);
-
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to download backup: ' . $e->getMessage());
-        }
-    }
-
-    /**
-     * Delete backup file
-     */
-    public function deleteBackup($filename)
-    {
-        try {
-            $path = "backups/{$filename}";
-            
-            if (!Storage::disk('public')->exists($path)) {
-                return redirect()->back()->with('error', 'Backup file not found.');
-            }
-
-            Storage::disk('public')->delete($path);
-
-            return redirect()->back()->with('success', 'Backup deleted successfully!');
-
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Failed to delete backup: ' . $e->getMessage());
-        }
     }
 }

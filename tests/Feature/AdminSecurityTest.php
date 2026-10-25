@@ -23,7 +23,7 @@ afterEach(function () {
 it('keeps admin pages, backups and diagnostics to the admin', function () {
     foreach (['user', 'rider', 'supplier', 'cashier'] as $role) {
         $u = User::factory()->create(['role' => $role]);
-        foreach (['/admin/settings', '/admin/backups', '/activity-logs', '/users', '/admin/settings/security', '/debug-mail'] as $url) {
+        foreach (['/admin/settings', '/admin/backup', '/activity-logs', '/users', '/admin/settings/security', '/debug-mail'] as $url) {
             $this->actingAs($u)->get($url)->assertForbidden();
         }
         $this->actingAs($u)->post('/admin/restore')->assertForbidden();

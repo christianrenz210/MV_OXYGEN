@@ -606,11 +606,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('admin/settings', [AdminController::class, 'settings'])->name('admin.settings');
         Route::post('admin/settings/profile', [AdminController::class, 'updateProfile'])->name('admin.settings.profile');
         Route::post('admin/settings/profile-image', [AdminController::class, 'updateProfileImage'])->name('admin.settings.profile.image');
-        Route::post('admin/backup', [AdminController::class, 'backup'])->name('admin.backup');
+        // The whole database as a .sql download (GET, so the browser saves it).
+        Route::match(['get', 'post'], 'admin/backup', [AdminController::class, 'backup'])->name('admin.backup');
         Route::post('admin/restore', [AdminController::class, 'restore'])->name('admin.restore');
-        Route::get('admin/backups', [AdminController::class, 'listBackups'])->name('admin.backups.list');
-        Route::get('admin/backups/{filename}/download', [AdminController::class, 'downloadBackup'])->name('admin.backups.download');
-        Route::delete('admin/backups/{filename}', [AdminController::class, 'deleteBackup'])->name('admin.backups.delete');
         Route::get('users', [UserRentalController::class, 'usersIndex'])->name('users.index');
         Route::post('users/{id}/archive', [UserRentalController::class, 'archiveUser'])->name('users.archive');
         Route::post('users/{id}/restore', [UserRentalController::class, 'restoreUser'])->name('users.restore');

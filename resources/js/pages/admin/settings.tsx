@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Database, Download, Upload, AlertCircle, User, Mail, Phone, MapPin, CheckCircle } from 'lucide-react';
+import { Database, Download, Upload, AlertCircle, User, Mail, Phone, MapPin } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import { router } from '@inertiajs/react';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
@@ -41,9 +40,8 @@ export default function AdminSettings() {
     
     const [isBackingUp, setIsBackingUp] = React.useState(false);
     const [isRestoring, setIsRestoring] = React.useState(false);
-    const [showBackupModal, setShowBackupModal] = React.useState(false);
     const [successMessage, setSuccessMessage] = React.useState('');
-    const [downloadFile, setDownloadFile] = React.useState('');
+    const [backupError, setBackupError] = React.useState('');
     const [restoreFile, setRestoreFile] = React.useState<File | null>(null);
     const [profileImage, setProfileImage] = React.useState<File | null>(null);
     const [isUploadingImage, setIsUploadingImage] = React.useState(false);
@@ -54,20 +52,38 @@ export default function AdminSettings() {
         address: auth.user.address || '',
     });
 
-    const handleBackup = () => {
+    // The whole database as a .sql file (AdminController::backup). Fetched rather
+    // than linked, so the button can say when it is ready or why it failed.
+    const handleBackup = async () => {
         setIsBackingUp(true);
-        router.post('/admin/backup', {}, {
-            onSuccess: (page) => {
-                // Try to get the filename from the URL or page props
-                const filename = (page as any).props?.download_file || `backup_${new Date().toISOString().slice(0, 10)}_${new Date().toTimeString().slice(0, 8).replace(/:/g, '-')}.sql`;
-                setDownloadFile(filename);
-                setShowBackupModal(true);
-            },
-            onError: (errors) => {
-                console.error('Backup failed:', errors);
-            },
-            onFinish: () => setIsBackingUp(false),
-        });
+        setBackupError('');
+        try {
+            const response = await fetch('/admin/backup', { credentials: 'same-origin', headers: { Accept: 'application/sql' } });
+            const type = response.headers.get('Content-Type') ?? '';
+            if (!response.ok || !type.includes('application/sql')) {
+                throw new Error(response.ok ? 'The server did not send a backup file.' : `The server answered ${response.status}.`);
+            }
+            const filename =
+                /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ??
+                `mv-oxygen-backup_${new Date().toISOString().slice(0, 10)}.sql`;
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+
+            const tables = response.headers.get('X-Backup-Tables');
+            const rows = response.headers.get('X-Backup-Rows');
+            setSuccessMessage(`Backup downloaded: ${filename}${tables ? ` (${tables} tables, ${rows} rows)` : ''}.`);
+            setTimeout(() => setSuccessMessage(''), 6000);
+        } catch (error) {
+            setBackupError(`Could not create the backup. ${error instanceof Error ? error.message : ''} Please try again.`);
+        } finally {
+            setIsBackingUp(false);
+        }
     };
 
     const handleProfileUpdate = (e: React.FormEvent) => {
@@ -305,7 +321,7 @@ export default function AdminSettings() {
                             Database Backup
                         </CardTitle>
                         <CardDescription>
-                            Create and download database backups
+                            Download the whole database as a .sql file
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -313,7 +329,11 @@ export default function AdminSettings() {
                             <AlertCircle className="w-5 h-5 text-blue-600 dark:text-blue-400 mt-0.5" />
                             <div className="text-sm text-blue-800 dark:text-blue-300">
                                 <p className="font-semibold">Backup Information</p>
-                                <p className="mt-1">Regular backups are recommended to prevent data loss. Backups include all customers, rentals, inventory, and user data.</p>
+                                <p className="mt-1">
+                                    Every table in the database (customers, rentals, refills, payments, inventory, purchase orders, suppliers, sales, reports data, staff,
+                                    users, settings and logs) with all its rows, as one .sql file. Only the cache and open login sessions are left out. Download one
+                                    regularly and keep it somewhere safe.
+                                </p>
                             </div>
                         </div>
 
@@ -324,9 +344,10 @@ export default function AdminSettings() {
                                 className="flex items-center gap-2"
                             >
                                 <Download className="w-4 h-4" />
-                                {isBackingUp ? 'Creating Backup...' : 'Create Backup'}
+                                {isBackingUp ? 'Creating Backup...' : 'Download Backup (.sql)'}
                             </Button>
                         </div>
+                        {backupError && <p className="text-sm text-red-600 dark:text-red-400">{backupError}</p>}
                     </CardContent>
                 </Card>
 
@@ -383,39 +404,6 @@ export default function AdminSettings() {
                     </CardContent>
                 </Card>
 
-                {/* Backup Success Modal */}
-                <Dialog open={showBackupModal} onOpenChange={setShowBackupModal}>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle className="flex items-center gap-2">
-                                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
-                                Backup Created Successfully
-                            </DialogTitle>
-                            <DialogDescription>
-                                Your database backup has been created successfully. You can download it now.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <DialogFooter>
-                            <Button
-                                variant="outline"
-                                onClick={() => setShowBackupModal(false)}
-                            >
-                                Close
-                            </Button>
-                            {downloadFile && (
-                                <Button
-                                    asChild
-                                    className="flex items-center gap-2"
-                                >
-                                    <a href={`/admin/backups/${downloadFile}/download`}>
-                                        <Download className="w-4 h-4" />
-                                        Download Backup
-                                    </a>
-                                </Button>
-                            )}
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
             </div>
         </AppLayout>
     );
