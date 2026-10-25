@@ -527,7 +527,7 @@ export default function Customer({
 
                         {list.length === 0 && (
                             <div className="text-center py-8 text-muted-foreground">
-                                No customers found. Click 'Add Customer' to get started.
+                                No customers found. Customers appear here once they sign up or rent at the counter.
                             </div>
                         )}
 
