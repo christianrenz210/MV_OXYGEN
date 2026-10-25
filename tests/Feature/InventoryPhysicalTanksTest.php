@@ -143,6 +143,26 @@ it('adds a tank type, then registers its cylinders with their own IDs', function
     expect($type->tanks()->where('status', 'available')->count())->toBe(3);
 });
 
+it('adds stock of a new product named on the spot, without Add Tank Type first', function () {
+    $this->actingAs($this->admin)
+        ->post('/inventory/units', ['name' => 'Carbon Dioxide', 'rental_rate' => 950, 'count' => 2])
+        ->assertSessionHas('success');
+
+    $type = TankType::where('name', 'Carbon Dioxide')->sole();
+    expect((float) $type->rental_rate)->toBe(950.0);
+    expect($type->tanks()->where('status', 'available')->count())->toBe(2);
+
+    // A name already in Inventory is picked from the list, not added twice.
+    $this->actingAs($this->admin)
+        ->post('/inventory/units', ['name' => 'Carbon Dioxide', 'rental_rate' => 950, 'count' => 1])
+        ->assertSessionHasErrors('name');
+    // A new product needs its price.
+    $this->actingAs($this->admin)
+        ->post('/inventory/units', ['name' => 'Hydrogen', 'count' => 1])
+        ->assertSessionHasErrors('rental_rate');
+    expect(TankType::where('name', 'Hydrogen')->exists())->toBeFalse();
+});
+
 it('edits the tank type only — no quantity, status or last refilled', function () {
     [$tank] = cylinders('Acetylene', 2, 'available', 1100)->all();
     $type = TankType::where('name', 'Acetylene')->first();

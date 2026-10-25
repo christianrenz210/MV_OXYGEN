@@ -139,17 +139,34 @@ class InventoryController extends Controller
         return redirect()->back()->with('success', "{$tankType->name} updated.");
     }
 
-    /** Register Tank Units: add cylinders to a type, each with its own ID. */
+    /**
+     * Add Stock: units of a product already in Inventory, or of a new product
+     * named here (with its price and picture), each with its own ID — so a
+     * new product does not need Add Tank Type first.
+     */
     public function registerUnits(Request $request)
     {
         $this->authoriseStaff();
 
         $validated = $request->validate([
-            'tank_type_id' => 'required|exists:tank_types,id',
+            'tank_type_id' => 'required_without:name|nullable|exists:tank_types,id',
+            'name' => 'required_without:tank_type_id|nullable|string|max:255|unique:tank_types,name',
+            // At least ₱1, as on Add Tank Type: a ₱0 product shows customers ₱0.
+            'rental_rate' => 'required_with:name|nullable|numeric|min:1',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
             'count' => 'required|integer|min:1|max:200',
+        ], [
+            'name.unique' => 'A product with this name is already in Inventory. Choose it from the list instead.',
+            'rental_rate.required_with' => 'Enter the price of the new product.',
         ]);
 
-        $type = TankType::findOrFail($validated['tank_type_id']);
+        $type = filled($validated['tank_type_id'] ?? null)
+            ? TankType::findOrFail($validated['tank_type_id'])
+            : TankType::create([
+                'name' => trim($validated['name']),
+                'rental_rate' => $validated['rental_rate'],
+                'image' => $this->storeImage($request),
+            ]);
         $tanks = $this->inventory->receive($type->name, (int) $validated['count'], 'Registered in Inventory');
 
         $ids = $tanks->pluck('tank_id');
