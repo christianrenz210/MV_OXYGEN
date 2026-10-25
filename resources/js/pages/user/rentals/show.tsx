@@ -609,7 +609,7 @@ export default function RentalShow() {
                                             }`}>
                                                 {rentalRequest.payment_review === 'awaiting'
                                                     ? 'Waiting for confirmation'
-                                                    : parseFloat(billingInfo.remaining_balance) > 0 ? 'Partial Paid' : 'Fully Paid'}
+                                                    : parseFloat(billingInfo.remaining_balance) > 0 ? 'Balance remaining' : 'Fully Paid'}
                                             </p>
                                         </div>
                                     </div>

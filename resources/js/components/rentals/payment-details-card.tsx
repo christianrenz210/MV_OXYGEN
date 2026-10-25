@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock, CreditCard, Receipt, ShieldAlert, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { paymentTypeLabel } from '@/lib/payment-type';
 import { storageUrl } from '@/utils/storage';
 
 /** Where the GCash payment stands with staff (RentalRequest::getPaymentReviewAttribute). */
@@ -251,7 +252,7 @@ export function PaymentDetailsCard({
                 </div>
                 {!payment.source_rental_id && <div>
                     <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Payment Type</label>
-                    <p className="text-gray-800 dark:text-gray-100">{payment.payment_type === 'full' ? 'Full payment' : payment.payment_type === 'deposit' ? 'Deposit' : payment.payment_type === 'partial' ? 'Partial payment' : '—'}</p>
+                    <p className="text-gray-800 dark:text-gray-100">{paymentTypeLabel(payment.payment_type, billing ? billing.outstanding_balance : 1)}</p>
                 </div>}
                 <div>
                     <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Amount Paid at Order</label>
