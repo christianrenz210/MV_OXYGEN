@@ -120,6 +120,12 @@ class HandleInertiaRequests extends Middleware
             'lowStock' => $lowStock,
             // The admin sidebar's count beside Rentals: requests waiting for
             // review, the same number as the dashboard's "Pending Rental Requests".
+            // A cashier's shift still open, so logging out can warn that it
+            // does not end the shift (open-shift-warning.tsx).
+            'openShift' => fn () => $request->user()?->role === 'cashier'
+                && ($shift = \App\Models\CashierShift::openFor($request->user()))
+                ? ['code' => $shift->code, 'started_at' => $shift->started_at?->timezone('Asia/Manila')->format('M j, g:i A')]
+                : null,
             'navCounts' => fn () => $request->user()?->isAdmin()
                 ? ['pendingRentals' => RentalRequest::where('status', 'pending')->count()]
                 : null,

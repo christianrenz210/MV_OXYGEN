@@ -8,6 +8,7 @@ import { storageUrl } from '@/utils/storage';
 import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { OpenShiftWarning, useOpenShift } from '@/components/open-shift-warning';
 
 /**
  * The signed-in account in the top bar: avatar, its menu, and the logout
@@ -19,6 +20,7 @@ export function HeaderUserMenu() {
     const getInitials = useInitials();
     const [showLogoutModal, setShowLogoutModal] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const openShift = useOpenShift();
 
     const handleLogout = () => {
         setIsLoggingOut(true);
@@ -58,8 +60,12 @@ export function HeaderUserMenu() {
                 createPortal(
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
                         <div className="w-full max-w-sm rounded-lg bg-white p-6 shadow-xl animate-in fade-in zoom-in duration-200 dark:bg-gray-800" onClick={(e) => e.stopPropagation()}>
-                            <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">Confirm Logout</h3>
-                            <p className="mb-6 text-gray-600 dark:text-gray-300">Are you sure you want to log out?</p>
+                            <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-gray-100">{openShift ? 'Shift still open' : 'Confirm Logout'}</h3>
+                            {openShift ? (
+                                <OpenShiftWarning shift={openShift} onEndShift={() => setShowLogoutModal(false)} />
+                            ) : (
+                                <p className="mb-6 text-gray-600 dark:text-gray-300">Are you sure you want to log out?</p>
+                            )}
                             <div className="flex justify-end gap-3">
                                 <button
                                     type="button"
@@ -75,7 +81,7 @@ export function HeaderUserMenu() {
                                     disabled={isLoggingOut}
                                     className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                    {isLoggingOut ? 'Logging out...' : 'Log out'}
+                                    {isLoggingOut ? 'Logging out...' : openShift ? 'Log out anyway' : 'Log out'}
                                 </button>
                             </div>
                         </div>

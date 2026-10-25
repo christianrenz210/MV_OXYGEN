@@ -11,12 +11,14 @@ import { type SharedData } from '@/types';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { storageUrl } from '@/utils/storage';
+import { OpenShiftWarning, useOpenShift } from '@/components/open-shift-warning';
 
 export function CashierHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbItemType[] }) {
     const { auth } = usePage<SharedData>().props;
     const getInitials = useInitials();
     const [showLogoutModal, setShowLogoutModal] = useState(false);
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const openShift = useOpenShift();
 
     const handleLogout = () => {
         setIsLoggingOut(true);
@@ -79,8 +81,12 @@ export function CashierHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbIt
                         className="bg-white rounded-lg p-6 max-w-sm w-full shadow-xl animate-in fade-in zoom-in duration-200"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Confirm Logout</h3>
-                        <p className="text-gray-600 mb-6">Are you sure you want to log out?</p>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">{openShift ? 'Shift still open' : 'Confirm Logout'}</h3>
+                        {openShift ? (
+                            <OpenShiftWarning shift={openShift} onEndShift={() => setShowLogoutModal(false)} />
+                        ) : (
+                            <p className="text-gray-600 mb-6">Are you sure you want to log out?</p>
+                        )}
                         <div className="flex gap-3 justify-end">
                             <button
                                 type="button"
@@ -104,6 +110,8 @@ export function CashierHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbIt
                                         </svg>
                                         Logging out...
                                     </>
+                                ) : openShift ? (
+                                    'Log out anyway'
                                 ) : (
                                     'Log out'
                                 )}

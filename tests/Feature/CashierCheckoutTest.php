@@ -266,3 +266,27 @@ it('uses the panelists\' wording', function () {
         expect($page)->not->toContain($old);
     }
 });
+
+it('tells every page the cashier has a shift open, so logging out can warn', function () {
+    $this->actingAs($this->cashier)->get('/cashier')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('openShift', null));
+
+    $shift = openShift();
+
+    $this->actingAs($this->cashier)->get('/cashier?end_shift=1')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('openShift.code', $shift->code)
+            ->where('openShift.started_at', 'Sep 30, 5:00 PM'));
+
+    // Logging out leaves it open; only End Shift closes it.
+    $this->actingAs($this->cashier)->post('/logout');
+    expect($shift->fresh()->ended_at)->toBeNull();
+
+    $this->actingAs($this->cashier)->post('/cashier/end-shift', ['counted_cash' => 2000]);
+    $this->actingAs($this->cashier)->get('/cashier')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('openShift', null));
+
+    // Nobody else is asked about a shift.
+    $this->actingAs(User::factory()->create(['role' => 'admin']))->get('/dashboard')
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('openShift', null));
+});
