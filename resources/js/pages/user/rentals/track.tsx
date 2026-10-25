@@ -212,7 +212,7 @@ export default function RentalTracking({
             <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 sm:col-span-2">
               <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4 flex items-center">
                 <Package className="w-5 h-5 mr-2 text-blue-500" />
-                Order Details
+                Rental Details
               </h3>
 
               <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-4 dark:border-gray-700">
