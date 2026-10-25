@@ -49,3 +49,25 @@ test('rental revenue counts paid rentals still out, by day, week and month, as R
         ->and($total('weekly'))->toEqual(1600)
         ->and($total('monthly'))->toEqual(1600);
 });
+
+test('the analytics period switch reloads only its own props, in place', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $version = $this->actingAs($admin)->get('/dashboard')->viewData('page')['version'];
+
+    $response = $this->actingAs($admin)->get('/dashboard?period=weekly', [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => $version,
+        'X-Inertia-Partial-Component' => 'dashboard',
+        'X-Inertia-Partial-Data' => 'rentalStats,statsPeriod,salesChartData,transactionsChartData,rentalRequestsChartData',
+    ]);
+
+    $props = $response->assertOk()->json('props');
+    expect($props['statsPeriod'])->toBe('weekly')
+        ->and($props['salesChartData'])->toHaveCount(7)
+        ->and($props)->not->toHaveKey('revenueSeries')
+        ->and($props)->not->toHaveKey('upcomingReturns');
+
+    expect(file_get_contents(resource_path('js/pages/dashboard.tsx')))
+        ->toContain("only: ['rentalStats', 'statsPeriod', 'salesChartData', 'transactionsChartData', 'rentalRequestsChartData']")
+        ->toContain('preserveScroll: true');
+});

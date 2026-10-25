@@ -222,8 +222,15 @@ export default function Dashboard({
     useLiveRefresh(['operationsKpis', 'pendingRentalRequests', 'oldestPendingDays', 'tanks', 'upcomingReturns', 'activeRentalsDelta', 'navCounts'], 30_000);
     const [activeTab, setActiveTab] = useState('inventory');
     const [activityFilter, setActivityFilter] = useState<'latest' | 'recent'>('latest');
-    const [statsPeriod, setStatsPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
-    const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7)); // YYYY-MM format
+    // Start from the period and month in the address, which is what the server answered for.
+    const [statsPeriod, setStatsPeriod] = useState<'daily' | 'weekly' | 'monthly'>(() => {
+        const period = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('period');
+        return period === 'weekly' || period === 'monthly' ? period : 'daily';
+    });
+    const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+        const month = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('month');
+        return month && /^\d{4}-\d{2}$/.test(month) ? month : new Date().toISOString().slice(0, 7); // YYYY-MM format
+    });
     const [activities, setActivities] = useState<Activity[]>(initialActivities);
     const [rentalStats, setRentalStats] = useState(initialRentalStats);
     const [dailySales, setDailySales] = useState(initialDailySales);
@@ -503,18 +510,34 @@ export default function Dashboard({
         setActivityPage(1);
     }, [activityFilter]);
 
-    // Fetch statistics based on selected period
+    // Fetch statistics based on selected period. Only the props the period
+    // changes are asked for, the scroll stays put and no progress bar shows:
+    // this used to reload the whole dashboard (every KPI, table and the
+    // 12-month revenue) and jump to the top on every click, and once more on
+    // first load, where the server has already answered for this period.
+    const periodLoaded = useRef(false);
     useEffect(() => {
+        if (!periodLoaded.current) {
+            periodLoaded.current = true;
+            return;
+        }
         const url = new URL(window.location.href);
         url.searchParams.set('period', statsPeriod);
         if (statsPeriod === 'monthly') {
             url.searchParams.set('month', selectedMonth);
+        } else {
+            url.searchParams.delete('month');
         }
         router.get(url.pathname + url.search, {}, {
+            only: ['rentalStats', 'statsPeriod', 'salesChartData', 'transactionsChartData', 'rentalRequestsChartData'],
             preserveState: true,
-            onSuccess: (page: any) => {
-                if (page.props.rentalStats) {
-                    setRentalStats(page.props.rentalStats);
+            preserveScroll: true,
+            replace: true,
+            showProgress: false,
+            onSuccess: (page) => {
+                const stats = (page.props as { rentalStats?: typeof rentalStats }).rentalStats;
+                if (stats) {
+                    setRentalStats(stats);
                 }
             }
         });

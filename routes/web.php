@@ -471,13 +471,17 @@ Route::middleware(['auth'])->group(function () {
 
         // Rental Revenue: Daily (last 7 days), Weekly (last 8 weeks) or Monthly
         // (last 12 months), counted as Reports counts Rental Sales.
-        $report = app(\App\Services\RentalReport::class);
-        $reportToday = \Carbon\CarbonImmutable::today();
-        $revenueSeries = [
-            'daily' => $report->revenueSeries('day', $reportToday->subDays(6), $reportToday),
-            'weekly' => $report->revenueSeries('week', $reportToday->startOfWeek()->subWeeks(7), $reportToday),
-            'monthly' => $report->revenueSeries('month', $reportToday->startOfMonth()->subMonths(11), $reportToday),
-        ];
+        // Lazy: a period switch on the analytics panel reloads only its own props.
+        $revenueSeries = function () {
+            $report = app(\App\Services\RentalReport::class);
+            $reportToday = \Carbon\CarbonImmutable::today();
+
+            return [
+                'daily' => $report->revenueSeries('day', $reportToday->subDays(6), $reportToday),
+                'weekly' => $report->revenueSeries('week', $reportToday->startOfWeek()->subWeeks(7), $reportToday),
+                'monthly' => $report->revenueSeries('month', $reportToday->startOfMonth()->subMonths(11), $reportToday),
+            ];
+        };
 
         $rentalActivityLast7Days = [];
 
