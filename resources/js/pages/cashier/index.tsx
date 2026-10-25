@@ -205,7 +205,8 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
 
     // ------------------------------------------------------------ shift --
     const [showStart, setShowStart] = useState(false);
-    const [showEnd, setShowEnd] = useState(false);
+    // "End Shift Now" on the logout warning opens here with ?end_shift=1.
+    const [showEnd, setShowEnd] = useState(() => !!shift && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('end_shift'));
     const [openingCash, setOpeningCash] = useState('');
     const [selfie, setSelfie] = useState<File | null>(null);
     const [countedCash, setCountedCash] = useState('');
