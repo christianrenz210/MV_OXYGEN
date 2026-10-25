@@ -1,6 +1,6 @@
 import '../css/app.css';
 
-import { createInertiaApp } from '@inertiajs/react';
+import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { route as routeFn } from 'ziggy-js';
@@ -8,7 +8,7 @@ import { initializeTheme } from './hooks/use-appearance';
 import { Toaster } from '@/components/ui/sonner';
 import { ServerErrorModal, type ServerErrorDestinations } from '@/components/server-error-modal';
 import { keepDeviceId } from '@/lib/device-id';
-import { blockInspect } from '@/lib/block-inspect';
+import { blockInspect, setBlockInspect } from '@/lib/block-inspect';
 
 declare global {
     const route: typeof routeFn;
@@ -51,6 +51,8 @@ createInertiaApp({
         }),
     setup({ el, App, props }) {
         const root = createRoot(el);
+        // Admin → Security → "Block Inspect"; only an explicit false turns it off.
+        setBlockInspect(props.initialPage.props.blockInspect !== false);
 
         root.render(
             <>
@@ -72,8 +74,10 @@ initializeTheme();
 // Admin → Security: keep this browser's device id in its cookie and its storage.
 keepDeviceId();
 
-// No Inspect / View Source from the keyboard or the right-click menu.
+// No Inspect / View Source from the keyboard or the right-click menu,
+// unless the admin has switched Block Inspect off.
 blockInspect();
+router.on('navigate', (event) => setBlockInspect(event.detail.page.props.blockInspect !== false));
 
 // Progressive Web App: install + offline viewing of already-visited pages.
 // Registered here (not inline in the blade) so it runs under the bundle's CSP.

@@ -88,6 +88,7 @@ class AdminSecurityController extends Controller
         return [
             'philippines_only' => SecuritySetting::isOn(SecuritySetting::PHILIPPINES_ONLY),
             'block_vpn' => SecuritySetting::isOn(SecuritySetting::BLOCK_VPN),
+            'block_inspect' => SecuritySetting::blocksInspect(),
             'has_key' => IpReputation::hasKey(),
             'refused_outside_ph' => (int) ($refused['outside_ph'] ?? 0),
             'refused_vpn' => (int) ($refused['vpn'] ?? 0),
@@ -119,12 +120,17 @@ class AdminSecurityController extends Controller
         $data = $request->validate([
             'philippines_only' => 'sometimes|boolean',
             'block_vpn' => 'sometimes|boolean',
+            'block_inspect' => 'sometimes|boolean',
         ]);
 
         // Whoever switches these on is never locked out by them.
         StaffDevice::remember(DeviceId::of($request), $request->user());
 
-        $labels = [SecuritySetting::PHILIPPINES_ONLY => 'Philippines only', SecuritySetting::BLOCK_VPN => 'Block VPN and server IPs'];
+        $labels = [
+            SecuritySetting::PHILIPPINES_ONLY => 'Philippines only',
+            SecuritySetting::BLOCK_VPN => 'Block VPN and server IPs',
+            SecuritySetting::BLOCK_INSPECT => 'Block Inspect',
+        ];
         $changed = [];
         foreach ($labels as $key => $label) {
             if (array_key_exists($key, $data)) {

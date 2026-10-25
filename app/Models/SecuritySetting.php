@@ -7,13 +7,17 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * The Security page's switches: "Philippines only" and "Block VPN and server
- * IPs". Read on every request, so cached; both are off unless switched on.
+ * IPs", off unless switched on, and "Block Inspect", on unless switched off.
+ * Read on every request, so cached.
  */
 class SecuritySetting extends Model
 {
     public const PHILIPPINES_ONLY = 'philippines_only';
 
     public const BLOCK_VPN = 'block_vpn';
+
+    /** No Inspect / View Source shortcuts or right-click menu on the website (resources/js/lib/block-inspect.ts). */
+    public const BLOCK_INSPECT = 'block_inspect';
 
     private const CACHE_KEY = 'security-settings';
 
@@ -28,6 +32,12 @@ class SecuritySetting extends Model
     public static function isOn(string $key): bool
     {
         return (self::get($key) ?? '0') === '1';
+    }
+
+    /** Block Inspect was on before it had a switch, so it stays on until an admin turns it off. */
+    public static function blocksInspect(): bool
+    {
+        return (self::get(self::BLOCK_INSPECT) ?? '1') === '1';
     }
 
     /** A stored value (the flood shield keeps its end time and who turned it on here). */

@@ -215,3 +215,28 @@ it('shows the switches, what they refused, and tags refused visits', function ()
             ->where('visits.data.0.refused_reason', 'outside_ph')
         );
 });
+
+it('blocks Inspect until an admin switches it off, and tells every page', function () {
+    // On by default: it was on before the switch existed.
+    expect(SecuritySetting::blocksInspect())->toBeTrue();
+    $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page->where('blockInspect', true));
+
+    $this->flushDeviceCookie()->withUnencryptedCookie(DeviceId::COOKIE, ADMIN_LAPTOP);
+    $this->actingAs($this->admin)->withHeaders(['x-vercel-forwarded-for' => '124.217.86.82']);
+
+    $this->get('/admin/settings/security')->assertInertia(fn (AssertableInertia $page) => $page->where('protection.block_inspect', true));
+
+    $this->post('/admin/settings/security/protection', ['block_inspect' => false])->assertSessionHas('success', '"Block Inspect" is OFF.');
+    expect(SecuritySetting::blocksInspect())->toBeFalse();
+    $this->get('/admin/settings/security')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('protection.block_inspect', false)
+        ->where('blockInspect', false)
+    );
+
+    $this->post('/admin/settings/security/protection', ['block_inspect' => true])->assertSessionHas('success', '"Block Inspect" is ON.');
+    expect(SecuritySetting::blocksInspect())->toBeTrue();
+
+    $customer = User::factory()->create(['role' => 'user']);
+    $this->actingAs($customer)->post('/admin/settings/security/protection', ['block_inspect' => false])->assertForbidden();
+    expect(SecuritySetting::blocksInspect())->toBeTrue();
+});

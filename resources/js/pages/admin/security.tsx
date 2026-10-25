@@ -4,7 +4,7 @@ import { Dialog, Field, fieldClass, useFlashToasts } from '@/components/purchase
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { AlertTriangle, Ban, Bot, Eye, Globe, MapPin, RefreshCw, Search, ShieldAlert, ShieldCheck, Smartphone, Unlock, UserCheck, Users, Wifi } from 'lucide-react';
+import { AlertTriangle, Ban, Bot, Code, Eye, Globe, MapPin, RefreshCw, Search, ShieldAlert, ShieldCheck, Smartphone, Unlock, UserCheck, Users, Wifi } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 /**
@@ -65,6 +65,8 @@ interface Shield {
 interface Protection {
     philippines_only: boolean;
     block_vpn: boolean;
+    /** On unless switched off (SecuritySetting::blocksInspect()). */
+    block_inspect: boolean;
     has_key: boolean;
     refused_outside_ph: number;
     refused_vpn: number;
@@ -483,10 +485,10 @@ function BlockDialog({ target, myIp, myDevice, onClose }: { target: BlockTarget;
     );
 }
 
-/** "Philippines only" and "Block VPN and server IPs": off until the admin turns them on. */
+/** "Philippines only" and "Block VPN and server IPs": off until the admin turns them on. "Block Inspect": on until turned off. */
 function ProtectionCard({ protection: p }: { protection: Protection }) {
     const [busy, setBusy] = useState<string | null>(null);
-    const toggle = (key: 'philippines_only' | 'block_vpn', on: boolean) => {
+    const toggle = (key: 'philippines_only' | 'block_vpn' | 'block_inspect', on: boolean) => {
         setBusy(key);
         router.post('/admin/settings/security/protection', { [key]: on }, { preserveScroll: true, onFinish: () => setBusy(null) });
     };
@@ -511,6 +513,15 @@ function ProtectionCard({ protection: p }: { protection: Protection }) {
                     busy={busy === 'block_vpn'}
                     onChange={(on) => toggle('block_vpn', on)}
                     stat={`${p.refused_vpn} refused in the last 24 hours · ${p.lookups_today} / ${p.lookup_limit} lookups today`}
+                />
+                <ProtectionSwitch
+                    icon={<Code className="h-5 w-5" />}
+                    title="Block Inspect"
+                    text="Turns off F12, Ctrl+Shift+I/J/C, Ctrl+U (View Source), Ctrl+S and the right-click menu on every page. The browser's own menu can still open its developer tools; the desktop app has them off for good."
+                    on={p.block_inspect}
+                    busy={busy === 'block_inspect'}
+                    onChange={(on) => toggle('block_inspect', on)}
+                    stat={p.block_inspect ? 'Right-click and Inspect shortcuts are off for everyone' : 'Right-click and Inspect shortcuts work normally'}
                 />
             </div>
             <ShieldPanel shield={p.shield} />

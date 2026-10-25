@@ -10,6 +10,10 @@
  * A page can only stop its own shortcuts: the browser's own menu (⋮ → More
  * tools → Developer tools) still opens them. The desktop app turns them off
  * completely (desktop/main.js, `devTools: false`).
+ *
+ * Admin → Settings → Security → "Block Inspect" switches it on and off; every
+ * page carries the setting (HandleInertiaRequests `blockInspect`), and
+ * app.tsx passes it to setBlockInspect() on load and after each visit.
  */
 
 // Ctrl+Shift+<key> on Windows/Linux, Cmd+Option+<key> on macOS.
@@ -36,6 +40,14 @@ function opensDevTools(e: KeyboardEvent): boolean {
     return false;
 }
 
+// On until the server says otherwise, as it was before the switch existed.
+let enabled = true;
+
+/** Follow the admin's "Block Inspect" switch (false turns the blocking off). */
+export function setBlockInspect(on: boolean): void {
+    enabled = on;
+}
+
 function stop(e: Event): void {
     e.preventDefault();
     e.stopPropagation();
@@ -49,11 +61,17 @@ export function blockInspect(): void {
     window.addEventListener(
         'keydown',
         (e) => {
-            if (opensDevTools(e)) stop(e);
+            if (enabled && opensDevTools(e)) stop(e);
         },
         { capture: true },
     );
 
     // Right-click → "Inspect".
-    window.addEventListener('contextmenu', stop, { capture: true });
+    window.addEventListener(
+        'contextmenu',
+        (e) => {
+            if (enabled) stop(e);
+        },
+        { capture: true },
+    );
 }
