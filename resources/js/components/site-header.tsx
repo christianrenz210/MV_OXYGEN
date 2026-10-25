@@ -71,7 +71,7 @@ export function SiteHeader() {
                 <div className="flex items-center gap-1 lg:hidden">
                     <ThemeToggle />
                     {!auth.user && (
-                        <Link href={route('login')} className={`${loginBtn.replace('inline-flex', 'hidden sm:inline-flex')} mr-1 px-3 py-1.5`}>Log in</Link>
+                        <Link href={route('login')} className={`${loginBtn.replace('inline-flex', 'hidden sm:inline-flex')} ml-2 mr-1 px-3 py-1.5`}>Log in</Link>
                     )}
                     <button
                         type="button"
