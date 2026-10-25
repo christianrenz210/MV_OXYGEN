@@ -31,7 +31,11 @@ export interface PoRow {
     additional_charges: number;
     total_amount: number;
     amount_paid: number;
+    /** Owed so far: what has arrived plus charges, not the whole order. */
+    amount_due: number;
     outstanding_balance: number;
+    /** The payment methods this supplier accepts. */
+    supplier_payment_methods: ('cash' | 'gcash')[];
     status: FulfillmentStatus;
     status_label: string;
     payment_status: PaymentStatus;
@@ -43,6 +47,7 @@ export interface PoRow {
     can_receive: boolean;
     can_pay: boolean;
     can_cancel: boolean;
+    can_close_short: boolean;
     created_at: string;
     lines: PoLine[];
 }

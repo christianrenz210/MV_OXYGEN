@@ -175,6 +175,7 @@ it('takes a payment after the PO is fully received, then closes it when paid', f
 
 it('needs a GCash reference and keeps an optional proof image in the database', function () {
     $po = makePo();
+    receive($po, [['item_id' => $po->items->first()->id, 'quantity' => 6]]);
 
     pay($po, 100, ['payment_method' => 'gcash'])->assertSessionHasErrors('reference_number');
 
@@ -242,7 +243,8 @@ it('shows KPIs, Outstanding Payables, progress and overdue on the list', functio
         ->component('purchase-order/index')
         ->where('kpis.total', 2)
         ->where('kpis.partial', 1)
-        ->where('kpis.payables', 9300)
+        // Owed for what arrived: 4 × ₱1,500 + ₱300 charges, not the 6 ordered.
+        ->where('kpis.payables', 6300)
         ->where('purchaseOrders.1.received_count', 4)
         ->where('purchaseOrders.1.items_count', 6)
         ->where('purchaseOrders.1.overdue_days', 4)
@@ -306,4 +308,74 @@ it('creates a low-stock purchase request from Inventory, which sends only the ta
     $request = \App\Models\PurchaseRequest::sole();
     expect($request->quantity_requested)->toBe(8);
     expect($request->status)->toBe('pending');
+});
+
+it('pays the supplier for what has arrived, not for what was only ordered', function () {
+    $po = makePo(); // 6 × ₱1,500 + ₱300 charges = ₱9,300 ordered
+
+    // Nothing has arrived: nothing is owed yet.
+    pay($po, 1000)->assertSessionHas('error');
+    expect($po->fresh()->payments()->count())->toBe(0);
+
+    receive($po, [['item_id' => $po->items->first()->id, 'quantity' => 4]]);
+    $po->refresh();
+    expect($po->amount_due)->toBe(6300.0)          // 4 × ₱1,500 + ₱300
+        ->and($po->outstanding_balance)->toBe(6300.0);
+
+    // Not a peso more than what arrived.
+    pay($po, 9300)->assertSessionHas('error');
+    pay($po, 6300)->assertSessionHas('success');
+    $po->refresh();
+    expect($po->outstanding_balance)->toBe(0.0)
+        ->and($po->payment_status)->toBe('partial_paid')   // the whole PO is not paid
+        ->and($po->status)->toBe('partially_received');
+
+    // The last 2 arrive: those are owed now, then it closes.
+    receive($po, [['item_id' => $po->items->first()->id, 'quantity' => 2]], 'DR-1002');
+    expect($po->fresh()->outstanding_balance)->toBe(3000.0);
+    pay($po, 3000)->assertSessionHas('success');
+    expect($po->fresh()->status)->toBe('closed');
+});
+
+it('closes a short delivery: the total becomes what arrived and the rest goes back to the supplier', function () {
+    $po = makePo(); // reserves 6 of the supplier's 20
+    expect($this->oxygen->fresh()->stock_quantity)->toBe(14);
+    receive($po, [['item_id' => $po->items->first()->id, 'quantity' => 4]]);
+    pay($po, 6300)->assertSessionHas('success');
+
+    $this->actingAs($this->admin)->post("/purchase-order/{$po->id}/close-short", ['reason' => ''])->assertSessionHasErrors('reason');
+    $this->actingAs($this->admin)->post("/purchase-order/{$po->id}/close-short", ['reason' => 'Supplier ran out of cylinders'])
+        ->assertSessionHas('success');
+
+    $po->refresh();
+    expect((float) $po->total_amount)->toBe(6300.0)
+        ->and($po->items->first()->quantity)->toBe(4)
+        ->and($po->payment_status)->toBe('paid')
+        ->and($po->status)->toBe('closed')
+        ->and($this->oxygen->fresh()->stock_quantity)->toBe(16);   // the 2 never delivered are back
+    expect(PurchaseOrderLog::where('purchase_order_id', $po->id)->where('action', 'closed_short')->value('new_value'))
+        ->toContain('4 of 6 received');
+
+    // Only a partly received PO can be closed short.
+    $other = makePo();
+    $this->actingAs($this->admin)->post("/purchase-order/{$other->id}/close-short", ['reason' => 'Nothing came at all'])->assertSessionHas('error');
+});
+
+it('will not cancel a purchase order that has payments on it', function () {
+    $po = makePo();
+    // An older payment made before anything arrived.
+    $po->payments()->create(['amount' => 500, 'payment_method' => 'cash', 'paid_at' => now(), 'recorded_by' => $this->admin->id]);
+
+    $this->actingAs($this->admin)->post("/purchase-order/{$po->id}/cancel", ['reason' => 'Supplier cannot deliver on time'])
+        ->assertSessionHas('error');
+    expect($po->fresh()->status)->toBe('awaiting_delivery');
+});
+
+it('takes only a payment method the supplier accepts', function () {
+    $this->supplier->update(['payment_methods' => ['cash']]);
+    $po = makePo();
+    receive($po, [['item_id' => $po->items->first()->id, 'quantity' => 6]]);
+
+    pay($po, 1000, ['payment_method' => 'gcash', 'reference_number' => '1234567890123'])->assertSessionHas('error');
+    pay($po, 1000)->assertSessionHas('success');
 });

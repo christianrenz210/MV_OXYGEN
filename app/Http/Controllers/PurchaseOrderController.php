@@ -182,6 +182,15 @@ class PurchaseOrderController extends Controller
             ($order->status === PurchaseOrder::CLOSED ? '. The purchase order is now closed.' : '.'));
     }
 
+    /** Close Short: the rest of the order will not come. */
+    public function closeShort(Request $request, PurchaseOrder $order)
+    {
+        $data = $request->validate(['reason' => 'required|string|min:5|max:1000']);
+
+        return $this->attempt(fn () => $this->orders->closeShort($order, $data['reason'], $request->user()),
+            fn () => "{$order->po_number} closed short. It now totals ₱" . number_format((float) $order->fresh()->total_amount, 2) . '.');
+    }
+
     public function cancel(Request $request, PurchaseOrder $order)
     {
         $data = $request->validate(['reason' => 'required|string|min:5|max:1000']);
@@ -274,7 +283,11 @@ class PurchaseOrderController extends Controller
             'additional_charges' => (float) $po->additional_charges,
             'total_amount' => (float) $po->total_amount,
             'amount_paid' => $po->amount_paid,
+            // Owed so far: what has arrived (plus charges), not the whole order.
+            'amount_due' => $po->amount_due,
             'outstanding_balance' => $po->outstanding_balance,
+            // The methods this supplier accepts; payments are limited to them.
+            'supplier_payment_methods' => array_values((array) ($po->supplier?->payment_methods ?: ['cash', 'gcash'])),
             'status' => $po->status,
             'status_label' => $po->status_label,
             'payment_status' => $po->payment_status,
@@ -286,6 +299,7 @@ class PurchaseOrderController extends Controller
             'can_receive' => $po->canReceive(),
             'can_pay' => $po->canPay(),
             'can_cancel' => $po->canCancel(),
+            'can_close_short' => $po->canCloseShort(),
             'created_at' => $po->created_at->toDateTimeString(),
             // For editing a draft.
             'lines' => $po->items->map(fn ($i) => [
