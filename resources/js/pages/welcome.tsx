@@ -295,7 +295,7 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
             <section id="how-it-works" className="w-full bg-white dark:bg-gray-900 py-16 px-6 lg:px-8">
                 <div className="max-w-6xl mx-auto">
                     <h2 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">How It Works</h2>
-                    <p className="text-gray-500 dark:text-gray-400 mb-12 max-w-2xl">Get your oxygen tank in five simple steps.</p>
+                    <p className="text-gray-500 dark:text-gray-400 mb-12 max-w-2xl">Get your oxygen tank in six simple steps.</p>
 
                     <div className="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-10 lg:gap-0">
                         {[
@@ -329,9 +329,15 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                 desc: 'Track your rental status and due date through your account, then return the tank on or before the agreed return date.',
                                 icon: 'M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z',
                             },
+                            {
+                                step: 6,
+                                title: 'Refill Your Tank',
+                                desc: 'Running low while renting? Request a refill under My Rentals > Refills: content price only, no new deposit.',
+                                icon: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
+                            },
                         ].map((item, idx) => (
                             <div key={idx} className="flex flex-col lg:flex-row items-center lg:items-start w-full lg:w-auto">
-                                <div className="flex flex-col items-center lg:w-[150px] xl:w-[180px]">
+                                <div className="flex flex-col items-center lg:w-[128px] xl:w-[150px]">
                                     <div className="w-14 h-14 rounded-full bg-blue-50 dark:bg-blue-900/40 flex items-center justify-center">
                                         <svg className="w-7 h-7 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d={item.icon} />
@@ -340,10 +346,10 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                     <h3 className="mt-4 text-base font-semibold text-gray-900 dark:text-gray-100 text-center">
                                         {item.step}. {item.title}
                                     </h3>
-                                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-[180px] text-center">{item.desc}</p>
+                                    <p className="mt-2 text-sm text-gray-500 dark:text-gray-400 max-w-[180px] lg:max-w-none text-center">{item.desc}</p>
                                 </div>
-                                {idx < 4 && (
-                                    <div className="hidden lg:flex items-start justify-center w-10 xl:w-14 pt-4">
+                                {idx < 5 && (
+                                    <div className="hidden lg:flex items-start justify-center w-8 pt-4">
                                         <svg className="w-6 h-6 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
                                             <path strokeLinecap="round" strokeLinejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
                                         </svg>
