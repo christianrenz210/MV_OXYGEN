@@ -10,6 +10,25 @@ interface Activity {
   created_at: string;
 }
 
+/** What was ordered and what is left to pay (UserRentalController::trackOrder). */
+interface TrackOrder {
+  tank_type: string;
+  tank_size: string | null;
+  quantity: number;
+  unit_price: number | null;
+  content: number | null;
+  deposit: number | null;
+  delivery_fee: number | null;
+  total: number;
+  payment_type: string | null;
+  payment_method: string | null;
+  pay_on_arrival: number;
+  balance: number;
+}
+
+const peso = (n: number | null | undefined) =>
+  `₱${Number(n ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 interface Props {
   breadcrumbs?: BreadcrumbItem[];
   rental?: {
@@ -20,6 +39,7 @@ interface Props {
     pickup_type: string;
     created_at: string;
     activities?: Activity[];
+    order?: TrackOrder;
     delivery_location?: {
       lat: number;
       lng: number;
@@ -188,16 +208,80 @@ export default function RentalTracking({
             </div>
           )}
 
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 flex items-center">
-              <Package className="w-5 h-5 mr-2 text-blue-500" />
-              Tank Details
-            </h3>
-            <p className="text-gray-600 dark:text-gray-400">{rental.tank_type}</p>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Type: {rental.pickup_type === 'delivery' ? 'Delivery' : 'Pickup'}
-            </p>
-          </div>
+          {rental.order && (
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 sm:col-span-2">
+              <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4 flex items-center">
+                <Package className="w-5 h-5 mr-2 text-blue-500" />
+                Order Details
+              </h3>
+
+              <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-4 dark:border-gray-700">
+                <div className="min-w-0">
+                  <p className="font-semibold text-gray-900 dark:text-gray-100">{rental.order.tank_type}</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
+                    {rental.order.tank_size ? `Size: ${rental.order.tank_size} · ` : ''}
+                    {rental.pickup_type === 'delivery' ? 'Delivery' : 'Pickup'}
+                  </p>
+                  {rental.order.unit_price !== null && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400">{peso(rental.order.unit_price)} per cylinder</p>
+                  )}
+                </div>
+                <p className="flex-none text-sm font-semibold text-gray-700 dark:text-gray-200">× {rental.order.quantity}</p>
+              </div>
+
+              <dl className="mt-4 space-y-1.5 text-sm">
+                {rental.order.content !== null && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-gray-500 dark:text-gray-400">Content ({rental.order.quantity} × {peso(rental.order.unit_price)})</dt>
+                    <dd className="text-gray-800 dark:text-gray-100">{peso(rental.order.content)}</dd>
+                  </div>
+                )}
+                {!!rental.order.deposit && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-gray-500 dark:text-gray-400">Tank Deposit (refundable)</dt>
+                    <dd className="text-gray-800 dark:text-gray-100">{peso(rental.order.deposit)}</dd>
+                  </div>
+                )}
+                {rental.pickup_type === 'delivery' && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-gray-500 dark:text-gray-400">Delivery Fee</dt>
+                    <dd className="text-gray-800 dark:text-gray-100">{peso(rental.order.delivery_fee)}</dd>
+                  </div>
+                )}
+                <div className="flex justify-between gap-3 border-t border-gray-100 pt-2 font-semibold dark:border-gray-700">
+                  <dt className="text-gray-800 dark:text-gray-100">Order Total</dt>
+                  <dd className="text-gray-900 dark:text-gray-100">{peso(rental.order.total)}</dd>
+                </div>
+                <div className="flex justify-between gap-3 text-xs text-gray-500 dark:text-gray-400">
+                  <dt>Payment</dt>
+                  <dd>
+                    {rental.order.payment_type === 'deposit' ? 'Deposit' : 'Full Payment'} · {rental.order.payment_method === 'gcash' ? 'GCash' : 'Cash'}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className={`rounded-lg p-3 ${rental.order.pay_on_arrival > 0 ? 'bg-amber-50 border border-amber-200 dark:bg-amber-900/20 dark:border-amber-800' : 'bg-emerald-50 border border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800'}`}>
+                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                    {rental.pickup_type === 'delivery' ? 'To pay when your tank is delivered' : 'To pay when you pick up your tank'}
+                  </p>
+                  <p className={`text-xl font-bold ${rental.order.pay_on_arrival > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
+                    {rental.order.pay_on_arrival > 0 ? `${peso(rental.order.pay_on_arrival)} cash` : 'Nothing to pay'}
+                  </p>
+                  {rental.order.pay_on_arrival === 0 && rental.order.payment_method === 'gcash' && (
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Paid by GCash when you ordered.</p>
+                  )}
+                </div>
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/40">
+                  <p className="text-xs text-gray-600 dark:text-gray-300">Outstanding balance</p>
+                  <p className={`text-xl font-bold ${rental.order.balance > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'}`}>{peso(rental.order.balance)}</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {rental.order.balance > 0 ? 'Still owed after that payment, paid later.' : 'Nothing owed after that payment.'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Activity Log */}
