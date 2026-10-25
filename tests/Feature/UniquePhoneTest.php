@@ -48,20 +48,6 @@ it('refuses a number another account holds, in Settings and the admin profile', 
         ->assertSessionHasNoErrors();
 });
 
-it('refuses an online customer added by staff with a number already in use', function () {
-    User::factory()->create(['phone' => '+639173333333']);
-    $admin = User::factory()->create(['role' => 'admin']);
-
-    $this->actingAs($admin)->post('/customer', [
-        'account_source' => 'online',
-        'first_name' => 'New', 'last_name' => 'Person', 'email' => 'new.person@example.com',
-        'password' => 'password1', 'password_confirmation' => 'password1',
-        'contact_number' => '+639173333333', 'municipality' => 'General Tinio',
-    ])->assertSessionHasErrors('contact_number');
-
-    expect(User::where('email', 'new.person@example.com')->exists())->toBeFalse();
-});
-
 it('is held by the database too, so no code path can slip a duplicate in', function () {
     User::factory()->create(['phone' => '+639175555555']);
 

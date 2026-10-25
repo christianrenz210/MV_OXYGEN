@@ -9,7 +9,6 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Search, Phone, MapPin, Eye, Edit, Archive, RotateCcw, CheckCircle, ChevronLeft, ChevronRight, Filter, Users, AlertCircle, Package, Loader2 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
-import AddCustomerDialog from '@/components/add-customer-dialog';
 import EditCustomerDialog from '@/components/edit-customer-dialog';
 import ArchiveCustomerDialog from '@/components/archive-customer-dialog';
 import RestoreCustomerDialog from '@/components/restore-customer-dialog';
@@ -261,7 +260,6 @@ export default function Customer({
                         <h1 className="text-3xl font-bold tracking-tight">Customer Management</h1>
                         <p className="text-muted-foreground">View and manage customer accounts and rental records.</p>
                     </div>
-                    <AddCustomerDialog onSuccess={() => router.visit('/customer')} />
                 </div>
 
                 {/* Stats Cards */}

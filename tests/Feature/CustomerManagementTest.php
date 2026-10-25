@@ -188,31 +188,14 @@ it('composes the address from the structured fields', function () {
     expect($customer->address)->toBe('Blk 4 Lot 12 Rizal St., Concepcion, General Tinio, Nueva Ecija');
 });
 
-it('creates a walk-in record without an email or password', function () {
+it('no longer adds customers from Customer Management', function () {
+    // Customers sign up themselves; the cashier takes a walk-in by name.
     $this->actingAs($this->admin)->post('/customer', [
-        'account_source' => 'walk_in',
-        'first_name' => 'Walk', 'last_name' => 'Inn',
-        'contact_number' => '+639171234567',
-        'municipality' => 'Gapan',
-        'status' => 'active',
-    ])->assertSessionHasNoErrors();
+        'account_source' => 'walk_in', 'first_name' => 'Walk', 'last_name' => 'Inn', 'contact_number' => '+639171234567',
+    ])->assertStatus(405);
+    expect(Customer::where('name', 'Walk Inn')->exists())->toBeFalse();
 
-    $customer = Customer::where('name', 'Walk Inn')->first();
-
-    expect($customer)->not->toBeNull()
-        ->and($customer->account_source)->toBe('walk_in')
-        // A walk-in has no login of its own.
-        ->and(User::where('name', 'Walk Inn')->exists())->toBeFalse();
-});
-
-it('still demands an email and password for an online account', function () {
-    $this->actingAs($this->admin)->post('/customer', [
-        'account_source' => 'online',
-        'first_name' => 'Online', 'last_name' => 'Only',
-        'contact_number' => '+639171234567',
-        'municipality' => 'Gapan',
-        'status' => 'active',
-    ])->assertSessionHasErrors(['email', 'password']);
+    expect(file_get_contents(resource_path('js/pages/customer.tsx')))->not->toContain('AddCustomerDialog');
 });
 
 it('refuses a status change that carries no reason', function () {

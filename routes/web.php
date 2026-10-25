@@ -575,7 +575,6 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('staff')->group(function () {
         Route::get('customer', [CustomerController::class, 'index'])->name('customer');
         Route::get('customer/{id}', [CustomerController::class, 'show'])->name('customer.show');
-        Route::post('customer', [CustomerController::class, 'store'])->name('customer.store');
         Route::get('customer/{id}/edit', [CustomerController::class, 'edit'])->name('customer.edit');
         Route::put('customer/{id}', [CustomerController::class, 'update'])->name('customer.update');
         Route::post('customer/{id}/archive', [CustomerController::class, 'archive'])->name('customer.archive');
