@@ -29,7 +29,7 @@ import { showAlert } from '@/lib/toast';
  * that let quantity, status and last-refilled be typed over. Each cylinder is
  * now its own record: the summary shows tank types with their counts, derived
  * from the cylinders, and each type opens to its cylinders. Nothing here sets
- * a count or a status directly — they change only through Register Tank Units,
+ * a count or a status directly — they change only through Add Stock,
  * Record Refill, Send Tank to Maintenance, Complete and Retire (plus rentals).
  */
 
@@ -195,7 +195,9 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
     const [typeForm, setTypeForm] = useState<{ open: boolean; editing: TankType | null; name: string; rate: string; image: File | null }>({
         open: false, editing: null, name: '', rate: '', image: null,
     });
-    const [unitsForm, setUnitsForm] = useState<{ open: boolean; typeId: string; count: string }>({ open: false, typeId: '', count: '1' });
+    // Add Stock: an existing product, or 'new' with its name, price and picture typed here.
+    const emptyUnits = { open: false, typeId: '', count: '1', name: '', rate: '', image: null as File | null };
+    const [unitsForm, setUnitsForm] = useState(emptyUnits);
     const [maintenanceForm, setMaintenanceForm] = useState<{ open: boolean; typeId: string; tankIds: number[]; condition: string; issue: string; issueDetail: string }>({
         open: false, typeId: '', tankIds: [], condition: '', issue: '', issueDetail: '',
     });
@@ -267,11 +269,25 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
 
     const saveUnits = () => {
         const count = parseInt(unitsForm.count, 10);
-        if (!unitsForm.typeId || !count || count < 1) {
-            showAlert('Incomplete Details', 'Pick a tank type and how many cylinders to register.', 'warning');
+        const isNew = unitsForm.typeId === 'new';
+        if (!unitsForm.typeId || !count || count < 1 || (isNew && (!unitsForm.name.trim() || unitsForm.rate === ''))) {
+            showAlert(
+                'Incomplete Details',
+                isNew ? 'Enter the product name, its price and how many units to add.' : 'Pick a product and how many units to add.',
+                'warning',
+            );
             return;
         }
-        submit('/inventory/units', { tank_type_id: Number(unitsForm.typeId), count }, () => setUnitsForm({ open: false, typeId: '', count: '1' }));
+        const data = new FormData();
+        if (isNew) {
+            data.append('name', unitsForm.name.trim());
+            data.append('rental_rate', unitsForm.rate);
+            if (unitsForm.image) data.append('image', unitsForm.image);
+        } else {
+            data.append('tank_type_id', unitsForm.typeId);
+        }
+        data.append('count', String(count));
+        submit('/inventory/units', data, () => setUnitsForm(emptyUnits));
     };
 
     const openMaintenance = (type?: TankType, tank?: Cylinder) =>
@@ -362,12 +378,11 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                             Add Tank Type
                         </button>
                         <button
-                            onClick={() => setUnitsForm({ open: true, typeId: '', count: '1' })}
-                            disabled={tankTypes.length === 0}
+                            onClick={() => setUnitsForm({ ...emptyUnits, open: true, typeId: tankTypes.length === 0 ? 'new' : '' })}
                             className="w-full sm:w-auto justify-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center disabled:opacity-50"
                         >
                             <Layers className="w-4 h-4 mr-2" />
-                            Register Tank Units
+                            Add Stock
                         </button>
                     </div>
                 </div>
@@ -462,10 +477,10 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                             <Pencil className="w-3.5 h-3.5" /> Edit Tank Type
                                                         </button>
                                                         <button
-                                                            onClick={() => setUnitsForm({ open: true, typeId: String(type.id), count: '1' })}
+                                                            onClick={() => setUnitsForm({ ...emptyUnits, open: true, typeId: String(type.id) })}
                                                             className={`${linkButton} text-blue-600 hover:text-blue-800 dark:text-blue-400`}
                                                         >
-                                                            <Layers className="w-3.5 h-3.5" /> Register Units
+                                                            <Layers className="w-3.5 h-3.5" /> Add Stock
                                                         </button>
                                                     </div>
                                                 </td>
@@ -475,7 +490,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                     <td colSpan={9} className="px-4 py-3">
                                                         {cylinders.length === 0 ? (
                                                             <p className="py-4 text-center text-gray-500 dark:text-gray-400">
-                                                                No cylinders to show. Use Register Units to add them.
+                                                                No units to show. Use Add Stock to add them.
                                                             </p>
                                                         ) : (
                                                             <table className="w-full text-sm">
@@ -625,35 +640,53 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                     Quantity, status and last refilled are not edited here — they come from the cylinders themselves.
                                 </p>
                             ) : (
-                                <p className="text-xs text-gray-500 dark:text-gray-400">After adding the type, use Register Tank Units to add its cylinders.</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400">After adding the type, use Add Stock to add its units.</p>
                             )}
                         </div>
                         <ModalActions onCancel={closeTypeForm} onConfirm={saveType} confirmText={typeForm.editing ? 'Save Changes' : 'Add Tank Type'} busy={busy} />
                     </Modal>
                 )}
 
-                {/* Register Tank Units */}
+                {/* Add Stock */}
                 {unitsForm.open && (
-                    <Modal title="Register Tank Units" onClose={() => setUnitsForm({ ...unitsForm, open: false })}>
+                    <Modal title="Add Stock" onClose={() => setUnitsForm(emptyUnits)}>
                         <div className="space-y-4">
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tank Type</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Product</label>
                                 <select value={unitsForm.typeId} onChange={(e) => setUnitsForm({ ...unitsForm, typeId: e.target.value })} className={inputClass}>
-                                    <option value="">Select Tank Type</option>
+                                    <option value="">Select a product</option>
                                     {tankTypes.map((type) => (
                                         <option key={type.id} value={type.id}>{type.name}</option>
                                     ))}
+                                    <option value="new">+ New product…</option>
                                 </select>
                             </div>
+                            {unitsForm.typeId === 'new' && (
+                                <div className="space-y-4 rounded-lg border border-blue-200 bg-blue-50/50 p-3 dark:border-blue-800 dark:bg-blue-900/10">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Product Name</label>
+                                        <input value={unitsForm.name} onChange={(e) => setUnitsForm({ ...unitsForm, name: e.target.value })} className={inputClass} placeholder="e.g. Carbon Dioxide (CO2)" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Price (₱ per unit / {rateBasisDays} days)</label>
+                                        <input type="number" min="1" step="0.01" value={unitsForm.rate} onChange={(e) => setUnitsForm({ ...unitsForm, rate: e.target.value })} className={inputClass} placeholder="0.00" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Picture</label>
+                                        <input type="file" accept="image/*" onChange={(e) => setUnitsForm({ ...unitsForm, image: e.target.files?.[0] ?? null })} className={inputClass} />
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Optional.</p>
+                                    </div>
+                                </div>
+                            )}
                             <div>
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">How many cylinders</label>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">How many units</label>
                                 <input type="number" min="1" max="200" value={unitsForm.count} onChange={(e) => setUnitsForm({ ...unitsForm, count: e.target.value })} className={inputClass} />
                             </div>
                             <p className="text-xs text-gray-500 dark:text-gray-400">
-                                Each cylinder gets its own Tank ID, is marked Available and gets today as its first refill.
+                                Each unit gets its own ID, is marked Available and gets today as its first refill.
                             </p>
                         </div>
-                        <ModalActions onCancel={() => setUnitsForm({ ...unitsForm, open: false })} onConfirm={saveUnits} confirmText="Register" busy={busy} />
+                        <ModalActions onCancel={() => setUnitsForm(emptyUnits)} onConfirm={saveUnits} confirmText="Add Stock" busy={busy} />
                     </Modal>
                 )}
 
