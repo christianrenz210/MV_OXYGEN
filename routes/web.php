@@ -768,6 +768,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Reports Route
     Route::get('reports', [\App\Http\Controllers\ReportController::class, 'index'])->name('reports');
+    Route::get('reports/print', [\App\Http\Controllers\ReportController::class, 'print'])->name('reports.print');
     Route::get('reports/rentals.csv', [\App\Http\Controllers\ReportController::class, 'rentalsCsv'])->name('reports.rentals.csv');
     Route::get('reports/other.csv', [\App\Http\Controllers\ReportController::class, 'otherCsv'])->name('reports.other.csv');
 

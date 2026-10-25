@@ -252,3 +252,28 @@ it('keeps the Reports page to staff', function () {
         $this->actingAs(User::factory()->create(['role' => $role]))->get('/reports')->assertOk();
     }
 });
+
+it('prints the report on paper with every row, for staff only', function () {
+    // More rows than one screen page: the printout lists them all.
+    config(['reports.per_page' => 2]);
+    foreach (['2026-09-02', '2026-09-09', '2026-09-16'] as $start) {
+        reportRental('delivered', $start);
+    }
+
+    $html = $this->actingAs($this->admin)->get('/reports/print?from=2026-09-01&autoprint=1')
+        ->assertOk()
+        ->assertSee('Rental Report')
+        ->assertSee('September 2026')
+        ->assertSee('Rental Details (3)')
+        ->assertSee('Back to Reports')
+        ->getContent();
+    expect(substr_count($html, 'RNT-'))->toBeGreaterThanOrEqual(3)
+        ->and($html)->toContain('window.print()')
+        ->and($html)->toContain('href="/reports?from=2026-09-01"');
+
+    $this->actingAs($this->admin)->get('/reports/print?tab=other&slide=inventory')
+        ->assertOk()
+        ->assertSee('Inventory Report');
+
+    $this->actingAs(User::factory()->create(['role' => 'user']))->get('/reports/print')->assertForbidden();
+});
