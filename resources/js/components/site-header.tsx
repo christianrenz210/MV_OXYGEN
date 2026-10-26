@@ -6,9 +6,9 @@ import { type SharedData } from '@/types';
 /**
  * The public site's top bar — Home, FAQ and Contact all render this one, so
  * the links, Log in / Sign up and the light/dark switch cannot drift apart
- * between pages. Log in and Sign up sit side by side at every width: on a
- * tablet Log in also stays in the bar, and on a phone or tablet both are at
- * the top of the menu.
+ * between pages. On a desktop Log in and Sign up sit side by side in the
+ * bar; on a tablet Log in also stays in the bar, and on a phone or tablet
+ * both are stacked one above the other below Contact in the menu.
  *
  * The logo takes the visitor back to the top of whatever page they are on.
  */
@@ -94,16 +94,16 @@ export function SiteHeader() {
             <div className={`lg:hidden overflow-hidden transition-all duration-300 ease-in-out ${isMenuOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
                 <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
                     <div className="flex flex-col space-y-3">
-                        {!auth.user && (
-                            <div className="grid grid-cols-2 gap-2 px-5 pb-1">
-                                <Link href={route('login')} className={loginBtn}>Log in</Link>
-                                <Link href={route('register')} className={signUpBtn}>Sign up</Link>
-                            </div>
-                        )}
                         <a href="/" className={mobileLink}>Home</a>
                         <Link href="/faq" className={mobileLink}>FAQ</Link>
                         <Link href="/contact" className={mobileLink}>Contact</Link>
                         {auth.user && <Link href={route('dashboard')} className={mobileLink}>Dashboard</Link>}
+                        {!auth.user && (
+                            <div className="flex flex-col gap-2 px-5 pt-2 pb-1">
+                                <Link href={route('login')} className={loginBtn}>Log in</Link>
+                                <Link href={route('register')} className={signUpBtn}>Sign up</Link>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
