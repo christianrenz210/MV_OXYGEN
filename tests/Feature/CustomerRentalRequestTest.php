@@ -148,7 +148,7 @@ it('takes another address when chosen', function () {
 });
 
 it('needs no address and charges no delivery fee for Store Pickup', function () {
-    submitRental(['fulfillment_method' => 'pickup', 'address_source' => null, 'landmark' => 'ignored'])->assertSessionHas('success');
+    submitRental(['fulfillment_method' => 'pickup', 'address_source' => null, 'landmark' => 'ignored', 'preferred_delivery_at' => '2026-10-05T09:00'])->assertSessionHas('success');
 
     $r = RentalRequest::sole();
     expect($r->fulfillment_method)->toBe('pickup')
@@ -206,7 +206,7 @@ it('takes the amount to pay from the server and needs the cash to cover it', fun
 it('reads content and deposit prices from the tank type in the database', function () {
     \App\Models\TankType::where('name', 'Medical Oxygen Medium')->update(['content_price' => 650, 'deposit_price' => 4500]);
 
-    submitRental(['fulfillment_method' => 'pickup', 'address_source' => null])->assertSessionHas('success');
+    submitRental(['fulfillment_method' => 'pickup', 'address_source' => null, 'preferred_delivery_at' => '2026-10-05T09:00'])->assertSessionHas('success');
 
     $r = RentalRequest::sole();
     expect((float) $r->rental_charge)->toBe(650.0)
@@ -472,4 +472,28 @@ it('takes payment amounts and quantities as plain numbers only', function () {
 
     // Every number field in the browser is guarded by one listener.
     expect(file_get_contents(resource_path('js/app.tsx')))->toContain('guardNumberInputs();');
+});
+
+it('asks a Store Pickup for its pickup schedule, within the rental and while the store is open', function () {
+    $pickup = ['fulfillment_method' => 'pickup', 'address_source' => null];
+
+    submitRental($pickup)->assertSessionHasErrors(['preferred_delivery_at' => 'Choose when you will pick up the tank at the store.']);
+    // 4 Oct 2026 is a Sunday; 7:30 AM and 5:30 PM are outside store hours.
+    foreach (['2026-10-04T10:00', '2026-10-05T07:30', '2026-10-05T17:30'] as $closed) {
+        submitRental($pickup + ['preferred_delivery_at' => $closed])
+            ->assertSessionHasErrors(['preferred_delivery_at' => 'The store is open Monday to Saturday, 8:00 AM to 5:00 PM. Pick a time within those hours.']);
+    }
+    // The rental runs 3 to 10 Oct.
+    submitRental($pickup + ['preferred_delivery_at' => '2026-10-12T09:00'])
+        ->assertSessionHasErrors(['preferred_delivery_at' => 'Pick a pickup date within your rental period.']);
+    expect(RentalRequest::count())->toBe(0);
+
+    submitRental($pickup + ['preferred_delivery_at' => '2026-10-06T14:30'])->assertSessionHas('success');
+    $r = RentalRequest::sole();
+    expect($r->fulfillment_method)->toBe('pickup')
+        ->and($r->preferred_delivery_at->timezone('Asia/Manila')->format('Y-m-d H:i'))->toBe('2026-10-06 14:30');
+
+    // Staff see it on the request as its pickup schedule.
+    expect(file_get_contents(resource_path('js/pages/rentals/show.tsx')))->toContain("'Pickup schedule'");
+    expect(file_get_contents(resource_path('js/components/rentals/rental-request-form.tsx')))->toContain('title="Pickup Schedule"');
 });

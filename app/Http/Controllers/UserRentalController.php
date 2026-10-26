@@ -1171,7 +1171,8 @@ class UserRentalController extends Controller
             'street' => 'required_if_accepted:save_address|nullable|string|max:150',
             'house_no' => 'nullable|string|max:100',
             'landmark' => 'nullable|string|max:255',
-            'preferred_delivery_at' => 'nullable|date_format:Y-m-d\TH:i',
+            // Delivery: when they would like it (optional). Store Pickup: when they will come for it.
+            'preferred_delivery_at' => 'required_if:fulfillment_method,pickup|nullable|date_format:Y-m-d\TH:i',
         ];
     }
 
@@ -1182,11 +1183,17 @@ class UserRentalController extends Controller
             'end_date.after' => 'The expected return date must be after the start date.',
             'address_source.required_if' => 'Choose the saved address or enter another one.',
             'address.required_if' => 'Enter the delivery address.',
+            'preferred_delivery_at.required_if' => 'Choose when you will pick up the tank at the store.',
         ];
     }
 
     private function checkAddressAndDelivery($validator, Request $request, ?Customer $customer): void
     {
+        if ($request->input('fulfillment_method') === 'pickup') {
+            $this->checkPickupSchedule($validator, $request);
+
+            return;
+        }
         if ($request->input('fulfillment_method') !== 'delivery') {
             return;
         }
@@ -1199,6 +1206,32 @@ class UserRentalController extends Controller
             $validator->errors()->add('preferred_delivery_at', 'The preferred delivery date cannot be before the start date.');
         }
     }
+
+    /**
+     * Store Pickup: the customer picks a day and time to come for the tank.
+     * It has to fall within the rental period and while the store is open,
+     * Monday to Saturday, 8:00 AM to 5:00 PM (as on the Contact page).
+     */
+    private function checkPickupSchedule($validator, Request $request): void
+    {
+        $value = (string) $request->input('preferred_delivery_at');
+        if ($value === '' || ! preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $value)) {
+            return;
+        }
+        $at = CarbonImmutable::createFromFormat('Y-m-d\TH:i', $value, 'Asia/Manila');
+        $day = $at->toDateString();
+
+        if ($day < (string) $request->input('start_date') || ($request->filled('end_date') && $day > (string) $request->input('end_date'))) {
+            $validator->errors()->add('preferred_delivery_at', 'Pick a pickup date within your rental period.');
+        } elseif ($at->isSunday() || $at->format('H:i') < self::STORE_OPENS || $at->format('H:i') > self::STORE_CLOSES) {
+            $validator->errors()->add('preferred_delivery_at', 'The store is open Monday to Saturday, 8:00 AM to 5:00 PM. Pick a time within those hours.');
+        }
+    }
+
+    /** Store hours for a Store Pickup (Contact page: Monday–Saturday, 8:00 AM–5:00 PM). */
+    private const STORE_OPENS = '08:00';
+
+    private const STORE_CLOSES = '17:00';
 
     /** The saved address is read from the profile here, never taken from the page. */
     private function resolveAddress(Request $request, ?Customer $customer, ?RentalRequest $existing = null): string
@@ -1240,7 +1273,8 @@ class UserRentalController extends Controller
             'fulfillment_method' => $request->fulfillment_method,
             'landmark' => $delivery && $request->filled('landmark') ? trim((string) $request->landmark) : null,
             // Typed in Manila time, stored in UTC like every other timestamp.
-            'preferred_delivery_at' => $delivery && $request->filled('preferred_delivery_at')
+            // The delivery time wanted, or for Store Pickup the pickup schedule.
+            'preferred_delivery_at' => $request->filled('preferred_delivery_at')
                 ? CarbonImmutable::parse($request->preferred_delivery_at, 'Asia/Manila')->utc()
                 : null,
             'delivery_fee' => $quote['delivery_fee'],

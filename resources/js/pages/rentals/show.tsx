@@ -51,6 +51,8 @@ interface RentalRequest {
     delivery_fee?: number | string | null;
     estimated_total?: number | string | null;
     fulfillment_method?: 'delivery' | 'pickup' | null;
+    /** Delivery: the time wanted. Store Pickup: the pickup schedule. */
+    preferred_delivery_at?: string | null;
     id: number;
     customer: Customer;
     product?: Product;
@@ -512,11 +514,21 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, collec
                                     </p>
                                 </div>
                                 <div>
-                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Delivery Address</label>
+                                    <label className="text-sm font-medium text-gray-500 dark:text-gray-400">
+                                        {rentalRequest.fulfillment_method === 'pickup' ? 'Store Pickup' : 'Delivery Address'}
+                                    </label>
                                     <p className="text-gray-800 dark:text-gray-100 flex items-center">
                                         <MapPin className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
-                                        {rentalRequest.delivery_address || rentalRequest.address}
+                                        {rentalRequest.fulfillment_method === 'pickup' ? 'Picks up at the store' : rentalRequest.delivery_address || rentalRequest.address}
                                     </p>
+                                    {rentalRequest.preferred_delivery_at && (
+                                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                            {rentalRequest.fulfillment_method === 'pickup' ? 'Pickup schedule' : 'Preferred delivery'}:{' '}
+                                            <span className="font-semibold text-gray-800 dark:text-gray-100">
+                                                {new Date(rentalRequest.preferred_delivery_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}
+                                            </span>
+                                        </p>
+                                    )}
                                 </div>
                             </div>
                         </div>

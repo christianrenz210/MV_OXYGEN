@@ -506,9 +506,9 @@ export default function RentalShow() {
                                     <div>
                                         <label className="text-sm font-medium text-gray-500 dark:text-gray-400">{isPickup ? 'Pickup' : 'Delivery Address'}</label>
                                         <p className="text-gray-900 dark:text-gray-100">{isPickup ? 'Store Pickup at MV Oxygen Trading' : rentalRequest.address}</p>
-                                        {!isPickup && rentalRequest.preferred_delivery_at && (
+                                        {rentalRequest.preferred_delivery_at && (
                                             <p className="text-sm text-gray-500 dark:text-gray-400">
-                                                Preferred delivery:{' '}
+                                                {isPickup ? 'Pickup schedule' : 'Preferred delivery'}:{' '}
                                                 {new Date(rentalRequest.preferred_delivery_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}
                                             </p>
                                         )}

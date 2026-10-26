@@ -162,6 +162,21 @@ function PhoneInput({ id, value, onChange, error, required }: { id: string; valu
     );
 }
 
+/**
+ * Store Pickup: a day and time within the rental period, while the store is
+ * open (Monday–Saturday, 8:00 AM–5:00 PM). The server checks the same.
+ */
+const pickupScheduleProblem = (value: string, start: string, end: string): string => {
+    if (!value) return 'Choose when you will pick up the tank at the store.';
+    const [day, time] = value.split('T');
+    if ((start && day < start) || (end && day > end)) return 'Pick a pickup date within your rental period.';
+    const sunday = new Date(`${day}T00:00:00Z`).getUTCDay() === 0;
+    if (sunday || !time || time < '08:00' || time > '17:00') {
+        return 'The store is open Monday to Saturday, 8:00 AM to 5:00 PM. Pick a time within those hours.';
+    }
+    return '';
+};
+
 /** "12 Rizal St, Bago (Near: church)" → "12 Rizal St, Bago": the landmark has its own field. */
 const withoutLandmark = (address: string) => address.replace(/\s*\(Near: [^)]*\)\s*$/, '');
 
@@ -329,6 +344,12 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
+        const pickupProblem = !delivery ? pickupScheduleProblem(form.preferred_delivery_at, form.start_date, form.end_date) : '';
+        if (pickupProblem) {
+            setErrors((prev) => ({ ...prev, preferred_delivery_at: pickupProblem }));
+            setSubmitError('Some details need your attention below. Please review and try again.');
+            return;
+        }
         if (notEnoughStock) {
             setErrors((prev) => ({ ...prev, quantity: `Only ${available} of this tank are available.` }));
             setSubmitError('There is not enough stock for the quantity you selected.');
@@ -383,6 +404,9 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                 }
             }
             data.landmark = form.landmark || null;
+            data.preferred_delivery_at = form.preferred_delivery_at || null;
+        } else {
+            // Store Pickup: when they will come for the tank.
             data.preferred_delivery_at = form.preferred_delivery_at || null;
         }
         if (!editing) {
@@ -686,8 +710,35 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                         </Section>
                     )}
 
+                    {/* 5. Pickup Schedule — Store Pickup takes the address's place */}
+                    {!delivery && (
+                        <Section n={5} title="Pickup Schedule" hint="When you will come to our store for the tank.">
+                            <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+                                <MapPin className="mt-0.5 h-4 w-4 flex-none" />
+                                <p>
+                                    <span className="font-semibold">MV Oxygen Trading store</span>, General Tinio, Nueva Ecija
+                                    <span className="block text-xs">Open Monday to Saturday, 8:00 AM to 5:00 PM. Bring a valid ID.</span>
+                                </p>
+                            </div>
+                            <div className="sm:w-1/2">
+                                <Label htmlFor="pickup_at">Pickup Date / Time *</Label>
+                                <input
+                                    id="pickup_at"
+                                    type="datetime-local"
+                                    min={`${form.start_date || today}T08:00`}
+                                    max={form.end_date ? `${form.end_date}T17:00` : undefined}
+                                    value={form.preferred_delivery_at}
+                                    onChange={(e) => set('preferred_delivery_at', e.target.value)}
+                                    className={input(errors.preferred_delivery_at)}
+                                    required
+                                />
+                                <FieldError message={errors.preferred_delivery_at} />
+                            </div>
+                        </Section>
+                    )}
+
                     {/* 6. Purpose */}
-                    <Section n={delivery ? 6 : 5} title="Purpose">
+                    <Section n={6} title="Purpose">
                         <div>
                             <Label htmlFor="purpose">Purpose *</Label>
                             <select id="purpose" value={form.purpose} onChange={(e) => set('purpose', e.target.value)} className={input(errors.purpose)} required>
@@ -707,7 +758,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                     </Section>
 
                     {/* 7. Estimated Charges */}
-                    <Section n={delivery ? 7 : 6} title="Estimated Charges">
+                    <Section n={7} title="Estimated Charges">
                         <dl className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-800 dark:bg-blue-900/20 space-y-2">
                             <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
@@ -764,7 +815,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
 
                     {/* 8. Payment */}
                     {tank && !editing && (
-                        <Section n={delivery ? 8 : 7} title="Payment">
+                        <Section n={8} title="Payment">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
                                     <Label>Payment Type *</Label>
