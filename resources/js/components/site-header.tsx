@@ -103,6 +103,8 @@ export function SiteHeader() {
                         <a href="/" className={mobileLink}>Home</a>
                         <Link href="/faq" className={mobileLink}>FAQ</Link>
                         <Link href="/contact" className={mobileLink}>Contact</Link>
+                        {/* The hero's Call Us lives here on a phone. */}
+                        <a href="tel:+639773305640" title="Call 0977-330-5640" className={mobileLink}>Call Us</a>
                         {auth.user && <Link href={route('dashboard')} className={mobileLink}>Dashboard</Link>}
                     </div>
                 </div>

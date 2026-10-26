@@ -59,11 +59,28 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
                                         </svg>
                                     </button>
-                                    {/* One tap to the store: oxygen is often needed now. Log in is already in the header. */}
+                                    {/* Phone: Log in and Sign up right under it; Call Us moves to the menu. */}
+                                    {!auth.user && (
+                                        <div className="grid grid-cols-2 gap-3 sm:hidden">
+                                            <Link
+                                                href={route('login')}
+                                                className="inline-flex items-center justify-center rounded-lg border border-blue-600 bg-white px-4 py-3 font-semibold text-blue-600 transition-colors hover:bg-blue-50 dark:border-blue-500 dark:bg-transparent dark:text-blue-400 dark:hover:bg-blue-950"
+                                            >
+                                                Log in
+                                            </Link>
+                                            <Link
+                                                href={route('register')}
+                                                className="inline-flex items-center justify-center rounded-lg border border-blue-600 bg-blue-600 px-4 py-3 font-semibold text-white transition-colors hover:bg-blue-700"
+                                            >
+                                                Sign up
+                                            </Link>
+                                        </div>
+                                    )}
+                                    {/* One tap to the store: oxygen is often needed now. On a phone it is in the menu instead. */}
                                     <a
                                         href="tel:+639773305640"
                                         title="Call 0977-330-5640"
-                                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-6 py-3 font-semibold whitespace-nowrap text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-all duration-300 hover:scale-105"
+                                        className="hidden sm:inline-flex items-center justify-center gap-2 rounded-lg border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-6 py-3 font-semibold whitespace-nowrap text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-all duration-300 hover:scale-105"
                                     >
                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
