@@ -141,8 +141,8 @@ class SupplierOrderController extends Controller
         $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
             'tank_type' => 'required|string',
-            'quantity' => 'required|integer|min:1',
-            'price' => 'required|numeric|min:0',
+            'quantity' => 'required|integer|min:1|max:9999',
+            'price' => ['required', 'numeric', 'min:0', new \App\Rules\Money()],
             'notes' => 'nullable|string',
         ]);
 
@@ -290,7 +290,7 @@ class SupplierOrderController extends Controller
             'product_name' => 'required|string|max:255',
             'product_type' => ['required', 'string', Rule::in(array_keys(config('tanks.catalogue', [])))],
             'description' => 'nullable|string',
-            'price' => 'required|numeric|min:0',
+            'price' => ['required', 'numeric', 'min:0', new \App\Rules\Money()],
             'stock_quantity' => 'required|integer|min:0',
             'unit' => 'required|string|max:50',
         ];

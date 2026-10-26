@@ -184,8 +184,8 @@ class UserRentalController extends Controller
                 ? 'nullable|numeric'
                 : 'required_if:payment_type,' . DepositPlan::TYPE . '|nullable|numeric|min:' . DepositPlan::minimum() . '|max:' . DepositPlan::maximum(),
             'payment_method' => 'required|in:cash,gcash',
-            'amount_paid' => 'required|numeric|min:0',
-            'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
+            'amount_paid' => ['required', 'numeric', 'min:0', new \App\Rules\Money()],
+            'cash_amount' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0', new \App\Rules\Money()],
             'reference_number' => [
                 'required_if:payment_method,gcash',
                 'nullable',
@@ -986,13 +986,13 @@ class UserRentalController extends Controller
     public function payRemainingBalance(Request $request, RentalRequest $rentalRequest)
     {
         $request->validate([
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => ['required', 'numeric', 'min:0.01', new \App\Rules\Money()],
             'payment_method' => 'required|string|in:cash,gcash',
             'reference_number' => [
                 'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
                 new UnusedGcashReference(),
             ],
-            'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
+            'cash_amount' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0', new \App\Rules\Money()],
             'notes' => 'nullable|string|max:500'
         ]);
 
@@ -1156,7 +1156,7 @@ class UserRentalController extends Controller
             }],
             'tank_type' => 'required|string|max:255',
             'tank_size' => 'required|string|max:255',
-            'quantity' => 'required|integer|min:1',
+            'quantity' => 'required|integer|min:1|max:999',
             'start_date' => 'required|date_format:Y-m-d',
             'end_date' => 'required|date_format:Y-m-d|after:start_date',
             'fulfillment_method' => 'required|in:delivery,pickup',

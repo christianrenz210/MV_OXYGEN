@@ -9,6 +9,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { ServerErrorModal, type ServerErrorDestinations } from '@/components/server-error-modal';
 import { keepDeviceId } from '@/lib/device-id';
 import { blockInspect, setBlockInspect } from '@/lib/block-inspect';
+import { guardNumberInputs } from '@/lib/number-inputs';
 
 declare global {
     const route: typeof routeFn;
@@ -73,6 +74,9 @@ initializeTheme();
 
 // Admin → Security: keep this browser's device id in its cookie and its storage.
 keepDeviceId();
+
+// Number fields take digits and a point only: no "e", no 50,000,000,000,000,000,000 tanks.
+guardNumberInputs();
 
 // No Inspect / View Source from the keyboard or the right-click menu,
 // unless the admin has switched Block Inspect off.

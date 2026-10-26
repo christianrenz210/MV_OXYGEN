@@ -457,3 +457,19 @@ it('recalculates the fixed deposit when a pending request changes quantity', fun
     expect((float) $r->fresh()->security_deposit)->toBe(10000.0)
         ->and((float) $r->fresh()->estimated_total)->toBe(11100.0);
 });
+
+it('takes payment amounts and quantities as plain numbers only', function () {
+    // "5e3" is numeric to PHP; it is not an amount anyone types on a receipt.
+    foreach (['5e3', '1e+5', '+6000', '-1', '6,000', '123456789012'] as $bad) {
+        submitRental(['cash_amount' => $bad])->assertSessionHasErrors('cash_amount');
+    }
+    submitRental(['quantity' => '50000000000000000000'])->assertSessionHasErrors('quantity');
+    submitRental(['quantity' => 1000])->assertSessionHasErrors('quantity');
+    expect(RentalRequest::count())->toBe(0);
+
+    submitRental(['cash_amount' => '6000.50'])->assertSessionHasNoErrors();
+    expect((float) RentalRequest::sole()->cash_amount)->toBe(6000.5);
+
+    // Every number field in the browser is guarded by one listener.
+    expect(file_get_contents(resource_path('js/app.tsx')))->toContain('guardNumberInputs();');
+});

@@ -95,7 +95,7 @@ class InventoryController extends Controller
             'name' => 'required|string|max:255|unique:tank_types,name',
             // At least ₱1: a rentable tank type with a ₱0 rate is a pricing
             // mistake, and it showed on the customer's tank picker as "₱0 / 7 days".
-            'rental_rate' => 'required|numeric|min:1',
+            'rental_rate' => ['required', 'numeric', 'min:1', new \App\Rules\Money()],
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
         ]);
 
@@ -123,7 +123,7 @@ class InventoryController extends Controller
             'name' => ['required', 'string', 'max:255', Rule::unique('tank_types', 'name')->ignore($tankType->id)],
             // At least ₱1: a rentable tank type with a ₱0 rate is a pricing
             // mistake, and it showed on the customer's tank picker as "₱0 / 7 days".
-            'rental_rate' => 'required|numeric|min:1',
+            'rental_rate' => ['required', 'numeric', 'min:1', new \App\Rules\Money()],
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
         ]);
 
@@ -152,7 +152,7 @@ class InventoryController extends Controller
             'tank_type_id' => 'required_without:name|nullable|exists:tank_types,id',
             'name' => 'required_without:tank_type_id|nullable|string|max:255|unique:tank_types,name',
             // At least ₱1, as on Add Tank Type: a ₱0 product shows customers ₱0.
-            'rental_rate' => 'required_with:name|nullable|numeric|min:1',
+            'rental_rate' => ['required_with:name', 'nullable', 'numeric', 'min:1', new \App\Rules\Money()],
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
             'count' => 'required|integer|min:1|max:200',
         ], [

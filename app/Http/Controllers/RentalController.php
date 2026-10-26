@@ -826,13 +826,13 @@ class RentalController extends Controller
     public function payRemainingBalance(Request $request, RentalRequest $rentalRequest)
     {
         $request->validate([
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => ['required', 'numeric', 'min:0.01', new \App\Rules\Money()],
             'payment_method' => 'required|string|in:cash,gcash',
             'reference_number' => [
                 'required_if:payment_method,gcash', 'nullable', 'string', 'max:255',
                 new UnusedGcashReference(),
             ],
-            'cash_amount' => 'required_if:payment_method,cash|nullable|numeric|min:0',
+            'cash_amount' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0', new \App\Rules\Money()],
             'notes' => 'nullable|string|max:500'
         ]);
 

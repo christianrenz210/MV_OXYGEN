@@ -65,8 +65,8 @@ class CashierController extends Controller
             'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
             // Full Payment only: the counter no longer takes partial payments.
             'payment_type' => ['required', Rule::in(['full'])],
-            'amount_paid' => ['required', 'numeric', 'gt:0'],
-            'cash_tendered' => ['nullable', 'numeric', 'min:0'],
+            'amount_paid' => ['required', 'numeric', 'gt:0', new \App\Rules\Money()],
+            'cash_tendered' => ['nullable', 'numeric', 'min:0', new \App\Rules\Money()],
             'gcash_reference' => ['required_if:payment_method,gcash', 'nullable', 'string', 'max:255', new UnusedGcashReference()],
             // Only a GCash payment needs the cashier's confirmation.
             'confirmed' => ['accepted_if:payment_method,gcash'],
@@ -100,7 +100,7 @@ class CashierController extends Controller
         $this->authoriseCashier($request);
 
         $validated = $request->validate([
-            'opening_cash' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'opening_cash' => ['required', 'numeric', 'min:0', 'max:1000000', new \App\Rules\Money()],
             // Time-in proof: who was actually at the till when the shift opened.
             'selfie' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
         ], [
@@ -140,7 +140,7 @@ class CashierController extends Controller
         $this->authoriseCashier($request);
 
         $validated = $request->validate([
-            'counted_cash' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'counted_cash' => ['required', 'numeric', 'min:0', 'max:1000000', new \App\Rules\Money()],
             'notes' => ['nullable', 'string', 'max:500'],
         ]);
 

@@ -137,7 +137,7 @@ class PurchaseOrderController extends Controller
             'notes' => 'nullable|string|max:1000',
             'lines' => 'required|array|min:1',
             'lines.*.item_id' => 'required|integer',
-            'lines.*.quantity' => 'required|integer|min:0',
+            'lines.*.quantity' => 'required|integer|min:0|max:9999',
             'lines.*.tank_ids' => 'nullable|array',
             'lines.*.tank_ids.*' => 'integer',
         ]);
@@ -157,7 +157,7 @@ class PurchaseOrderController extends Controller
     public function recordPayment(Request $request, PurchaseOrder $order)
     {
         $data = $request->validate([
-            'amount' => 'required|numeric|min:0.01',
+            'amount' => ['required', 'numeric', 'min:0.01', new \App\Rules\Money()],
             'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
             'reference_number' => ['nullable', 'required_if:payment_method,gcash', 'string', 'max:100',
                 ...($request->input('payment_method') === 'gcash' ? [new UnusedGcashReference()] : [])],
@@ -236,14 +236,14 @@ class PurchaseOrderController extends Controller
             'order_date' => 'required|date',
             'expected_delivery_date' => 'required|date|after_or_equal:order_date',
             'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
-            'additional_charges' => 'nullable|numeric|min:0',
+            'additional_charges' => ['nullable', 'numeric', 'min:0', new \App\Rules\Money()],
             'notes' => 'nullable|string|max:2000',
             'purchase_request_id' => 'nullable|integer|exists:purchase_requests,id',
             'items' => 'required|array|min:1',
             'items.*.product_id' => 'required|exists:supplier_products,id',
             'items.*.line_type' => ['required', Rule::in([PurchaseOrderItem::NEW_CYLINDERS, PurchaseOrderItem::REFILL_SERVICE])],
-            'items.*.quantity' => 'required|integer|min:1',
-            'items.*.price' => 'required|numeric|min:0',
+            'items.*.quantity' => 'required|integer|min:1|max:9999',
+            'items.*.price' => ['required', 'numeric', 'min:0', new \App\Rules\Money()],
         ], [
             'items.required' => 'Add at least one item.',
         ]);
