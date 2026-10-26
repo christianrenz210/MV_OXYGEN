@@ -44,12 +44,11 @@ interface RegisterProps {
     otp_code?: string;
     recaptchaSiteKey?: string;
     googleEnabled?: boolean;
-    googleNoAccount?: string | null;
     barangays?: string[];
     streetSuggestions?: Record<string, string[]>;
 }
 
-export default function Register({ status, otp_sent, otp_error, user_id, otp_code, recaptchaSiteKey, googleEnabled = false, googleNoAccount = null, barangays = [], streetSuggestions = {} }: RegisterProps) {
+export default function Register({ status, otp_sent, otp_error, user_id, otp_code, recaptchaSiteKey, googleEnabled = false, barangays = [], streetSuggestions = {} }: RegisterProps) {
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [passwordStrength, setPasswordStrength] = useState(0);
@@ -425,27 +424,6 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                 )}
 
                                 {/* Came from "Continue with Google" on Login, but there is no account yet */}
-                                {googleNoAccount && (
-                                    <div role="alert" className="mt-3 mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 animate-fadeIn">
-                                        <div className="flex items-start gap-2">
-                                            <AlertTriangle className="w-4 h-4 mt-0.5 flex-none" />
-                                            <div>
-                                                <p className="font-semibold">You don't have an account yet</p>
-                                                <p className="mt-0.5">
-                                                    No account was found for <span className="font-medium">{googleNoAccount}</span>. Create one to continue —
-                                                    it only takes a moment with your Google account.
-                                                </p>
-                                                <a
-                                                    href="/auth/google/complete"
-                                                    className="mt-2 inline-block rounded-md bg-amber-600 px-3 py-1.5 font-medium text-white hover:bg-amber-700"
-                                                >
-                                                    Create my account with Google
-                                                </a>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-
                                 {/* Session Status */}
                                 {(status || otp_sent || otp_error) && (
                                     <div className={`alert ${otp_error ? 'alert-warning' : status || otp_sent ? 'alert-success' : 'alert-info'} mt-3 animate-fadeIn`} role="alert">

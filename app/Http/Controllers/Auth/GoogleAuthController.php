@@ -102,13 +102,11 @@ class GoogleAuthController extends Controller
                 'expires_at' => now()->addMinutes(self::PENDING_MINUTES)->getTimestamp(),
             ]);
 
-            // From the Login page: they thought they had an account. Say so
-            // on Register, where they can finish with this Google account.
-            if ($intent === 'login') {
-                return redirect()->route('register')->with(self::NO_ACCOUNT, $email);
-            }
-
-            return redirect()->route('google.complete');
+            // From the Login page they thought they had an account: Complete
+            // says so, and they finish there in the same steps as Sign up.
+            return $intent === 'login'
+                ? redirect()->route('google.complete')->with(self::NO_ACCOUNT, $email)
+                : redirect()->route('google.complete');
         }
 
         if ($refused = $this->refusalFor($user, $email)) {
@@ -146,6 +144,8 @@ class GoogleAuthController extends Controller
             // The default delivery address, as on the password sign-up.
             'barangays' => config('address.barangays'),
             'streetSuggestions' => RegisteredUserController::streetSuggestions(),
+            // Came from "Continue with Google" on Login with no account yet.
+            'noAccount' => (bool) $request->session()->get(self::NO_ACCOUNT),
         ]);
     }
 

@@ -199,16 +199,18 @@ it('sends Complete back to Login when the Google details are missing or expired'
     expect(User::count())->toBe(0);
 });
 
-it('sends someone with no account from Login to Register with a warning, ready to finish with Google', function () {
+it('sends someone with no account from Login straight to Complete, with a warning', function () {
     googleReturns(googleAccount());
 
-    googleCallbackFrom('login')->assertRedirect('/register')->assertSessionHas(GoogleAuthController::NO_ACCOUNT, 'ana.reyes@gmail.com');
+    googleCallbackFrom('login')->assertRedirect('/auth/google/complete')->assertSessionHas(GoogleAuthController::NO_ACCOUNT, 'ana.reyes@gmail.com');
     expect(User::count())->toBe(0);
 
-    $this->get('/register')->assertInertia(fn (AssertableInertia $page) => $page->where('googleNoAccount', 'ana.reyes@gmail.com'));
-
-    // "Create my account with Google" on that warning goes on to Complete.
-    $this->get('/auth/google/complete')->assertInertia(fn (AssertableInertia $page) => $page->component('auth/google-complete'));
+    // Not to Register's password steps: the stepped Complete page, saying why.
+    $this->get('/auth/google/complete')->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('auth/google-complete')
+        ->where('noAccount', true)
+        ->where('email', 'ana.reyes@gmail.com')
+    );
     $this->post('/auth/google/complete', completeForm())->assertRedirect('/user/dashboard');
     expect(User::sole()->google_id)->toBe('g-1001');
 });
@@ -303,7 +305,22 @@ it('never sends the Google id to the page', function () {
 
 it('shows the button on Login and Register and mentions Google in the Privacy Notice', function () {
     expect(file_get_contents(resource_path('js/pages/auth/login.tsx')))->toContain('<GoogleButton />');
-    expect(file_get_contents(resource_path('js/pages/auth/register.tsx')))->toContain('intent="register"')->toContain("You don't have an account yet");
+    expect(file_get_contents(resource_path('js/pages/auth/register.tsx')))->toContain('intent="register"');
+    // The "no account yet" warning is on Complete, where that customer is sent.
+    expect(file_get_contents(resource_path('js/pages/auth/google-complete.tsx')))->toContain("You don't have an account yet");
     expect(file_get_contents(resource_path('js/components/google-button.tsx')))->toContain('Continue with Google');
     expect(file_get_contents(resource_path('js/components/privacy-notice-content.tsx')))->toContain('If you continue with Google');
+});
+
+it('takes the Google sign-up through the same steps as Sign up, without a password', function () {
+    $complete = file_get_contents(resource_path('js/pages/auth/google-complete.tsx'));
+    $register = file_get_contents(resource_path('js/pages/auth/register.tsx'));
+
+    expect($register)->toContain("const STEPS = ['Your Name', 'Contact', 'Address', 'Password', 'Finish']");
+    // Sign up's steps less Password: Google signs this account in.
+    expect($complete)
+        ->toContain("const STEPS = ['Your Name', 'Contact', 'Address', 'Finish']")
+        ->toContain('aria-label="Registration steps"')
+        ->toContain("fetch('/register/check-contact'")
+        ->toContain('Step {step + 1} of {STEPS.length}');
 });
