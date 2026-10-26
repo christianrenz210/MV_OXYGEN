@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { AlertTriangle, CheckCircle, MapPin, Package, Phone, User } from 'lucide-react';
+import { AlertTriangle, MapPin, Package, Phone, Search, User } from 'lucide-react';
 import TermsModal from '@/components/terms-modal';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -91,6 +91,8 @@ const addDays = (date: string, days: number) => {
 const daysBetween = (start: string, end: string) =>
     start && end ? Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000) : 0;
 const peso = (n: number) => `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** "₱7,000" for whole amounts (the tank cards' small price boxes), else as peso(). */
+const pesoShort = (n: number) => (Number.isInteger(n) ? `₱${n.toLocaleString('en-PH')}` : peso(n));
 
 const autoPurpose = (tankType: string) => {
     const t = tankType.toLowerCase();
@@ -251,6 +253,9 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     };
 
     const tank = tankTypes.find((t) => t.type === form.tank_type);
+    // Select Tank's search box (shown when there are more than three types).
+    const [tankSearch, setTankSearch] = useState('');
+    const visibleTanks = tankTypes.filter((t) => t.type.toLowerCase().includes(tankSearch.trim().toLowerCase()) || t.type === form.tank_type);
     const quantity = Math.max(parseInt(form.quantity, 10) || 0, 0);
     const available = tank?.quantity ?? 0;
     const notEnoughStock = Boolean(tank) && quantity > available;
@@ -443,36 +448,118 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     return (
         <>
                 <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 space-y-5">
-                    {/* 1. Select Tank */}
-                    <Section n={1} title="Select Tank">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" role="radiogroup" aria-label="Tank type">
-                            {tankTypes.map((t) => (
-                                <button
-                                    type="button"
-                                    key={t.type}
-                                    role="radio"
-                                    aria-checked={form.tank_type === t.type}
-                                    onClick={() => chooseTank(t.type)}
-                                    className={`relative text-left rounded-lg border-2 p-4 transition-all ${
-                                        form.tank_type === t.type
-                                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
-                                            : 'border-gray-200 hover:border-gray-300 bg-white dark:border-gray-700 dark:hover:border-gray-600 dark:bg-gray-800'
-                                    }`}
-                                >
-                                    <div className="w-full h-28 bg-gray-100 dark:bg-gray-700 rounded-md mb-3 flex items-center justify-center overflow-hidden">
-                                        <TankPicture src={t.image} />
-                                    </div>
-                                    <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm">{t.type}</p>
-                                    {t.deposit != null && <p className="text-sm text-gray-600 dark:text-gray-400">Deposit: {peso(t.deposit)} per cylinder</p>}
-                                    <p className="text-sm text-gray-600 dark:text-gray-400">{t.rate_label ?? `${peso(t.price)} per ${pricing.rate_basis_days}-day rental`}</p>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400">{t.deposit != null ? 'Content is the gas/refill inside the tank, charged per cylinder.' : `Rent for ${pricing.rate_basis_days} days per cylinder; longer rentals are charged per ${pricing.rate_basis_days}-day period.`}</p>
-                                    <p className="text-xs text-gray-500 dark:text-gray-400">{t.quantity} available</p>
-                                    {form.tank_type === t.type && (
-                                        <CheckCircle className="absolute top-2 right-2 w-6 h-6 text-blue-600" />
-                                    )}
-                                </button>
-                            ))}
+                    {/* 1. Select Tank: the "Select Tank" design (claude.ai artifact). A phone lists each
+                        tank as a row (picture, name, deposit and refill); wider screens show a grid of
+                        cards with the stock and the tick over the picture. */}
+                    <Section n={1} title="Select Tank" hint="Deposit is refundable when the cylinder is returned. Content is the gas/refill inside the tank, charged per cylinder.">
+                        {tankTypes.length > 3 && (
+                            <label className="hidden h-11 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-gray-500 sm:flex sm:max-w-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
+                                <Search className="h-4 w-4 flex-none" aria-hidden="true" />
+                                <span className="sr-only">Search tanks</span>
+                                <input
+                                    type="search"
+                                    value={tankSearch}
+                                    onChange={(e) => setTankSearch(e.target.value)}
+                                    placeholder="Search tanks"
+                                    className="w-full min-w-0 border-0 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400 dark:text-gray-100"
+                                />
+                            </label>
+                        )}
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] sm:gap-4" role="radiogroup" aria-label="Tank type">
+                            {visibleTanks.map((t) => {
+                                const selected = form.tank_type === t.type;
+                                const tick = (
+                                    <span
+                                        className={`flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full border-2 sm:h-6 sm:w-6 ${
+                                            selected ? 'border-blue-600 bg-blue-600 dark:border-blue-500 dark:bg-blue-500' : 'border-gray-300 bg-white/80 dark:border-gray-600 dark:bg-gray-900/60'
+                                        }`}
+                                        aria-hidden="true"
+                                    >
+                                        {selected && (
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M5 12l5 5L20 7" />
+                                            </svg>
+                                        )}
+                                    </span>
+                                );
+                                const stock = (
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-[#7EE2B8]">
+                                        <span className="h-2 w-2 rounded-full bg-emerald-500 dark:bg-[#3DD68C]" aria-hidden="true" />
+                                        {t.quantity} available
+                                    </span>
+                                );
+
+                                return (
+                                    <button
+                                        type="button"
+                                        key={t.type}
+                                        role="radio"
+                                        aria-checked={selected}
+                                        onClick={() => chooseTank(t.type)}
+                                        className={`flex gap-3.5 rounded-2xl border-2 bg-white p-3 text-left transition-all sm:flex-col sm:p-3.5 dark:bg-gray-800 ${
+                                            selected
+                                                ? 'border-blue-600 shadow-[0_0_0_4px_rgba(29,91,240,0.15)] dark:border-blue-500 dark:shadow-[0_0_0_4px_rgba(59,91,255,0.18)]'
+                                                : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'
+                                        }`}
+                                    >
+                                        {/* Picture: a tile on a phone, a tall panel with stock and tick on wider screens. */}
+                                        <span className="relative flex w-[88px] flex-none items-end justify-center overflow-hidden rounded-xl bg-gray-100 pt-2.5 sm:h-[170px] sm:w-full sm:pt-0 dark:bg-[#1C2D72]">
+                                            <span className="flex h-28 w-full items-end justify-center sm:h-[150px]">
+                                                <TankPicture src={t.image} />
+                                            </span>
+                                            <span className="absolute top-2.5 left-2.5 hidden rounded-full bg-white/90 px-2.5 py-1 sm:inline-flex dark:bg-[#0B1440]">{stock}</span>
+                                            <span className="absolute top-2.5 right-2.5 hidden sm:inline-flex">{tick}</span>
+                                        </span>
+
+                                        <span className="flex min-w-0 flex-1 flex-col gap-2 sm:gap-1.5">
+                                            <span className="flex items-start justify-between gap-2">
+                                                <span className="text-[17px] font-bold text-gray-900 dark:text-gray-100">{t.type}</span>
+                                                <span className="sm:hidden">{tick}</span>
+                                            </span>
+
+                                            {t.deposit != null ? (
+                                                <>
+                                                    {/* Phone: two little boxes. */}
+                                                    <span className="grid grid-cols-2 gap-2 sm:hidden">
+                                                        <span className="min-w-0 rounded-[10px] bg-gray-50 px-2.5 py-2 dark:bg-[#0B1440]">
+                                                            <span className="block text-[11px] font-medium text-gray-500 dark:text-[#9DB2FF]">Deposit</span>
+                                                            <span className="block truncate text-[15px] font-bold tabular-nums text-gray-900 dark:text-gray-100">{pesoShort(t.deposit)}</span>
+                                                        </span>
+                                                        <span className="min-w-0 rounded-[10px] bg-gray-50 px-2.5 py-2 dark:bg-[#0B1440]">
+                                                            <span className="block text-[11px] font-medium text-gray-500 dark:text-[#9DB2FF]">Refill</span>
+                                                            <span className="block truncate text-[15px] font-bold tabular-nums text-gray-900 dark:text-gray-100">{pesoShort(t.price)}</span>
+                                                        </span>
+                                                    </span>
+                                                    {/* Wider: label and price rows. */}
+                                                    <span className="hidden flex-col gap-1.5 text-sm sm:flex">
+                                                        <span className="flex justify-between gap-2">
+                                                            <span className="text-gray-500 dark:text-[#9DB2FF]">Deposit</span>
+                                                            <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">{peso(t.deposit)}</span>
+                                                        </span>
+                                                        <span className="flex justify-between gap-2">
+                                                            <span className="text-gray-500 dark:text-[#9DB2FF]">Content / Refill</span>
+                                                            <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">{peso(t.price)}</span>
+                                                        </span>
+                                                    </span>
+                                                </>
+                                            ) : (
+                                                <span className="flex justify-between gap-2 rounded-[10px] bg-gray-50 px-2.5 py-2 text-sm sm:bg-transparent sm:p-0 dark:bg-[#0B1440] sm:dark:bg-transparent">
+                                                    <span className="text-gray-500 dark:text-[#9DB2FF]">Rate</span>
+                                                    <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">
+                                                        {peso(t.price)} / {pricing.rate_basis_days} days
+                                                    </span>
+                                                </span>
+                                            )}
+
+                                            <span className="sm:hidden">{stock}</span>
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
+                        {tankTypes.length > 0 && visibleTanks.length === 0 && (
+                            <p className="text-sm text-gray-500 dark:text-gray-400">No tank matches "{tankSearch}".</p>
+                        )}
                         {tankTypes.length === 0 && <p className="text-sm text-gray-500">No tanks are available right now.</p>}
                         <FieldError message={errors.tank_type} />
 
