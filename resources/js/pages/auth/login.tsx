@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ForgotPasswordModal from '@/components/forgot-password-modal';
 import { showAlert } from '@/lib/toast';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 interface LoginForm {
     email: string;
@@ -59,6 +60,8 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
             (window as any).grecaptcha.ready(() => {
                 widgetId = (window as any).grecaptcha.render('recaptcha-container', {
                     sitekey: recaptchaSiteKey,
+                    // The widget's own dark look on the navy page, light otherwise.
+                    theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
                     callback: 'onRecaptchaSuccess',
                     'expired-callback': 'onRecaptchaExpired',
                 });
@@ -88,7 +91,7 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
-        
+
         post(route('login'), {
             onFinish: () => {
                 reset('password');
@@ -108,50 +111,45 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
     };
 
     return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center py-4">
+        <div className="min-h-screen bg-[#F6F7F9] dark:bg-[#091540] flex items-center justify-center py-4">
             <Head title="Log in" />
-            
+
             <div className="w-full max-w-6xl px-4">
-                <div className="bg-white rounded-2xl shadow-xl overflow-hidden animate-fadeInUp" style={{ minHeight: '600px' }}>
+                <div className="bg-white border border-[#E5E7EB] dark:bg-[#0E1D52] dark:border-[#1F3277] rounded-2xl shadow-xl overflow-hidden animate-fadeInUp" style={{ minHeight: '600px' }}>
                     <div className="flex flex-col lg:flex-row">
                         {/* Left Image Column */}
                         <div className="lg:w-1/2 relative hidden lg:block animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
-                            <img 
-                                src="/images/hero-image2.png" 
-                                alt="Oxygen Tanks" 
+                            <img
+                                src="/images/hero-image2.png"
+                                alt="Oxygen Tanks"
                                 className="w-full h-full object-cover"
                                 style={{ minHeight: '600px' }}
                             />
-                            <div 
-                                className="absolute inset-0"
-                                style={{
-                                    background: 'linear-gradient(135deg, rgba(30,136,229,0.3) 0%, rgba(30,136,229,0.1) 100%)'
-                                }}
-                            />
+                            {/* The brand panel's colour over the picture: #3F72B5 light, #060F30 dark. */}
+                            <div className="absolute inset-0 bg-gradient-to-br from-[#3F72B5]/45 to-[#3F72B5]/10 dark:from-[#060F30]/80 dark:to-[#1B2CC1]/25" />
                         </div>
-                        
+
                         {/* Right Form Column */}
-                        <div className="lg:w-1/2 flex items-center justify-center p-4 md:p-8 bg-white">
+                        <div className="relative lg:w-1/2 flex items-center justify-center p-4 pt-16 md:p-8 md:pt-16 bg-white dark:bg-[#0E1D52]">
+                            {/* Light / Dark, as on the rest of the app. */}
+                            <ThemeToggle variant="pill" className="absolute top-5 right-5" />
                             <div className="w-full animate-fadeInUp" style={{ maxWidth: '350px', animationDelay: '0.4s' }}>
                                 {/* Back to Home */}
                                 <div className="mb-3 animate-fadeInUp" style={{ animationDelay: '0.5s' }}>
-                                    <a 
-                                        href="/" 
-                                        className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors"
+                                    <a
+                                        href="/"
+                                        className="flex items-center gap-2 text-[#1D5BF0] hover:text-[#1440B8] dark:text-[#ABD2FA] dark:hover:text-white transition-colors"
                                     >
                                         <ArrowLeft className="w-4 h-4" />
                                         <span>Back to Home</span>
                                     </a>
                                 </div>
-                                
+
                                 {/* Welcome Title */}
                                 <div className="mb-4 animate-fadeInUp" style={{ animationDelay: '0.6s' }}>
-                                    <h1 
-                                        className="font-bold mb-1 italic"
-                                        style={{ 
-                                            fontSize: '2.5rem', 
-                                            color: '#1E88E5'
-                                        }}
+                                    <h1
+                                        className="font-bold mb-1 italic text-[#111827] dark:text-[#EAF3FE]"
+                                        style={{ fontSize: '2.5rem' }}
                                     >
                                         Welcome Back!
                                     </h1>
@@ -159,7 +157,7 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
 
                                 {/* Session Status */}
                                 {status && (
-                                    <div className="mb-4 p-3 bg-green-100 border border-green-400 text-green-700 rounded-lg flex items-center gap-2 animate-fadeIn">
+                                    <div className="mb-4 p-3 bg-[#EEFBF2] border border-[#C7EED3] text-[#15803D] dark:bg-[rgba(110,231,160,.07)] dark:border-[rgba(110,231,160,.25)] dark:text-[#6EE7A0] rounded-lg flex items-center gap-2 animate-fadeIn">
                                         <AlertCircle className="w-5 h-5" />
                                         {status}
                                     </div>
@@ -167,7 +165,7 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
 
                                 {/* Error Message */}
                                 {error && (
-                                    <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg flex items-center gap-2 animate-fadeIn">
+                                    <div className="mb-4 p-3 bg-[#FDECEC] border border-[#F7CACA] text-[#B91C1C] dark:bg-[rgba(252,165,165,.07)] dark:border-[rgba(252,165,165,.25)] dark:text-[#FCA5A5] rounded-lg flex items-center gap-2 animate-fadeIn">
                                         <XCircle className="w-5 h-5" />
                                         {error}
                                     </div>
@@ -175,7 +173,7 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
 
                                 {/* Form General Errors */}
                                 {errors.email && errors.password && (
-                                    <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg flex items-center gap-2 animate-fadeIn">
+                                    <div className="mb-4 p-3 bg-[#FDECEC] border border-[#F7CACA] text-[#B91C1C] dark:bg-[rgba(252,165,165,.07)] dark:border-[rgba(252,165,165,.25)] dark:text-[#FCA5A5] rounded-lg flex items-center gap-2 animate-fadeIn">
                                         <XCircle className="w-5 h-5" />
                                         Invalid email or password. Please try again.
                                     </div>
@@ -184,17 +182,13 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                                 <form onSubmit={submit} className="animate-fadeInUp" style={{ animationDelay: '0.7s' }}>
                                     {/* Email Address */}
                                     <div className="mb-3">
-                                        <Label htmlFor="email" className="form-label font-semibold text-black">
+                                        <Label htmlFor="email" className="form-label font-semibold text-[#374151] dark:text-[#ABD2FA]">
                                             Email
                                         </Label>
                                         <Input
                                             id="email"
                                             type="email"
-                                            className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                            style={{
-                                                borderRadius: '8px',
-                                                border: '1px solid #ddd'
-                                            }}
+                                            className="w-full rounded-lg transition-all duration-300 border-gray-200 bg-white text-gray-900 placeholder:text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-400 focus-visible:border-[#1D5BF0] focus-visible:ring-[3px] focus-visible:ring-[#DBEAFE] dark:focus-visible:border-[#7692FF] dark:focus-visible:ring-[rgba(118,146,255,.2)]"
                                             value={data.email}
                                             onChange={(e) => setData('email', e.target.value)}
                                             required
@@ -206,18 +200,14 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
 
                                     {/* Password */}
                                     <div className="mb-3">
-                                        <Label htmlFor="password" className="form-label font-semibold text-black">
+                                        <Label htmlFor="password" className="form-label font-semibold text-[#374151] dark:text-[#ABD2FA]">
                                             Password
                                         </Label>
                                         <div className="relative">
                                             <Input
                                                 id="password"
                                                 type={showPassword ? 'text' : 'password'}
-                                                className="w-full pr-12 transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                                style={{
-                                                    borderRadius: '8px',
-                                                    border: '1px solid #ddd'
-                                                }}
+                                                className="w-full pr-12 rounded-lg transition-all duration-300 border-gray-200 bg-white text-gray-900 placeholder:text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-400 focus-visible:border-[#1D5BF0] focus-visible:ring-[3px] focus-visible:ring-[#DBEAFE] dark:focus-visible:border-[#7692FF] dark:focus-visible:ring-[rgba(118,146,255,.2)]"
                                                 value={data.password}
                                                 onChange={(e) => setData('password', e.target.value)}
                                                 required
@@ -226,13 +216,7 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                                             <button
                                                 type="button"
                                                 onClick={togglePassword}
-                                                className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700 transition-colors"
-                                                style={{
-                                                    borderRadius: '0 8px 8px 0',
-                                                    border: '1px solid #ddd',
-                                                    borderLeft: 'none',
-                                                    backgroundColor: '#f8f9fa'
-                                                }}
+                                                className="absolute right-0 top-0 h-full px-3 flex items-center rounded-r-lg border border-l-0 border-[#E5E7EB] bg-[#F9FAFB] text-[#6B7280] hover:text-[#111827] dark:border-[#1F3277] dark:bg-[#122463] dark:text-[#8FA6E0] dark:hover:text-white transition-colors"
                                             >
                                                 {showPassword ? (
                                                     <EyeOff className="w-4 h-4" />
@@ -253,10 +237,9 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                                                 name="remember"
                                                 checked={data.remember}
                                                 onChange={(e) => setData('remember', e.target.checked)}
-                                                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                                                style={{ borderColor: '#ddd' }}
+                                                className="w-4 h-4 rounded accent-[#1D5BF0] dark:accent-[#1B2CC1]"
                                             />
-                                            <label htmlFor="remember_me" className="ml-2 text-sm text-gray-600">
+                                            <label htmlFor="remember_me" className="ml-2 text-sm text-[#374151] dark:text-[#ABD2FA]">
                                                 Remember Me
                                             </label>
                                         </div>
@@ -264,7 +247,7 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                                             <button
                                                 type="button"
                                                 onClick={() => setShowForgotPassword(true)}
-                                                className="text-sm text-blue-600 hover:text-blue-700 hover:underline"
+                                                className="text-sm font-semibold text-[#1D5BF0] hover:text-[#1440B8] dark:text-[#ABD2FA] dark:hover:text-white hover:underline"
                                             >
                                                 Forgot Password?
                                             </button>
@@ -284,36 +267,30 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                                     {/* Login Button */}
                                     <Button
                                         type="submit"
-                                        className="w-full font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg"
-                                        style={{
-                                            backgroundColor: '#42A5F5',
-                                            border: 'none',
-                                            borderRadius: '8px',
-                                            padding: '12px'
-                                        }}
+                                        className="w-full h-auto rounded-lg border-0 bg-[#1D5BF0] py-3 font-semibold text-white transition-all duration-300 hover:scale-105 hover:shadow-lg hover:brightness-110 dark:bg-[#1B2CC1]"
                                         disabled={processing}
                                     >
                                         {processing && <LoaderCircle className="w-4 h-4 mr-2 animate-spin" />}
                                         Login
                                     </Button>
-                                    
-                                    <a 
-                                        href={route('register')} 
-                                        className="text-sm text-blue-600 hover:text-blue-700 text-center block mt-3 transition-colors"
+
+                                    <a
+                                        href={route('register')}
+                                        className="text-sm text-[#1D5BF0] hover:text-[#1440B8] dark:text-[#ABD2FA] dark:hover:text-white text-center block mt-3 transition-colors"
                                     >
                                         Don't have an account? Register
                                     </a>
                                 </form>
 
-                                {googleEnabled && <GoogleButton />}
+                                {googleEnabled && <GoogleButton themed />}
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        
+
         {/* Forgot Password Modal */}
-        <ForgotPasswordModal 
+        <ForgotPasswordModal
             open={showForgotPassword}
             onOpenChange={setShowForgotPassword}
         />

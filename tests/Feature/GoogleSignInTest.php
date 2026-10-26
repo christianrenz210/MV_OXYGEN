@@ -304,7 +304,8 @@ it('never sends the Google id to the page', function () {
 });
 
 it('shows the button on Login and Register and mentions Google in the Privacy Notice', function () {
-    expect(file_get_contents(resource_path('js/pages/auth/login.tsx')))->toContain('<GoogleButton />');
+    // On Login it follows the light / dark theme, beside the theme pill.
+    expect(file_get_contents(resource_path('js/pages/auth/login.tsx')))->toContain('<GoogleButton themed />')->toContain('<ThemeToggle variant="pill"');
     expect(file_get_contents(resource_path('js/pages/auth/register.tsx')))->toContain('intent="register"');
     // The "no account yet" warning is on Complete, where that customer is sent.
     expect(file_get_contents(resource_path('js/pages/auth/google-complete.tsx')))->toContain("You don't have an account yet");

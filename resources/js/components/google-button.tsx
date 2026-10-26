@@ -3,18 +3,24 @@
  * it sits at the bottom of the Login and Register pages. A plain link, not an
  * Inertia visit: the browser has to leave for Google's sign-in page.
  * Customers only — staff accounts are refused there.
+ *
+ * `themed` follows the light/dark theme (Login); without it the button stays
+ * white, for pages that are light only.
  */
-export function GoogleButton({ label = 'Continue with Google', intent = 'login' }: { label?: string; intent?: 'login' | 'register' }) {
+export function GoogleButton({ label = 'Continue with Google', intent = 'login', themed = false }: { label?: string; intent?: 'login' | 'register'; themed?: boolean }) {
+    const dark = themed;
     return (
         <div className="mt-4">
-            <div className="mb-4 flex items-center gap-3 text-xs uppercase tracking-wide text-gray-400">
-                <span className="h-px flex-1 bg-gray-200" />
+            <div className={`mb-4 flex items-center gap-3 text-xs uppercase tracking-wide text-gray-400 ${dark ? 'dark:text-[#8FA6E0]' : ''}`}>
+                <span className={`h-px flex-1 bg-gray-200 ${dark ? 'dark:bg-[#1F3277]' : ''}`} />
                 or
-                <span className="h-px flex-1 bg-gray-200" />
+                <span className={`h-px flex-1 bg-gray-200 ${dark ? 'dark:bg-[#1F3277]' : ''}`} />
             </div>
             <a
                 href={`/auth/google/redirect?intent=${intent}`}
-                className="flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-800 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className={`flex w-full items-center justify-center gap-3 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-800 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                    dark ? 'dark:border-[#1F3277] dark:bg-[#122463] dark:text-[#EAF3FE] dark:hover:bg-[#1B2A6E] dark:focus:ring-[#7692FF]' : ''
+                }`}
             >
                 <GoogleLogo />
                 {label}
