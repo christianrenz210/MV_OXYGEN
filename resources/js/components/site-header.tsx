@@ -33,7 +33,7 @@ export function SiteHeader() {
     const signUpBtn = 'inline-flex whitespace-nowrap items-center justify-center rounded-md border border-blue-600 bg-blue-600 px-4 py-2 text-sm font-semibold leading-normal text-white hover:bg-blue-700 dark:border-blue-500 transition-colors';
 
     return (
-        <header className="fixed top-0 left-0 right-0 z-50 w-full px-6 pt-4 pb-3 text-sm bg-white/95 backdrop-blur-sm border-b border-gray-200 dark:bg-[#0a0a0af2] dark:border-gray-800 transition-all duration-300 ease-in-out">
+        <header className="fixed top-0 left-0 right-0 z-50 w-full px-6 pt-4 pb-3 text-sm bg-white/95 backdrop-blur-sm border-b border-gray-200 dark:bg-gray-950/95 dark:border-gray-800 transition-all duration-300 ease-in-out">
             <nav className="flex items-center justify-between">
                 <button
                     type="button"

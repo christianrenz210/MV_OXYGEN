@@ -71,3 +71,32 @@ test('the analytics period switch reloads only its own props, in place', functio
         ->toContain("only: ['rentalStats', 'statsPeriod', 'salesChartData', 'transactionsChartData', 'rentalRequestsChartData']")
         ->toContain('preserveScroll: true');
 });
+
+test('upcoming returns are grouped by customer, most urgent first, and the month shows its rental sales', function () {
+    $this->travelTo('2026-10-25 04:00:00');
+    $admin = User::factory()->create(['role' => 'admin']);
+    $customer = \App\Models\Customer::create(['name' => 'Jefferson Casino', 'contact_number' => '+639171234567', 'address' => 'Gapan', 'status' => 'active', 'join_date' => now()]);
+    $other = \App\Models\Customer::create(['name' => 'RJ Concepcion', 'contact_number' => '+639181234567', 'address' => 'San Isidro', 'status' => 'active', 'join_date' => now()]);
+
+    foreach ([[$customer, -9], [$customer, -2], [$customer, 3], [$other, 1]] as [$who, $days]) {
+        $r = \App\Models\RentalRequest::create([
+            'customer_id' => $who->id, 'tank_type' => 'Acetylene', 'quantity' => 1, 'contact_number' => '+639171234567', 'address' => 'x',
+            'status' => 'delivered', 'start_date' => today()->subDays(20), 'end_date' => today()->addDays($days), 'amount_paid' => 500,
+        ]);
+        \App\Models\Rental::create([
+            'rental_request_id' => $r->id, 'customer_id' => $who->id, 'start_date' => today()->startOfMonth(), 'end_date' => today()->addDays($days),
+            'status' => 'active', 'total_amount' => 800, 'deposit_amount' => 500, 'deposit_status' => 'partial_paid',
+        ]);
+    }
+
+    $props = $this->actingAs($admin)->get('/dashboard')->viewData('page')['props'];
+
+    expect($props['upcomingReturns'])->toHaveCount(2)
+        ->and($props['upcomingReturns'][0]['customer'])->toBe('Jefferson Casino')
+        ->and($props['upcomingReturns'][0]['rentals'])->toBe(3)
+        ->and($props['upcomingReturns'][0]['daysUntilDue'])->toBe(-9)
+        ->and($props['upcomingReturns'][1]['customer'])->toBe('RJ Concepcion')
+        ->and($props['monthSales']['month'])->toBe('October')
+        ->and((float) $props['monthSales']['sales'])->toEqual(2000)
+        ->and((float) $props['monthSales']['outstanding'])->toEqual(1200);
+});

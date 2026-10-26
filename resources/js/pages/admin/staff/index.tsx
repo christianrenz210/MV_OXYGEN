@@ -8,6 +8,7 @@ import { showAlert } from '@/lib/toast';
 import { Chip, RoleBadge, StaffAvatar } from '@/components/staff/staff-ui';
 import { formatPhoneNumber, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
 import { NAME_SUFFIXES, nameOnly } from '@/lib/utils';
+import { StatTile } from '@/components/stat-tile';
 
 interface RequirementSummary {
     required_total: number;
@@ -164,23 +165,15 @@ export default function StaffIndex({ staff, roles, stats, breadcrumbs }: Props) 
                 </div>
 
                 {/* Summary */}
-                <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-                    {[
-                        { label: 'Active Staff', value: stats.total, icon: Users, tone: 'border-indigo-500 text-indigo-600' },
-                        { label: 'Cashiers', value: stats.cashiers, icon: ShoppingCart, tone: 'border-violet-500 text-violet-600' },
-                        { label: 'Delivery Riders', value: stats.riders, icon: Bike, tone: 'border-sky-500 text-sky-600' },
-                        { label: 'On Duty Now', value: stats.on_duty, icon: Clock, tone: 'border-emerald-500 text-emerald-600' },
-                        { label: 'Incomplete Requirements', value: stats.incomplete, icon: FileWarning, tone: 'border-amber-500 text-amber-600' },
-                    ].map(({ label, value, icon: Icon, tone }) => (
-                        <div key={label} className={`rounded-xl border-l-4 bg-white p-4 shadow dark:bg-gray-800 ${tone.split(' ')[0]}`}>
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm text-gray-500 dark:text-gray-400">{label}</p>
-                                    <p className={`text-2xl font-bold ${tone.split(' ')[1]}`}>{value}</p>
-                                </div>
-                                <Icon className={`h-6 w-6 ${tone.split(' ')[1]}`} />
-                            </div>
-                        </div>
+                <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-5">
+                    {([
+                        { label: 'Active Staff', value: stats.total, icon: Users, tone: 'info' },
+                        { label: 'Cashiers', value: stats.cashiers, icon: ShoppingCart, tone: 'info' },
+                        { label: 'Delivery Riders', value: stats.riders, icon: Bike, tone: 'info' },
+                        { label: 'On Duty Now', value: stats.on_duty, icon: Clock, tone: 'ok' },
+                        { label: 'Incomplete Requirements', value: stats.incomplete, icon: FileWarning, tone: stats.incomplete > 0 ? 'warn' : 'ok' },
+                    ] as const).map(({ label, value, icon: Icon, tone }) => (
+                        <StatTile key={label} label={label} value={value} tone={tone} icon={<Icon />} />
                     ))}
                 </div>
 

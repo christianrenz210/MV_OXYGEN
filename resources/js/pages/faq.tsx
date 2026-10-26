@@ -100,7 +100,7 @@ export default function FAQ() {
                 <link rel="preconnect" href="https://fonts.bunny.net" />
                 <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
             </Head>
-            <div className="flex flex-col items-center bg-[#f4f7fc] pt-20 pb-16 px-6 text-[#101828] lg:px-8 dark:bg-[#0a0f1c]">
+            <div className="flex flex-col items-center bg-[#f4f7fc] pt-20 pb-16 px-6 text-[#101828] lg:px-8 dark:bg-gray-900">
                 <SiteHeader />
 
                 {/* Hero */}

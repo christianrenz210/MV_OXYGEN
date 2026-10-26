@@ -2,7 +2,7 @@ import AppLayout from '@/layouts/app-layout';
 import { ApproveRequestModal, type Collection } from '@/components/rentals/approve-request-modal';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck, Info } from 'lucide-react';
+import { TrendingUp, DollarSign, Calendar, Package, RefreshCw, Clock, Users, AlertCircle, CheckCircle, RotateCcw, ChevronLeft, ChevronRight, XCircle, Eye, Truck, Info, Search } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { showAlert } from '@/lib/toast';
 import { paymentTypeLabel } from '@/lib/payment-type';
@@ -120,6 +120,8 @@ interface RentalRequest {
     delivery_tasks?: AdminTask[];
     // Staff's check of the GCash receipt; 'awaiting' holds back approval.
     payment_review?: 'awaiting' | 'confirmed' | 'rejected' | null;
+    tracking_number?: string | null;
+    assigned_tank_id?: string | null;
     payment_type?: string | null;
     amount_paid?: number | string | null;
     reference_number?: string | null;
@@ -156,6 +158,9 @@ interface Props {
     cancellationReasons?: string[];
 }
 
+/** The rental number shown everywhere else (Reports, rider tasks): RNT-0041. */
+const rentalNo = (id: number) => `RNT-${String(id).padStart(4, '0')}`;
+
 export default function RentalIndex({ rentalRequests, riders, today, cancellationReasons = [] }: Props) {
     // New requests, payments and riders' progress appear without a refresh.
     useLiveRefresh(['rentalRequests', 'navCounts']);
@@ -180,6 +185,8 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
     // New filter states
     const [customerNameSort, setCustomerNameSort] = useState<'asc' | 'desc' | null>(null);
     const [selectedTankType, setSelectedTankType] = useState<string>('all');
+    // The redesign's "Search customer or tank ID".
+    const [search, setSearch] = useState('');
 
     // Approve: the payment as the customer chose it, shown before approving.
     const [selectedRequest, setSelectedRequest] = useState<number | null>(null);
@@ -250,7 +257,11 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
             else if (activeView === 'overdue') viewMatch = isOut && remaining !== null && remaining < 0;
         }
 
-        return statusMatch && tankTypeMatch && viewMatch;
+        const q = search.trim().toLowerCase();
+        const searchMatch = !q || [request.customer?.name, request.customer?.email, request.tank_type, request.assigned_tank_id, request.tracking_number, rentalNo(request.id)]
+            .some((value) => (value ?? '').toLowerCase().includes(q));
+
+        return statusMatch && tankTypeMatch && viewMatch && searchMatch;
     }).sort((a, b) => {
         if (customerNameSort) {
             const comparison = a.customer.name.localeCompare(b.customer.name);
@@ -393,132 +404,31 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                     <p className="text-gray-600 dark:text-gray-400">Manage rental requests, active rentals, returns, and completed transactions.</p>
                 </div>
 
-                {/* Stats Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 mb-8">
-                    {/* All Requests Card */}
-                    <div
-                        onClick={() => handleFilterChange('all')}
-                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'all' ? 'border-blue-600 ring-2 ring-blue-200 dark:ring-blue-900/40' : 'border-blue-500'
-                        }`}
-                        style={{ animationDelay: '0.1s' }}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Total Requests</p>
-                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">{rentalRequests.length}</p>
-                            </div>
-                            <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/40 rounded-full flex items-center justify-center">
-                                <span className="font-bold text-muted-foreground">₱</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Pending Card */}
-                    <div
-                        onClick={() => handleFilterChange('pending')}
-                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'pending' ? 'border-yellow-600 ring-2 ring-yellow-200 dark:ring-yellow-900/40' : 'border-yellow-500'
-                        }`}
-                        style={{ animationDelay: '0.2s' }}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div>
-                                {/* Was "Order Placed" while the badge two columns over already said Pending Review. */}
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Pending Review</p>
-                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-                                    {rentalRequests.filter(r => r.status === 'pending').length}
-                                </p>
-                            </div>
-                            <div className="w-12 h-12 bg-yellow-100 dark:bg-yellow-900/40 rounded-full flex items-center justify-center">
-                                <Calendar className="w-6 h-6 text-yellow-600 dark:text-yellow-300" />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Approved Card */}
-                    <div
-                        onClick={() => handleFilterChange('approved')}
-                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'approved' ? 'border-green-600 ring-2 ring-green-200 dark:ring-green-900/40' : 'border-green-500'
-                        }`}
-                        style={{ animationDelay: '0.3s' }}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Confirmed</p>
-                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-                                    {rentalRequests.filter(r => r.status === 'approved').length}
-                                </p>
-                            </div>
-                            <div className="w-12 h-12 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center">
-                                <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-300" />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Declined Card */}
-                    <div
-                        onClick={() => handleFilterChange('rejected')}
-                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'rejected' ? 'border-red-600 ring-2 ring-red-200 dark:ring-red-900/40' : 'border-red-500'
-                        }`}
-                        style={{ animationDelay: '0.4s' }}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Declined</p>
-                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-                                    {rentalRequests.filter(r => r.status === 'rejected').length}
-                                </p>
-                            </div>
-                            <div className="w-12 h-12 bg-red-100 dark:bg-red-900/40 rounded-full flex items-center justify-center">
-                                <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-300" />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Completed Card */}
-                    <div
-                        onClick={() => handleFilterChange('completed')}
-                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'completed' ? 'border-purple-600 ring-2 ring-purple-200 dark:ring-purple-900/40' : 'border-purple-500'
-                        }`}
-                        style={{ animationDelay: '0.5s' }}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Completed</p>
-                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-                                    {rentalRequests.filter(r => r.status === 'completed').length}
-                                </p>
-                            </div>
-                            <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900/40 rounded-full flex items-center justify-center">
-                                <CheckCircle className="w-6 h-6 text-purple-600 dark:text-purple-300" />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Canceled Card */}
-                    <div
-                        onClick={() => handleFilterChange('canceled')}
-                        className={`bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 cursor-pointer transition-all hover:shadow-xl animate-fadeInUp ${
-                            activeFilter === 'canceled' ? 'border-gray-600 ring-2 ring-gray-200 dark:ring-gray-700' : 'border-gray-500'
-                        }`}
-                        style={{ animationDelay: '0.6s' }}
-                    >
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Cancelled</p>
-                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">
-                                    {rentalRequests.filter(r => r.status === 'canceled').length}
-                                </p>
-                            </div>
-                            <div className="w-12 h-12 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center">
-                                <XCircle className="w-6 h-6 text-gray-600 dark:text-gray-300" />
-                            </div>
-                        </div>
-                    </div>
+                {/* Status filters, as in the redesign: each card is a tab with its count. */}
+                <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" role="group" aria-label="Filter by status">
+                    {([
+                        ['all', 'All rentals', rentalRequests.length],
+                        ['pending', 'Pending Review', rentalRequests.filter((r) => r.status === 'pending').length],
+                        ['approved', 'Confirmed', rentalRequests.filter((r) => r.status === 'approved').length],
+                        ['completed', 'Completed', rentalRequests.filter((r) => r.status === 'completed').length],
+                        ['rejected', 'Declined', rentalRequests.filter((r) => r.status === 'rejected').length],
+                        ['canceled', 'Cancelled', rentalRequests.filter((r) => r.status === 'canceled').length],
+                    ] as const).map(([value, label, count]) => (
+                        <button
+                            key={value}
+                            type="button"
+                            onClick={() => handleFilterChange(value)}
+                            aria-pressed={activeFilter === value}
+                            className={`rounded-xl border bg-white p-[18px] text-left shadow-[0_1px_2px_rgba(17,24,39,.04)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:bg-gray-800 ${
+                                activeFilter === value
+                                    ? 'border-blue-600 ring-1 ring-inset ring-blue-600 dark:border-blue-400 dark:ring-blue-400'
+                                    : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'
+                            }`}
+                        >
+                            <span className="block text-[13px] text-gray-500 dark:text-gray-400">{label}</span>
+                            <span className="mt-1.5 block text-[28px] font-bold leading-none tabular-nums text-gray-900 dark:text-gray-100">{count}</span>
+                        </button>
+                    ))}
                 </div>
 
                 {/* Says why the list is narrowed when the user arrived from a
@@ -542,7 +452,8 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                 {/* Rental Requests Table */}
                 <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 animate-fadeInUp" style={{ animationDelay: '0.7s' }}>
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-                        <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">
+                        <div>
+                        <h2 className="text-base font-bold text-gray-800 dark:text-gray-100">
                             {activeFilter === 'all' ? 'All Rentals' :
                              activeFilter === 'pending' ? 'Pending Review' :
                              activeFilter === 'approved' ? 'Approved Requests' :
@@ -553,6 +464,22 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                              activeFilter === 'completed' ? 'Completed Rentals' :
                              'Cancelled'}
                         </h2>
+                        <p className="text-[13px] text-gray-500 dark:text-gray-400">{filteredRequests.length} shown</p>
+                        </div>
+                        <label className="flex h-10 w-full min-w-0 items-center gap-2 rounded-[10px] border border-gray-200 bg-white px-3 text-gray-500 sm:max-w-[340px] dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+                            <Search className="h-4 w-4 flex-none" />
+                            <input
+                                type="search"
+                                value={search}
+                                onChange={(e) => {
+                                    setSearch(e.target.value);
+                                    setCurrentPage(1);
+                                }}
+                                placeholder="Search customer or tank ID"
+                                aria-label="Search rentals"
+                                className="w-full border-0 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400 dark:text-gray-100"
+                            />
+                        </label>
                     </div>
 
                     {/* Filter Controls */}
@@ -623,6 +550,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                         <table className="min-w-max w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200 dark:border-gray-700">
+                                    <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Rental ID</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Customer</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Tank Type</th>
                                     <th className="text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300">Quantity</th>
@@ -637,6 +565,10 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                             <tbody>
                                 {paginatedRequests.map((request) => (
                                     <tr key={request.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
+                                        <td className="py-3 px-4 font-mono text-[12.5px] text-gray-600 dark:text-gray-300">
+                                            {rentalNo(request.id)}
+                                            {request.assigned_tank_id && <span className="block text-[11.5px] text-gray-400 dark:text-gray-500">{request.assigned_tank_id}</span>}
+                                        </td>
                                         <td className="py-3 px-4">
                                             <div className="flex items-start gap-1.5">
                                                 <div>

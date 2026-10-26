@@ -11,7 +11,8 @@ import { HeaderUserMenu } from '@/components/header-user-menu';
 export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbItemType[] }) {
     return (
         <>
-            <header className="border-sidebar-border/50 flex h-16 min-w-0 shrink-0 items-center gap-2 border-b px-3 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 sm:px-6 md:px-4">
+            {/* The redesign's top bar: a white (navy in dark) surface with a line under it. */}
+            <header className="bg-card border-border sticky top-0 z-20 flex h-16 min-w-0 shrink-0 items-center gap-2 border-b px-3 transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 sm:px-6 md:px-4">
                 <div className="flex min-w-0 items-center gap-2">
                     <SidebarTrigger className="-ml-1 h-12 w-12 sm:h-7 sm:w-7 [&_svg]:!h-7 [&_svg]:!w-7 sm:[&_svg]:!h-4 sm:[&_svg]:!w-4" />
                     <div className="flex min-w-0 items-center gap-2">
@@ -40,7 +41,7 @@ export function AppSidebarHeader({ breadcrumbs = [] }: { breadcrumbs?: Breadcrum
 
                 {/* Notifications & User Menu - Right */}
                 <div className="flex items-center gap-2 ml-auto">
-                    <ThemeToggle />
+                    <ThemeToggle variant="pill" />
                     <Notifications />
                     <LowStockWarning />
                     <LowStockModal />

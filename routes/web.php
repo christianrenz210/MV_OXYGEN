@@ -505,29 +505,46 @@ Route::middleware(['auth'])->group(function () {
             : null;
 
         // The tanks that need chasing soonest: anything already overdue, plus
-        // the next week of returns. Overdue sorts first because end_date ascends.
-        $upcomingReturns = \App\Models\RentalRequest::with(['customer:id,name'])
+        // the next week of returns, gathered by customer as in the redesign
+        // ("Jefferson Casino · 10 rentals"), most urgent customer first.
+        $upcomingReturns = \App\Models\RentalRequest::with(['customer:id,name', 'tanks:id,tank_id'])
             ->whereIn('status', $activeStatuses)
             ->whereNotNull('end_date')
             ->whereDate('end_date', '<=', today()->addDays(7))
             ->orderBy('end_date')
-            ->limit(6)
+            ->limit(200)
             ->get()
-            ->map(function ($rentalRequest) {
-                $due = \Carbon\Carbon::parse($rentalRequest->end_date)->startOfDay();
+            ->groupBy(fn ($r) => $r->customer_id ?: 'request-' . $r->id)
+            ->map(function ($requests) {
+                $first = $requests->first();
+                $due = \Carbon\Carbon::parse($first->end_date)->startOfDay();
+                $tankIds = $requests->flatMap(fn ($r) => $r->tanks->pluck('tank_id')->filter()->whenEmpty(fn () => collect([$r->assigned_tank_id])->filter()))
+                    ->unique()->values();
 
                 return [
-                    'id' => $rentalRequest->id,
-                    'customer' => $rentalRequest->customer->name ?? 'Walk-in customer',
-                    // The physical cylinder, when one has been assigned.
-                    'tankId' => $rentalRequest->assigned_tank_id ?: null,
-                    'tankType' => $rentalRequest->primary_tank_type,
+                    'id' => $first->id,
+                    'customer' => $first->customer->name ?? 'Walk-in customer',
+                    'rentals' => $requests->count(),
+                    // The physical cylinders, when assigned.
+                    'tankIds' => $tankIds->take(2)->all(),
+                    'moreTanks' => max($tankIds->count() - 2, 0),
+                    'tankType' => $first->primary_tank_type,
                     'dueDate' => $due->format('M j'),
-                    // Signed: negative is overdue, 0 is today.
+                    // Signed: negative is overdue, 0 is today. The earliest of them.
                     'daysUntilDue' => (int) today()->diffInDays($due, false),
                 ];
             })
+            ->sortBy('daysUntilDue')
+            ->take(6)
             ->values();
+
+        // The fourth Rental Operations card: this month's Rental Sales and
+        // what is still unpaid, counted as Reports counts them.
+        $monthSales = function () {
+            $today = \Carbon\CarbonImmutable::today();
+
+            return ['month' => $today->format('F')] + app(\App\Services\RentalReport::class)->salesSummary($today->startOfMonth(), $today);
+        };
 
         return Inertia::render('dashboard', [
             'breadcrumbs' => [
@@ -560,6 +577,7 @@ Route::middleware(['auth'])->group(function () {
             'tanks' => $fleet->map(fn ($c, $type) => ['tank_type' => $type] + $c)->values(),
             'operationsKpis' => $operationsKpis,
             'upcomingReturns' => $upcomingReturns,
+            'monthSales' => $monthSales,
             'rentalRequestsChartData' => $rentalRequestsChartData,
             'rentalActivityLast7Days' => $rentalActivityLast7Days,
             'revenueSeries' => $revenueSeries,

@@ -14,7 +14,7 @@ export default function Privacy() {
         <>
             <Head title="Privacy Notice" />
 
-            <div className="min-h-screen bg-gray-50 dark:bg-[#0a0a0a] py-10 px-6">
+            <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-10 px-6">
                 <div className="max-w-3xl mx-auto">
                     <Link
                         href="/"

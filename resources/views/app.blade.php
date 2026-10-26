@@ -19,7 +19,8 @@
         <link rel="apple-touch-icon" href="/icons/icon-192.png">
 
         <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600" rel="stylesheet" />
+        {{-- Plus Jakarta Sans for the interface, JetBrains Mono for tank and rental IDs (the redesign). --}}
+        <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800|jetbrains-mono:500,600" rel="stylesheet" />
         <!-- Handwritten face, used only for the hero tagline. -->
         <link href="https://fonts.bunny.net/css?family=caveat:600" rel="stylesheet" />
         

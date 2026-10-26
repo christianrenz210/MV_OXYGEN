@@ -21,6 +21,7 @@ import ConfirmModal from '@/components/confirm-modal';
 import { TankArt } from '@/components/tank-art';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { showAlert } from '@/lib/toast';
+import { StatTile } from '@/components/stat-tile';
 
 /**
  * Inventory — one record per physical cylinder.
@@ -154,28 +155,10 @@ function ModalActions({ onCancel, onConfirm, confirmText, busy }: { onCancel: ()
 function StatCard({ label, value, active, tone, icon, onClick }: {
     label: string; value: number; active: boolean; tone: 'blue' | 'green' | 'yellow' | 'red'; icon: ReactNode; onClick: () => void;
 }) {
-    const tones = {
-        blue: ['border-blue-500', 'border-blue-600 ring-2 ring-blue-200', 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400'],
-        green: ['border-green-500', 'border-green-600 ring-2 ring-green-200', 'bg-green-100 dark:bg-green-900/40 text-green-600 dark:text-green-400'],
-        yellow: ['border-yellow-500', 'border-yellow-600 ring-2 ring-yellow-200', 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-600 dark:text-yellow-400'],
-        red: ['border-red-500', 'border-red-600 ring-2 ring-red-200', 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400'],
-    }[tone];
+    // The redesign's tile, as a filter tab.
+    const map = { blue: 'info', green: 'ok', yellow: 'warn', red: 'bad' } as const;
 
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            className={`text-left bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 transition-all cursor-pointer hover:shadow-xl focus:outline-none ${active ? tones[1] : tones[0]}`}
-        >
-            <div className="flex items-center justify-between">
-                <div>
-                    <p className="text-gray-500 dark:text-gray-400 text-sm">{label}</p>
-                    <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">{value}</p>
-                </div>
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center ${tones[2]}`}>{icon}</div>
-            </div>
-        </button>
-    );
+    return <StatTile label={label} value={value} tone={map[tone]} icon={icon} active={active} onClick={onClick} />;
 }
 
 export default function InventoryIndex({ tankTypes, maintenances, conditions, issues, rateBasisDays, lowStockThreshold = 10 }: Props) {

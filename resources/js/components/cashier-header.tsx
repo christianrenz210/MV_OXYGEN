@@ -49,7 +49,7 @@ export function CashierHeader({ breadcrumbs = [] }: { breadcrumbs?: BreadcrumbIt
                 
                 {/* User Menu - Right */}
                 <div className="flex items-center gap-2 ml-auto">
-                    <ThemeToggle />
+                    <ThemeToggle variant="pill" />
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" className="size-10 rounded-full p-1">

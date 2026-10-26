@@ -18,6 +18,7 @@ import { Breadcrumbs } from '@/components/breadcrumbs';
 import { type BreadcrumbItem } from '@/types';
 import { useInfiniteScroll } from '@/hooks/use-infinite-scroll';
 import { storageUrl } from '@/utils/storage';
+import { StatTile } from '@/components/stat-tile';
 
 interface Transaction {
     id: number;
@@ -262,61 +263,12 @@ export default function Customer({
                     </div>
                 </div>
 
-                {/* Stats Cards */}
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-indigo-500 dark:border-indigo-400 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.1s' }}>
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Total Customers</p>
-                                <p className="text-2xl font-bold text-gray-800 dark:text-gray-100">{stats.total}</p>
-                                <p className="text-xs text-muted-foreground">Registered customers</p>
-                            </div>
-                            <div className="w-12 h-12 bg-indigo-100 dark:bg-indigo-900/40 rounded-full flex items-center justify-center">
-                                <Users className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-green-500 dark:border-green-400 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.2s' }}>
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Active Customers</p>
-                                <p className="text-2xl font-bold text-green-600 dark:text-green-400">{stats.active}</p>
-                                <p className="text-xs text-muted-foreground">Currently active</p>
-                            </div>
-                            <div className="w-12 h-12 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center">
-                                <CheckCircle className="w-6 h-6 text-green-600 dark:text-green-400" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-red-500 dark:border-red-400 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.3s' }}>
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Inactive Customers</p>
-                                <p className="text-2xl font-bold text-red-600 dark:text-red-400">{stats.inactive}</p>
-                                <p className="text-xs text-muted-foreground">Accounts deliberately disabled</p>
-                            </div>
-                            <div className="w-12 h-12 bg-red-100 dark:bg-red-900/40 rounded-full flex items-center justify-center">
-                                <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-400" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 border-l-4 border-blue-500 dark:border-blue-400 transition-all hover:shadow-xl animate-fadeInUp" style={{ animationDelay: '0.4s' }}>
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-gray-500 dark:text-gray-400 text-sm">Total Rentals</p>
-                                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                                    {stats.total_rentals ?? 0}
-                                </p>
-                                <p className="text-xs text-muted-foreground">All-time rentals</p>
-                            </div>
-                            <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/40 rounded-full flex items-center justify-center">
-                                <Package className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-                            </div>
-                        </div>
-                    </div>
+                {/* Stats Cards, as in the redesign */}
+                <div className="grid gap-3.5 md:grid-cols-2 lg:grid-cols-4">
+                    <StatTile label="Total Customers" value={stats.total} sub="Registered customers" tone="info" icon={<Users />} />
+                    <StatTile label="Active Customers" value={stats.active} sub="Currently active" tone="ok" icon={<CheckCircle />} />
+                    <StatTile label="Inactive Customers" value={stats.inactive} sub="Accounts deliberately disabled" tone="bad" icon={<AlertCircle />} />
+                    <StatTile label="Total Rentals" value={stats.total_rentals ?? 0} sub="All-time rentals" tone="info" icon={<Package />} />
                 </div>
 
                 {/* Search and Filter */}
@@ -460,7 +412,7 @@ export default function Customer({
                                             <TableCell>
                                                 <div className="flex items-center gap-2 max-w-[200px]">
                                                     <MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
-                                                    <span className="truncate font-mono">
+                                                    <span className="truncate">
                                                         {customer.delivery_address || customer.address}
                                                     </span>
                                                 </div>

@@ -309,6 +309,19 @@ class RentalReport
     }
 
     /**
+     * Rental Sales and what is still unpaid for a window, as the Reports KPIs
+     * count them (the dashboard's "Rental Sales" card for this month).
+     *
+     * @return array{sales: float, outstanding: float}
+     */
+    public function salesSummary(CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $totals = $this->totals($this->rows($from, $to, ['status' => '', 'tank_type' => '', 'customer' => '']));
+
+        return ['sales' => $totals['sales'], 'outstanding' => $totals['outstanding']];
+    }
+
+    /**
      * Rental revenue per day, week or month for the dashboard card, counted
      * exactly as Reports counts Rental Sales: what was paid on released
      * rentals by their start date, plus walk-in sales, less any deposit held.

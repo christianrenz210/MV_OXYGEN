@@ -131,13 +131,16 @@ const DEFAULT_SALES_CHART_DATA: SalesChartDatum[] = [];
 
 const DEFAULT_TRANSACTIONS_CHART_DATA: TransactionsChartDatum[] = [];
 
+/** One customer's rentals due back (routes/web.php groups them). */
 interface UpcomingReturn {
     id: number;
     customer: string;
-    tankId: string | null;
+    rentals: number;
+    tankIds: string[];
+    moreTanks: number;
     tankType: string;
     dueDate: string;
-    /** Signed: negative is overdue, 0 is due today. */
+    /** Signed: negative is overdue, 0 is due today. The earliest of them. */
     daysUntilDue: number;
 }
 
@@ -159,6 +162,8 @@ interface Props {
     tanks?: Tank[];
     operationsKpis?: OperationsKpis;
     upcomingReturns?: UpcomingReturn[];
+    /** This month's Rental Sales and what is unpaid, as Reports counts them. */
+    monthSales?: { month: string; sales: number; outstanding: number };
     rentalRequestsChartData?: { label: string; count: number }[];
     rentalActivityLast7Days?: { label: string; count: number }[];
     /** Rental Revenue per day (last 7 days), week (last 8 weeks) and month (last 12 months), as Reports counts Rental Sales. */
@@ -211,6 +216,7 @@ export default function Dashboard({
     tanks = [],
     operationsKpis = EMPTY_OPERATIONS_KPIS,
     upcomingReturns = [],
+    monthSales = { month: '', sales: 0, outstanding: 0 },
     rentalRequestsChartData = [],
     rentalActivityLast7Days = [],
     revenueSeries = { daily: [], weekly: [], monthly: [] },
@@ -330,44 +336,57 @@ export default function Dashboard({
     // filtered, so the number and the list that follows it always agree.
     // Pending Requests and Maintenance are not repeated here: they lead the
     // Needs Attention banner above, which is where an admin acts on them.
+    const totalTanks = operationsKpis.availableTanks + operationsKpis.rentedTanks + operationsKpis.maintenanceTanks;
     const operationsCards = [
         {
             label: 'Active Rentals',
-            value: operationsKpis.activeRentals,
+            value: formatNumber(operationsKpis.activeRentals),
             icon: Package,
-            iconWrap: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
+            tone: 'info',
             href: '/rentals?view=active',
             hint: 'Tanks currently released',
+            sub: 'currently out',
             delta: activeRentalsDelta,
         },
         {
             label: 'Due Today',
-            value: operationsKpis.dueToday,
+            value: formatNumber(operationsKpis.dueToday),
             icon: Calendar,
-            iconWrap: 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
+            tone: 'info',
             href: '/rentals?view=due_today',
             hint: 'Return date is today',
-            delta: null,
-        },
-        {
-            label: 'Overdue',
-            value: operationsKpis.overdue,
-            icon: AlertCircle,
-            iconWrap: 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400',
-            href: '/rentals?view=overdue',
-            hint: 'Past the return date',
+            sub: operationsKpis.dueToday === 0 ? 'no returns due today' : `${operationsKpis.dueToday === 1 ? 'return' : 'returns'} due today`,
             delta: null,
         },
         {
             label: 'Available Tanks',
-            value: operationsKpis.availableTanks,
+            value: formatNumber(operationsKpis.availableTanks),
             icon: CheckCircle,
-            iconWrap: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
+            tone: 'ok',
             href: '/inventory?status=available',
             hint: 'Ready to rent out',
+            sub: `of ${formatNumber(totalTanks)} total`,
+            delta: null,
+        },
+        {
+            label: `Rental Sales${monthSales.month ? ` (${monthSales.month})` : ''}`,
+            value: formatCurrency(monthSales.sales),
+            icon: BarChart3,
+            tone: 'warn',
+            href: '/reports',
+            hint: 'Counted as on Reports',
+            sub: monthSales.outstanding > 0 ? `${formatCurrency(monthSales.outstanding)} still unpaid` : 'nothing unpaid',
             delta: null,
         },
     ];
+
+    // The redesign's icon tiles: info blue, ok green, warn orange, bad red.
+    const TONES: Record<string, string> = {
+        info: 'bg-blue-100 text-blue-700 dark:bg-[rgba(118,146,255,.2)] dark:text-[#ABD2FA]',
+        ok: 'bg-green-100 text-green-700 dark:bg-[rgba(110,231,160,.14)] dark:text-[#6EE7A0]',
+        warn: 'bg-orange-100 text-orange-700 dark:bg-[rgba(253,186,116,.16)] dark:text-[#FDBA74]',
+        bad: 'bg-red-100 text-red-700 dark:bg-[rgba(252,165,165,.16)] dark:text-[#FCA5A5]',
+    };
 
     // Aggregated by tank type; the dashboard should not present one physical
     // Tank ID as if it were the whole stock line.
@@ -585,13 +604,13 @@ export default function Dashboard({
                 {/* Everything that is actually waiting on someone, gathered in one
                     place so an urgent item is not buried in the KPI row. */}
                 {(operationsKpis.pendingRequests > 0 || operationsKpis.overdue > 0 || operationsKpis.maintenanceTanks > 0) && (
-                    <div className="mb-8 rounded-xl border border-gray-200 dark:border-gray-700 bg-gradient-to-b from-red-50 to-white dark:from-red-950/25 dark:to-gray-800 p-5 sm:p-6">
+                    <div className="mb-8 rounded-[14px] border border-[#F8DADA] bg-[#FFF8F8] p-5 sm:p-[22px] dark:border-[#24357C] dark:bg-[#0C1A4C]">
                         <div className="flex flex-wrap items-start gap-3">
-                            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-lg bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400">
-                                <AlertCircle className="h-[18px] w-[18px]" />
+                            <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-[10px] ${TONES.bad}`}>
+                                <AlertCircle className="h-5 w-5" />
                             </span>
                             <div className="min-w-[220px] flex-1">
-                                <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">Needs Attention</h2>
+                                <h2 className="text-[17px] font-bold text-gray-900 dark:text-gray-100">Needs Attention</h2>
                                 <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">Items that require your action</p>
                             </div>
                             <button
@@ -604,7 +623,7 @@ export default function Dashboard({
                             </button>
                         </div>
 
-                        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                        <div className="mt-[18px] grid gap-3.5 sm:grid-cols-3">
                             {[
                                 {
                                     label: 'Pending Rental Requests',
@@ -619,54 +638,58 @@ export default function Dashboard({
                                               ? 'all submitted today'
                                               : null,
                                     href: '/rentals?status=pending',
+                                    go: 'Review requests',
                                     icon: Clock,
-                                    wrap: 'bg-orange-100/70 dark:bg-orange-900/25',
-                                    iconWrap: 'bg-orange-200/70 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300',
-                                    tone: 'text-orange-700 dark:text-orange-300',
+                                    tone: 'warn',
                                 },
                                 {
                                     label: 'Overdue Rentals',
                                     value: operationsKpis.overdue,
                                     detail: null,
                                     href: '/rentals?view=overdue',
+                                    go: 'View overdue',
                                     icon: AlertCircle,
-                                    wrap: 'bg-red-100/70 dark:bg-red-900/25',
-                                    iconWrap: 'bg-red-200/70 text-red-700 dark:bg-red-900/50 dark:text-red-300',
-                                    tone: 'text-red-700 dark:text-red-300',
+                                    tone: 'bad',
                                 },
                                 {
                                     label: 'Tanks Under Maintenance',
                                     value: operationsKpis.maintenanceTanks,
                                     detail: null,
                                     href: '/inventory?status=maintenance',
-                                    icon: Package,
-                                    wrap: 'bg-amber-100/70 dark:bg-amber-900/25',
-                                    iconWrap: 'bg-amber-200/70 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300',
-                                    tone: 'text-amber-800 dark:text-amber-300',
+                                    go: operationsKpis.maintenanceTanks > 0 ? 'View tanks' : null,
+                                    icon: operationsKpis.maintenanceTanks > 0 ? Package : CheckCircle,
+                                    // Nothing in maintenance is good news: green, as in the redesign.
+                                    tone: operationsKpis.maintenanceTanks > 0 ? 'warn' : 'ok',
                                 },
-                            ].map((chip) => (
-                                <button
-                                    key={chip.label}
-                                    type="button"
-                                    onClick={() => router.visit(chip.href)}
-                                    className={`flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-left transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${chip.wrap}`}
-                                >
-                                    <span className={`flex h-[30px] w-[30px] flex-none items-center justify-center rounded-lg ${chip.iconWrap}`}>
-                                        <chip.icon className="h-[15px] w-[15px]" />
-                                    </span>
-                                    <span className="min-w-0">
-                                        <span className="block text-xs text-gray-600 dark:text-gray-400">{chip.label}</span>
-                                        <span className={`block text-lg font-bold tabular-nums ${chip.tone}`}>
-                                            {formatNumber(chip.value)}
+                            ].map((chip) => {
+                                const card = {
+                                    warn: 'border-[#FCDDB4] bg-[#FFF4E5] dark:border-[rgba(253,186,116,.25)] dark:bg-[rgba(253,186,116,.07)]',
+                                    bad: 'border-[#F7CACA] bg-[#FDECEC] dark:border-[rgba(252,165,165,.25)] dark:bg-[rgba(252,165,165,.07)]',
+                                    ok: 'border-[#C7EED3] bg-[#EEFBF2] dark:border-[rgba(110,231,160,.25)] dark:bg-[rgba(110,231,160,.07)]',
+                                }[chip.tone];
+                                const ink = { warn: 'text-[#C2410C] dark:text-[#FDBA74]', bad: 'text-[#B91C1C] dark:text-[#FCA5A5]', ok: 'text-[#15803D] dark:text-[#6EE7A0]' }[chip.tone];
+
+                                return (
+                                    <button
+                                        key={chip.label}
+                                        type="button"
+                                        onClick={() => router.visit(chip.href)}
+                                        className={`flex items-start gap-3.5 rounded-xl border p-[18px] text-left text-gray-900 transition hover:brightness-[1.04] focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-gray-100 ${card}`}
+                                    >
+                                        <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-[10px] ${TONES[chip.tone]}`}>
+                                            <chip.icon className="h-[18px] w-[18px]" />
                                         </span>
-                                        {chip.detail && (
-                                            <span className="block truncate text-[11px] text-gray-600 dark:text-gray-400">
-                                                {chip.detail}
+                                        <span className="min-w-0">
+                                            <span className="block font-medium">{chip.label}</span>
+                                            <span className={`block text-[28px] font-extrabold leading-tight tabular-nums ${ink}`}>
+                                                {formatNumber(chip.value)}
                                             </span>
-                                        )}
-                                    </span>
-                                </button>
-                            ))}
+                                            {chip.detail && <span className="block truncate text-xs text-gray-700 dark:text-gray-300">{chip.detail}</span>}
+                                            {chip.go && <span className={`mt-1.5 block text-[13px] font-bold ${ink}`}>{chip.go} →</span>}
+                                        </span>
+                                    </button>
+                                );
+                            })}
                         </div>
                     </div>
                 )}
@@ -684,15 +707,14 @@ export default function Dashboard({
                                 type="button"
                                 onClick={() => router.visit(card.href)}
                                 title={card.hint}
-                                className="flex flex-col items-start gap-2.5 rounded-2xl border border-gray-200 bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-700 dark:bg-gray-800"
+                                className="flex items-start justify-between gap-3 rounded-xl border border-gray-200 bg-white p-[18px] text-left shadow-[0_1px_2px_rgba(17,24,39,.04)] transition-all hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-700 dark:bg-gray-800"
                             >
-                                <span className={`flex h-8 w-8 items-center justify-center rounded-[9px] ${card.iconWrap}`}>
-                                    <card.icon className="h-4 w-4" />
+                                <span className="min-w-0">
+                                <span className="block text-[13px] text-gray-500 dark:text-gray-400">{card.label}</span>
+                                <span className="my-1.5 block text-[28px] font-bold leading-none tabular-nums text-gray-900 dark:text-gray-100">
+                                    {card.value}
                                 </span>
-                                <span className="text-[13px] text-gray-600 dark:text-gray-400">{card.label}</span>
-                                <span className="text-[28px] font-extrabold leading-none text-gray-900 dark:text-gray-100">
-                                    {formatNumber(card.value)}
-                                </span>
+                                <span className="block text-xs text-gray-500 dark:text-gray-400">{card.sub}</span>
                                 {card.delta !== null && card.delta !== undefined && (
                                     <span
                                         className={`inline-flex items-center gap-1 text-xs font-bold ${card.delta >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
@@ -701,6 +723,10 @@ export default function Dashboard({
                                         {Math.abs(card.delta)}% vs last week
                                     </span>
                                 )}
+                                </span>
+                                <span className={`flex h-9 w-9 flex-none items-center justify-center rounded-[10px] ${TONES[card.tone]}`}>
+                                    <card.icon className="h-[18px] w-[18px]" />
+                                </span>
                             </button>
                         ))}
                     </div>
@@ -892,7 +918,7 @@ export default function Dashboard({
                         <div className="mb-3.5 flex items-start justify-between gap-2.5">
                             <div>
                                 <h3 className="text-[15px] font-bold text-gray-900 dark:text-gray-100">Upcoming Returns</h3>
-                                <p className="mt-0.5 text-[12.5px] text-gray-600 dark:text-gray-400">Rentals due for return soon</p>
+                                <p className="mt-0.5 text-[12.5px] text-gray-600 dark:text-gray-400">Overdue and due in the next 7 days, grouped by customer</p>
                             </div>
                             <button
                                 type="button"
@@ -913,10 +939,10 @@ export default function Dashboard({
                                 <table className="w-full text-[13.5px]">
                                     <thead>
                                         <tr className="border-b border-gray-200 dark:border-gray-700">
-                                            {['Customer', 'Tank ID', 'Due Date', 'Status'].map((heading) => (
+                                            {['Customer', 'Rentals', 'Due Date', 'Status'].map((heading) => (
                                                 <th
                                                     key={heading}
-                                                    className="px-2 pb-2.5 text-left text-[11.5px] font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500"
+                                                    className="whitespace-nowrap px-2 pb-2.5 text-left text-[11.5px] font-bold uppercase tracking-wide text-gray-400 dark:text-gray-500"
                                                 >
                                                     {heading}
                                                 </th>
@@ -949,19 +975,20 @@ export default function Dashboard({
                                                     onClick={() => router.visit(`/rentals/${item.id}`)}
                                                     className="cursor-pointer border-b border-gray-200 last:border-0 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700/50"
                                                 >
-                                                    <td className="px-2 py-3 font-medium text-gray-800 dark:text-gray-100">{item.customer}</td>
-                                                    <td className="px-2 py-3 text-gray-600 dark:text-gray-400">
-                                                        {/* Falls back to the type when no cylinder is assigned yet. */}
-                                                        {item.tankId ? (
-                                                            <span className="tabular-nums">{item.tankId}</span>
-                                                        ) : (
-                                                            <span className="italic">{item.tankType || 'Unassigned'}</span>
-                                                        )}
+                                                    <td className="px-2 py-3 font-semibold text-gray-800 dark:text-gray-100">{item.customer}</td>
+                                                    <td className="px-2 py-3 text-gray-700 dark:text-gray-300">
+                                                        {item.rentals} {item.rentals === 1 ? 'rental' : 'rentals'}
+                                                        {/* The cylinders, or the type when none is assigned yet. */}
+                                                        <span className="font-mono text-[12px] text-gray-500 dark:text-gray-400">
+                                                            {' · '}
+                                                            {item.tankIds.length ? item.tankIds.join(', ') : item.tankType || 'Unassigned'}
+                                                            {item.moreTanks > 0 && ` +${item.moreTanks}`}
+                                                        </span>
                                                     </td>
                                                     <td className="px-2 py-3 text-gray-600 dark:text-gray-400">{item.dueDate}</td>
                                                     <td className="px-2 py-3">
-                                                        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${chipTone}`}>
-                                                            {label}
+                                                        <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${chipTone}`}>
+                                                            {overdue ? `${Math.abs(item.daysUntilDue)} ${Math.abs(item.daysUntilDue) === 1 ? 'day' : 'days'} overdue` : label}
                                                         </span>
                                                     </td>
                                                 </tr>
