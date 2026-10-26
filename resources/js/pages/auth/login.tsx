@@ -38,7 +38,17 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
     const [recaptchaToken, setRecaptchaToken] = useState<string>('');
     const [showForgotPassword, setShowForgotPassword] = useState(false);
 
-    // Alert modal state
+    // The theme as the page shows it, so reCAPTCHA can follow a Light/Dark switch.
+    const [isDark, setIsDark] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+    useEffect(() => {
+        const html = document.documentElement;
+        const observer = new MutationObserver(() => setIsDark(html.classList.contains('dark')));
+        observer.observe(html, { attributes: true, attributeFilter: ['class'] });
+        return () => observer.disconnect();
+    }, []);
+
+    // reCAPTCHA cannot change theme once drawn, so it is drawn again in the
+    // new one (a fresh widget, so the tick is asked for again).
     useEffect(() => {
         if (!recaptchaSiteKey) return;
 
@@ -56,12 +66,17 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
         const renderWidget = () => {
             if (!recaptchaSiteKey || !(window as any).grecaptcha) return;
             const container = document.getElementById('recaptcha-container');
-            if (container && container.children.length > 0) return;
+            if (!container) return;
             (window as any).grecaptcha.ready(() => {
-                widgetId = (window as any).grecaptcha.render('recaptcha-container', {
+                container.innerHTML = '';
+                const slot = document.createElement('div');
+                container.appendChild(slot);
+                setRecaptchaToken('');
+                setData('recaptcha_token', '');
+                widgetId = (window as any).grecaptcha.render(slot, {
                     sitekey: recaptchaSiteKey,
                     // The widget's own dark look on the navy page, light otherwise.
-                    theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+                    theme: isDark ? 'dark' : 'light',
                     callback: 'onRecaptchaSuccess',
                     'expired-callback': 'onRecaptchaExpired',
                 });
@@ -87,7 +102,7 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                 (window as any).grecaptcha.reset(widgetId);
             }
         };
-    }, [recaptchaSiteKey, setData]);
+    }, [recaptchaSiteKey, setData, isDark]);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -257,7 +272,13 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                                     {/* reCAPTCHA */}
                                     {recaptchaSiteKey && (
                                         <div className="mb-4">
-                                            <div id="recaptcha-container" className="flex justify-center"></div>
+                                            {/* Dark: the widget's light border and shadow are cropped away (298 x 72 of its 304 x 78),
+                                                so only its dark face shows on the navy card. */}
+                                            <div className="flex justify-center">
+                                                <div className={isDark ? 'h-[72px] w-[298px] overflow-hidden rounded-[3px]' : ''}>
+                                                    <div id="recaptcha-container" className={isDark ? '-m-[3px]' : ''}></div>
+                                                </div>
+                                            </div>
                                             {errors.recaptcha_token && (
                                                 <InputError message={errors.recaptcha_token} />
                                             )}
