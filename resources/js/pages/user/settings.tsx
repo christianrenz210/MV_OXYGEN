@@ -15,6 +15,7 @@ import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/util
 import { storageUrl } from '@/utils/storage';
 import { SecuritySettingsCard, type SecuritySettings } from '@/components/security-settings-card';
 import { nameOnly } from '@/lib/utils';
+import { addressPartError } from '@/lib/address';
 
 interface UserProfile {
     id: number;
@@ -56,6 +57,7 @@ export default function UserSettings() {
 
     // Get flash messages from Inertia
     const flash = usePage().props.flash as any;
+    const [addressErrors, setAddressErrors] = React.useState<{ street: string; house_no: string }>({ street: '', house_no: '' });
     const [successMessage, setSuccessMessage] = React.useState(flash?.success || '');
     
     // Clear success message after 3 seconds
@@ -84,6 +86,12 @@ export default function UserSettings() {
     const handleProfileUpdate = (e: React.FormEvent) => {
         e.preventDefault();
 
+        // The address parts are checked here first, as the server does.
+        const street = addressPartError(formData.street, 'street');
+        const house = addressPartError(formData.house_no, 'house');
+        setAddressErrors({ street, house_no: house });
+        if (street || house) return;
+
         const data = new FormData();
         data.append('name', formData.name);
         data.append('contact_number', formData.contact_number);
@@ -100,7 +108,7 @@ export default function UserSettings() {
                 router.reload();
             },
             onError: (errors) => {
-                console.error('Profile update errors:', errors);
+                setAddressErrors({ street: errors.street ?? '', house_no: errors.house_no ?? '' });
             }
         });
     };
@@ -271,7 +279,9 @@ export default function UserSettings() {
                                                 onChange={(e) => setFormData((prev) => ({ ...prev, street: e.target.value }))}
                                                 placeholder={formData.barangay ? 'e.g., Rizal Street' : 'Choose your barangay first'}
                                                 className="mt-1"
+                                                aria-invalid={!!addressErrors.street}
                                             />
+                                            {addressErrors.street && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{addressErrors.street}</p>}
                                             <datalist id="settings-street-suggestions">
                                                 {(streetSuggestions[formData.barangay] ?? []).map((st) => (
                                                     <option key={st} value={st} />
@@ -286,7 +296,9 @@ export default function UserSettings() {
                                                 onChange={(e) => setFormData((prev) => ({ ...prev, house_no: e.target.value }))}
                                                 placeholder="e.g., Block 1 Lot 23"
                                                 className="mt-1"
+                                                aria-invalid={!!addressErrors.house_no}
                                             />
+                                            {addressErrors.house_no && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{addressErrors.house_no}</p>}
                                         </div>
                                     </div>
                                 </div>

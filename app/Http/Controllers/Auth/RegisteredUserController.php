@@ -156,8 +156,8 @@ class RegisteredUserController extends Controller
             'recaptcha_token' => app()->environment('local', 'testing') ? 'nullable|string' : 'required|string',
             // Default delivery address, so the first order needs no typing.
             'barangay' => ['required', 'string', Rule::in((array) config('address.barangays'))],
-            'street' => 'required|string|max:150',
-            'house_no' => 'nullable|string|max:100',
+            'street' => ['required', 'string', 'max:150', new \App\Rules\AddressPart(\App\Rules\AddressPart::STREET)],
+            'house_no' => ['nullable', 'string', 'max:100', new \App\Rules\AddressPart(\App\Rules\AddressPart::HOUSE)],
         ], [
             'barangay.required' => 'Please choose your barangay.',
             'barangay.in' => 'Please choose a barangay from the list.',

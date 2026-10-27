@@ -497,3 +497,10 @@ it('asks a Store Pickup for its pickup schedule, within the rental and while the
     expect(file_get_contents(resource_path('js/pages/rentals/show.tsx')))->toContain("'Pickup schedule'");
     expect(file_get_contents(resource_path('js/components/rentals/rental-request-form.tsx')))->toContain('title="Pickup Schedule"');
 });
+
+it('refuses a mashed house no. or address on Request a Rental', function () {
+    submitRental(['address_source' => 'other', 'address' => 'wksnsskksa, Camia-A, Rio Chico, General Tinio, Nueva Ecija',
+        'barangay' => 'Rio Chico', 'street' => 'Camia-A', 'house_no' => 'wksnsskksa'])->assertSessionHasErrors(['house_no', 'address']);
+    submitRental(['address_source' => 'other', 'address' => '12, Camia-A, Rio Chico, General Tinio, Nueva Ecija',
+        'barangay' => 'Rio Chico', 'street' => 'Camia-A', 'house_no' => '12'])->assertSessionHasNoErrors();
+});

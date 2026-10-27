@@ -71,7 +71,7 @@ class UserRefillController extends Controller
             'recipient_name' => ['required', 'string', 'max:255', new PersonName],
             'contact_number' => ['required', 'string', new PhilippineMobileNumber],
             'purpose' => ['required', 'string', 'max:1000'],
-            'address' => [Rule::excludeIf(! ($rental && $delivery)), 'required', 'string', 'max:500'],
+            'address' => [Rule::excludeIf(! ($rental && $delivery)), 'required', 'string', 'max:500', new \App\Rules\AddressPart()],
             'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
             'amount_paid' => ['required', 'numeric', 'min:0', new \App\Rules\Money()],
             'cash_amount' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0', new \App\Rules\Money()],

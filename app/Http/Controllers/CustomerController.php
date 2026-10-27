@@ -339,8 +339,8 @@ class CustomerController extends Controller
                 new PhilippineMobileNumber(),
             ],
 
-            'house_no' => 'nullable|string|max:100',
-            'street' => 'nullable|string|max:150',
+            'house_no' => ['nullable', 'string', 'max:100', new \App\Rules\AddressPart(\App\Rules\AddressPart::HOUSE)],
+            'street' => ['nullable', 'string', 'max:150', new \App\Rules\AddressPart(\App\Rules\AddressPart::STREET)],
             'barangay' => 'nullable|string|max:150',
             'municipality' => 'required|string|max:150',
             'province' => 'nullable|string|max:150',

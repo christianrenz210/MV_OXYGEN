@@ -460,8 +460,8 @@ class UserRentalController extends Controller
             'contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber(), \Illuminate\Validation\Rule::unique('users', 'phone')->ignore($user->id)],
             // The default delivery address by its parts; a street needs its barangay.
             'barangay' => ['nullable', 'required_with:street', 'string', \Illuminate\Validation\Rule::in((array) config('address.barangays'))],
-            'street' => ['nullable', 'required_with:barangay', 'string', 'max:150'],
-            'house_no' => ['nullable', 'string', 'max:100'],
+            'street' => ['nullable', 'required_with:barangay', 'string', 'max:150', new \App\Rules\AddressPart(\App\Rules\AddressPart::STREET)],
+            'house_no' => ['nullable', 'string', 'max:100', new \App\Rules\AddressPart(\App\Rules\AddressPart::HOUSE)],
             'profile_image' => 'nullable|image|mimes:jpeg,png,jpg,gif|max:10240',
         ], [
             'contact_number.unique' => 'This phone number is already used by another account.',
@@ -1164,13 +1164,14 @@ class UserRentalController extends Controller
             'contact_number' => ['required', 'string', 'max:20', new PhilippineMobileNumber()],
             'alternate_contact_number' => ['nullable', 'string', 'max:20', new PhilippineMobileNumber()],
             'address_source' => 'required_if:fulfillment_method,delivery|nullable|in:saved,other',
-            'address' => 'required_if:address_source,other|nullable|string|max:500',
+            'address' => ['required_if:address_source,other', 'nullable', 'string', 'max:500', new \App\Rules\AddressPart()],
             // "Save as my default address": the typed address becomes the saved one.
             'save_address' => 'nullable|boolean',
             'barangay' => ['required_if_accepted:save_address', 'nullable', 'string', \Illuminate\Validation\Rule::in((array) config('address.barangays'))],
-            'street' => 'required_if_accepted:save_address|nullable|string|max:150',
-            'house_no' => 'nullable|string|max:100',
-            'landmark' => 'nullable|string|max:255',
+            // Sent with every typed address (not only a saved one), so each part is checked.
+            'street' => ['required_if_accepted:save_address', 'nullable', 'string', 'max:150', new \App\Rules\AddressPart(\App\Rules\AddressPart::STREET)],
+            'house_no' => ['nullable', 'string', 'max:100', new \App\Rules\AddressPart(\App\Rules\AddressPart::HOUSE)],
+            'landmark' => ['nullable', 'string', 'max:255', new \App\Rules\AddressPart()],
             // Delivery: when they would like it (optional). Store Pickup: when they will come for it.
             'preferred_delivery_at' => 'required_if:fulfillment_method,pickup|nullable|date_format:Y-m-d\TH:i',
         ];

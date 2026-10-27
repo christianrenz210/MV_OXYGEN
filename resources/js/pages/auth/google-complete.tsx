@@ -9,6 +9,7 @@ import TermsModal from '@/components/terms-modal';
 import PrivacyModal from '@/components/privacy-modal';
 import { formatPhoneNumber, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
 import { NAME_SUFFIXES, nameOnly } from '@/lib/utils';
+import { addressPartError } from '@/lib/address';
 
 interface Props {
     email: string;
@@ -72,6 +73,8 @@ export default function GoogleComplete({ email, firstName, lastName, avatar, bar
         if (n === 2) {
             if (!data.barangay) return 'Please choose your barangay.';
             if (!data.street.trim()) return 'Please enter your street.';
+            const addressProblem = addressPartError(data.street, 'street') || addressPartError(data.house_no, 'house');
+            if (addressProblem) return addressProblem;
         }
         return '';
     };

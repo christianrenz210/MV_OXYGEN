@@ -166,8 +166,8 @@ class GoogleAuthController extends Controller
             // Asked here too: a Google sign-up skipped the address step, so
             // "Use Saved Address" stayed empty on its first order.
             'barangay' => ['required', 'string', \Illuminate\Validation\Rule::in((array) config('address.barangays'))],
-            'street' => 'required|string|max:150',
-            'house_no' => 'nullable|string|max:100',
+            'street' => ['required', 'string', 'max:150', new \App\Rules\AddressPart(\App\Rules\AddressPart::STREET)],
+            'house_no' => ['nullable', 'string', 'max:100', new \App\Rules\AddressPart(\App\Rules\AddressPart::HOUSE)],
         ], [
             'barangay.required' => 'Please choose your barangay.',
             'barangay.in' => 'Please choose a barangay from the list.',

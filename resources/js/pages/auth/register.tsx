@@ -12,6 +12,7 @@ import TermsModal from '@/components/terms-modal';
 import PrivacyModal from '@/components/privacy-modal';
 import { GoogleButton } from '@/components/google-button';
 import { NAME_SUFFIXES, nameOnly } from '@/lib/utils';
+import { addressPartError } from '@/lib/address';
 
 declare global {
     interface Window {
@@ -119,6 +120,8 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
         if (n === 2) {
             if (!data.barangay) return 'Please choose your barangay.';
             if (!data.street.trim()) return 'Please enter your street.';
+            const addressProblem = addressPartError(data.street, 'street') || addressPartError(data.house_no, 'house');
+            if (addressProblem) return addressProblem;
         }
         if (n === 3) {
             if (!(requirements.length && requirements.letters && requirements.number)) return 'Your password must have at least 8 characters, a letter and a number.';

@@ -5,6 +5,7 @@ import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { formatPhoneNumber, isValidPhilippinePhone, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
 import { nameOnly } from '@/lib/utils';
+import { addressPartError } from '@/lib/address';
 
 /**
  * Request a Rental (Section L), shared by submitting a new request and
@@ -355,6 +356,15 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
             setSubmitError('Some details need your attention below. Please review and try again.');
             return;
         }
+        if (delivery && form.address_source === 'other') {
+            const street = addressPartError(form.street, 'street');
+            const house = addressPartError(form.house_number, 'house');
+            if (street || house) {
+                setErrors((prev) => ({ ...prev, street, house_no: house }));
+                setSubmitError('Some details need your attention below. Please review and try again.');
+                return;
+            }
+        }
         if (notEnoughStock) {
             setErrors((prev) => ({ ...prev, quantity: `Only ${available} of this tank are available.` }));
             setSubmitError('There is not enough stock for the quantity you selected.');
@@ -404,9 +414,9 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                 data.address = [form.house_number, form.street, form.barangay, 'General Tinio, Nueva Ecija'].filter(Boolean).join(', ');
                 // Sets the delivery fee; kept as the default address only when asked.
                 data.barangay = form.barangay;
-                if (form.save_address) {
-                    Object.assign(data, { save_address: true, street: form.street, house_no: form.house_number });
-                }
+                // Each part goes too, so the server checks it (and saves it when asked).
+                Object.assign(data, { street: form.street, house_no: form.house_number || null });
+                if (form.save_address) data.save_address = true;
             }
             data.landmark = form.landmark || null;
             data.preferred_delivery_at = form.preferred_delivery_at || null;
@@ -757,11 +767,13 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     </div>
                                     <div>
                                         <Label htmlFor="street">Street *</Label>
-                                        <input id="street" type="text" value={form.street} onChange={(e) => set('street', e.target.value)} className={input(errors.address)} placeholder="e.g., Rizal Street" required />
+                                        <input id="street" type="text" value={form.street} onChange={(e) => set('street', e.target.value)} onBlur={() => setErrors((prev) => ({ ...prev, street: addressPartError(form.street, 'street') }))} className={input(errors.street || errors.address)} placeholder="e.g., Rizal Street" required />
+                                        <FieldError message={errors.street} />
                                     </div>
                                     <div>
-                                        <Label htmlFor="house_number">House No. / Block / Lot *</Label>
-                                        <input id="house_number" type="text" value={form.house_number} onChange={(e) => set('house_number', e.target.value)} className={input(errors.address)} placeholder="e.g., Block 1 Lot 23" required />
+                                        <Label htmlFor="house_number">House No. / Block / Lot (optional)</Label>
+                                        <input id="house_number" type="text" value={form.house_number} onChange={(e) => { set('house_number', e.target.value); setErrors((prev) => ({ ...prev, house_no: '' })); }} onBlur={() => setErrors((prev) => ({ ...prev, house_no: addressPartError(form.house_number, 'house') }))} className={input(errors.house_no || errors.address)} placeholder="e.g., Block 1 Lot 23" />
+                                        <FieldError message={errors.house_no} />
                                     </div>
                                     <div className="sm:col-span-2">
                                         <FieldError message={errors.address} />
