@@ -156,21 +156,21 @@ export function Notifications() {
                 return <AlertCircle className="w-4 h-4 text-red-500" />;
             case 'info':
             default:
-                return <Package className="w-4 h-4 text-blue-500" />;
+                return <Package className="w-4 h-4 text-blue-500 dark:text-blue-300" />;
         }
     };
 
     const getIconBg = (type: Notification['type']) => {
         switch (type) {
             case 'success':
-                return 'bg-green-100';
+                return 'bg-green-100 dark:bg-green-900/40';
             case 'warning':
-                return 'bg-yellow-100';
+                return 'bg-yellow-100 dark:bg-yellow-900/40';
             case 'error':
-                return 'bg-red-100';
+                return 'bg-red-100 dark:bg-red-900/40';
             case 'info':
             default:
-                return 'bg-blue-100';
+                return 'bg-blue-100 dark:bg-blue-500/20';
         }
     };
 
@@ -182,9 +182,9 @@ export function Notifications() {
                 onClick={() => setIsOpen(!isOpen)}
                 aria-expanded={isOpen}
                 aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
-                className="relative h-12 w-12 sm:h-9 sm:w-9 p-0 hover:bg-gray-100 rounded-lg"
+                className="relative h-12 w-12 sm:h-9 sm:w-9 p-0 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
             >
-                <Bell className={`h-6 w-6 sm:h-5 sm:w-5 ${loading ? 'animate-pulse text-blue-500' : 'text-gray-600'}`} />
+                <Bell className={`h-6 w-6 sm:h-5 sm:w-5 ${loading ? 'animate-pulse text-blue-500' : 'text-gray-600 dark:text-gray-300'}`} />
                 {unreadCount > 0 && (
                     <Badge
                         variant="destructive"
@@ -205,18 +205,18 @@ export function Notifications() {
 
                     {/* Mobile: bottom sheet. Desktop (sm+): anchored dropdown. */}
                     <Card className="fixed inset-x-0 bottom-0 rounded-b-none rounded-t-2xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 sm:rounded-lg z-50 shadow-lg border max-h-[85vh] sm:max-h-none flex flex-col">
-                        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-gray-300 sm:hidden" />
+                        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-gray-300 dark:bg-gray-600 sm:hidden" />
                         <CardContent className="p-0 flex flex-col min-h-0">
                             {/* Header */}
-                            <div className="flex items-center justify-between p-4 border-b">
-                                <h3 className="font-semibold text-gray-800">Notifications</h3>
+                            <div className="flex items-center justify-between p-4 border-b dark:border-gray-700">
+                                <h3 className="font-semibold text-gray-800 dark:text-gray-100">Notifications</h3>
                                 <div className="flex items-center gap-1">
                                     <Button
                                         variant="ghost"
                                         size="sm"
                                         onClick={fetchNotifications}
                                         disabled={loading}
-                                        className="h-10 w-10 sm:h-8 sm:w-8 p-0 hover:bg-gray-100"
+                                        className="h-10 w-10 sm:h-8 sm:w-8 p-0 hover:bg-gray-100 dark:hover:bg-gray-700"
                                         title="Refresh notifications"
                                     >
                                         <RefreshCw className={`h-5 w-5 sm:h-4 sm:w-4 ${loading ? 'animate-spin' : ''}`} />
@@ -225,7 +225,7 @@ export function Notifications() {
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => setIsOpen(false)}
-                                        className="h-10 w-10 sm:h-8 sm:w-8 p-0 hover:bg-gray-100"
+                                        className="h-10 w-10 sm:h-8 sm:w-8 p-0 hover:bg-gray-100 dark:hover:bg-gray-700"
                                     >
                                         <X className="h-5 w-5 sm:h-4 sm:w-4" />
                                     </Button>
@@ -244,8 +244,8 @@ export function Notifications() {
                                         <div
                                             key={notification.id}
                                             onClick={() => handleNotificationClick(notification)}
-                                            className={`p-4 border-b hover:bg-gray-50 cursor-pointer transition-colors ${
-                                                !notification.read ? 'bg-blue-50' : ''
+                                            className={`p-4 border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700/60 cursor-pointer transition-colors ${
+                                                !notification.read ? 'bg-blue-50 dark:bg-blue-500/15' : ''
                                             }`}
                                         >
                                             <div className="flex items-start gap-3">
@@ -254,19 +254,19 @@ export function Notifications() {
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-start justify-between gap-2">
-                                                        <h4 className="font-medium text-sm text-gray-800 truncate">
+                                                        <h4 className="font-medium text-sm text-gray-800 dark:text-gray-100 truncate">
                                                             {notification.title}
                                                         </h4>
                                                         {!notification.read && (
                                                             <div className="w-2 h-2 bg-blue-500 rounded-full flex-shrink-0 mt-1" />
                                                         )}
                                                     </div>
-                                                    <p className="text-sm text-gray-600 mt-1">
+                                                    <p className="text-sm text-gray-600 dark:text-gray-300 mt-1">
                                                         {notification.message}
                                                     </p>
                                                     <div className="flex items-center gap-2 mt-2">
                                                         <Calendar className="w-3 h-3 text-gray-400" />
-                                                        <span className="text-xs text-gray-500">
+                                                        <span className="text-xs text-gray-500 dark:text-gray-400">
                                                             {notification.time || new Date(notification.created_at).toLocaleString()}
                                                         </span>
                                                     </div>
@@ -275,8 +275,8 @@ export function Notifications() {
                                         </div>
                                     ))
                                 ) : (
-                                    <div className="p-8 text-center text-gray-500">
-                                        <Bell className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                                    <div className="p-8 text-center text-gray-500 dark:text-gray-400">
+                                        <Bell className="w-8 h-8 mx-auto mb-2 text-gray-300 dark:text-gray-600" />
                                         <p className="text-sm">No notifications</p>
                                     </div>
                                 )}
@@ -284,12 +284,12 @@ export function Notifications() {
 
                             {/* Footer */}
                             {notifications.length > 0 && (
-                                <div className="p-3 border-t bg-gray-50">
+                                <div className="p-3 border-t bg-gray-50 dark:border-gray-700 dark:bg-gray-900/40">
                                     <Button
                                         variant="ghost"
                                         size="sm"
                                         onClick={handleMarkAllAsRead}
-                                        className="w-full h-11 sm:h-8 text-sm text-blue-600 hover:text-blue-700"
+                                        className="w-full h-11 sm:h-8 text-sm text-blue-600 hover:text-blue-700 dark:text-blue-300 dark:hover:text-blue-200"
                                     >
                                         Mark all as read
                                     </Button>
