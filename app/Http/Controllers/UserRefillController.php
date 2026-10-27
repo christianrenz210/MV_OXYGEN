@@ -74,7 +74,8 @@ class UserRefillController extends Controller
             'address' => [Rule::excludeIf(! ($rental && $delivery)), 'required', 'string', 'max:500', new \App\Rules\AddressPart()],
             'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
             'amount_paid' => ['required', 'numeric', 'min:0', new \App\Rules\Money()],
-            'cash_amount' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0', new \App\Rules\Money()],
+            // Cash on Delivery / Pickup: the cash is handed over then, so no amount is asked for now.
+            'cash_amount' => ['nullable', 'numeric', 'min:0', new \App\Rules\Money()],
             'reference_number' => ['required_if:payment_method,gcash', 'nullable', 'string', 'max:255', new UnusedGcashReference],
             'payment_receipt' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:8192'],
             'terms_accepted' => ['accepted'],
@@ -91,7 +92,7 @@ class UserRefillController extends Controller
             if (abs((float) $data['amount_paid'] - $quote['estimated_total']) > 0.001) {
                 throw ValidationException::withMessages(['amount_paid' => 'The current total is PHP '.number_format($quote['estimated_total'], 2).'. Refresh the page and review payment.']);
             }
-            if ($data['payment_method'] === 'cash' && (float) $data['cash_amount'] < $quote['estimated_total']) {
+            if ($data['payment_method'] === 'cash' && isset($data['cash_amount']) && (float) $data['cash_amount'] < $quote['estimated_total']) {
                 throw ValidationException::withMessages(['cash_amount' => 'Cash must cover the full amount due.']);
             }
 
@@ -129,7 +130,7 @@ class UserRefillController extends Controller
                 'payment_type' => 'full',
                 'payment_method' => $data['payment_method'],
                 'amount_paid' => $quote['estimated_total'],
-                'cash_amount' => $data['payment_method'] === 'cash' ? $data['cash_amount'] : null,
+                'cash_amount' => $data['payment_method'] === 'cash' ? ($data['cash_amount'] ?? null) : null,
                 'reference_number' => $data['payment_method'] === 'gcash' ? $data['reference_number'] : null,
                 'payment_receipt' => $data['payment_method'] === 'gcash' && $request->hasFile('payment_receipt')
                     ? StoredImage::store($request->file('payment_receipt')) : null,

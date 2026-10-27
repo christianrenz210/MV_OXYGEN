@@ -536,3 +536,15 @@ it('reads no VAT on a request made before VAT', function () {
     submitRental()->assertSessionHas('success');
     expect(RentalRequest::sole()->vat_amount)->toBe(0.0);
 });
+
+it('takes Cash on Delivery without asking how much cash will be handed over', function () {
+    $payload = rentalPayload();
+    unset($payload['cash_amount']);
+    $this->actingAs($this->user)->post('/user/rentals', $payload)->assertSessionHasNoErrors()->assertSessionHas('success');
+
+    $r = RentalRequest::sole();
+    expect($r->payment_method)->toBe('cash')
+        ->and($r->cash_amount)->toBeNull()
+        ->and($r->collection()['collect'])->toBe((float) $r->amount_paid)
+        ->and($r->collection()['change'])->toBe(0.0);
+});

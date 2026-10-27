@@ -265,10 +265,14 @@ export function PaymentDetailsCard({
                         {payment.payment_intent_id && <p className="text-xs text-green-600 dark:text-green-400">Confirmed by GCash online</p>}
                     </div>
                 ) : (
-                    <div>
-                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Cash to Bring</label>
-                        <p className="text-gray-800 dark:text-gray-100">{payment.cash_amount ? peso(payment.cash_amount) : '—'}</p>
-                    </div>
+                    // Cash on Delivery no longer asks how much cash will be handed over;
+                    // older orders that said so still show it.
+                    payment.cash_amount ? (
+                        <div>
+                            <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Cash to Bring</label>
+                            <p className="text-gray-800 dark:text-gray-100">{peso(payment.cash_amount)}</p>
+                        </div>
+                    ) : null
                 )}
             </div>
 

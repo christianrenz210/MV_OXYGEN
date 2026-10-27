@@ -141,3 +141,10 @@ it('requires authentication', function () {
     $this->get('/user/refills')->assertRedirect('/login');
     $this->post('/user/refills', refillPayload())->assertRedirect('/login');
 });
+
+it('takes a cash refill without a cash amount', function () {
+    $payload = refillPayload();
+    unset($payload['cash_amount']);
+    $this->actingAs($this->user)->post('/user/refills', $payload)->assertSessionHasNoErrors();
+    expect(RentalRequest::latest('id')->first()->cash_amount)->toBeNull();
+});

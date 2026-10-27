@@ -384,28 +384,16 @@ export default function Refills({ activeTanks, profile, today, flash, recentRequ
                                                 }))
                                             }
                                         >
-                                            <option value="cash">Cash</option>
+                                            <option value="cash">{isPickup ? 'Cash on Pickup' : 'Cash on Delivery'}</option>
                                             <option value="gcash">GCash</option>
                                         </select>
                                     </Field>
                                     {data.payment_method === 'cash' ? (
-                                        <>
-                                            <Field id="cash-amount" label="Cash amount">
-                                                <input
-                                                    id="cash-amount"
-                                                    type="number"
-                                                    required
-                                                    min={total}
-                                                    step="0.01"
-                                                    className={inputClass}
-                                                    value={data.cash_amount}
-                                                    onChange={(event) => setData('cash_amount', event.target.value)}
-                                                />
-                                            </Field>
-                                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                                Change: {peso(Math.max(Number(data.cash_amount) - total, 0))}
-                                            </p>
-                                        </>
+                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                            {isPickup
+                                                ? `Pay ${pricingReady ? peso(total) : 'the amount'} in cash at the counter when you pick up the tank.`
+                                                : `Pay ${pricingReady ? peso(total) : 'the amount'} in cash to the rider when the tank is delivered.`}
+                                        </p>
                                     ) : (
                                         pricingReady && (
                                             <GcashPaymentField

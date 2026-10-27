@@ -320,8 +320,6 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     };
 
     const amountPaid = parseFloat(form.amount_paid) || 0;
-    const cashAmount = parseFloat(form.cash_amount) || 0;
-    const cashShort = form.payment_method === 'cash' && form.cash_amount !== '' && cashAmount < amountPaid;
     const datesOk = quote.days > 0;
 
     const chooseTank = (type: string) => {
@@ -393,11 +391,6 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
             setSubmitError('Some details need your attention below. Please review and try again.');
             return;
         }
-        if (!editing && cashShort) {
-            setErrors((prev) => ({ ...prev, cash_amount: `Cash must cover the amount to pay of ${peso(amountPaid)}.` }));
-            setSubmitError('Some details need your attention below. Please review and try again.');
-            return;
-        }
         if (!editing && form.payment_method === 'gcash' && !form.reference_number) {
             setErrors((prev) => ({ ...prev, reference_number: 'Upload a GCash receipt screenshot showing the reference number before submitting.' }));
             setSubmitError('Your GCash payment cannot be processed without a reference number.');
@@ -441,8 +434,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                 amount_paid: amountPaid,
             });
             if (byDeposit) data.deposit_amount = depositAmount;
-            if (form.payment_method === 'cash') data.cash_amount = cashAmount;
-            else {
+            // Cash on Delivery: paid to the rider (or at the counter), nothing typed in advance.
+            if (form.payment_method !== 'cash') {
                 data.reference_number = form.reference_number;
                 if (receiptFile) data.payment_receipt = receiptFile;
             }
@@ -958,7 +951,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     <div className="space-y-2 text-sm">
                                         <label className="flex items-center gap-2">
                                             <input type="radio" name="payment_method" checked={form.payment_method === 'cash'} onChange={() => changePaymentMethod('cash')} />
-                                            Cash
+                                            {delivery ? 'Cash on Delivery' : 'Cash on Pickup'}
                                         </label>
                                         <label className="flex items-center gap-2">
                                             <input type="radio" name="payment_method" checked={form.payment_method === 'gcash'} onChange={() => changePaymentMethod('gcash')} />
@@ -1014,21 +1007,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     </p>
                                 </div>
                                 {form.payment_method === 'cash' && (
-                                    <div>
-                                        <Label htmlFor="cash_amount">Cash Amount *</Label>
-                                        <input id="cash_amount" type="number" step="0.01" min={0} value={form.cash_amount} onChange={(e) => set('cash_amount', e.target.value)} className={input(errors.cash_amount)} placeholder="Amount of cash you will bring" required />
-                                        <FieldError message={errors.cash_amount} />
-                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                                            {delivery
-                                                ? 'You pay in cash to the rider when the tank is delivered. Enter the cash you will hand over, so the rider brings your change.'
-                                                : 'You pay in cash at the counter when you pick up the tank. Enter the cash you will hand over, so we can prepare your change.'}
-                                        </p>
-                                        {cashShort ? (
-                                            <p className="mt-1 text-xs text-red-600 dark:text-red-400">Cash must cover the amount to pay of {peso(amountPaid)}.</p>
-                                        ) : (
-                                            cashAmount > 0 && <p className="mt-1 text-xs text-gray-500">Change: {peso(Math.max(cashAmount - amountPaid, 0))}</p>
-                                        )}
-                                    </div>
+                                    <p className="self-end rounded-lg bg-gray-50 p-3 text-xs text-gray-600 sm:col-span-1 dark:bg-gray-900/40 dark:text-gray-300">
+                                        {delivery
+                                            ? `Pay ${peso(amountPaid)} in cash to the rider when the tank is delivered.`
+                                            : `Pay ${peso(amountPaid)} in cash at the counter when you pick up the tank.`}
+                                    </p>
                                 )}
                             </div>
 

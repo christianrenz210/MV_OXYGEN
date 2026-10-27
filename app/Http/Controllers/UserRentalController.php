@@ -187,7 +187,8 @@ class UserRentalController extends Controller
                 : 'required_if:payment_type,' . DepositPlan::TYPE . '|nullable|numeric|min:' . DepositPlan::minimum() . '|max:' . DepositPlan::maximum(),
             'payment_method' => 'required|in:cash,gcash',
             'amount_paid' => ['required', 'numeric', 'min:0', new \App\Rules\Money()],
-            'cash_amount' => ['required_if:payment_method,cash', 'nullable', 'numeric', 'min:0', new \App\Rules\Money()],
+            // Cash on Delivery: the cash is handed over then, so no amount is asked for now.
+            'cash_amount' => ['nullable', 'numeric', 'min:0', new \App\Rules\Money()],
             'reference_number' => [
                 'required_if:payment_method,gcash',
                 'nullable',
@@ -258,7 +259,7 @@ class UserRentalController extends Controller
         // deductions come out of) and the content charge stays as the balance.
         $request->merge(['amount_paid' => $quote['amount_due']]);
 
-        if ($request->payment_method === 'cash' && (float) $request->cash_amount < $quote['amount_due']) {
+        if ($request->payment_method === 'cash' && $request->filled('cash_amount') && (float) $request->cash_amount < $quote['amount_due']) {
             return redirect()->back()
                 ->withErrors(['cash_amount' => 'Cash must cover the amount to pay of PHP ' . number_format($quote['amount_due'], 2) . '.'])
                 ->withInput();
