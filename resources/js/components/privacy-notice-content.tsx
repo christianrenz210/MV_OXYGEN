@@ -1,3 +1,5 @@
+import { BusinessContactCard } from '@/components/business-contact-card';
+
 /**
  * The Privacy Notice text itself.
  *
@@ -106,10 +108,8 @@ export function PrivacyNoticeContent() {
             <div>
             <h3 className="font-semibold text-lg mb-2">11. Contact Us</h3>
             <p>If you have any questions about this privacy policy, please contact us:</p>
-            <div className="font-medium">
-            <p>📧 Email: privacy@mvoxygen.com</p>
-            <p>📞 Phone: (044) 123-4567</p>
-            <p>📍 Address: PWS 049, Rizal Street, Poblacion West, General Tinio, Nueva Ecija</p>
+            <div className="mt-3">
+            <BusinessContactCard />
             </div>
             </div>
 
