@@ -285,11 +285,15 @@
  * stays transparent so it sits on whatever surface it scrolls; the thumb
  * turns the brand blue while dragged.
  *
- * The thumb fades out when not in use. It shows while the area scrolls
- * (data-scrolling, set by resources/js/lib/scrollbars.ts) or while the pointer
- * is over a scrolling area other than the page, then fades away. Its colour is
- * a registered property so the fade can be animated; the scrollbar itself
- * cannot be.
+ * Inside the page (sidebar, modals, tables) the thumb fades out when not in
+ * use. It shows while the area scrolls (data-scrolling, set by
+ * resources/js/lib/scrollbars.ts) or while the pointer is over it, then fades
+ * away. Its colour is a registered property so the fade can be animated; the
+ * scrollbar itself cannot be.
+ *
+ * The page's own scrollbar is drawn by scrollbars.ts instead (.page-scrollbar):
+ * Chrome and Edge do not repaint the window scrollbar when its colour changes,
+ * so a faded native one never came back.
  */
 @property --scrollbar-thumb-current {
     syntax: '<color>';
@@ -308,6 +312,53 @@
     :where([data-scrolling], :not(html, body):hover) {
         --scrollbar-thumb-current: var(--scrollbar-thumb);
         transition: --scrollbar-thumb-current 0.15s ease;
+    }
+}
+
+/* The page's native scrollbar is hidden; .page-scrollbar stands in for it. */
+html {
+    scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+    display: none;
+}
+
+.page-scrollbar {
+    position: fixed;
+    top: 0;
+    right: 2px;
+    z-index: 2147483000;
+    width: 6px;
+    border-radius: 9999px;
+    background-color: var(--scrollbar-thumb);
+    opacity: 0;
+    transition: opacity 0.6s ease, width 0.15s ease, background-color 0.15s ease;
+    touch-action: none;
+    cursor: default;
+}
+
+/* Showing while the page scrolls, while dragged, or when the pointer finds it. */
+.page-scrollbar.is-visible,
+.page-scrollbar:hover,
+.page-scrollbar.is-dragging {
+    opacity: 1;
+    transition: opacity 0.15s ease, width 0.15s ease, background-color 0.15s ease;
+}
+
+.page-scrollbar:hover {
+    width: 8px;
+    background-color: var(--scrollbar-thumb-hover);
+}
+
+.page-scrollbar.is-dragging {
+    width: 8px;
+    background-color: var(--scrollbar-thumb-active);
+}
+
+@media print {
+    .page-scrollbar {
+        display: none;
     }
 }
 :root {
