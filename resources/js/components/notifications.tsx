@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Bell, CheckCircle, AlertCircle, Package, Calendar, X, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,6 +17,30 @@ interface Notification {
     created_at: string;
 }
 
+/** How long a new-notification toast stays before it fades away. */
+const TOAST_MS = 6000;
+
+/**
+ * The newest notification this browser has already seen, per account, so a
+ * page change (which mounts this again) does not toast the same one twice.
+ */
+const seenKey = (userId: number | string | undefined) => `mv-notifications-seen-${userId ?? 'guest'}`;
+const readSeen = (key: string): number | null => {
+    try {
+        const v = localStorage.getItem(key);
+        return v === null ? null : Number(v) || 0;
+    } catch {
+        return null;
+    }
+};
+const writeSeen = (key: string, id: number) => {
+    try {
+        localStorage.setItem(key, String(id));
+    } catch {
+        // No storage (private mode): toasts may repeat after a reload, nothing worse.
+    }
+};
+
 export function Notifications() {
     const [isOpen, setIsOpen] = useState(false);
     const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -25,6 +49,29 @@ export function Notifications() {
     const { auth } = usePage<SharedData>().props;
     const user = auth?.user;
     const isAdmin = user?.role === 'admin';
+
+    // New notifications pop up as toasts just under the bell: not a modal, no backdrop.
+    const [toasts, setToasts] = useState<Notification[]>([]);
+    const seenRef = useRef<number | null>(null);
+    const key = seenKey(user?.id);
+    const dismissToast = (id: number) => setToasts((t) => t.filter((n) => n.id !== id));
+
+    // Unread ones newer than the last seen become toasts. The first time on a
+    // browser nothing pops up: what is already there is not new.
+    const announce = (list: Notification[]) => {
+        const newest = list.reduce((max, n) => Math.max(max, n.id), 0);
+        const seen = seenRef.current ?? readSeen(key);
+        if (seen !== null) {
+            const fresh = list.filter((n) => n.id > seen && !n.read).slice(0, 3);
+            if (fresh.length) {
+                setToasts((t) => [...fresh, ...t.filter((x) => !fresh.some((f) => f.id === x.id))].slice(0, 3));
+                fresh.forEach((n) => window.setTimeout(() => dismissToast(n.id), TOAST_MS));
+            }
+        }
+        const next = Math.max(seen ?? 0, newest);
+        seenRef.current = next;
+        writeSeen(key, next);
+    };
 
     // Fetch notifications from API
     const fetchNotifications = async () => {
@@ -46,6 +93,7 @@ export function Notifications() {
             const data = await response.json();
             const list: Notification[] = data.notifications || [];
             setNotifications(list);
+            announce(list);
             // The endpoint returns only the newest 10, so counting this list
             // would cap the badge at 10 and hide the rest. The server sends the
             // true total separately.
@@ -76,17 +124,18 @@ export function Notifications() {
         }
     }, [isOpen]);
 
-    // Auto-refresh notifications every 30 seconds
+    // Auto-refresh notifications every 15 seconds
     useEffect(() => {
         const interval = setInterval(() => {
             fetchNotifications();
-        }, 30000); // 30 seconds
+        }, 15000); // 15 seconds, so a new one pops up soon after it arrives
 
         return () => clearInterval(interval);
     }, []);
 
     const handleNotificationClick = async (notification: Notification) => {
         const wasUnread = !notification.read;
+        dismissToast(notification.id);
 
         // Update local state immediately for better UX
         setNotifications(prev =>
@@ -194,6 +243,37 @@ export function Notifications() {
                     </Badge>
                 )}
             </Button>
+
+            {/* New notifications, under the bell; hidden while the list itself is open. */}
+            {!isOpen && toasts.length > 0 && (
+                <div className="absolute right-0 top-full z-50 mt-2 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
+                    {toasts.map((notification) => (
+                        <div
+                            key={notification.id}
+                            role="status"
+                            className="animate-fadeInUp flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+                        >
+                            <button type="button" onClick={() => handleNotificationClick(notification)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
+                                <span className={`flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full ${getIconBg(notification.type)}`}>
+                                    {getIcon(notification.type)}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block truncate text-sm font-semibold text-gray-800 dark:text-gray-100">{notification.title}</span>
+                                    <span className="mt-0.5 line-clamp-2 block text-sm text-gray-600 dark:text-gray-300">{notification.message}</span>
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => dismissToast(notification.id)}
+                                className="-mr-1 -mt-1 rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                                aria-label="Dismiss"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
 
             {isOpen && (
                 <>
