@@ -83,6 +83,7 @@ class RentalRequest extends Model
         'days_until_return',
         'payment_review',
         'minimum_release_payment',
+        'vat_amount',
     ];
 
     /**
@@ -97,7 +98,7 @@ class RentalRequest extends Model
         }
 
         if ($this->estimated_total !== null && $this->payment_type === 'deposit') {
-            return round((float) $this->estimated_total - (float) $this->rental_charge, 2);
+            return round((float) $this->estimated_total - (float) $this->rental_charge - $this->contentVat(), 2);
         }
 
         if ($this->estimated_total !== null && ($this->payment_type === 'full'
@@ -106,6 +107,27 @@ class RentalRequest extends Model
         }
 
         return (float) config('tanks.minimum_deposit', 0);
+    }
+
+    /**
+     * The VAT in the quoted total (RentalQuote, CounterCheckout): what the
+     * total holds beyond the content, deposit and delivery fee. No column of
+     * its own, so requests made before VAT read as none.
+     */
+    public function getVatAmountAttribute(): float
+    {
+        if ($this->estimated_total === null) {
+            return 0.0;
+        }
+
+        return round(max((float) $this->estimated_total - (float) $this->rental_charge
+            - (float) $this->security_deposit - (float) $this->delivery_fee, 0), 2);
+    }
+
+    /** The VAT on the content charge, which by Deposit is paid later with it. */
+    public function contentVat(): float
+    {
+        return $this->vat_amount > 0 ? min(\App\Services\Vat::of((float) $this->rental_charge), $this->vat_amount) : 0.0;
     }
 
     public function customer(): BelongsTo

@@ -16,11 +16,13 @@ use Carbon\CarbonImmutable;
  *   Tank Deposit     = the type's deposit per cylinder, for the physical cylinder
  *   Delivery Fee     = the barangay's flat fee (config address.delivery_fees),
  *                      else 10% of the content charge, bounded to 50–200; Delivery only
+ *   VAT              = 12% on top of the content and the delivery fee (and the
+ *                      deposit only when config tanks.vat.on_deposit is set; Vat)
  *
- * Both payment types are charged all three. Full Payment pays the whole total
+ * Both payment types are charged all of them. Full Payment pays the whole total
  * up front. Paid by Deposit (DepositPlan), only the deposit and the delivery
- * fee are paid up front; the content charge stays as the balance, and ₱100 is
- * taken from the deposit every 30 days the tank is out.
+ * fee (with their VAT) are paid up front; the content charge and its VAT stay
+ * as the balance, and ₱100 is taken from the deposit every 30 days the tank is out.
  * Types outside the price list keep their existing inventory pricing: the
  * rental rate per 7-day block, with the minimum deposit (Full Payment) or
  * the deposit the customer enters (Deposit).
@@ -107,7 +109,7 @@ class RentalQuote
 
     /**
      * @return array{rate: float, days: int, blocks: int, rental_charge: float, security_deposit: float,
-     *               delivery_fee: float, estimated_total: float, amount_due: float, balance: float}
+     *               delivery_fee: float, vat: float, estimated_total: float, amount_due: float, balance: float}
      */
     public function for(string $tankType, int $quantity, string $start, string $end, string $fulfillment, ?string $barangay = null,
         string $paymentType = 'full', ?float $depositAmount = null): array
@@ -126,10 +128,13 @@ class RentalQuote
             default => (float) config('tanks.minimum_deposit', 0),
         }, 2);
         $delivery = $fulfillment === 'delivery' ? self::deliveryFee($rental, $barangay) : 0.0;
-        $total = round($rental + $deposit + $delivery, 2);
+        $contentVat = Vat::of($rental);
+        $upfrontVat = round(Vat::of($delivery) + Vat::ofDeposit($deposit), 2);
+        $vat = round($contentVat + $upfrontVat, 2);
+        $total = round($rental + $deposit + $delivery + $vat, 2);
 
-        // By Deposit the content charge is left as the balance, paid later.
-        $due = $byDeposit ? round($deposit + $delivery, 2) : $total;
+        // By Deposit the content charge (and its VAT) is left as the balance, paid later.
+        $due = $byDeposit ? round($deposit + $delivery + $upfrontVat, 2) : $total;
 
         return [
             'rate' => $rate,
@@ -138,6 +143,7 @@ class RentalQuote
             'rental_charge' => $rental,
             'security_deposit' => $deposit,
             'delivery_fee' => $delivery,
+            'vat' => $vat,
             'estimated_total' => $total,
             'amount_due' => $due,
             'balance' => round($total - $due, 2),

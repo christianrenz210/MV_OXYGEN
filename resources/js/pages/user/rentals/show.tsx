@@ -33,6 +33,8 @@ interface RentalRequest {
     rental_charge?: string | number | null;
     security_deposit?: string | number | null;
     delivery_fee?: string | number | null;
+    /** VAT in the total; none on requests made before VAT. */
+    vat_amount?: number | null;
     estimated_total?: string | number | null;
     status: 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
     admin_notes?: string;
@@ -458,7 +460,9 @@ export default function RentalShow() {
                                                   ['Security Deposit (refundable)', rentalRequest.security_deposit],
                                                   ['Delivery Fee', rentalRequest.delivery_fee],
                                               ]
-                                        ).map(([label, value]) => (
+                                        )
+                                            .concat(Number(rentalRequest.vat_amount ?? 0) > 0 ? [['VAT (12%)', rentalRequest.vat_amount ?? 0]] : [])
+                                            .map(([label, value]) => (
                                             <div key={label} className="flex justify-between gap-3">
                                                 <dt className="text-gray-600 dark:text-gray-400">{label}</dt>
                                                 <dd className="font-medium">{peso(value)}</dd>

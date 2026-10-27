@@ -53,11 +53,13 @@ class CounterCheckout
             'tank_id' => $l['tank_id'] ?? null,
         ]);
 
-        $due = round($lines->sum(fn ($l) => $l['rate'] * $periods), 2);
+        // The rental for the period, plus 12% VAT on top (Vat).
+        $subtotal = round($lines->sum(fn ($l) => $l['rate'] * $periods), 2);
+        $due = round($subtotal + Vat::of($subtotal), 2);
         $paid = round((float) $data['amount_paid'], 2);
         $this->checkPayment($data, $due, $paid);
 
-        return DB::transaction(function () use ($shift, $cashier, $data, $customer, $start, $days, $lines, $due, $paid) {
+        return DB::transaction(function () use ($shift, $cashier, $data, $customer, $start, $days, $lines, $subtotal, $due, $paid) {
             $request = RentalRequest::create([
                 'customer_id' => $customer->id,
                 'recipient_name' => $customer->name,
@@ -73,6 +75,11 @@ class CounterCheckout
                 'payment_method' => $data['payment_method'],
                 'payment_type' => $data['payment_type'],
                 'amount_paid' => $paid,
+                // Kept like an online request's quote, so its VAT can be read back (vat_amount).
+                'rental_charge' => $subtotal,
+                'security_deposit' => 0,
+                'delivery_fee' => 0,
+                'estimated_total' => $due,
                 'reference_number' => $data['gcash_reference'] ?? null,
                 'paid_at' => now(),
                 'tracking_number' => 'MV-' . strtoupper(Str::random(8)),

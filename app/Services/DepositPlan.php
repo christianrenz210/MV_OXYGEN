@@ -89,10 +89,11 @@ class DepositPlan
         ];
     }
 
-    /** What the business has earned from it so far: the content charge, the deductions and the delivery fee. */
+    /** What the business has charged so far: the content charge, the deductions, the delivery fee and the VAT on them. */
     public static function earned(RentalRequest $request, ?CarbonImmutable $asOf = null): float
     {
-        return round((float) $request->rental_charge + self::status($request, $asOf)['deducted'] + (float) $request->delivery_fee, 2);
+        return round((float) $request->rental_charge + self::status($request, $asOf)['deducted'] + (float) $request->delivery_fee
+            + $request->vat_amount, 2);
     }
 
     /** What of that has been paid: all of it, less any content charge still owed. */

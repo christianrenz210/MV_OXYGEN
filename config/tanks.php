@@ -111,6 +111,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | VAT
+    |--------------------------------------------------------------------------
+    |
+    | 12% VAT, added on top of the listed prices (they are VAT-exclusive), on
+    | Request a Rental and at the counter. It is charged on the content and
+    | the delivery fee. The refundable tank deposit is left out unless
+    | on_deposit is turned on: check with the accountant before changing it.
+    | Refill requests are not taxed yet. App\Services\Vat reads these.
+    |
+    */
+
+    'vat' => [
+        'rate' => (float) env('VAT_RATE', 0.12),
+        'on_deposit' => (bool) env('VAT_ON_DEPOSIT', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Rental Rate Basis
     |--------------------------------------------------------------------------
     |

@@ -308,3 +308,25 @@ it('tells every page the cashier has a shift open, so logging out can warn', fun
     $this->actingAs(User::factory()->create(['role' => 'admin']))->get('/dashboard')
         ->assertInertia(fn (AssertableInertia $page) => $page->where('openShift', null));
 });
+
+it('adds 12% VAT at the counter and shows it on the receipt', function () {
+    config(['tanks.vat.rate' => 0.12]);
+    openShift();
+
+    // (1,100 + 2,200) × 2 weeks = 6,600, plus VAT 792.
+    checkout()->assertSessionHasErrors('amount_paid');
+    expect(RentalRequest::count())->toBe(0);
+
+    $this->from('/cashier')->followingRedirects();
+    checkout(['amount_paid' => 7392, 'cash_tendered' => 8000])->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('vatRate', 0.12)
+        ->where('receipt.total', 7392)
+        ->where('receipt.vat', 792)
+        ->where('receipt.change', 608)
+    );
+
+    $r = RentalRequest::sole();
+    expect((float) $r->rental->total_amount)->toBe(7392.0)
+        ->and($r->vat_amount)->toBe(792.0)
+        ->and($r->rental->outstanding_balance)->toBe(0.0);
+});

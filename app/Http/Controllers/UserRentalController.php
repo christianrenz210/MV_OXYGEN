@@ -155,6 +155,8 @@ class UserRentalController extends Controller
                 'delivery_fee_maximum' => RentalQuote::DELIVERY_FEE_MAXIMUM,
                 // A flat fee for these barangays; any other address pays the rate.
                 'delivery_fees' => (object) config('address.delivery_fees', []),
+                // 12% on top, as RentalQuote charges it.
+                'vat' => \App\Services\Vat::terms(),
             ],
             'today' => $this->manilaToday(),
             'gcashMerchantKeywords' => config('gcash.merchant_keywords'),
@@ -770,6 +772,8 @@ class UserRentalController extends Controller
                 'delivery_fee_maximum' => RentalQuote::DELIVERY_FEE_MAXIMUM,
                 // A flat fee for these barangays; any other address pays the rate.
                 'delivery_fees' => (object) config('address.delivery_fees', []),
+                // 12% on top, as RentalQuote charges it.
+                'vat' => \App\Services\Vat::terms(),
             ],
             'today' => $this->manilaToday(),
             'gcashMerchantKeywords' => config('gcash.merchant_keywords'),
@@ -1132,6 +1136,7 @@ class UserRentalController extends Controller
             'content' => $content,
             'deposit' => $request->security_deposit !== null ? round((float) $request->security_deposit, 2) : null,
             'delivery_fee' => $request->delivery_fee !== null ? round((float) $request->delivery_fee, 2) : null,
+            'vat' => $request->vat_amount,
             'total' => $request->estimated_total !== null ? round((float) $request->estimated_total, 2) : round($billing['total_amount'], 2),
             'payment_type' => $request->payment_type,
             'payment_method' => $request->payment_method,

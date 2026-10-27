@@ -196,6 +196,8 @@ class CashierController extends Controller
             'receipt' => $receiptId ? $this->receipt(RentalRequest::with(['tanks', 'rental', 'customer'])->find($receiptId)) : null,
             'durations' => CounterCheckout::DURATIONS,
             'rateBasisDays' => (int) config('tanks.rate_basis_days', 7),
+            // 12% VAT on top of the rental charge, as CounterCheckout charges it.
+            'vatRate' => \App\Services\Vat::rate(),
             'today' => now()->toDateString(),
         ];
     }
@@ -253,6 +255,7 @@ class CashierController extends Controller
             'start' => $r->start_date?->format('M j, Y'),
             'due' => $r->end_date?->format('M j, Y'),
             'total' => (float) ($r->rental?->total_amount ?? 0),
+            'vat' => $r->vat_amount,
             'paid' => (float) ($r->rental?->deposit_amount ?? 0),
             'change' => (float) ($r->rental?->change_amount ?? 0),
             'method' => $r->payment_method === 'gcash' ? 'GCash' : 'Cash',

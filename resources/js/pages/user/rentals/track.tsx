@@ -19,6 +19,7 @@ interface TrackOrder {
   content: number | null;
   deposit: number | null;
   delivery_fee: number | null;
+  vat?: number | null;
   total: number;
   payment_type: string | null;
   payment_method: string | null;
@@ -246,6 +247,12 @@ export default function RentalTracking({
                   <div className="flex justify-between gap-3">
                     <dt className="text-gray-500 dark:text-gray-400">Delivery Fee</dt>
                     <dd className="text-gray-800 dark:text-gray-100">{peso(rental.order.delivery_fee)}</dd>
+                  </div>
+                )}
+                {!!rental.order.vat && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-gray-500 dark:text-gray-400">VAT (12%)</dt>
+                    <dd className="text-gray-800 dark:text-gray-100">{peso(rental.order.vat)}</dd>
                   </div>
                 )}
                 <div className="flex justify-between gap-3 border-t border-gray-100 pt-2 font-semibold dark:border-gray-700">

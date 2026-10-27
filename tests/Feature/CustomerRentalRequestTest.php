@@ -504,3 +504,35 @@ it('refuses a mashed house no. or address on Request a Rental', function () {
     submitRental(['address_source' => 'other', 'address' => '12, Camia-A, Rio Chico, General Tinio, Nueva Ecija',
         'barangay' => 'Rio Chico', 'street' => 'Camia-A', 'house_no' => '12'])->assertSessionHasNoErrors();
 });
+
+it('adds 12% VAT on the content and delivery fee, not the refundable deposit', function () {
+    config(['tanks.vat.rate' => 0.12]);
+    submitRental()->assertSessionHas('success');
+
+    // Content 500 + deposit 5,000 + delivery 50, then VAT: 60 + 6.
+    $r = RentalRequest::sole();
+    expect((float) $r->rental_charge)->toBe(500.0)
+        ->and((float) $r->security_deposit)->toBe(5000.0)
+        ->and((float) $r->delivery_fee)->toBe(50.0)
+        ->and($r->vat_amount)->toBe(66.0)
+        ->and((float) $r->estimated_total)->toBe(5616.0)
+        ->and((float) $r->amount_paid)->toBe(5616.0)
+        ->and($r->minimum_release_payment)->toBe(5616.0);
+
+    $this->actingAs($this->user)->get('/user/rentals/create')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('pricing.vat.rate', 0.12)->where('pricing.vat.on_deposit', false));
+});
+
+it('taxes the deposit too when VAT on deposit is turned on', function () {
+    config(['tanks.vat.rate' => 0.12, 'tanks.vat.on_deposit' => true]);
+    submitRental()->assertSessionHas('success');
+
+    // VAT: 60 (content) + 600 (deposit) + 6 (delivery).
+    expect(RentalRequest::sole()->vat_amount)->toBe(666.0)
+        ->and((float) RentalRequest::sole()->estimated_total)->toBe(6216.0);
+});
+
+it('reads no VAT on a request made before VAT', function () {
+    submitRental()->assertSessionHas('success');
+    expect(RentalRequest::sole()->vat_amount)->toBe(0.0);
+});

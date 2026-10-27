@@ -20,6 +20,8 @@ export interface ApprovableRequest {
     rental_charge?: number | string | null;
     security_deposit?: number | string | null;
     delivery_fee?: number | string | null;
+    /** VAT in the total (RentalRequest::getVatAmountAttribute); none on requests made before VAT. */
+    vat_amount?: number | null;
     estimated_total?: number | string | null;
     fulfillment_method?: 'delivery' | 'pickup' | null;
 }
@@ -90,6 +92,12 @@ export function ApproveRequestModal({
                                 <dt className="text-gray-600 dark:text-gray-400">Delivery Fee</dt>
                                 <dd className="font-medium">{peso(request.delivery_fee)}</dd>
                             </div>
+                            {Number(request.vat_amount ?? 0) > 0 && (
+                                <div className="flex justify-between gap-3">
+                                    <dt className="text-gray-600 dark:text-gray-400">VAT (12%)</dt>
+                                    <dd className="font-medium">{peso(request.vat_amount)}</dd>
+                                </div>
+                            )}
                             <div className="flex justify-between gap-3 border-t border-gray-200 pt-1.5 font-semibold dark:border-gray-700">
                                 <dt>Total</dt>
                                 <dd>{peso(request.estimated_total)}</dd>

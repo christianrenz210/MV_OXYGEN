@@ -349,3 +349,20 @@ it('shows on Track Delivery what was ordered and the cash to pay on delivery', f
         ->where('rental.order.pay_on_arrival', 0)
     );
 });
+
+it('by Deposit takes the VAT on the delivery fee now and the content VAT with the balance', function () {
+    config(['tanks.vat.rate' => 0.12]);
+    depositRequest(['cash_amount' => 10500])->assertSessionHasNoErrors();
+
+    // Content 1,000 (VAT 120, paid later) · deposit 10,000 · delivery 75 (VAT 9, paid now).
+    $r = RentalRequest::sole();
+    expect($r->vat_amount)->toBe(129.0)
+        ->and((float) $r->estimated_total)->toBe(11204.0)
+        ->and((float) $r->amount_paid)->toBe(10084.0)
+        ->and($r->minimum_release_payment)->toBe(10084.0)
+        ->and($r->collection()['balance_later'])->toBe(1120.0);
+
+    $this->actingAs($this->admin)->post("/rentals/{$r->id}/approve")->assertSessionHas('success');
+    expect((float) Rental::sole()->total_amount)->toBe(11204.0)
+        ->and($r->fresh()->getBillingSummary()['outstanding_balance'])->toBe(1120.0);
+});

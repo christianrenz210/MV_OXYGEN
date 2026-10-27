@@ -21,7 +21,7 @@ interface Cylinder { id: number; tank_id: string }
 interface TankLine { id: number; tank_type: string; quantity: number; price: number; rate_label: string; image: string | null; artwork_url: string | null; cylinders: Cylinder[] }
 interface Shift { code: string; cashier: string; started_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number }
 interface Recent { id: number; number: string; time: string; customer: string; tanks: number; total: number; paid: number; method: string }
-interface Receipt { number: string; tracking: string; customer: string; contact: string | null; tanks: { tank_id: string; tank_type: string }[]; start: string; due: string; total: number; paid: number; change: number; method: string; reference: string | null; cashier: string; issued_at: string }
+interface Receipt { number: string; tracking: string; customer: string; contact: string | null; tanks: { tank_id: string; tank_type: string }[]; start: string; due: string; total: number; vat?: number; paid: number; change: number; method: string; reference: string | null; cashier: string; issued_at: string }
 interface ShiftReport { code: string; cashier: string; started_at: string; ended_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; rentals: number; tanks: number; charged: number; rows: { number: string; customer: string; tanks: string; total: number; paid: number; method: string }[] }
 
 interface Props {
@@ -31,6 +31,8 @@ interface Props {
     receipt: Receipt | null;
     durations: number[];
     rateBasisDays: number;
+    /** VAT added on top of the rental charge (app/Services/Vat.php). */
+    vatRate?: number;
     today: string;
     endShiftReport?: ShiftReport;
 }
@@ -84,7 +86,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
     );
 }
 
-export default function CashierIndex({ tanks, shift, recent, receipt, durations, rateBasisDays, today, endShiftReport }: Props) {
+export default function CashierIndex({ tanks, shift, recent, receipt, durations, rateBasisDays, vatRate, today, endShiftReport }: Props) {
     const { flash, errors } = usePage<{ flash?: { success?: string; error?: string }; errors: Record<string, string> }>().props;
     useEffect(() => {
         if (flash?.success) showAlert('Done', flash.success, 'success');
@@ -109,7 +111,10 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
         setNextKey((k) => k + 1);
     };
 
-    const amountDue = lines.reduce((sum, l) => sum + (typeById[l.typeId]?.price ?? 0) * weeks, 0);
+    // The rental for the period, then VAT on top, rounded as the server does.
+    const rentalCharge = Math.round(lines.reduce((sum, l) => sum + (typeById[l.typeId]?.price ?? 0) * weeks, 0) * 100) / 100;
+    const vat = Math.round(rentalCharge * (vatRate ?? 0) * 100) / 100;
+    const amountDue = Math.round((rentalCharge + vat) * 100) / 100;
 
     // --------------------------------------------------------- customer --
     // The customer is the name typed at the till: no search, no registration.
@@ -359,7 +364,10 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                         </tbody>
                                     </table>
                                     <div className="mt-4 ml-auto max-w-xs space-y-1 text-sm">
-                                        <div className="flex justify-between text-gray-600 dark:text-gray-300"><span>Rental Charge</span><span>{peso(amountDue)}</span></div>
+                                        <div className="flex justify-between text-gray-600 dark:text-gray-300"><span>Rental Charge</span><span>{peso(rentalCharge)}</span></div>
+                                        {(vatRate ?? 0) > 0 && (
+                                            <div className="flex justify-between text-gray-600 dark:text-gray-300"><span>VAT ({Math.round((vatRate ?? 0) * 100)}%)</span><span>{peso(vat)}</span></div>
+                                        )}
                                         <div className="flex justify-between rounded-lg bg-blue-50 px-3 py-2 text-base font-bold text-blue-900 dark:bg-blue-900/30 dark:text-blue-200"><span>Amount Due</span><span>{peso(amountDue)}</span></div>
                                         <p className="text-xs text-gray-400">Rate × {weeks} {weeks === 1 ? 'week' : 'weeks'} per tank. The Tank ID is set on each line; "Auto" takes the one refilled longest ago.</p>
                                     </div>
@@ -610,7 +618,9 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                         <div className="flex justify-between"><span className="text-gray-500">Rental period</span><span>{receipt.start} – {receipt.due}</span></div>
                         <div className="flex justify-between font-semibold"><span>Return by</span><span>{receipt.due}</span></div>
                         <div className="space-y-1 border-t pt-2 dark:border-gray-700">
-                            <div className="flex justify-between"><span>Rental charge</span><span>{peso(receipt.total)}</span></div>
+                            <div className="flex justify-between"><span>Rental charge</span><span>{peso(receipt.total - (receipt.vat ?? 0))}</span></div>
+                            {(receipt.vat ?? 0) > 0 && <div className="flex justify-between"><span>VAT</span><span>{peso(receipt.vat ?? 0)}</span></div>}
+                            {(receipt.vat ?? 0) > 0 && <div className="flex justify-between font-semibold"><span>Total</span><span>{peso(receipt.total)}</span></div>}
                             <div className="flex justify-between"><span>Paid ({receipt.method})</span><span>{peso(receipt.paid)}</span></div>
                             {receipt.change > 0 && <div className="flex justify-between"><span>Change</span><span>{peso(receipt.change)}</span></div>}
                             <div className="flex justify-between font-bold"><span>Balance</span><span>{peso(Math.max(receipt.total - receipt.paid, 0))}</span></div>

@@ -40,6 +40,8 @@ export interface RentalFormPricing {
     /** Paying by Deposit: its limits, and what is taken from it and how often. */
     deposit_plan?: { minimum: number; maximum: number; deduction: number; every_days: number };
     deposit_contract_rates: { tank_type: string; deposit: number; contract: number }[];
+    /** VAT added on top (app/Services/Vat.php): its rate, and whether the deposit is taxed. */
+    vat?: { rate: number; on_deposit: boolean };
 }
 
 /** A pending request being edited. */
@@ -292,9 +294,16 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         // the deposit and delivery fee are paid now and the content is the balance.
         const rental = charge;
         const deposit = fixedDeposit || byDeposit ? depositAmount : pricing.security_deposit;
-        const total = rental + deposit + deliveryFee;
-        const due = byDeposit ? deposit + deliveryFee : total;
-        return { days, blocks, rental, deliveryFee, deposit, total, due };
+        // VAT on top, each part rounded on its own as the server does. By Deposit
+        // the content's VAT is paid later with it.
+        const vatRate = pricing.vat?.rate ?? 0;
+        const vatOf = (n: number) => Math.round(n * vatRate * 100) / 100;
+        const contentVat = vatOf(rental);
+        const upfrontVat = vatOf(deliveryFee) + (pricing.vat?.on_deposit ? vatOf(deposit) : 0);
+        const vat = Math.round((contentVat + upfrontVat) * 100) / 100;
+        const total = Math.round((rental + deposit + deliveryFee + vat) * 100) / 100;
+        const due = byDeposit ? Math.round((deposit + deliveryFee + upfrontVat) * 100) / 100 : total;
+        return { days, blocks, rental, deliveryFee, deposit, vat, contentVat, total, due };
     }, [form.start_date, form.end_date, tank, quantity, delivery, pricing, feeBarangay, byDeposit, depositAmount, fixedDeposit]);
 
     // What is paid now, cash or GCash: the whole total, or by Deposit the deposit
@@ -899,6 +908,18 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deliveryFee)}</dd>
                             </div>
+                            {pricing.vat && pricing.vat.rate > 0 && (
+                                <div className="flex justify-between gap-3">
+                                    <dt className="text-gray-700 dark:text-gray-300">
+                                        VAT ({Math.round(pricing.vat.rate * 100)}%)
+                                        <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                            {pricing.vat.on_deposit ? 'On the content, deposit and delivery fee' : 'On the content and delivery fee'}
+                                            {byDeposit && quote.contentVat > 0 && ` · ${peso(quote.contentVat)} of it is paid later with the content`}
+                                        </span>
+                                    </dt>
+                                    <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.vat)}</dd>
+                                </div>
+                            )}
                             <div className="flex justify-between gap-3 border-t border-blue-300 pt-2 dark:border-blue-800">
                                 <dt className="text-base font-bold text-gray-800 dark:text-gray-100">Estimated Total</dt>
                                 <dd className="text-xl font-bold text-blue-600 dark:text-blue-400">{peso(quote.total)}</dd>
@@ -988,8 +1009,8 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                     <FieldError message={errors.amount_paid} />
                                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                         {byDeposit
-                                            ? `${quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee.' : 'Your deposit.'} The content charge of ${peso(quote.rental)} is your balance, paid later.`
-                                            : `Content, deposit${quote.deliveryFee > 0 ? ' and delivery fee' : ''}: the estimated total, paid in full.`}
+                                            ? `${quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee' : 'Your deposit'}${quote.vat - quote.contentVat > 0 ? ' and its VAT' : ''}. The content charge of ${peso(quote.rental + quote.contentVat)}${quote.contentVat > 0 ? ' (with VAT)' : ''} is your balance, paid later.`
+                                            : `Content, deposit${quote.deliveryFee > 0 ? ', delivery fee' : ''}${quote.vat > 0 ? ' and VAT' : ''}: the estimated total, paid in full.`}
                                     </p>
                                 </div>
                                 {form.payment_method === 'cash' && (
