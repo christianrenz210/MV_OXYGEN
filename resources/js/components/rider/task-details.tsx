@@ -109,6 +109,12 @@ export function TaskDetails({ task, failReasons, onClose }: { task: RiderTask | 
                         {task.scheduled_label}
                         {task.overdue ? ' · overdue' : ''}
                     </p>
+                    {task.eta && (
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                            {task.eta.arrival ? `Arrives about ${task.eta.arrival} · ` : ''}
+                            {task.eta.label} {task.eta.source === 'estimate' ? '(rough estimate)' : 'drive'}
+                        </p>
+                    )}
                     {task.started_at && <p className="text-xs text-gray-500">Started {task.started_at}</p>}
                 </Row>
 

@@ -390,3 +390,49 @@ it('tells the rider there is nothing to collect when it was paid by GCash', func
         ->where('tasks.0.collection.balance_later', 0)
     );
 });
+
+it('shows the drive from the store beside the delivery date, with the arrival time once started', function () {
+    config(['services.store.lat' => 15.3487, 'services.store.lng' => 121.0469, 'services.router.enabled' => true]);
+    $this->request->update(['delivery_lat' => 15.3600, 'delivery_lng' => 121.0800]);
+    // 12.34 km, 21 minutes 40 seconds by road: × 1.3 for local roads is 28 minutes, shown as 30.
+    Http::fake([
+        'router.project-osrm.org/*' => Http::response(['routes' => [['distance' => 12340, 'duration' => 1300]]]),
+        '*' => Http::response([], 200),
+    ]);
+    assignRider()->assertSessionHas('success');
+
+    $this->actingAs($this->rider)->get('/rider/tasks')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('tasks.0.eta.km', 12.3)
+        ->where('tasks.0.eta.minutes', 30)
+        ->where('tasks.0.eta.label', '≈ 30 min · 12.3 km')
+        ->where('tasks.0.eta.arrival', null)
+        ->where('tasks.0.eta.source', 'route'));
+
+    // Started at 09:00 Manila: about 09:30.
+    $task = DeliveryTask::sole();
+    $this->actingAs($this->rider)->post("/rider/tasks/{$task->id}/start")->assertSessionHas('success');
+    $this->actingAs($this->rider)->get('/rider/tasks')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('tasks.0.eta.arrival', '9:30 AM'));
+
+    // The route is asked for once.
+    Http::assertSentCount(1);
+});
+
+it('falls back to a straight-line guess when the router cannot be reached', function () {
+    config(['services.store.lat' => 15.3487, 'services.store.lng' => 121.0469, 'services.router.enabled' => true]);
+    $this->request->update(['delivery_lat' => 15.3600, 'delivery_lng' => 121.0800]);
+    Http::fake(['router.project-osrm.org/*' => Http::response([], 500), '*' => Http::response([], 200)]);
+    assignRider()->assertSessionHas('success');
+
+    $this->actingAs($this->rider)->get('/rider/tasks')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('tasks.0.eta.source', 'estimate')
+        ->where('tasks.0.eta.km', 5.1));
+});
+
+it('shows no drive estimate for an address that is not on the map', function () {
+    config(['services.store.lat' => 15.3487, 'services.store.lng' => 121.0469]);
+    assignRider()->assertSessionHas('success');
+
+    $this->actingAs($this->rider)->get('/rider/tasks')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('tasks.0.eta', null));
+});

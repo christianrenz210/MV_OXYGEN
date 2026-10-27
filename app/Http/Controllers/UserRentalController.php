@@ -640,6 +640,15 @@ class UserRentalController extends Controller
             'order' => $this->trackOrder($rentalRequest),
         ];
 
+        // The delivery's date and the drive from the store, while it is still to come.
+        $task = $rentalRequest->latestTask(\App\Models\DeliveryTask::TYPE_DELIVERY);
+        if ($task && $task->isOpen()) {
+            $rentalData['delivery_schedule'] = [
+                'date' => $task->scheduled_date->format('M j, Y'),
+                'eta' => app(\App\Services\TravelEstimate::class)->for($rentalRequest, $task->status === 'in_progress' ? $task->started_at : null),
+            ];
+        }
+
         if ($rentalRequest->delivery_address) {
             $rentalData['delivery_location'] = [
                 'lat' => $rentalRequest->delivery_lat,

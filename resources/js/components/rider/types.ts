@@ -1,3 +1,15 @@
+/** The drive from the store to a delivery (app/Services/TravelEstimate.php). */
+export interface TravelEta {
+    km: number;
+    minutes: number;
+    /** "≈ 25 min · 12.3 km" */
+    label: string;
+    /** "2:45 PM", once the rider has started. */
+    arrival: string | null;
+    /** "route" from the road router, "estimate" from the straight line. */
+    source: 'route' | 'estimate';
+}
+
 /** One trip a rider makes, as RiderController::present() sends it. */
 export interface RiderTask {
     id: number;
@@ -36,6 +48,8 @@ export interface RiderTask {
         collect: number;
         balance_later: number;
     } | null;
+    /** An open delivery: the drive from the store (TravelEstimate), with the arrival time once on the way. */
+    eta?: TravelEta | null;
     /** Position in today's route (dashboard only). */
     sequence?: number;
 }

@@ -27,6 +27,16 @@ class RentalController extends Controller
             ->each(fn (RentalRequest $r) => $r->setAttribute('collection', $r->collection())
                 ->setAttribute('deposit_info', $r->rental ? $r->depositInfo() : null));
 
+        // An open delivery shows the drive from the store beside its date.
+        $travel = app(\App\Services\TravelEstimate::class);
+        foreach ($rentalRequests as $r) {
+            foreach ($r->deliveryTasks as $task) {
+                if ($task->isDelivery() && $task->isOpen()) {
+                    $task->setAttribute('eta', $travel->for($r, $task->status === 'in_progress' ? $task->started_at : null));
+                }
+            }
+        }
+
         return Inertia::render('rentals/index', [
             'rentalRequests' => $rentalRequests,
             // Each rider says whether their valid ID is verified: only those can be assigned.

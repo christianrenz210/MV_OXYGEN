@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { AlertTriangle, CalendarClock, CheckCircle2, PackageCheck, Store, Truck, UserPlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { type TravelEta } from '@/components/rider/types';
 
 /**
  * Section K on the admin's Rentals list: who is delivering or collecting, and
@@ -19,6 +20,8 @@ export interface AdminTask {
     failed_reason: string | null;
     failed_note: string | null;
     rider?: { id: number; name: string } | null;
+    /** An open delivery: the drive from the store (TravelEstimate). */
+    eta?: TravelEta | null;
 }
 
 /** A rider in the picker; one without a verified valid ID cannot be chosen. */
@@ -64,6 +67,7 @@ function Chip({ task }: { task: AdminTask }) {
             <span>
                 {task.status === 'failed' ? task.failed_reason : `${task.rider?.name ?? 'Rider'} · ${fmt(task.scheduled_date)}`}
             </span>
+            {task.eta && <span className="opacity-80">{task.eta.arrival ? `ETA ${task.eta.arrival} · ${task.eta.label.replace('≈ ', '')}` : task.eta.label}</span>}
         </span>
     );
 }

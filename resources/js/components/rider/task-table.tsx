@@ -104,6 +104,11 @@ export function TaskTable({ tasks, tab, onTab, counts, selectedId, onSelect, emp
                                             {t.scheduled_label}
                                         </span>
                                         {t.overdue && <span className="block text-xs text-red-500">overdue</span>}
+                                        {t.eta && (
+                                            <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                                {t.eta.arrival ? `ETA ${t.eta.arrival}` : t.eta.label}
+                                            </span>
+                                        )}
                                     </td>
                                     <td className="px-3 py-3">
                                         <TaskStatusBadge status={t.status} />

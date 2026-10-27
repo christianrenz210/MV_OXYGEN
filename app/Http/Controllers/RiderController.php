@@ -21,7 +21,7 @@ use Inertia\Response;
  */
 class RiderController extends Controller
 {
-    public function __construct(private DeliveryDispatch $dispatch)
+    public function __construct(private DeliveryDispatch $dispatch, private \App\Services\TravelEstimate $travel)
     {
     }
 
@@ -242,6 +242,11 @@ class RiderController extends Controller
     {
         $r = $task->rentalRequest;
         $manila = fn ($t) => $t ? CarbonImmutable::parse($t)->setTimezone('Asia/Manila')->format('M j, Y g:i A') : null;
+        // The drive from the store, beside the date, with the arrival time once on
+        // the way. Worked out first: it may place the address on the map.
+        $eta = $task->isDelivery() && $task->isOpen()
+            ? $this->travel->for($r, $task->status === 'in_progress' ? $task->started_at : null)
+            : null;
 
         return [
             'id' => $task->id,
@@ -273,6 +278,7 @@ class RiderController extends Controller
             'pod_photo_url' => $task->pod_photo ? '/storage/' . ltrim($task->pod_photo, '/') : null,
             // A delivery: what to collect from the customer. A return pickup collects nothing.
             'collection' => $task->isDelivery() ? $r->collection() : null,
+            'eta' => $eta,
         ];
     }
 }

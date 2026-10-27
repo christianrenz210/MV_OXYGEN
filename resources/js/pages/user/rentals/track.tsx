@@ -3,6 +3,7 @@ import { type BreadcrumbItem } from '@/types';
 import { Head } from '@inertiajs/react';
 import { Package, MapPin, CheckCircle, Truck, ArrowLeft, ClipboardList, Clock, XCircle, Hash } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
+import { type TravelEta } from '@/components/rider/types';
 
 interface Activity {
   action: string;
@@ -41,6 +42,8 @@ interface Props {
     created_at: string;
     activities?: Activity[];
     order?: TrackOrder;
+    /** The delivery's date and the drive from the store, while it is still to come. */
+    delivery_schedule?: { date: string; eta: TravelEta | null };
     delivery_location?: {
       lat: number;
       lng: number;
@@ -196,6 +199,24 @@ export default function RentalTracking({
                 Delivery Address
               </h3>
               <p className="text-gray-600 dark:text-gray-400">{rental.delivery_location.address}</p>
+            </div>
+          )}
+
+          {rental.delivery_schedule && (
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6">
+              <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-3 flex items-center">
+                <Truck className="w-5 h-5 mr-2 text-blue-500" />
+                Delivery Schedule
+              </h3>
+              <p className="text-gray-800 dark:text-gray-100">{rental.delivery_schedule.date}</p>
+              {rental.delivery_schedule.eta && (
+                <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                  {rental.delivery_schedule.eta.arrival
+                    ? `Arrives about ${rental.delivery_schedule.eta.arrival} · `
+                    : 'Travel time from our store: '}
+                  {rental.delivery_schedule.eta.label}
+                </p>
+              )}
             </div>
           )}
 

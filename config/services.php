@@ -89,6 +89,24 @@ return [
         'user_agent' => env('GEOCODER_USER_AGENT', 'MV-Oxygen-Trading/1.0 (rider route map)'),
     ],
 
+    // Where deliveries start, for the drive estimate beside a delivery date
+    // (TravelEstimate). The default is 0075 Rizal St., Concepcion, General
+    // Tinio as OpenStreetMap places it; set the shop's exact pin to override.
+    'store' => [
+        'lat' => env('STORE_LAT', 15.3483982),
+        'lng' => env('STORE_LNG', 121.0559195),
+        'address' => env('STORE_ADDRESS', '0075 Rizal St., Concepcion, General Tinio, Nueva Ecija'),
+    ],
+
+    // OpenStreetMap's free router (OSRM): road distance and drive time. Off
+    // under tests so nothing leaves the machine.
+    'router' => [
+        'enabled' => env('ROUTER_ENABLED', env('APP_ENV') !== 'testing'),
+        'url' => env('ROUTER_URL', 'https://router.project-osrm.org/route/v1/driving'),
+        // The router's time is for an open road; slower local roads, tricycles and stops.
+        'time_factor' => (float) env('ROUTER_TIME_FACTOR', 1.3),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
