@@ -617,6 +617,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('rentals', [RentalController::class, 'index'])->middleware('staff')->name('rentals.index');
     Route::get('rentals/{rentalRequest}', [RentalController::class, 'show'])->middleware('staff')->name('rentals.show');
 
+    // Refill Routes: customers' refill requests, view only (actions stay on Rentals).
+    Route::get('refills', [\App\Http\Controllers\RefillController::class, 'index'])->middleware('staff')->name('refills.index');
+    Route::get('refills/{rentalRequest}', [\App\Http\Controllers\RefillController::class, 'show'])->middleware('staff')->name('refills.show');
+
     // Supplier Routes
     Route::get('suppliers', [SupplierController::class, 'index'])->middleware('staff')->name('suppliers.index');
 

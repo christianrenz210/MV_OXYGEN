@@ -2,7 +2,7 @@ import { NavGroups } from '@/components/nav-groups';
 import { Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavGroup, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Activity, BarChart3, Building2, ClipboardList, LayoutGrid, Package, Settings, Truck, UserCog, Users } from 'lucide-react';
+import { Activity, BarChart3, Building2, ClipboardList, LayoutGrid, Package, RefreshCw, Settings, Truck, UserCog, Users } from 'lucide-react';
 
 // The admin's sidebar (customers, riders and suppliers have their own), laid
 // out as in the admin dashboard redesign: pages grouped under headings, with
@@ -18,6 +18,7 @@ export function AppSidebar() {
             title: 'Rentals',
             items: [
                 { title: 'Rentals', url: '/rentals', icon: ClipboardList, badge: navCounts?.pendingRentals, badgeLabel: 'waiting for review' },
+                { title: 'Refills', url: '/refills', icon: RefreshCw },
                 { title: 'Customers', url: '/customer', icon: Users },
             ],
         },
