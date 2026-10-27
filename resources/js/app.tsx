@@ -10,6 +10,7 @@ import { ServerErrorModal, type ServerErrorDestinations } from '@/components/ser
 import { keepDeviceId } from '@/lib/device-id';
 import { blockInspect, setBlockInspect } from '@/lib/block-inspect';
 import { guardNumberInputs } from '@/lib/number-inputs';
+import { fadeScrollbars } from '@/lib/scrollbars';
 
 declare global {
     const route: typeof routeFn;
@@ -77,6 +78,9 @@ keepDeviceId();
 
 // Number fields take digits and a point only: no "e", no 50,000,000,000,000,000,000 tanks.
 guardNumberInputs();
+
+// Scrollbars show while scrolling, then fade out.
+fadeScrollbars();
 
 // No Inspect / View Source from the keyboard or the right-click menu,
 // unless the admin has switched Block Inspect off.

@@ -284,7 +284,32 @@
  * the sidebar, modals, tables), following the light/dark theme. The track
  * stays transparent so it sits on whatever surface it scrolls; the thumb
  * turns the brand blue while dragged.
+ *
+ * The thumb fades out when not in use. It shows while the area scrolls
+ * (data-scrolling, set by resources/js/lib/scrollbars.ts) or while the pointer
+ * is over a scrolling area other than the page, then fades away. Its colour is
+ * a registered property so the fade can be animated; the scrollbar itself
+ * cannot be.
  */
+@property --scrollbar-thumb-current {
+    syntax: '<color>';
+    /* Inherited, or the thumb (a pseudo-element) would only ever see the initial value. */
+    inherits: true;
+    initial-value: transparent;
+}
+
+/* In the base layer, so a utility's own transition still wins on its element. */
+@layer base {
+    * {
+        --scrollbar-thumb-current: transparent;
+        transition: --scrollbar-thumb-current 0.6s ease;
+    }
+
+    :where([data-scrolling], :not(html, body):hover) {
+        --scrollbar-thumb-current: var(--scrollbar-thumb);
+        transition: --scrollbar-thumb-current 0.15s ease;
+    }
+}
 :root {
     --scrollbar-thumb: #d1d5db; /* gray-300 */
     --scrollbar-thumb-hover: #9ca3af; /* gray-400 */
@@ -308,7 +333,7 @@
 }
 
 ::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar-thumb);
+    background-color: var(--scrollbar-thumb-current);
     /* The transparent border keeps the pill slim inside its 10px gutter. */
     border: 2px solid transparent;
     background-clip: padding-box;
@@ -333,6 +358,6 @@
 @supports not selector(::-webkit-scrollbar) {
     * {
         scrollbar-width: thin;
-        scrollbar-color: var(--scrollbar-thumb) transparent;
+        scrollbar-color: var(--scrollbar-thumb-current) transparent;
     }
 }
