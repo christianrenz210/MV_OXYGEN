@@ -75,6 +75,46 @@ const rentalRef = (id: number) => `RNT-${String(id).padStart(4, '0')}`;
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
+/** Previous / page numbers / Next under a list, shown once it is longer than one page. */
+function Pager({ page, total, perPage, onPage }: { page: number; total: number; perPage: number; onPage: (page: number) => void }) {
+    const pages = Math.ceil(total / perPage);
+    if (total <= perPage) return null;
+    const first = (page - 1) * perPage + 1;
+    const button = 'px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600';
+
+    return (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
+            <div className="text-sm text-gray-600 dark:text-gray-400">
+                Showing {first} to {Math.min(first + perPage - 1, total)} of {total} results
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+                <button onClick={() => onPage(Math.max(1, page - 1))} disabled={page === 1} className={button}>
+                    Previous
+                </button>
+                <div className="flex flex-wrap items-center gap-1">
+                    {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+                        <button
+                            key={n}
+                            onClick={() => onPage(n)}
+                            aria-current={page === n ? 'page' : undefined}
+                            className={`w-10 h-10 rounded-lg transition-colors ${
+                                page === n
+                                    ? 'bg-blue-600 text-white'
+                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
+                            }`}
+                        >
+                            {n}
+                        </button>
+                    ))}
+                </div>
+                <button onClick={() => onPage(Math.min(pages, page + 1))} disabled={page === pages} className={button}>
+                    Next
+                </button>
+            </div>
+        </div>
+    );
+}
+
 const formatCurrency = (value?: number) =>
     new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(value ?? 0);
 
@@ -181,6 +221,8 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
     });
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
+    // Tank Deposits has pages of its own, ten rows each.
+    const [depositPage, setDepositPage] = useState(1);
 
     // New filter states
     const [customerNameSort, setCustomerNameSort] = useState<'asc' | 'desc' | null>(null);
@@ -271,7 +313,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
     });
 
     // Pagination calculations
-    const totalPages = Math.ceil(filteredRequests.length / itemsPerPage);
+    const depositRows = rentalRequests.filter((r) => r.deposit_info);
     const startIndex = (currentPage - 1) * itemsPerPage;
     const paginatedRequests = filteredRequests.slice(startIndex, startIndex + itemsPerPage);
     const handleApprove = (id: number) => {
@@ -777,51 +819,14 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                         )}
 
                         {/* Pagination Controls */}
-                        {filteredRequests.length > itemsPerPage && (
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-6 pt-4 border-t border-gray-200 dark:border-gray-700">
-                                <div className="text-sm text-gray-600 dark:text-gray-400">
-                                    Showing {startIndex + 1} to {Math.min(startIndex + itemsPerPage, filteredRequests.length)} of {filteredRequests.length} results
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <button
-                                        onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
-                                        disabled={currentPage === 1}
-                                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-                                    >
-                                        Previous
-                                    </button>
-                                    <div className="flex flex-wrap items-center gap-1">
-                                        {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                                            <button
-                                                key={page}
-                                                onClick={() => setCurrentPage(page)}
-                                                className={`w-10 h-10 rounded-lg transition-colors ${
-                                                    currentPage === page
-                                                        ? 'bg-blue-600 text-white'
-                                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600'
-                                                }`}
-                                            >
-                                                {page}
-                                            </button>
-                                        ))}
-                                    </div>
-                                    <button
-                                        onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
-                                        disabled={currentPage === totalPages}
-                                        className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
-                                    >
-                                        Next
-                                    </button>
-                                </div>
-                            </div>
-                        )}
+                        <Pager page={currentPage} total={filteredRequests.length} perPage={itemsPerPage} onPage={setCurrentPage} />
 
 
                     </div>
                 </div>
 
                 {/* Tank Deposits: the refundable deposit on each approved rental */}
-                {rentalRequests.some((r) => r.deposit_info) && (
+                {depositRows.length > 0 && (
                     <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mt-6 animate-fadeInUp" style={{ animationDelay: '0.8s' }}>
                         <div className="mb-4">
                             <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Tank Deposits</h2>
@@ -843,8 +848,8 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {rentalRequests
-                                        .filter((r) => r.deposit_info)
+                                    {depositRows
+                                        .slice((depositPage - 1) * itemsPerPage, depositPage * itemsPerPage)
                                         .map((request) => {
                                             const info = request.deposit_info!;
                                             const short = info.paid < request.minimum_release_payment;
@@ -896,6 +901,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                                 </tbody>
                             </table>
                         </div>
+                        <Pager page={depositPage} total={depositRows.length} perPage={itemsPerPage} onPage={setDepositPage} />
                     </div>
                 )}
 
