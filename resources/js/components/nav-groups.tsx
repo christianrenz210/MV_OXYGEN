@@ -23,14 +23,14 @@ export function NavGroups({ groups }: { groups: NavGroup[] }) {
                             {group.title}
                         </SidebarGroupLabel>
                     )}
-                    <SidebarMenu className="gap-0.5">
+                    <SidebarMenu className="gap-0">
                         {group.items.map((item) => (
                             <SidebarMenuItem key={item.title}>
                                 <SidebarMenuButton
                                     asChild
                                     isActive={item.url === activeUrl}
                                     tooltip={item.badge ? `${item.title} · ${item.badge} ${item.badgeLabel ?? ''}`.trim() : item.title}
-                                    className="hover:text-sidebar-foreground active:text-sidebar-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:hover:bg-sidebar-primary data-[active=true]:hover:text-sidebar-primary-foreground h-[42px] gap-3 rounded-[10px] px-2.5 text-sm font-semibold ring-white/70 group-data-[collapsible=icon]:p-1.5! hover:bg-white/10 active:bg-white/15 data-[active=true]:font-semibold [&>svg]:size-5"
+                                    className="hover:text-sidebar-foreground active:text-sidebar-foreground data-[active=true]:bg-sidebar-primary data-[active=true]:text-sidebar-primary-foreground data-[active=true]:hover:bg-sidebar-primary data-[active=true]:hover:text-sidebar-primary-foreground h-9 gap-3 rounded-[10px] px-2.5 text-sm font-semibold ring-white/70 group-data-[collapsible=icon]:p-1.5! hover:bg-white/10 active:bg-white/15 data-[active=true]:font-semibold [&>svg]:size-5"
                                 >
                                     <a href={item.url}>
                                         {item.icon && <item.icon />}

@@ -73,7 +73,8 @@ export function AppSidebar() {
                 </SidebarMenu>
             </SidebarHeader>
 
-            <SidebarContent className="gap-[18px] px-3.5 pt-[18px] pb-2 group-data-[collapsible=icon]:px-2">
+            {/* Sized to fit a laptop screen; on a shorter one it still scrolls by wheel, with no scrollbar showing. */}
+            <SidebarContent className="gap-3.5 px-3.5 pt-3.5 pb-2 [scrollbar-width:none] group-data-[collapsible=icon]:px-2 [&::-webkit-scrollbar]:hidden">
                 <NavGroups groups={groups} />
             </SidebarContent>
         </Sidebar>
