@@ -85,7 +85,7 @@ export function SiteFooter() {
                                     <Link href="/faq?open=4" className="hover:text-white transition-colors">Safety Guidelines</Link>
                                 </li>
                                 <li>
-                                    <Link href="/terms" className="hover:text-white transition-colors">Rental Terms &amp; Conditions</Link>
+                                    <Link href="/terms" className="hover:text-white transition-colors">Terms &amp; Conditions</Link>
                                 </li>
                                 <li>
                                     <Link href="/privacy" className="hover:text-white transition-colors">Privacy Notice</Link>
