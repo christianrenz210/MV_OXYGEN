@@ -43,9 +43,8 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                         className="text-[#706f6c] dark:text-[#A1A09A] mb-4 max-w-xl"
                                         style={{ fontSize: 'clamp(1rem, 2vw, 1.125rem)' }}
                                     >
-                                        MV Oxygen Tank Trading provides a wide variety of gas cylinders, including medical
-                                        oxygen, industrial oxygen, argon, nitrogen, and acetylene, offering reliable rental
-                                        and refill services.
+                                        MV Oxygen Tank Trading provides a wide variety of gas cylinders and offering reliable
+                                        rental and refill services.
                                     </p>
                                     <ul className="mb-6 max-w-xl space-y-1.5 text-sm sm:text-base text-[#706f6c] dark:text-[#A1A09A]">
                                         {[
