@@ -17,7 +17,7 @@ export default function TermsModal({ open, onOpenChange }: TermsModalProps) {
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
                 <DialogHeader>
-                    <DialogTitle>Rental Terms & Conditions</DialogTitle>
+                    <DialogTitle>Terms & Conditions</DialogTitle>
                     <DialogDescription>
                         Please read our terms and conditions carefully before using our services.
                     </DialogDescription>

@@ -93,7 +93,7 @@ Route::get('session/device-check', fn () => response()->noContent())
     ->middleware('throttle:30,1')
     ->name('device.check');
 
-// Linkable Rental Terms & Conditions; registration shows the same text in a modal.
+// Linkable Terms & Conditions; registration shows the same text in a modal.
 Route::get('/terms', function () {
     return Inertia::render('terms');
 })->name('terms');

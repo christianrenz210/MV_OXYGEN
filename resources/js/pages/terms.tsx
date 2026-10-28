@@ -26,7 +26,7 @@ export default function Terms() {
 
                     <div className="rounded-2xl bg-white dark:bg-gray-900 shadow-sm border border-gray-200 dark:border-gray-800 p-6 sm:p-10">
                         <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-2">
-                            Rental Terms & Conditions
+                            Terms & Conditions
                         </h1>
                         <p className="text-gray-500 dark:text-gray-400 mb-8">
                             The terms that apply to renting an oxygen tank from MV Oxygen Trading.
