@@ -139,9 +139,9 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                             </aside>
                         </div>
 
-                        {/* What the service does, in customer terms. From lg up this row
-                            overlaps the bottom of the hero artwork rather than sitting under it. */}
-                        <section className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-10 lg:-mt-12">
+                        {/* What the service does, in customer terms. It sits below the hero:
+                            pulled up over it, the row covered the buttons once the intro grew. */}
+                        <section className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-10 lg:mt-8">
                             {[
                                 {
                                     title: 'Flexible Tank Rental',
