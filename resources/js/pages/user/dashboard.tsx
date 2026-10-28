@@ -69,7 +69,7 @@ export default function UserDashboard({ breadcrumbs = [{ title: 'Dashboard', hre
                 </div>
 
                 <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-foreground mb-2">Welcome back, {firstName}!</h1>
+                    <h1 className="text-3xl font-bold text-foreground mb-2">Welcome, {firstName}!</h1>
                     <p className="text-muted-foreground">Manage your rental requests, active rentals, payments, and returns.</p>
                 </div>
 

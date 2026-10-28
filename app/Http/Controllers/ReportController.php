@@ -10,7 +10,7 @@ use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Reports: the Rental Reports tab and the five Other Reports slides.
+ * Reports: the Rental Reports tab and the six Other Reports slides.
  *
  * Both tabs read the same filter bar (period and date range), and every
  * number comes from a service rather than from queries written here — the

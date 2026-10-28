@@ -1,6 +1,7 @@
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { CashierHeader } from '@/components/cashier-header';
+import { WelcomeModal } from '@/components/welcome-modal';
 import { usePage } from '@inertiajs/react';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 
@@ -11,6 +12,7 @@ export default function CashierLayout({ children, breadcrumbs = [] }: { children
                 <CashierHeader breadcrumbs={breadcrumbs} />
                 {children}
             </AppContent>
+            <WelcomeModal />
         </AppShell>
     );
 }

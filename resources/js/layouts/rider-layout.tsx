@@ -2,6 +2,7 @@ import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { RiderSidebar } from '@/components/rider-sidebar';
+import { WelcomeModal } from '@/components/welcome-modal';
 import { usePage } from '@inertiajs/react';
 import { ReactNode, useEffect } from 'react';
 import { toast } from 'sonner';
@@ -26,6 +27,7 @@ export default function RiderLayout({ children }: RiderLayoutProps) {
                 <AppSidebarHeader />
                 <div className="min-w-0 flex-1 overflow-x-hidden bg-gray-50/60 p-3 sm:p-6 dark:bg-transparent">{children}</div>
             </AppContent>
+            <WelcomeModal />
         </AppShell>
     );
 }

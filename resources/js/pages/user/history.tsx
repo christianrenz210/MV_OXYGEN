@@ -1,125 +1,85 @@
-import React from 'react';
-import { Head } from '@inertiajs/react';
-import { usePage } from '@inertiajs/react';
-import AppLayout from '@/layouts/app-layout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Calendar, Package, Clock, CheckCircle, AlertCircle, XCircle, PlusCircle, ArrowLeft, Wrench, Warehouse } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Breadcrumbs } from '@/components/breadcrumbs';
-import { router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { CheckCircle, Clock, Package, PlusCircle } from 'lucide-react';
+import React from 'react';
 
 interface RentalRequest {
     id: number;
     tank_type: string;
     quantity: number;
-    start_date: string;
-    end_date: string;
+    start_date: string | null;
+    end_date: string | null;
     purpose: string;
-    status: 'pending' | 'approved' | 'rejected' | 'completed';
+    request_type?: string | null;
+    status: 'delivered' | 'completed';
     created_at: string;
     updated_at: string;
-    contact_number?: string;
-    address?: string;
-    rental?: {
-        id: number;
-        status: string;
-        pickup_date?: string;
-        return_date?: string;
-        notes?: string;
-    };
     assigned_tank?: {
         tank_id: string;
         tank_type: string;
         status: string;
-    };
+    } | null;
     maintenance?: {
-        tank_type: string;
-        quantity: number;
         condition: string;
         valve: string;
-    };
+    } | null;
 }
 
-interface Stats {
-    total_requests: number;
-    pending_requests: number;
-    approved_requests: number;
-    rejected_requests: number;
-    completed_requests: number;
+interface Paginated<T> {
+    data: T[];
+    links: { url: string | null; label: string; active: boolean }[];
+    from: number | null;
+    to: number | null;
+    total: number;
 }
 
 interface PageProps {
-    rentalRequests: RentalRequest[];
-    stats: Stats;
+    history: Paginated<RentalRequest>;
+    filters: { from: string | null; to: string | null };
     breadcrumbs: BreadcrumbItem[];
-    auth: {
-        user: {
-            id: number;
-            name: string;
-            email: string;
-            role: string;
-        };
-    };
-    [key: string]: any; // Add index signature for Inertia
+    [key: string]: unknown;
 }
 
+// Only delivered requests reach History: the tank arrived, or the rental has ended since.
+const STATUS = {
+    delivered: { label: 'Delivered', className: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300' },
+    completed: { label: 'Completed', className: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300' },
+} as const;
+
+const formatDate = (dateString: string) =>
+    new Date(dateString).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    });
+
+const calculateDuration = (startDate: string | null, endDate: string | null) => {
+    if (!startDate || !endDate) return '—';
+    const days = Math.ceil((new Date(endDate).getTime() - new Date(startDate).getTime()) / (1000 * 60 * 60 * 24));
+    return `${days} day${days === 1 ? '' : 's'}`;
+};
+
 export default function UserHistory() {
-    const { props } = usePage<PageProps>();
-    const { rentalRequests, stats, breadcrumbs, auth } = props;
-    
-    // Debug: Check if breadcrumbs are received
+    const { history, filters, breadcrumbs } = usePage<PageProps>().props;
+    const [from, setFrom] = React.useState(filters.from ?? '');
+    const [to, setTo] = React.useState(filters.to ?? '');
+    const filtered = Boolean(filters.from || filters.to);
 
-    const getStatusColor = (status: string) => {
-        switch (status) {
-            case 'approved':
-                return 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300';
-            case 'rejected':
-                return 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300';
-            case 'completed':
-                return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300';
-            case 'pending':
-            default:
-                return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300';
-        }
+    const applyFilter = (event: React.FormEvent) => {
+        event.preventDefault();
+        router.get('/user/history', { ...(from && { from }), ...(to && { to }) }, { preserveScroll: true });
     };
 
-    const getStatusIcon = (status: string) => {
-        switch (status) {
-            case 'approved':
-                return <CheckCircle className="w-4 h-4" />;
-            case 'rejected':
-                return <XCircle className="w-4 h-4" />;
-            case 'completed':
-                return <CheckCircle className="w-4 h-4" />;
-            case 'pending':
-            default:
-                return <AlertCircle className="w-4 h-4" />;
-        }
-    };
-
-    const formatDate = (dateString: string) => {
-        return new Date(dateString).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-        });
-    };
-
-    const calculateDuration = (startDate: string, endDate: string) => {
-        const start = new Date(startDate);
-        const end = new Date(endDate);
-        const days = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-        return `${days} days`;
-    };
-
-    const handleCreateRequest = () => {
-        router.visit('/user/rentals/create');
-    };
-
-    const handleViewDetails = (id: number) => {
-        router.visit(`/user/rentals/${id}`);
+    const clearFilter = () => {
+        setFrom('');
+        setTo('');
+        router.get('/user/history', {}, { preserveScroll: true });
     };
 
     return (
@@ -127,133 +87,149 @@ export default function UserHistory() {
             <Head title="Rental History" />
 
             <div className="w-full space-y-6 p-4 sm:p-6">
-                {/* Breadcrumbs at the bottom */}
-                <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                <div className="text-muted-foreground flex items-center space-x-2 text-sm">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
                 {/* Header */}
-                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-                    <div>
-                        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Rental History</h1>
-                        <p className="text-gray-600 dark:text-gray-400">View your complete rental request history</p>
-                    </div>
+                <div>
+                    <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Rental History</h1>
+                    <p className="text-gray-600 dark:text-gray-400">Your delivered and completed rentals</p>
                 </div>
 
-                
-
-                {/* History List */}
                 <Card>
-                    <CardHeader>
+                    <CardHeader className="space-y-4">
                         <CardTitle className="flex items-center gap-2">
-                            <Clock className="w-5 h-5" />
+                            <Clock className="h-5 w-5" />
                             Complete History
                         </CardTitle>
+                        {/* Date filter: by the day the request was made. */}
+                        <form onSubmit={applyFilter} className="grid grid-cols-2 gap-3 sm:flex sm:items-end">
+                            <label className="text-sm">
+                                <span className="mb-1 block text-gray-600 dark:text-gray-400">From</span>
+                                <Input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+                            </label>
+                            <label className="text-sm">
+                                <span className="mb-1 block text-gray-600 dark:text-gray-400">To</span>
+                                <Input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+                            </label>
+                            <Button type="submit" className="w-full sm:w-auto">
+                                Filter
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full sm:w-auto"
+                                onClick={clearFilter}
+                                disabled={!filtered && !from && !to}
+                            >
+                                Clear
+                            </Button>
+                        </form>
                     </CardHeader>
                     <CardContent>
-                        {rentalRequests.length > 0 ? (
-                            <div className="space-y-4">
-                                {rentalRequests.map((request) => (
-                                    <div
-                                        key={request.id}
-                                        className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer hover:border-blue-300 dark:hover:bg-gray-700"
-                                        onClick={() => handleViewDetails(request.id)}
-                                    >
-                                        <div className="flex justify-between items-start mb-3">
-                                            <div className="flex items-center gap-3">
-                                                <div className={`w-3 h-3 rounded-full ${
-                                                    request.status === 'approved' ? 'bg-green-500' :
-                                                    request.status === 'rejected' ? 'bg-red-500' :
-                                                    request.status === 'completed' ? 'bg-blue-500' :
-                                                    'bg-yellow-500'
-                                                }`}></div>
-                                                <div>
-                                                    <span className="font-medium text-gray-800 dark:text-gray-100">{request.tank_type}</span>
-                                                    <Badge className={`ml-2 ${getStatusColor(request.status)}`}>
-                                                        {getStatusIcon(request.status)}
-                                                        <span className="ml-1">{request.status.charAt(0).toUpperCase() + request.status.slice(1)}</span>
+                        {history.data.length > 0 ? (
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-max text-sm">
+                                    <thead>
+                                        <tr className="border-b border-gray-200 text-left text-xs tracking-wide text-gray-500 uppercase dark:border-gray-700 dark:text-gray-400">
+                                            <th className="px-3 py-2 font-medium">Request #</th>
+                                            <th className="px-3 py-2 font-medium">Tank Type</th>
+                                            <th className="px-3 py-2 font-medium">Assigned Tank</th>
+                                            <th className="px-3 py-2 font-medium">Duration</th>
+                                            <th className="px-3 py-2 text-right font-medium">Qty</th>
+                                            <th className="px-3 py-2 font-medium">Requested</th>
+                                            <th className="px-3 py-2 font-medium">Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {history.data.map((request) => (
+                                            <tr
+                                                key={request.id}
+                                                onClick={() => router.visit(`/user/rentals/${request.id}`)}
+                                                className="cursor-pointer border-b border-gray-100 last:border-0 hover:bg-gray-50 dark:border-gray-700/60 dark:hover:bg-gray-700/40"
+                                            >
+                                                <td className="px-3 py-3">
+                                                    <Link
+                                                        href={`/user/rentals/${request.id}`}
+                                                        className="font-medium text-blue-600 hover:underline dark:text-blue-400"
+                                                    >
+                                                        #{request.id}
+                                                    </Link>
+                                                </td>
+                                                <td className="px-3 py-3 text-gray-800 dark:text-gray-100">
+                                                    {request.tank_type}
+                                                    {request.request_type === 'refill' && (
+                                                        <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">(Refill)</span>
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-3 text-gray-600 dark:text-gray-300">
+                                                    {request.assigned_tank?.tank_id ?? '—'}
+                                                </td>
+                                                <td className="px-3 py-3 text-gray-600 dark:text-gray-300">
+                                                    {calculateDuration(request.start_date, request.end_date)}
+                                                </td>
+                                                <td className="px-3 py-3 text-right text-gray-600 tabular-nums dark:text-gray-300">
+                                                    {request.quantity}
+                                                </td>
+                                                <td className="px-3 py-3 text-gray-600 dark:text-gray-300">{formatDate(request.created_at)}</td>
+                                                <td className="px-3 py-3">
+                                                    <Badge className={STATUS[request.status]?.className}>
+                                                        <CheckCircle className="mr-1 h-3.5 w-3.5" />
+                                                        {STATUS[request.status]?.label ?? request.status}
                                                     </Badge>
-                                                </div>
-                                            </div>
-                                            <div className="text-sm text-gray-500 dark:text-gray-400">
-                                                Request #{request.id}
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
-                                            <div className="flex items-center text-gray-600 dark:text-gray-400">
-                                                <Calendar className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
-                                                <div>
-                                                    <div className="font-medium">Duration</div>
-                                                    <div className="text-xs">{calculateDuration(request.start_date, request.end_date)}</div>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center text-gray-600 dark:text-gray-400">
-                                                <Package className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
-                                                <div>
-                                                    <div className="font-medium">Quantity</div>
-                                                    <div className="text-xs">{request.quantity} unit(s)</div>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center text-gray-600 dark:text-gray-400">
-                                                <Clock className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
-                                                <div>
-                                                    <div className="font-medium">Requested</div>
-                                                    <div className="text-xs">{formatDate(request.created_at)}</div>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center text-gray-600 dark:text-gray-400">
-                                                <CheckCircle className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
-                                                <div>
-                                                    <div className="font-medium">Updated</div>
-                                                    <div className="text-xs">{formatDate(request.updated_at)}</div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        {/* Inventory and Inspection Details */}
-                                        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700 grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
-                                            {request.assigned_tank && (
-                                                <div className="flex items-center text-gray-600 dark:text-gray-400">
-                                                    <Warehouse className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
-                                                    <div>
-                                                        <div className="font-medium">Assigned Tank</div>
-                                                        <div className="text-xs">{request.assigned_tank.tank_id}</div>
-                                                    </div>
-                                                </div>
-                                            )}
-                                            {request.maintenance && (
-                                                <div className="flex items-center text-gray-600 dark:text-gray-400">
-                                                    <Wrench className="w-4 h-4 mr-2 text-gray-400 dark:text-gray-500" />
-                                                    <div>
-                                                        <div className="font-medium">Inspection Details</div>
-                                                        <div className="text-xs">Condition: {request.maintenance.condition}, Valve: {request.maintenance.valve}</div>
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-700">
-                                            <div className="text-sm text-gray-500 dark:text-gray-400">
-                                                Purpose: {request.purpose}
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        ) : filtered ? (
+                            <div className="py-12 text-center text-gray-500 dark:text-gray-400">
+                                <Package className="mx-auto mb-4 h-16 w-16 text-gray-300 dark:text-gray-600" />
+                                <p className="text-lg font-medium">No history for these dates</p>
+                                <p className="text-sm">Try a different date range, or clear the filter.</p>
                             </div>
                         ) : (
-                            <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-                                <Package className="w-16 h-16 mx-auto mb-4 text-gray-300 dark:text-gray-600" />
-                                <p className="text-lg font-medium mb-2">No rental requests yet</p>
-                                <p className="text-sm mb-4">Create your first rental request to get started</p>
-                                <Button onClick={handleCreateRequest}>
-                                    <PlusCircle className="w-4 h-4 mr-2" />
-                                    Create Your First Request
+                            <div className="py-12 text-center text-gray-500 dark:text-gray-400">
+                                <Package className="mx-auto mb-4 h-16 w-16 text-gray-300 dark:text-gray-600" />
+                                <p className="mb-2 text-lg font-medium">No history yet</p>
+                                <p className="mb-4 text-sm">Your rentals show up here once the tank has been delivered.</p>
+                                <Button onClick={() => router.visit('/user/rentals/create')}>
+                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    Request a Rental
                                 </Button>
+                            </div>
+                        )}
+
+                        {/* Ten to a page. */}
+                        {history.links.length > 3 && (
+                            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-4 text-sm dark:border-gray-700">
+                                <span className="text-gray-500 dark:text-gray-400">
+                                    Showing {history.from}–{history.to} of {history.total}
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                    {history.links.map((l, i) =>
+                                        l.url ? (
+                                            <Link
+                                                key={i}
+                                                href={l.url}
+                                                preserveScroll
+                                                className={`rounded-md px-3 py-1 ${l.active ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'}`}
+                                                dangerouslySetInnerHTML={{ __html: l.label }}
+                                            />
+                                        ) : (
+                                            <span
+                                                key={i}
+                                                className="rounded-md px-3 py-1 text-gray-300 dark:text-gray-600"
+                                                dangerouslySetInnerHTML={{ __html: l.label }}
+                                            />
+                                        ),
+                                    )}
+                                </div>
                             </div>
                         )}
                     </CardContent>
                 </Card>
-
             </div>
         </AppLayout>
     );

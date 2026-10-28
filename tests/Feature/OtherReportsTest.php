@@ -16,7 +16,7 @@ use Inertia\Testing\AssertableInertia;
 
 /**
  * Other Reports — inventory, payments, outstanding balances, supplier
- * purchases and deliveries, one slide each, on the Rental Reports period.
+ * purchases, deliveries and refills, one slide each, on the Rental Reports period.
  */
 
 beforeEach(function () {
@@ -117,6 +117,34 @@ it('counts deliveries by where this period\'s orders are now', function () {
     expect($d['kpis'][2]['value'])->toBe(1);
     expect($d['kpis'][3]['value'])->toBe(1);
     expect(collect($d['series'])->sum(fn ($b) => $b['waiting'] + $b['out'] + $b['delivered'] + $b['stopped']))->toBe(3);
+});
+
+it('reports the refills customers asked for in the period', function () {
+    $source = otherRental('delivered', '2026-09-01', 1100, 1100);
+    $refill = fn (string $status, float $total, string $method = 'delivery') => RentalRequest::create([
+        'customer_id' => $this->customer->id, 'tank_type' => 'Acetylene', 'quantity' => 1,
+        'contact_number' => '+639171234567', 'address' => '12 Tinio St', 'purpose' => 'Welding',
+        'request_type' => 'refill', 'source_rental_id' => $source->id, 'assigned_tank_id' => 'ACE-0001',
+        'fulfillment_method' => $method, 'estimated_total' => $total, 'status' => $status,
+    ]);
+    $refill('completed', 625.50);
+    $refill('delivered', 625.50, 'pickup');
+    $refill('pending', 625.50);
+    $refill('rejected', 625.50);
+
+    $r = slides()['refills'];
+
+    expect($r['kpis'][0]['value'])->toBe(4);
+    expect($r['kpis'][1]['value'])->toBe(2);
+    expect($r['kpis'][2]['value'])->toBe(1);
+    expect($r['kpis'][3]['value'])->toBe(1251.0);
+    expect(collect($r['series'])->sum(fn ($b) => $b['refilled'] + $b['in_progress'] + $b['stopped']))->toBe(4);
+    expect($r['byType'][0])->toBe(['tank_type' => 'Acetylene', 'count' => 4, 'total' => 1251.0]);
+    expect(collect($r['rows'])->pluck('status_label')->sort()->values()->all())->toBe(['Declined', 'Pending Review', 'Refilled', 'Refilled']);
+
+    $csv = $this->actingAs($this->admin)->get('/reports/other.csv?slide=refills')->assertOk()->streamedContent();
+    expect(str_getcsv(explode("\n", ltrim($csv, "\xEF\xBB\xBF"))[0]))
+        ->toBe(['Date', 'Customer', 'Tracking No.', 'Tank ID', 'Tank Type', 'Method', 'Total', 'Status']);
 });
 
 it('reads inventory from the physical cylinders', function () {

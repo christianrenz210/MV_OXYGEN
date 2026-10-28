@@ -12,8 +12,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
- * The five slides under Other Reports: inventory, payments, outstanding
- * balances, supplier purchases and deliveries.
+ * The six slides under Other Reports: inventory, payments, outstanding
+ * balances, supplier purchases, deliveries and refills.
  *
  * They share the Rental Reports filter bar (period and date range) and its
  * date buckets, so "Sep 21–27" means the same thing on both tabs. Each slide
@@ -26,7 +26,7 @@ use Illuminate\Support\Collection;
  */
 class OtherReports
 {
-    public const SLIDES = ['inventory', 'payments', 'outstanding', 'purchases', 'deliveries'];
+    public const SLIDES = ['inventory', 'payments', 'outstanding', 'purchases', 'deliveries', 'refills'];
 
     private const DELIVERY_STATUSES = [
         'pending' => 'Pending Review',
@@ -58,6 +58,7 @@ class OtherReports
                 'outstanding' => $this->outstanding(),
                 'purchases' => $this->purchases($from, $to, $buckets),
                 'deliveries' => $this->deliveries($from, $to, $buckets),
+                'refills' => $this->refills($from, $to, $buckets),
             ],
         ];
     }
@@ -295,6 +296,62 @@ class OtherReports
         ];
     }
 
+    /**
+     * Refills customers asked for in the period (/user/refills): a refill is
+     * a rental request with request_type refill, tied to an active rental.
+     */
+    public function refills(CarbonImmutable $from, CarbonImmutable $to, array $buckets): array
+    {
+        $refills = RentalRequest::with('customer')
+            ->where('request_type', 'refill')
+            ->whereNotNull('source_rental_id')
+            ->whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])
+            ->get()
+            ->map(fn (RentalRequest $r) => [
+                'date' => CarbonImmutable::parse($r->created_at),
+                'customer' => $r->customer?->name ?? 'Customer',
+                'reference' => $r->tracking_number ?: 'RNT-' . str_pad((string) $r->id, 4, '0', STR_PAD_LEFT),
+                'tank_id' => $r->assigned_tank_id,
+                'tank_type' => $r->primary_tank_type,
+                'method' => $r->fulfillment_method === 'pickup' ? 'Pickup' : 'Delivery',
+                'total' => (float) $r->estimated_total,
+                'status' => $r->status,
+                'status_label' => $r->status === 'delivered' || $r->status === 'completed'
+                    ? 'Refilled' : (self::DELIVERY_STATUSES[$r->status] ?? ucfirst((string) $r->status)),
+                'link' => "/refills/{$r->id}",
+            ])
+            ->sortByDesc(fn ($r) => $r['date']->timestamp)
+            ->values();
+
+        $done = $refills->whereIn('status', ['delivered', 'completed']);
+        $open = $refills->whereNotIn('status', ['delivered', 'completed', 'rejected', 'canceled']);
+
+        return [
+            'kpis' => [
+                ['label' => 'Refill Requests', 'value' => $refills->count(), 'note' => 'placed in the period'],
+                ['label' => 'Refilled', 'value' => $done->count(), 'note' => 'delivered or picked up', 'tone' => 'good'],
+                ['label' => 'In Progress', 'value' => $open->count(), 'note' => 'pending to out for delivery', 'tone' => 'warn'],
+                ['label' => 'Refill Sales', 'value' => $done->sum('total'), 'money' => true, 'note' => 'content charged on refills done'],
+            ],
+            'series' => collect($buckets)->map(function ($b) use ($refills) {
+                $in = $this->inBucket($refills, $b);
+
+                return [
+                    'label' => $b['label'],
+                    'refilled' => $in->whereIn('status', ['delivered', 'completed'])->count(),
+                    'in_progress' => $in->whereNotIn('status', ['delivered', 'completed', 'rejected', 'canceled'])->count(),
+                    'stopped' => $in->whereIn('status', ['rejected', 'canceled'])->count(),
+                ];
+            })->all(),
+            'byType' => $refills->groupBy('tank_type')->map(fn ($g, $type) => [
+                'tank_type' => $type ?: 'Unknown',
+                'count' => $g->count(),
+                'total' => round($g->whereIn('status', ['delivered', 'completed'])->sum('total'), 2),
+            ])->sortByDesc('count')->values()->all(),
+            'rows' => $refills->map(fn ($r) => ['date' => $r['date']->format('M j, Y')] + $r)->all(),
+        ];
+    }
+
     /** CSV rows for one slide, with the same column names as its table. */
     public function csv(string $slide, array $data): array
     {
@@ -310,6 +367,8 @@ class OtherReports
                 ...array_map(fn ($r) => [$r['date'], $r['reference'], $r['supplier'], $r['status'], $peso($r['total']), $peso($r['paid']), $peso($r['owed'])], $rows)],
             'deliveries' => [['Date', 'Customer', 'Tracking No.', 'Tank Type', 'Status'],
                 ...array_map(fn ($r) => [$r['date'], $r['customer'], $r['reference'], $r['tank_type'], $r['status_label']], $rows)],
+            'refills' => [['Date', 'Customer', 'Tracking No.', 'Tank ID', 'Tank Type', 'Method', 'Total', 'Status'],
+                ...array_map(fn ($r) => [$r['date'], $r['customer'], $r['reference'], $r['tank_id'], $r['tank_type'], $r['method'], $peso($r['total']), $r['status_label']], $rows)],
             default => [['Tank Type', 'Available', 'Reserved', 'Rented', 'Maintenance', 'Fleet', 'Rental Rate', 'Stock'],
                 ...array_map(fn ($r) => [$r['tank_type'], $r['available'], $r['reserved'], $r['rented'], $r['maintenance'], $r['fleet'], $r['rate_label'], $r['low'] ? 'Low Stock' : 'OK'], $rows)],
         };

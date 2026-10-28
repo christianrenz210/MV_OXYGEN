@@ -65,7 +65,7 @@ class CreateTestAccounts extends Command
                             'last_name' => $label,
                             'account_source' => Customer::SOURCE_ONLINE,
                             'contact_number' => '',
-                            'address' => 'Test account - update the address before requesting delivery',
+                            'address' => Customer::TEST_ADDRESS_PLACEHOLDER,
                             'status' => 'active',
                             'total_rentals' => 0,
                             'join_date' => now()->toDateString(),

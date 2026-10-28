@@ -9,8 +9,8 @@ import { showAlert } from '@/lib/toast';
  * Reports.
  *
  * Rental Reports (the panelists' layout) opens by default; Other Reports
- * holds inventory, payments, outstanding balances, supplier purchases and
- * deliveries as a carousel of slides in the same layout.
+ * holds inventory, payments, outstanding balances, supplier purchases,
+ * deliveries and refills as a carousel of slides in the same layout.
  */
 
 interface Props {

@@ -5,19 +5,20 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveCo
 import { Badge, Empty, KpiRow, PagedTable, Panel, PeriodBar, peso, pesoShort, type Kpi } from './report-ui';
 
 /**
- * Other Reports — five slides in a carousel, each laid out like Rental
+ * Other Reports — six slides in a carousel, each laid out like Rental
  * Reports: four KPI cards, a chart and a breakdown side by side, and a
  * paged table. They share the period bar; the slide on screen is kept in
  * the address bar, so changing the period does not jump back to slide 1.
  */
 
-export type Slide = 'inventory' | 'payments' | 'outstanding' | 'purchases' | 'deliveries';
+export type Slide = 'inventory' | 'payments' | 'outstanding' | 'purchases' | 'deliveries' | 'refills';
 
 interface InventoryRow { tank_type: string; available: number; reserved: number; rented: number; maintenance: number; fleet: number; rate_label: string; low: boolean }
 interface PaymentRow { date: string; reference: string; customer: string; method: 'cash' | 'gcash'; kind: string; amount: number }
 interface OwingRow { reference: string; customer: string; charge: number; paid: number; balance: number; days: number; status: string; link: string }
 interface PurchaseRow { date: string; reference: string; supplier: string; status: string; total: number; paid: number; owed: number }
 interface DeliveryRow { date: string; customer: string; reference: string; tank_type: string | null; status: string; status_label: string; link: string }
+interface RefillRow { date: string; customer: string; reference: string; tank_id: string | null; tank_type: string | null; method: string; total: number; status: string; status_label: string; link: string }
 
 export interface OtherReportsData {
     slide: Slide;
@@ -29,6 +30,7 @@ export interface OtherReportsData {
         outstanding: { kpis: Kpi[]; series: { label: string; amount: number; count: number }[]; split: { label: string; value: number; count: number }[]; rows: OwingRow[] };
         purchases: { kpis: Kpi[]; series: { label: string; ordered: number; paid: number; owed: number }[]; bySupplier: { supplier: string; orders: number; total: number; owed: number }[]; rows: PurchaseRow[] };
         deliveries: { kpis: Kpi[]; series: { label: string; waiting: number; out: number; delivered: number; stopped: number }[]; statuses: { status: string; label: string; count: number }[]; rows: DeliveryRow[] };
+        refills: { kpis: Kpi[]; series: { label: string; refilled: number; in_progress: number; stopped: number }[]; byType: { tank_type: string; count: number; total: number }[]; rows: RefillRow[] };
     };
 }
 
@@ -38,6 +40,7 @@ export const SLIDES: { key: Slide; name: string }[] = [
     { key: 'outstanding', name: 'Outstanding Balances' },
     { key: 'purchases', name: 'Supplier Purchases' },
     { key: 'deliveries', name: 'Deliveries' },
+    { key: 'refills', name: 'Refills' },
 ];
 
 const C = { blue: '#2F6FB0', green: '#10B981', amber: '#F59E0B', red: '#F43F5E', slate: '#94A3B8', violet: '#8B5CF6' };
@@ -364,6 +367,50 @@ function DeliveriesSlide({ s, period }: { s: OtherReportsData['slides']['deliver
     );
 }
 
+function RefillsSlide({ s, period }: { s: OtherReportsData['slides']['refills']; period: string }) {
+    return (
+        <>
+            <KpiRow kpis={s.kpis} />
+            <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+                <Panel title={`Refills – ${period}`} subtitle="Where this period's refill requests are now">
+                    <ChartBox>
+                        <BarChart data={s.series}>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E7EB" />
+                            <XAxis dataKey="label" {...axis} />
+                            <YAxis {...axis} allowDecimals={false} width={40} />
+                            <Tooltip cursor={{ fill: '#F3F4F6' }} />
+                            <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
+                            <Bar dataKey="in_progress" name="In progress" stackId="r" fill={C.amber} isAnimationActive={false} />
+                            <Bar dataKey="refilled" name="Refilled" stackId="r" fill={C.green} isAnimationActive={false} />
+                            <Bar dataKey="stopped" name="Declined / cancelled" stackId="r" fill={C.red} radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                        </BarChart>
+                    </ChartBox>
+                </Panel>
+                <Panel title="By Tank Type" subtitle="Refill requests in the period">
+                    <Donut data={s.byType.map((t, i) => ({ label: t.tank_type, value: t.count, colour: TYPE_COLOURS[i % TYPE_COLOURS.length], sub: `${peso(t.total)} refilled` }))} />
+                </Panel>
+            </div>
+            <PagedTable
+                title={`Refill Requests – ${period}`}
+                rows={s.rows}
+                noun={['refill', 'refills']}
+                empty="No refill requests in this period."
+                rowKey={(r) => r.reference + r.date}
+                columns={[
+                    { label: 'Date', cell: (r) => r.date },
+                    { label: 'Customer', cell: (r) => r.customer },
+                    { label: 'Tracking No.', cell: (r) => <a href={r.link} className="font-medium text-blue-600 hover:underline dark:text-blue-400">{r.reference}</a> },
+                    { label: 'Tank ID', cell: (r) => r.tank_id ?? '—' },
+                    { label: 'Tank Type', cell: (r) => r.tank_type ?? '—' },
+                    { label: 'Method', cell: (r) => r.method },
+                    { label: 'Total', cell: (r) => peso(r.total), align: 'right' },
+                    { label: 'Status', cell: (r) => <Badge tone={DELIVERY_TONE[r.status]}>{r.status_label}</Badge> },
+                ]}
+            />
+        </>
+    );
+}
+
 // --------------------------------------------------------------- carousel --
 
 export function OtherReports({ data, range, from, to }: { data: OtherReportsData; range: 'daily' | 'weekly' | 'monthly' | 'custom'; from: string; to: string }) {
@@ -425,6 +472,7 @@ export function OtherReports({ data, range, from, to }: { data: OtherReportsData
             {data.slide === 'outstanding' && <OutstandingSlide s={s.outstanding} />}
             {data.slide === 'purchases' && <PurchasesSlide s={s.purchases} period={data.periodLabel} />}
             {data.slide === 'deliveries' && <DeliveriesSlide s={s.deliveries} period={data.periodLabel} />}
+            {data.slide === 'refills' && <RefillsSlide s={s.refills} period={data.periodLabel} />}
         </div>
     );
 }
