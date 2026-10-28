@@ -3,7 +3,8 @@ import { GcashPaymentField } from '@/components/gcash-payment-field';
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { activeRentalLabel, REFILL_LOCKED_MESSAGE, type DeliveryStatus } from '@/lib/rental-status';
-import { Package, RefreshCw, Truck } from 'lucide-react';
+import { formatPhoneNumber, isValidPhilippinePhone, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
+import { Package, Phone, RefreshCw, Truck } from 'lucide-react';
 import { type FormEvent, type ReactNode } from 'react';
 
 interface ActiveTank {
@@ -72,7 +73,8 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
         start_date: today,
         end_date: '',
         recipient_name: profile.name,
-        contact_number: profile.contact_number ?? '',
+        // Philippine mobile in +63 format, as the server checks it.
+        contact_number: formatPhoneNumber(profile.contact_number),
         purpose: '',
         address: profile.address,
         payment_method: 'cash' as 'cash' | 'gcash',
@@ -364,16 +366,24 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                                         />
                                     </Field>
                                     <Field id="contact" label="Contact number">
-                                        <input
-                                            id="contact"
-                                            type="tel"
-                                            required
-                                            autoComplete="tel"
-                                            placeholder="09XXXXXXXXX"
-                                            className={inputClass}
-                                            value={data.contact_number}
-                                            onChange={(event) => setData('contact_number', event.target.value)}
-                                        />
+                                        <div className="relative">
+                                            <span className="absolute top-1/2 left-3 -translate-y-1/2 font-medium text-gray-600 dark:text-gray-400">+63</span>
+                                            <Phone className="absolute top-1/2 left-12 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+                                            <input
+                                                id="contact"
+                                                type="tel"
+                                                inputMode="numeric"
+                                                required
+                                                autoComplete="tel-national"
+                                                placeholder="9XXXXXXXXX"
+                                                className={`${inputClass} pl-[4.5rem]`}
+                                                value={stripCountryCode(data.contact_number)}
+                                                onChange={(event) => setData('contact_number', formatPhoneNumber(sanitizePhoneDigits(event.target.value)))}
+                                            />
+                                        </div>
+                                        {data.contact_number !== '' && !isValidPhilippinePhone(data.contact_number) && (
+                                            <p className="mt-1 text-xs text-red-600 dark:text-red-400">Enter 10 digits starting with 9, e.g. +63 9171234567.</p>
+                                        )}
                                     </Field>
                                     <Field id="purpose" label="Purpose">
                                         <textarea
@@ -469,7 +479,7 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                                     </label>
                                     <button
                                         type="submit"
-                                        disabled={!pricingReady || processing || (data.payment_method === 'gcash' && !data.reference_number)}
+                                        disabled={!pricingReady || processing || !isValidPhilippinePhone(data.contact_number) || (data.payment_method === 'gcash' && !data.reference_number)}
                                         className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                         <RefreshCw className={`h-4 w-4 ${processing ? 'animate-spin' : ''}`} />
