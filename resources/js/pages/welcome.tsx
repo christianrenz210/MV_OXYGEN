@@ -5,11 +5,15 @@ import { TankDetailsDialog } from '@/components/tank-details-dialog';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold = 10 }: { tanks?: TankOption[]; tankSizes?: string[]; lowStockThreshold?: number }) {
     const { props: { auth } } = usePage<SharedData>();
     const [showAllTanks, setShowAllTanks] = useState(false);
+    // Feature card tapped on a touch screen; stays lit until tapped again or
+    // another card is tapped. A mouse only ever gets the hover highlight.
+    const [selectedFeature, setSelectedFeature] = useState<string | null>(null);
+    const lastPointer = useRef<string>('mouse');
     // The tank whose details are open: description, content, Rent Now.
     const [selectedTank, setSelectedTank] = useState<TankOption | null>(null);
 
@@ -129,29 +133,30 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                     desc: 'Choose an available oxygen tank and select the rental period that fits your needs.',
                                     icon: 'M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z',
                                     delay: '0.4s',
-                                    linkHref: '/#rental-options',
-                                    linkLabel: 'View Rental Options',
                                 },
                                 {
                                     title: 'Tank Availability',
                                     desc: 'View the real-time availability of gas tanks, including the number of available, rented, empty, and for-refill tanks.',
                                     icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
                                     delay: '0.5s',
-                                    linkHref: '/#rental-options',
-                                    linkLabel: 'Check Availability',
                                 },
                                 {
                                     title: 'Rental Tracking',
                                     desc: 'Monitor your confirmed rental, due date, and return status from your account.',
                                     icon: 'M17.657 16.657L13.414 20.9a2 2 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z',
                                     delay: '0.6s',
-                                    linkHref: null,
-                                    linkLabel: null,
                                 },
                             ].map((card) => (
                                 <article
                                     key={card.title}
-                                    className="flex items-start gap-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 shadow-sm hover:shadow-md transition-shadow duration-300 animate-fadeInUp"
+                                    tabIndex={0}
+                                    data-selected={selectedFeature === card.title}
+                                    onPointerDown={(e) => (lastPointer.current = e.pointerType)}
+                                    onClick={() => {
+                                        if (lastPointer.current === 'mouse') return;
+                                        setSelectedFeature((current) => (current === card.title ? null : card.title));
+                                    }}
+                                    className="flex items-start gap-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 shadow-sm transition-[background-color,border-color,box-shadow] duration-250 ease-out animate-fadeInUp cursor-default select-none [-webkit-tap-highlight-color:transparent] outline-none hover-fine:border-blue-400 hover-fine:bg-blue-50 hover-fine:shadow-lg hover-fine:shadow-blue-500/15 dark:hover-fine:border-blue-500 dark:hover-fine:bg-blue-950/60 data-[selected=true]:border-blue-400 data-[selected=true]:bg-blue-50 data-[selected=true]:shadow-lg data-[selected=true]:shadow-blue-500/15 dark:data-[selected=true]:border-blue-500 dark:data-[selected=true]:bg-blue-950/60 focus-visible:border-blue-400 focus-visible:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-500/60 dark:focus-visible:border-blue-500 dark:focus-visible:bg-blue-950/60"
                                     style={{ animationDelay: card.delay }}
                                 >
                                     <span className="flex-none w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-900/40 flex items-center justify-center">
@@ -172,14 +177,6 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                         <p className="mt-1.5 text-sm leading-relaxed text-[#706f6c] dark:text-gray-400">
                                             {card.desc}
                                         </p>
-                                        {card.linkHref && (
-                                            <a
-                                                href={card.linkHref}
-                                                className="mt-2 inline-block text-sm font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
-                                            >
-                                                {card.linkLabel} →
-                                            </a>
-                                        )}
                                     </div>
                                 </article>
                             ))}
