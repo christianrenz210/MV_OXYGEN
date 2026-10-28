@@ -294,12 +294,14 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                                         {processing && <LoaderCircle className="w-4 h-4 mr-2 animate-spin" />}
                                         Login
                                     </Button>
-
+                                        <p className="text-sm text-gray-600 dark:text-gray-400 text-center mt-3">
+                                            Don't have an account?
+                                        </p>
                                     <a
                                         href={route('register')}
                                         className="text-sm text-[#1D5BF0] hover:text-[#1440B8] dark:text-[#ABD2FA] dark:hover:text-white text-center block mt-3 transition-colors"
                                     >
-                                        Don't have an account? Register
+                                        Sign up
                                     </a>
                                 </form>
 
