@@ -341,6 +341,37 @@ class RentalRequest extends Model
     }
 
     /**
+     * The refills asked for on this rental's tanks, newest first. Empty for a
+     * refill itself and for a rental not yet approved.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function refillHistory(): array
+    {
+        if ($this->source_rental_id || ! $this->rental) {
+            return [];
+        }
+
+        return self::where('source_rental_id', $this->rental->id)
+            ->latest('id')
+            ->get()
+            ->map(fn (self $r) => [
+                'id' => $r->id,
+                'tracking_number' => $r->tracking_number,
+                'tank_id' => $r->assigned_tank_id,
+                'status' => $r->status,
+                'fulfillment_method' => $r->fulfillment_method,
+                'payment_method' => $r->payment_method,
+                'total' => round((float) $r->estimated_total, 2),
+                'requested_at' => $r->created_at?->toIso8601String(),
+                'refilled_at' => in_array($r->status, ['delivered', 'completed'], true)
+                    ? \Illuminate\Support\Carbon::parse($r->pod_delivered_at ?? $r->updated_at)->toIso8601String()
+                    : null,
+            ])
+            ->all();
+    }
+
+    /**
      * What the customer hands over when the tank arrives, from what they chose
      * on the request: the amount paid now (the whole total by Full Payment, the
      * deposit and delivery fee by Deposit), in cash to the rider or at the

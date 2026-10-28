@@ -148,3 +148,25 @@ it('takes a cash refill without a cash amount', function () {
     $this->actingAs($this->user)->post('/user/refills', $payload)->assertSessionHasNoErrors();
     expect(RentalRequest::latest('id')->first()->cash_amount)->toBeNull();
 });
+
+it('lists the refills on the rental detail pages for the customer and staff', function () {
+    $this->actingAs($this->user)->post('/user/refills', refillPayload(['fulfillment_method' => 'pickup']))->assertSessionHasNoErrors();
+    $order = RentalRequest::latest('id')->first();
+    $staff = User::factory()->create(['role' => 'admin']);
+    $this->actingAs($staff)->post('/rentals/'.$order->id.'/approve')->assertSessionHasNoErrors();
+    app(DeliveryDispatch::class)->releaseAtStore($order->fresh(), $staff, 'Diego Santos');
+
+    $this->actingAs($this->user)->get('/user/rentals/'.$this->original->id)->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('refills', 1)
+        ->where('refills.0.id', $order->id)
+        ->where('refills.0.tank_id', $this->tanks->last()->tank_id)
+        ->where('refills.0.status', 'completed')
+        ->where('refills.0.total', 625.5)
+        ->whereNot('refills.0.refilled_at', null));
+
+    $this->actingAs($staff)->get('/rentals/'.$this->original->id)->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('refills', 1)->where('refills.0.id', $order->id));
+
+    // The refill's own page has no history of its own.
+    $this->actingAs($this->user)->get('/user/rentals/'.$order->id)->assertInertia(fn (AssertableInertia $page) => $page->has('refills', 0));
+});

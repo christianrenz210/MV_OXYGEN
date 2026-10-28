@@ -990,6 +990,8 @@ class UserRentalController extends Controller
             'rentalRequest' => $rentalRequest,
             // Paid by Deposit: what has been taken from it so far, and what is left.
             'depositPlan' => DepositPlan::applies($rentalRequest) ? DepositPlan::status($rentalRequest) + DepositPlan::terms() : null,
+            // Every refill asked for on this rental's tanks.
+            'refills' => $rentalRequest->refillHistory(),
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
             'auth' => [

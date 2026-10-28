@@ -599,6 +599,8 @@ class RentalController extends Controller
                 : null,
             // What the customer pays on delivery or pickup, as they chose it.
             'collection' => $rentalRequest->collection(),
+            // Every refill asked for on this rental's tanks.
+            'refills' => $rentalRequest->refillHistory(),
             'paymentRejectionReasons' => config('gcash.rejection_reasons'),
             'auth' => [
                 'user' => auth()->user()

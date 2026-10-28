@@ -11,6 +11,7 @@ import { showAlert } from '@/lib/toast';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
 import { PaymentDetailsCard, ReceiptImage, type PaymentDetails } from '@/components/rentals/payment-details-card';
 import DepositPlanCard, { type DepositPlanStatus } from '@/components/rentals/deposit-plan-card';
+import RefillHistoryCard, { type RefillHistoryItem } from '@/components/rentals/refill-history-card';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface RentalRequest {
@@ -61,6 +62,8 @@ interface PageProps {
     billingInfo?: any;
     /** Paid by Deposit: deductions so far and what comes back on return. */
     depositPlan?: DepositPlanStatus | null;
+    /** Refills asked for on this rental's tanks, newest first. */
+    refills?: RefillHistoryItem[];
     auth: {
         user: {
             id: number;
@@ -73,9 +76,9 @@ interface PageProps {
 
 export default function RentalShow() {
     // Approved, payment checked, out for delivery: each change shows without a refresh.
-    useLiveRefresh(['rentalRequest', 'billingInfo', 'depositPlan']);
+    useLiveRefresh(['rentalRequest', 'billingInfo', 'depositPlan', 'refills']);
     const { props } = usePage<PageProps>();
-    const { rentalRequest, breadcrumbs, auth, billingInfo, depositPlan } = props;
+    const { rentalRequest, breadcrumbs, auth, billingInfo, depositPlan, refills = [] } = props;
     const isPickup = rentalRequest.fulfillment_method === 'pickup' || rentalRequest.address === 'Pickup at Store';
     const peso = (value: string | number | null | undefined) =>
         `₱${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -434,6 +437,15 @@ export default function RentalShow() {
                                 </div>
                             </CardContent>
                         </Card>}
+
+                        {/* Refills done on this rental's tanks */}
+                        {rentalRequest.request_type !== 'refill' && rentalRequest.rental && (
+                            <RefillHistoryCard
+                                refills={refills}
+                                audience="customer"
+                                requestHref={rentalRequest.status === 'delivered' ? `/user/refills?rental=${rentalRequest.rental.id}` : null}
+                            />
+                        )}
 
                         {/* Estimated Charges, quoted when the request was submitted */}
                         {rentalRequest.estimated_total != null && (
