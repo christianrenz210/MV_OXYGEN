@@ -40,12 +40,28 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                         Oxygen Tank Rental Services
                                     </h1>
                                     <p
-                                        className="text-[#706f6c] dark:text-[#A1A09A] mb-6 max-w-xl"
+                                        className="text-[#706f6c] dark:text-[#A1A09A] mb-4 max-w-xl"
                                         style={{ fontSize: 'clamp(1rem, 2vw, 1.125rem)' }}
                                     >
-                                        Check available oxygen tanks, request a rental, and track your rental status
-                                        online.
+                                        MV Oxygen Tank Trading provides a wide variety of gas cylinders, including medical
+                                        oxygen, industrial oxygen, argon, nitrogen, and acetylene, offering reliable rental
+                                        and refill services.
                                     </p>
+                                    <ul className="mb-6 max-w-xl space-y-1.5 text-sm sm:text-base text-[#706f6c] dark:text-[#A1A09A]">
+                                        {[
+                                            ['📍', 'Location', 'Poblacion East, General Tinio, Nueva Ecija'],
+                                            ['📅', 'Operating Days', 'Monday – Sunday (Daily)'],
+                                            ['🕒', 'Operating Hours', '7:00 AM – 4:00 PM'],
+                                            ['🌐', 'Online Access', 'Available 24/7'],
+                                        ].map(([icon, label, value]) => (
+                                            <li key={label} className="flex gap-2">
+                                                <span aria-hidden="true">{icon}</span>
+                                                <span>
+                                                    <span className="font-semibold text-[#1b1b18] dark:text-[#EDEDEC]">{label}:</span> {value}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
                                 </header>
 
                                 <div
