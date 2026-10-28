@@ -134,7 +134,7 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                 },
                                 {
                                     title: 'Tank Availability',
-                                    desc: 'See which oxygen tanks are currently available for rental.',
+                                    desc: 'View the real-time availability of gas tanks, including the number of available, rented, empty, and for-refill tanks.',
                                     icon: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
                                     delay: '0.5s',
                                     linkHref: '/#rental-options',
