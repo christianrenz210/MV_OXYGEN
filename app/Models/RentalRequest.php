@@ -84,6 +84,8 @@ class RentalRequest extends Model
         'payment_review',
         'minimum_release_payment',
         'vat_amount',
+        'rental_status',
+        'delivery_status',
     ];
 
     /**
@@ -227,6 +229,36 @@ class RentalRequest extends Model
     public function getPrimaryTankTypeAttribute(): string
     {
         return trim(explode(',', (string) $this->tank_type)[0] ?? '');
+    }
+
+    /**
+     * Where the tank is, apart from the rental itself: a rental is active from
+     * approval, while its tank goes Waiting for Preparation → Preparing → Out
+     * for Delivery → Delivered (a Store Pickup skips Out for Delivery). Read
+     * from status, which already moves through these steps; null before
+     * approval and for a declined or cancelled request.
+     */
+    public const DELIVERY_STATUSES = [
+        'approved' => 'waiting',
+        'preparing' => 'preparing',
+        'in_transit' => 'out_for_delivery',
+        'delivered' => 'delivered',
+        'completed' => 'delivered',
+    ];
+
+    public function getDeliveryStatusAttribute(): ?string
+    {
+        return self::DELIVERY_STATUSES[$this->status] ?? null;
+    }
+
+    /** pending → active (from approval, delivered or not) → ended; or rejected / canceled. */
+    public function getRentalStatusAttribute(): string
+    {
+        return match (true) {
+            in_array($this->status, self::ACTIVE_STATUSES, true) => 'active',
+            $this->status === 'completed' => 'ended',
+            default => (string) $this->status,
+        };
     }
 
     public function getStatusBadgeAttribute(): string

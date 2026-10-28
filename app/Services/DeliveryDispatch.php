@@ -167,7 +167,8 @@ class DeliveryDispatch
                 app(ActiveRentalRequests::class)->complete($request);
                 $this->log($rider, $request, 'delivery_completed',
                     "Rider {$rider->name} delivered {$request->tank_type} to {$this->recipient($request)} (received by {$proof['pod_signed_by']})", 'success');
-                $this->notifyCustomer($request, 'Delivery Complete', "Your delivery for {$request->tank_type} has been delivered.");
+                $this->notifyCustomer($request, 'Delivery Complete', "Your delivery for {$request->tank_type} has been delivered."
+                    . ($request->source_rental_id ? '' : ' You can now request refills for this tank.'));
             } else {
                 $this->log($rider, $request, 'pickup_completed',
                     "Rider {$rider->name} collected {$request->tank_type} ({$task->code}, handed over by {$proof['pod_signed_by']})", 'success');
@@ -289,7 +290,8 @@ class DeliveryDispatch
             app(ActiveRentalRequests::class)->complete($request);
             $this->log($staff, $request, 'store_pickup_released',
                 "{$staff->name} released {$request->tank_type} at the store to {$receivedBy}", 'success');
-            $this->notifyCustomer($request, 'Picked Up', "You picked up your {$request->tank_type} at the store.");
+            $this->notifyCustomer($request, 'Picked Up', "You picked up your {$request->tank_type} at the store."
+                . ($request->source_rental_id ? '' : ' You can now request refills for this tank.'));
         });
     }
 

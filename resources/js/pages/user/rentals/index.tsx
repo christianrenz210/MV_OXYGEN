@@ -1,9 +1,10 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
-import { Package, Calendar, Eye, PlusCircle, Clock, CheckCircle, AlertCircle, History, MapPin, ClipboardList, XCircle } from 'lucide-react';
+import { Package, Calendar, Eye, PlusCircle, Clock, CheckCircle, AlertCircle, History, MapPin, ClipboardList, XCircle, RefreshCw } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
+import { activeRentalLabel, REFILL_LOCKED_MESSAGE, type DeliveryStatus } from '@/lib/rental-status';
 
 interface RentalRequest {
     id: number;
@@ -17,6 +18,11 @@ interface RentalRequest {
     contact_number: string;
     address?: string;
     status: 'pending' | 'approved' | 'preparing' | 'in_transit' | 'delivered' | 'rejected' | 'completed' | 'canceled';
+    // The rental (active from approval) and where its tank is, kept apart.
+    rental_status: 'pending' | 'active' | 'ended' | 'rejected' | 'canceled';
+    delivery_status: DeliveryStatus | null;
+    // Set on a refill or extra-rental order for a tank the customer already has.
+    source_rental_id?: number | null;
     admin_notes?: string;
     rejected_reason?: string;
     payment_review?: 'awaiting' | 'confirmed' | 'rejected' | null;
@@ -87,9 +93,9 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
         router.visit('/user/rentals/create');
     };
 
-    // Once an order is delivered (or fully completed), it moves to History —
-    // "My Rentals" only tracks work still in progress.
-    const activeRequests = rentalRequests.filter((r) => !['delivered', 'completed'].includes(r.status));
+    // A rental stays here from approval until it is returned (completed), then
+    // moves to History. A refill order is completed once delivered.
+    const activeRequests = rentalRequests.filter((r) => r.status !== 'completed');
 
     const breadcrumbsWithIndex: BreadcrumbItem[] = [
         ...breadcrumbs,
@@ -207,7 +213,11 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                     const StatusIcon = getStatusIcon(request.status);
                                     const isTrackable = ['approved', 'preparing', 'in_transit', 'delivered'].includes(request.status);
                                     // Saved with the request since Section L; older rows only had the address.
-                                    const pickupType = (request.fulfillment_method ?? (request.address === 'Pickup at Store' ? 'pickup' : 'delivery')) === 'pickup' ? 'Store Pickup' : 'Delivery';
+                                    const isPickup = (request.fulfillment_method ?? (request.address === 'Pickup at Store' ? 'pickup' : 'delivery')) === 'pickup';
+                                    const pickupType = isPickup ? 'Store Pickup' : 'Delivery';
+                                    // An approved rental is active at once; refill waits for the tank.
+                                    const activeRental = !request.source_rental_id && request.rental_status === 'active';
+                                    const canRefill = activeRental && request.delivery_status === 'delivered' && !!request.rental && !request.rental.return_date;
                                     return (
                                         <tr key={request.id} className="border-b border-gray-100 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
                                             <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
@@ -232,8 +242,8 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                                 {request.purpose}
                                             </td>
                                             <td className="py-3 px-4">
-                                                <span className={`px-2 py-1 text-xs rounded-full ${getStatusBadge(request.status)}`}>
-                                                    {getStatusLabel(request.status)}
+                                                <span className={`px-2 py-1 text-xs rounded-full whitespace-nowrap ${getStatusBadge(request.status)}`}>
+                                                    {activeRental ? activeRentalLabel(request.delivery_status, isPickup) : getStatusLabel(request.status)}
                                                 </span>
                                                 {request.payment_review === 'rejected' && (
                                                     <span className="mt-1 block w-fit rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/40 dark:text-red-300">
@@ -264,7 +274,32 @@ export default function UserRentalIndex({ breadcrumbs = [{ title: 'Dashboard', h
                                                             Track
                                                         </a>
                                                     )}
+                                                    {canRefill && (
+                                                        <a
+                                                            href={`/user/refills?rental=${request.rental!.id}`}
+                                                            className="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 flex items-center"
+                                                        >
+                                                            <RefreshCw className="w-4 h-4 mr-1" />
+                                                            Refill
+                                                        </a>
+                                                    )}
                                                 </div>
+                                                {activeRental && !canRefill && (
+                                                    <div className="mt-1.5 max-w-[14rem]">
+                                                        <button
+                                                            type="button"
+                                                            disabled
+                                                            aria-describedby={`refill-locked-${request.id}`}
+                                                            className="flex cursor-not-allowed items-center text-gray-400 dark:text-gray-500"
+                                                        >
+                                                            <RefreshCw className="w-4 h-4 mr-1" />
+                                                            Refill
+                                                        </button>
+                                                        <p id={`refill-locked-${request.id}`} className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                                            {REFILL_LOCKED_MESSAGE}
+                                                        </p>
+                                                    </div>
+                                                )}
                                             </td>
                                         </tr>
                                     );

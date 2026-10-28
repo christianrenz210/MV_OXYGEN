@@ -35,6 +35,7 @@ class UserRentalController extends Controller
             $totalOutstandingBalance = 0;
         } else {
             $rentalRequests = RentalRequest::where('customer_id', $customer->id)
+                ->with('rental:id,rental_request_id,status,return_date')
                 ->orderBy('created_at', 'desc')
                 ->get();
 

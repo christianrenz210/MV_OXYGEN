@@ -39,8 +39,22 @@ class UserRefillController extends Controller
                 'image' => $tank->type?->image_url ?? $tank->artwork_url,
             ]))->values() : collect();
 
+        // Active from approval, but not refillable until the tank has arrived.
+        $waitingRentals = $customer ? $this->rentals->awaitingDelivery($customer)->with('rentalRequest')->get()
+            ->map(fn ($rental) => [
+                'rental_id' => $rental->id,
+                'tank_type' => $rental->rentalRequest->tank_type,
+                'tank_size' => $rental->rentalRequest->tank_size,
+                'tracking_number' => $rental->rentalRequest->tracking_number,
+                'fulfillment_method' => $rental->rentalRequest->fulfillment_method,
+                'delivery_status' => $rental->rentalRequest->delivery_status,
+            ])->values() : collect();
+
         return Inertia::render('user/refills/index', [
             'activeTanks' => $activeTanks,
+            'waitingRentals' => $waitingRentals,
+            // "Refill" on My Rentals opens this page with that rental's tank chosen.
+            'selectedRental' => $request->integer('rental') ?: null,
             'profile' => [
                 'name' => $customer?->name ?? $request->user()->name,
                 'contact_number' => $customer?->contact_number ?? $request->user()->phone,

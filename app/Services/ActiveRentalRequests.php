@@ -36,6 +36,14 @@ class ActiveRentalRequests
                 ->where('status', 'delivered')->whereNull('source_rental_id'));
     }
 
+    /** Active since approval, but the tank has not reached the customer yet: no refill until it does. */
+    public function awaitingDelivery(Customer $customer): Builder
+    {
+        return Rental::where('customer_id', $customer->id)->where('status', 'active')->whereNull('return_date')
+            ->whereHas('rentalRequest', fn ($q) => $q->where('customer_id', $customer->id)
+                ->whereIn('status', ['approved', 'preparing', 'in_transit'])->whereNull('source_rental_id'));
+    }
+
     public function tanks(Rental $rental): Collection
     {
         $tanks = $rental->rentalRequest->tanks;
@@ -50,6 +58,9 @@ class ActiveRentalRequests
 
     public function selection(Customer $customer, int $rentalId, int $tankId): array
     {
+        if ($this->awaitingDelivery($customer)->whereKey($rentalId)->exists()) {
+            throw ValidationException::withMessages(['tank_id' => 'Refill available once your tank is delivered.']);
+        }
         $rental = $this->activeRentals($customer)->whereKey($rentalId)->lockForUpdate()->first();
         $tank = $rental ? $this->tanks($rental)->firstWhere('id', $tankId) : null;
         if (! $tank) {

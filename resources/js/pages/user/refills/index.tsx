@@ -2,7 +2,8 @@ import { Breadcrumbs } from '@/components/breadcrumbs';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
 import AppLayout from '@/layouts/app-layout';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Package, RefreshCw } from 'lucide-react';
+import { activeRentalLabel, REFILL_LOCKED_MESSAGE, type DeliveryStatus } from '@/lib/rental-status';
+import { Package, RefreshCw, Truck } from 'lucide-react';
 import { type FormEvent, type ReactNode } from 'react';
 
 interface ActiveTank {
@@ -18,8 +19,20 @@ interface ActiveTank {
     image: string | null;
 }
 
+/** Active since approval; the tank is still on its way, so it cannot be refilled yet. */
+interface WaitingRental {
+    rental_id: number;
+    tank_type: string;
+    tank_size: string | null;
+    tracking_number: string;
+    fulfillment_method: 'delivery' | 'pickup' | null;
+    delivery_status: DeliveryStatus | null;
+}
+
 interface Props {
     activeTanks: ActiveTank[];
+    waitingRentals: WaitingRental[];
+    selectedRental: number | null;
     profile: { name: string; contact_number: string | null; address: string };
     today: string;
     flash?: { success?: string; error?: string };
@@ -48,10 +61,12 @@ function Field({ id, label, children }: { id: string; label: string; children: R
     );
 }
 
-export default function Refills({ activeTanks, profile, today, flash, recentRequests }: Props) {
+export default function Refills({ activeTanks, waitingRentals = [], selectedRental = null, profile, today, flash, recentRequests }: Props) {
+    // "Refill" on My Rentals: that rental's first tank, chosen already.
+    const preselected = activeTanks.find((tank) => tank.rental_id === selectedRental);
     const form = useForm({
-        rental_id: '',
-        tank_id: '',
+        rental_id: preselected ? String(preselected.rental_id) : '',
+        tank_id: preselected ? String(preselected.tank_id) : '',
         request_type: 'refill' as 'rental' | 'refill',
         fulfillment_method: 'pickup' as 'delivery' | 'pickup',
         start_date: today,
@@ -140,7 +155,42 @@ export default function Refills({ activeTanks, profile, today, flash, recentRequ
                         <Package className="h-5 w-5" />
                         Your active rented tanks
                     </h2>
-                    {activeTanks.length === 0 ? (
+                    {waitingRentals.length > 0 && (
+                        <ul className="space-y-2">
+                            {waitingRentals.map((rental) => (
+                                <li
+                                    key={rental.rental_id}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-gray-300 p-3 text-sm dark:border-gray-600"
+                                >
+                                    <div>
+                                        <p className="font-medium">
+                                            {rental.tank_type}
+                                            {rental.tank_size ? ` · ${rental.tank_size}` : ''} · {rental.tracking_number}
+                                        </p>
+                                        <p className="flex items-center gap-1 text-gray-500 dark:text-gray-400">
+                                            <Truck className="h-4 w-4" />
+                                            {activeRentalLabel(rental.delivery_status, rental.fulfillment_method === 'pickup')}
+                                        </p>
+                                    </div>
+                                    <div className="text-right">
+                                        <button
+                                            type="button"
+                                            disabled
+                                            aria-describedby={`refill-locked-${rental.rental_id}`}
+                                            className="inline-flex cursor-not-allowed items-center gap-1 rounded-lg bg-gray-100 px-3 py-1.5 text-gray-400 dark:bg-gray-700 dark:text-gray-500"
+                                        >
+                                            <RefreshCw className="h-4 w-4" />
+                                            Refill
+                                        </button>
+                                        <p id={`refill-locked-${rental.rental_id}`} className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                            {REFILL_LOCKED_MESSAGE}
+                                        </p>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {activeTanks.length === 0 && waitingRentals.length > 0 ? null : activeTanks.length === 0 ? (
                         <div className="space-y-4 py-6 text-center">
                             <div className="space-y-2 text-gray-500 dark:text-gray-400">
                                 <p className="font-semibold text-gray-900 dark:text-gray-100">No Active Rentals Found</p>

@@ -140,7 +140,10 @@ class RentalController extends Controller
                 'user_id' => $customerUser->id,
                 'type' => 'success',
                 'title' => 'Rental Approved',
-                'message' => "Your rental request for {$rentalRequest->tank_type} has been approved",
+                // A rental is active from approval; its tank follows (Preparing, Out for Delivery, Delivered).
+                'message' => $rentalRequest->source_rental_id
+                    ? "Your request for {$rentalRequest->tank_type} has been approved"
+                    : "Your rental for {$rentalRequest->tank_type} is approved and now active. We'll let you know as your tank is prepared and delivered.",
                 'link' => "/user/rentals/{$rentalRequest->id}",
                 'read' => false,
             ]);
