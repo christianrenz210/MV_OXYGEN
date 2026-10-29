@@ -3,6 +3,7 @@ import { SidebarProvider, SidebarInset, SidebarTrigger } from '@/components/ui/s
 import { SupplierSidebar } from '@/components/supplier-sidebar';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { HeaderUserMenu } from '@/components/header-user-menu';
+import { WelcomeModal } from '@/components/welcome-modal';
 
 interface SupplierLayoutProps {
     children: ReactNode;
@@ -25,6 +26,7 @@ export default function SupplierLayout({ children }: SupplierLayoutProps) {
                     {children}
                 </main>
             </SidebarInset>
+            <WelcomeModal />
         </SidebarProvider>
     );
 }

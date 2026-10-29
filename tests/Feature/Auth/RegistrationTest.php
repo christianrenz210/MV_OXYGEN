@@ -55,6 +55,8 @@ test('new users can register', function () {
     expect(Hash::check('password1', $user->password))->toBeTrue();
     $this->assertAuthenticatedAs($user);
     expect(session(PendingRegistration::SESSION))->toBeNull();
+    // The first page greets the new account by name.
+    expect(session('welcome'))->toBe(['new' => true, 'name' => 'Test User']);
 });
 
 test('a wrong code creates nothing', function () {

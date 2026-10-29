@@ -108,6 +108,8 @@ class HandleInertiaRequests extends Middleware
                 'new_tracking_number' => $request->session()->get('new_tracking_number'),
                 // Paying the remaining balance shows a receipt with this id (user/rentals/show).
                 'transaction_id' => $request->session()->get('transaction_id'),
+                // Just signed in: { new, name } for the welcome modal.
+                'welcome' => $request->session()->get('welcome'),
             ],
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,

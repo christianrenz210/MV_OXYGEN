@@ -62,21 +62,18 @@ function Field({ id, label, children }: { id: string; label: string; children: R
     );
 }
 
-export default function Refills({ activeTanks, waitingRentals = [], selectedRental = null, profile, today, flash, recentRequests }: Props) {
+export default function Refills({ activeTanks, waitingRentals = [], selectedRental = null, profile, flash, recentRequests }: Props) {
     // "Refill" on My Rentals: that rental's first tank, chosen already.
     const preselected = activeTanks.find((tank) => tank.rental_id === selectedRental);
     const form = useForm({
         rental_id: preselected ? String(preselected.rental_id) : '',
         tank_id: preselected ? String(preselected.tank_id) : '',
-        request_type: 'refill' as 'rental' | 'refill',
+        request_type: 'refill' as const,
         fulfillment_method: 'pickup' as 'delivery' | 'pickup',
-        start_date: today,
-        end_date: '',
         recipient_name: profile.name,
         // Philippine mobile in +63 format, as the server checks it.
         contact_number: formatPhoneNumber(profile.contact_number),
         purpose: '',
-        address: profile.address,
         payment_method: 'cash' as 'cash' | 'gcash',
         amount_paid: 0,
         cash_amount: '',
@@ -86,13 +83,10 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
     });
     const { data, setData, processing, errors } = form;
     const selected = activeTanks.find((tank) => String(tank.rental_id) === data.rental_id && String(tank.tank_id) === data.tank_id);
-    const isRental = data.request_type === 'rental';
     const isPickup = data.fulfillment_method === 'pickup';
-    const content = selected?.content_price ?? 0;
-    const deposit = isRental ? (selected?.deposit_price ?? 0) : 0;
-    const total = content + deposit;
-    const pricingReady =
-        selected && selected.content_price !== null && content > 0 && (!isRental || (selected.deposit_price !== null && deposit >= 0));
+    // A refill charges the content only; the cylinder is already rented.
+    const total = selected?.content_price ?? 0;
+    const pricingReady = selected && selected.content_price !== null && total > 0;
     const selectTank = (value: string) => {
         const tank = activeTanks.find((item) => `${item.rental_id}:${item.tank_id}` === value);
         setData((current) => ({
@@ -110,9 +104,6 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
         form.transform((current) => ({
             ...current,
             amount_paid: total,
-            start_date: isRental ? current.start_date : '',
-            end_date: isRental ? current.end_date : '',
-            address: isRental && !isPickup ? current.address : '',
             cash_amount: current.payment_method === 'cash' ? current.cash_amount : '',
             reference_number: current.payment_method === 'gcash' ? current.reference_number : '',
             payment_receipt: current.payment_method === 'gcash' ? current.payment_receipt : null,
@@ -134,7 +125,7 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                     <div>
                         <h1 className="text-3xl font-bold">Refills</h1>
                         <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                            Select one of your active rented tanks to request Rental or Refill.
+                            Select one of your active rented tanks to request a Refill.
                         </p>
                     </div>
                     <Link href="/user/rentals" className="text-sm text-blue-600 hover:underline dark:text-blue-400">
@@ -267,55 +258,6 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                             <div className="space-y-5">
                                 <section className={sectionClass}>
                                     <h2 className="font-semibold">Request details</h2>
-                                    <Field id="request-option" label="Request Option">
-                                        <select
-                                            id="request-option"
-                                            className={inputClass}
-                                            value={data.request_type}
-                                            onChange={(event) => {
-                                                setData((current) => ({
-                                                    ...current,
-                                                    request_type: event.target.value as 'rental' | 'refill',
-                                                    reference_number: '',
-                                                    payment_receipt: null,
-                                                    cash_amount: '',
-                                                }));
-                                                form.clearErrors();
-                                            }}
-                                        >
-                                            <option value="rental">Rental</option>
-                                            <option value="refill">Refill</option>
-                                        </select>
-                                    </Field>
-                                    {isRental && (
-                                        <fieldset className="space-y-3">
-                                            <legend className="mb-2 font-medium">Rental Period</legend>
-                                            <div className="grid gap-4 sm:grid-cols-2">
-                                                <Field id="start-date" label="Start date">
-                                                    <input
-                                                        id="start-date"
-                                                        type="date"
-                                                        min={today}
-                                                        required
-                                                        className={inputClass}
-                                                        value={data.start_date}
-                                                        onChange={(event) => setData('start_date', event.target.value)}
-                                                    />
-                                                </Field>
-                                                <Field id="end-date" label="Expected return date">
-                                                    <input
-                                                        id="end-date"
-                                                        type="date"
-                                                        min={data.start_date || today}
-                                                        required
-                                                        className={inputClass}
-                                                        value={data.end_date}
-                                                        onChange={(event) => setData('end_date', event.target.value)}
-                                                    />
-                                                </Field>
-                                            </div>
-                                        </fieldset>
-                                    )}
                                     <Field id="fulfillment" label="Fulfillment Method">
                                         <select
                                             id="fulfillment"
@@ -323,7 +265,7 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                                             value={data.fulfillment_method}
                                             onChange={(event) => {
                                                 setData('fulfillment_method', event.target.value as 'delivery' | 'pickup');
-                                                form.clearErrors('fulfillment_method', 'address');
+                                                form.clearErrors('fulfillment_method');
                                             }}
                                         >
                                             <option value="delivery">Deliver</option>
@@ -336,19 +278,6 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                                             <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
                                                 Bring your selected rented tank to the store.
                                             </p>
-                                        </Field>
-                                    )}
-                                    {isRental && !isPickup && (
-                                        <Field id="delivery-address" label="Delivery address">
-                                            <textarea
-                                                id="delivery-address"
-                                                required
-                                                maxLength={500}
-                                                rows={3}
-                                                className={inputClass}
-                                                value={data.address}
-                                                onChange={(event) => setData('address', event.target.value)}
-                                            />
                                         </Field>
                                     )}
                                 </section>
@@ -409,14 +338,8 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                                         <dl className="space-y-3 text-sm">
                                             <div className="flex justify-between gap-3">
                                                 <dt>Content Price</dt>
-                                                <dd>{peso(content)}</dd>
+                                                <dd>{peso(total)}</dd>
                                             </div>
-                                            {isRental && (
-                                                <div className="flex justify-between gap-3">
-                                                    <dt>Deposit</dt>
-                                                    <dd>{peso(deposit)}</dd>
-                                                </div>
-                                            )}
                                             <div className="flex justify-between gap-3 border-t pt-3 text-base font-semibold">
                                                 <dt>Total</dt>
                                                 <dd>{peso(total)}</dd>
@@ -427,7 +350,7 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                                 <section className={sectionClass}>
                                     <h2 className="font-semibold">Payment</h2>
                                     <p className="text-sm">
-                                        {isRental ? 'Content Price + Deposit' : 'Content Price'}:{' '}
+                                        Content Price:{' '}
                                         <strong>{pricingReady ? peso(total) : 'Unavailable'}</strong>
                                     </p>
                                     <Field id="payment-method" label="Payment Method">
@@ -457,7 +380,7 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                                     ) : (
                                         pricingReady && (
                                             <GcashPaymentField
-                                                key={`${data.rental_id}:${data.tank_id}:${data.request_type}`}
+                                                key={`${data.rental_id}:${data.tank_id}`}
                                                 amount={total}
                                                 value={data.reference_number}
                                                 onChange={(value) => setData('reference_number', value)}
@@ -483,7 +406,7 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                                         className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                         <RefreshCw className={`h-4 w-4 ${processing ? 'animate-spin' : ''}`} />
-                                        {processing ? 'Submitting…' : `Submit ${isRental ? 'Rental' : 'Refill'} Request`}
+                                        {processing ? 'Submitting…' : 'Submit Refill Request'}
                                     </button>
                                 </section>
                             </div>

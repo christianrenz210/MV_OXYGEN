@@ -16,6 +16,9 @@ class Customer extends Model
 
     public const SOURCES = [self::SOURCE_ONLINE, self::SOURCE_WALK_IN];
 
+    /** The address test accounts start with (test-accounts:create): not a real one. */
+    public const TEST_ADDRESS_PLACEHOLDER = 'Test account - update the address before requesting delivery';
+
     /**
      * Reasons offered when an account is deactivated or archived.
      *

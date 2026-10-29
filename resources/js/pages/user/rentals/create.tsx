@@ -1,7 +1,7 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle, MapPin } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { RentalRequestForm, type RentalFormPricing, type RentalFormProfile, type TankOption } from '@/components/rentals/rental-request-form';
@@ -54,15 +54,31 @@ export default function RentalRequestCreate({
                     </Link>
                 </div>
 
-                <RentalRequestForm
-                    tankTypes={tankTypes}
-                    tankSizes={tankSizes}
-                    initialTank={selectedTank}
-                    profile={profile}
-                    pricing={pricing}
-                    today={today}
-                    onSubmitted={() => setShowSuccess(true)}
-                />
+                {/* No default address yet: it is set in Settings before a rental can be requested. */}
+                {profile.saved_address ? (
+                    <RentalRequestForm
+                        tankTypes={tankTypes}
+                        tankSizes={tankSizes}
+                        initialTank={selectedTank}
+                        profile={profile}
+                        pricing={pricing}
+                        today={today}
+                        onSubmitted={() => setShowSuccess(true)}
+                    />
+                ) : (
+                    <div role="alert" className="mx-auto max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-center dark:border-amber-800 dark:bg-amber-900/20">
+                        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/40">
+                            <MapPin className="h-6 w-6 text-amber-600 dark:text-amber-300" />
+                        </div>
+                        <p className="font-semibold text-gray-900 dark:text-gray-100">Set your default address first</p>
+                        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+                            You need a default address on your profile before you can request a rental.
+                        </p>
+                        <Link href="/user/settings" className="mt-4 inline-block rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
+                            Go to Settings
+                        </Link>
+                    </div>
+                )}
 
                 <Dialog open={showSuccess} onOpenChange={setShowSuccess}>
                     <DialogContent>

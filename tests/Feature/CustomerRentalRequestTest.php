@@ -165,6 +165,16 @@ it('refuses a saved address when the profile has none', function () {
     expect(RentalRequest::count())->toBe(0);
 });
 
+it('needs a default address on the profile before any rental, pickup or another address included', function (string $address) {
+    $this->customer->update(['address' => $address, 'house_no' => null, 'street' => null, 'barangay' => null]);
+
+    submitRental(['address_source' => 'other', 'address' => '5, Mabini St, Pias, General Tinio, Nueva Ecija'])
+        ->assertSessionHasErrors(['address_source' => 'Set your default address in Settings before requesting a rental.']);
+    submitRental(['fulfillment_method' => 'pickup', 'address_source' => null, 'preferred_delivery_at' => '2026-10-05T09:00'])
+        ->assertSessionHasErrors('address_source');
+    expect(RentalRequest::count())->toBe(0);
+})->with(['Pickup', \App\Models\Customer::TEST_ADDRESS_PLACEHOLDER]);
+
 it('charges gas content once per cylinder regardless of rental duration', function (string $endDate) {
     submitRental(['end_date' => $endDate, 'quantity' => 2])->assertSessionHas('success');
 
@@ -547,4 +557,33 @@ it('takes Cash on Delivery without asking how much cash will be handed over', fu
         ->and($r->cash_amount)->toBeNull()
         ->and($r->collection()['collect'])->toBe((float) $r->amount_paid)
         ->and($r->collection()['change'])->toBe(0.0);
+});
+
+it('lists only delivered requests in History, ten to a page, filtered by request date', function () {
+    $request = fn (string $status, string $day) => RentalRequest::create([
+        'customer_id' => $this->customer->id, 'tank_type' => 'Medical Oxygen Medium', 'quantity' => 1,
+        'contact_number' => '+639171234567', 'address' => 'x', 'status' => $status,
+        'start_date' => '2026-10-03', 'end_date' => '2026-10-10',
+    ])->forceFill(['created_at' => $day])->save();
+
+    foreach (range(1, 11) as $i) {
+        $request($i % 2 ? 'delivered' : 'completed', '2026-09-' . str_pad((string) $i, 2, '0', STR_PAD_LEFT));
+    }
+    // Not delivered yet: not history.
+    foreach (['pending', 'approved', 'preparing', 'in_transit', 'rejected', 'canceled'] as $status) {
+        $request($status, '2026-09-05');
+    }
+
+    $this->actingAs($this->user)->get('/user/history')->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('user/history')
+        ->has('history.data', 10)
+        ->where('history.total', 11)
+        ->where('history.data.0.status', 'delivered')
+    );
+    $this->actingAs($this->user)->get('/user/history?page=2')->assertInertia(fn (AssertableInertia $page) => $page->has('history.data', 1));
+
+    $this->actingAs($this->user)->get('/user/history?from=2026-09-03&to=2026-09-05')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('history.total', 3)
+        ->where('filters', ['from' => '2026-09-03', 'to' => '2026-09-05'])
+    );
 });

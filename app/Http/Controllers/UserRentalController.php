@@ -22,6 +22,8 @@ use Carbon\CarbonImmutable;
 
 class UserRentalController extends Controller
 {
+    private const NO_DEFAULT_ADDRESS = 'Set your default address in Settings before requesting a rental.';
+
     public function index()
     {
         $user = Auth::user();
@@ -210,7 +212,15 @@ class UserRentalController extends Controller
             'deposit_amount.max' => 'The deposit cannot be more than ₱' . number_format(DepositPlan::maximum()) . '.',
             'reference_number.unique' => 'This GCash reference number has already been used for another order. Upload the receipt for a new payment.',
         ]);
-        $validator->after(fn ($v) => $this->checkAddressAndDelivery($v, $request, $customer));
+        $validator->after(function ($v) use ($request, $customer) {
+            // No default address on the profile yet: it is set in Settings first.
+            if (! $this->savedAddress($customer)) {
+                $v->errors()->add('address_source', self::NO_DEFAULT_ADDRESS);
+
+                return;
+            }
+            $this->checkAddressAndDelivery($v, $request, $customer);
+        });
 
         if ($validator->fails()) {
             return redirect()->back()
@@ -320,12 +330,21 @@ class UserRentalController extends Controller
             ->with('new_tracking_number', $rentalRequest->tracking_number);
     }
 
-    public function history()
+    /** Statuses that count as history: the tank has been delivered (or picked up), or the rental has ended. */
+    private const HISTORY_STATUSES = ['delivered', 'completed'];
+
+    public function history(Request $request)
     {
         $user = Auth::user();
 
         // Find customer record for this user
         $customer = Customer::where('name', $user->name)->first();
+
+        // Requested between these days (Y-m-d); either may be left empty.
+        $filters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
+        ]) + ['from' => null, 'to' => null];
 
         if ($customer) {
             $rentalRequests = RentalRequest::where('customer_id', $customer->id)
@@ -335,6 +354,16 @@ class UserRentalController extends Controller
         } else {
             $rentalRequests = collect([]);
         }
+
+        // Ten to a page; a request shows up here only once its tank was delivered.
+        $history = RentalRequest::where('customer_id', $customer?->id ?? 0)
+            ->whereIn('status', self::HISTORY_STATUSES)
+            ->when($filters['from'], fn ($q, $from) => $q->whereDate('created_at', '>=', $from))
+            ->when($filters['to'], fn ($q, $to) => $q->whereDate('created_at', '<=', $to))
+            ->with(['assignedTank', 'maintenance'])
+            ->orderBy('created_at', 'desc')
+            ->paginate(10)
+            ->withQueryString();
 
         // Calculate stats
         $stats = [
@@ -382,7 +411,8 @@ class UserRentalController extends Controller
                 ['title' => 'Dashboard', 'href' => '/user/dashboard'],
                 ['title' => 'History', 'href' => '/user/history']
             ],
-            'rentalRequests' => $rentalRequests,
+            'history' => $history,
+            'filters' => $filters,
             'stats' => $stats,
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,
@@ -1099,7 +1129,7 @@ class UserRentalController extends Controller
 
         $address = trim((string) $customer->address);
 
-        return $address === '' || in_array($address, ['Pickup', 'Pickup at Store', 'Picked up at the counter'], true)
+        return $address === '' || in_array($address, ['Pickup', 'Pickup at Store', 'Picked up at the counter', Customer::TEST_ADDRESS_PLACEHOLDER], true)
             ? null
             : $address;
     }

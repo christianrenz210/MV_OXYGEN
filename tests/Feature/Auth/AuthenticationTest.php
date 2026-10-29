@@ -48,6 +48,22 @@ test('customers are authenticated once the code is entered', function () {
     expect(Cache::get("login_otp_{$user->id}"))->toBeNull();
 });
 
+test('the first sign-in is greeted as a new user, later ones as welcome back', function () {
+    Mail::fake();
+
+    $signIn = function (User $user) {
+        $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->post('/login/verify-otp', ['user_id' => $user->id, 'otp' => Cache::get("login_otp_{$user->id}")]);
+    };
+
+    $signIn(User::factory()->create(['role' => 'customer', 'name' => 'Juan Dela Cruz']));
+    expect(session('welcome'))->toBe(['new' => true, 'name' => 'Juan Dela Cruz']);
+
+    $this->post('/logout');
+    $signIn(User::factory()->create(['role' => 'customer', 'name' => 'Maria Santos', 'last_login_at' => now()->subDay()]));
+    expect(session('welcome'))->toBe(['new' => false, 'name' => 'Maria Santos']);
+});
+
 test('a wrong code does not authenticate', function () {
     Mail::fake();
 

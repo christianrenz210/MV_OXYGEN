@@ -166,7 +166,7 @@ export default function Login({ status, canResetPassword, error, recaptchaSiteKe
                                         className="font-bold mb-1 italic text-[#111827] dark:text-[#EAF3FE]"
                                         style={{ fontSize: '2.5rem' }}
                                     >
-                                        Welcome Back!
+                                        Welcome!
                                     </h1>
                                 </div>
 

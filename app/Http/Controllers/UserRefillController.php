@@ -73,19 +73,16 @@ class UserRefillController extends Controller
         $customer = $this->rentals->customer($request->user());
         abort_unless($customer, 403, 'No customer profile is linked to this account.');
 
-        $rental = $request->input('request_type') === 'rental';
         $delivery = $request->input('fulfillment_method') === 'delivery';
         $data = $request->validate([
             'rental_id' => ['required', 'integer'],
             'tank_id' => ['required', 'integer'],
-            'request_type' => ['required', Rule::in(['rental', 'refill'])],
+            // Refills only: a new rental is requested from Request a Rental.
+            'request_type' => ['required', Rule::in(['refill'])],
             'fulfillment_method' => ['required', Rule::in(['delivery', 'pickup'])],
-            'start_date' => [Rule::excludeIf(! $rental), 'required', 'date_format:Y-m-d', 'after_or_equal:'.now('Asia/Manila')->toDateString()],
-            'end_date' => [Rule::excludeIf(! $rental), 'required', 'date_format:Y-m-d', 'after:start_date'],
             'recipient_name' => ['required', 'string', 'max:255', new PersonName],
             'contact_number' => ['required', 'string', new PhilippineMobileNumber],
             'purpose' => ['required', 'string', 'max:1000'],
-            'address' => [Rule::excludeIf(! ($rental && $delivery)), 'required', 'string', 'max:500', new \App\Rules\AddressPart()],
             'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
             'amount_paid' => ['required', 'numeric', 'min:0', new \App\Rules\Money()],
             // Cash on Delivery / Pickup: the cash is handed over then, so no amount is asked for now.
@@ -95,7 +92,7 @@ class UserRefillController extends Controller
             'terms_accepted' => ['accepted'],
         ]);
 
-        DB::transaction(function () use ($request, $customer, $data, $rental, $delivery) {
+        DB::transaction(function () use ($request, $customer, $data, $delivery) {
             [$source, $tank] = $this->rentals->selection($customer, $data['rental_id'], $data['tank_id']);
             if (RentalRequest::where('source_rental_id', $source->id)->where('assigned_tank_id', $tank->tank_id)
                 ->whereIn('status', ['pending', 'approved', 'preparing', 'in_transit'])->exists()) {
@@ -114,8 +111,8 @@ class UserRefillController extends Controller
             if ($delivery) {
                 // Refill + Deliver has no address input. Reuse the rental's destination,
                 // or the profile when the original cylinder was picked up at the store.
-                $address = $rental ? trim($data['address']) : trim((string) $source->rentalRequest->address);
-                if (! $rental && in_array($address, ['', 'Pickup', 'Pickup at Store', 'Picked up at the counter'], true)) {
+                $address = trim((string) $source->rentalRequest->address);
+                if (in_array($address, ['', 'Pickup', 'Pickup at Store', 'Picked up at the counter'], true)) {
                     $address = trim((string) $customer->address);
                 }
                 if (in_array($address, ['', 'Pickup', 'Pickup at Store', 'Picked up at the counter'], true)) {
@@ -131,8 +128,8 @@ class UserRefillController extends Controller
                 'tank_size' => $source->rentalRequest->tank_size,
                 'quantity' => 1,
                 'request_type' => $data['request_type'],
-                'start_date' => $rental ? $data['start_date'] : null,
-                'end_date' => $rental ? $data['end_date'] : null,
+                'start_date' => null,
+                'end_date' => null,
                 'fulfillment_method' => $data['fulfillment_method'],
                 'address' => $address,
                 'pickup_address' => $delivery ? null : 'Pickup at Store',

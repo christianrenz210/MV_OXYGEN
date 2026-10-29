@@ -59,16 +59,12 @@ it('saves content-only refill pricing and immutable rental links, ignoring spoof
         ->and($order->address)->toBe($method === 'delivery' ? 'Original delivery address' : 'Pickup at Store');
 })->with(['delivery', 'pickup']);
 
-it('charges database content plus deposit for Rental with either fulfillment method', function (string $method) {
+it('only takes refills: a new rental is requested from Request a Rental', function () {
     $this->actingAs($this->user)->post('/user/refills', refillPayload(['request_type' => 'rental',
-        'fulfillment_method' => $method, 'start_date' => '2026-10-23', 'end_date' => '2026-11-23',
-        'address' => 'New delivery address', 'amount_paid' => 5425.50, 'cash_amount' => 5500]))->assertSessionHasNoErrors();
-    $order = RentalRequest::latest('id')->first();
-    expect((float) $order->security_deposit)->toBe(4800.0)
-        ->and((float) $order->estimated_total)->toBe(5425.5)->and((float) $order->amount_paid)->toBe(5425.5)
-        ->and($order->start_date->toDateString())->toBe('2026-10-23')
-        ->and($order->address)->toBe($method === 'delivery' ? 'New delivery address' : 'Pickup at Store');
-})->with(['delivery', 'pickup']);
+        'start_date' => '2026-10-23', 'end_date' => '2026-11-23', 'address' => 'New delivery address',
+        'amount_paid' => 5425.50, 'cash_amount' => 5500]))->assertSessionHasErrors('request_type');
+    expect(RentalRequest::count())->toBe(1);
+});
 
 it('refuses someone else rental or a cylinder outside the selected rental', function () {
     $other = User::factory()->create(['role' => 'user', 'customer_id' => Customer::create([
@@ -93,8 +89,7 @@ it('rechecks active status at submission', function () {
     expect(RentalRequest::count())->toBe(1);
 });
 
-it('validates dates, payment and rental delivery address', function () {
-    $this->actingAs($this->user)->post('/user/refills', refillPayload(['request_type' => 'rental']))->assertSessionHasErrors(['start_date', 'end_date', 'address']);
+it('validates payment', function () {
     $this->actingAs($this->user)->post('/user/refills', refillPayload(['amount_paid' => 1]))->assertSessionHasErrors('amount_paid');
     $this->actingAs($this->user)->post('/user/refills', refillPayload(['cash_amount' => 1]))->assertSessionHasErrors('cash_amount');
     $this->tanks->first()->type->update(['content_price' => 700]);

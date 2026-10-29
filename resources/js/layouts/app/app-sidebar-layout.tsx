@@ -3,6 +3,7 @@ import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { LoginAlertModal } from '@/components/login-alert-modal';
+import { WelcomeModal } from '@/components/welcome-modal';
 import { UserSidebar } from '@/components/user-sidebar';
 import { RiderSidebar } from '@/components/rider-sidebar';
 import { SupplierSidebar } from '@/components/supplier-sidebar';
@@ -37,6 +38,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
                 </AppContent>
                 {/* Renders only for customers and the admin: other staff never receive the prop. */}
                 <LoginAlertModal />
+                <WelcomeModal />
             </AppShell>
         );
     }
@@ -50,6 +52,7 @@ export default function AppSidebarLayout({ children, breadcrumbs = [] }: { child
             </AppContent>
             {/* The admin's login code shown here while another device waits for it. */}
             <LoginAlertModal />
+            <WelcomeModal />
         </AppShell>
     );
 }

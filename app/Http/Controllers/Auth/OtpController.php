@@ -95,7 +95,7 @@ class OtpController extends Controller
             Auth::login($user);
             $request->session()->regenerate();
 
-            return app(\App\Services\FinishSignIn::class)->finish($user, $request, 'registered and verified their email');
+            return app(\App\Services\FinishSignIn::class)->finish($user, $request, 'registered and verified their email', newAccount: true);
         }
 
         // Recover the pending user when the verification page was refreshed
@@ -122,6 +122,7 @@ class OtpController extends Controller
         $request->session()->forget(["otp_{$user->id}", 'pending_otp_user_id']);
 
         // Mark user as verified and login
+        $firstSignIn = $user->last_login_at === null;
         $user->email_verified_at = now();
         // Recorded on both login paths, so last_login_at means the same thing
         // whichever way an account signs in.
@@ -134,6 +135,7 @@ class OtpController extends Controller
         // path does; then warn any other device this account is active on.
         $request->session()->regenerate();
         app(\App\Services\LoginAlerts::class)->recordLogin($user, $request);
+        \App\Services\FinishSignIn::greet($request, $user, $firstSignIn);
 
         // Redirect based on user role
         if ($user->role === 'admin') {

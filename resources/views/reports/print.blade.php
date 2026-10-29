@@ -19,6 +19,7 @@
         'outstanding' => 'Outstanding Balances Report',
         'purchases' => 'Supplier Purchases Report',
         'deliveries' => 'Deliveries Report',
+        'refills' => 'Refills Report',
     ];
     $title = $isRental ? 'Rental Report' : ($slideTitles[$slide] ?? 'Report');
     $periodLabel = $isRental ? $report['periodLabel'] : $other['periodLabel'];
