@@ -19,14 +19,45 @@ class ActiveRentalRequests
             return $user->customer;
         }
 
-        // Older accounts have no FK. Fail closed on missing or ambiguous identity.
-        if (! $user->phone) {
-            return null;
-        }
-        $matches = Customer::where('name', $user->name)->where('contact_number', $user->phone)
-            ->whereNotIn('id', User::whereNotNull('customer_id')->select('customer_id'))->limit(2)->get();
+        // Older accounts have no FK. Their requests were filed under a customer
+        // of the same name (UserRentalController::store), so find that one and
+        // link it for good. Fail closed on missing or ambiguous identity.
+        $candidates = Customer::where('name', $user->name)
+            ->whereNotIn('id', User::whereNotNull('customer_id')->select('customer_id'))->get();
 
-        return $matches->count() === 1 ? $matches->first() : null;
+        $phone = self::phoneKey($user->phone);
+        $samePhone = $phone ? $candidates->filter(fn (Customer $c) => self::phoneKey($c->contact_number) === $phone) : collect();
+
+        $customer = match (true) {
+            $samePhone->count() === 1 => $samePhone->first(),
+            // One customer by that name and no other account by it either: theirs.
+            $samePhone->isEmpty() && $candidates->count() === 1
+                && ! User::where('name', $user->name)->whereKeyNot($user->id)->exists() => $candidates->first(),
+            default => null,
+        };
+
+        if ($customer) {
+            $this->link($user, $customer);
+        }
+
+        return $customer;
+    }
+
+    /** Remember whose customer record this is, unless another account already has it. */
+    public function link(User $user, Customer $customer): void
+    {
+        if ($user->customer_id || User::where('customer_id', $customer->id)->exists()) {
+            return;
+        }
+        $user->forceFill(['customer_id' => $customer->id])->save();
+    }
+
+    /** A Philippine mobile number by its last ten digits: 991-445-8507 and +639914458507 match. */
+    private static function phoneKey(?string $phone): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+
+        return strlen($digits) >= 10 ? substr($digits, -10) : null;
     }
 
     public function activeRentals(Customer $customer): Builder

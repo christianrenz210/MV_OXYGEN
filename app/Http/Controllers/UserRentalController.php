@@ -175,7 +175,7 @@ class UserRentalController extends Controller
     public function store(Request $request)
     {
         $user = Auth::user();
-        $customer = Customer::where('name', $user->name)->first();
+        $customer = $user->customer ?? Customer::where('name', $user->name)->first();
         $delivery = $request->input('fulfillment_method') === 'delivery';
 
         $rules = $this->requestRules();
@@ -241,6 +241,10 @@ class UserRentalController extends Controller
                 'join_date' => now(),
             ]
         );
+
+        // The request is filed under this customer, so My Rentals and Refills
+        // must find it again: link the account to it.
+        app(\App\Services\ActiveRentalRequests::class)->link($user, $customer);
 
         if ($delivery && $request->input('address_source') === 'other' && $request->boolean('save_address')) {
             $this->saveDefaultAddress($customer, $request);
