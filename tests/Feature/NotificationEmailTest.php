@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * The important bell notifications also go to the person's email, so
+ * Every bell notification also goes to the person's email, so
  * customers, admins, riders and suppliers hear of them with the system
  * closed. The bell keeps every notification as before.
  */
@@ -17,7 +17,7 @@ beforeEach(function () {
     Mail::fake();
 });
 
-it('emails an important notification and keeps it in the bell', function () {
+it('emails a notification and keeps it in the bell', function () {
     $rider = User::factory()->create(['role' => 'rider', 'email' => 'rico@example.com']);
 
     Notification::create([
@@ -46,7 +46,7 @@ it('emails each admin at their own address', function () {
     }
 });
 
-it('keeps routine notifications in the bell only', function () {
+it('emails the everyday updates too, not only the urgent ones', function () {
     $user = User::factory()->create(['role' => 'user']);
 
     Notification::create([
@@ -54,9 +54,17 @@ it('keeps routine notifications in the bell only', function () {
         'message' => 'Your order is being prepared.', 'read' => false,
     ]);
 
+    Mail::assertSent(NotificationMail::class, fn (NotificationMail $m) => $m->hasTo($user->email));
+});
+
+it('does not email what already has its own email', function (string $title) {
+    $user = User::factory()->create(['role' => 'user']);
+
+    Notification::create(['user_id' => $user->id, 'type' => 'info', 'title' => $title, 'message' => 'x', 'read' => false]);
+
     expect(Notification::where('user_id', $user->id)->count())->toBe(1);
     Mail::assertNothingSent();
-});
+})->with(['Rental Approved', 'Someone is signing in to your account']);
 
 it('sends nothing when notification emails are switched off', function () {
     config(['notifications.email' => false]);
@@ -96,14 +104,10 @@ it('writes the message and a link back into the system in the email', function (
     $mail->assertSeeInHtml(url('/user/rentals/7'));
 });
 
-it('only lists titles the system really sends', function () {
+it('only leaves out titles the system really sends', function () {
     $source = collect(File::allFiles(app_path()))->map(fn ($f) => $f->getContents())->implode("\n");
 
-    foreach (config('notifications.email_titles') as $title) {
-        // "Delivery Failed" and the like are built as "{$what} Failed".
-        $word = str_contains($title, ' ') ? substr($title, strrpos($title, ' ') + 1) : $title;
-        $found = str_contains($source, "'{$title}'") || str_contains($source, "\"{$title}\"")
-            || preg_match('/\{\$what\} '.preg_quote($word, '/').'["\']/', $source);
-        expect($found)->toBeTruthy("No notification is titled \"{$title}\"");
+    foreach (config('notifications.email_except') as $title) {
+        expect(str_contains($source, "'{$title}'"))->toBeTrue("No notification is titled \"{$title}\"");
     }
 });

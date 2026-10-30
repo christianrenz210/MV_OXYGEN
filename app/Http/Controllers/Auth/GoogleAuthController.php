@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Notification;
 use App\Models\User;
 use App\Rules\PersonName;
 use App\Rules\PhilippineMobileNumber;
 use App\Services\FinishSignIn;
+use App\Services\LoginAlerts;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -125,6 +127,8 @@ class GoogleAuthController extends Controller
             'email_verified_at' => $user->email_verified_at ?? now(),
         ])->save();
 
+        $this->alertSignIn($user, $request);
+
         return $this->signIn($user, $request);
     }
 
@@ -241,6 +245,25 @@ class GoogleAuthController extends Controller
         $request->session()->regenerate();
 
         return app(FinishSignIn::class)->finish($user, $request, 'logged in with Google');
+    }
+
+    /**
+     * Google asks for no emailed code, so the owner is told of every Google
+     * sign-in: in the bell, and by email (NotificationMailer).
+     */
+    private function alertSignIn(User $user, Request $request): void
+    {
+        Notification::create([
+            'user_id' => $user->id,
+            'type' => 'warning',
+            'title' => 'New sign-in with Google',
+            'message' => 'Your account was signed in with Google on '
+                . LoginAlerts::deviceLabel($request->userAgent())
+                . ($request->ip() ? " ({$request->ip()})" : '')
+                . ' at ' . now()->setTimezone('Asia/Manila')->format('M j, Y g:i A') . '.'
+                . ' If this was not you, change your Google password now and contact MV Oxygen Trading.',
+            'read' => false,
+        ]);
     }
 
     /** Why this account may not use Google, or null when it may. */

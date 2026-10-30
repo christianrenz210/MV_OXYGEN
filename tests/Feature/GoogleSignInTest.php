@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Controllers\Auth\GoogleAuthController;
+use App\Mail\NotificationMail;
 use App\Models\Activity;
+use App\Models\Notification;
 use App\Models\User;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia;
 use Laravel\Socialite\Contracts\Provider;
 use Laravel\Socialite\Facades\Socialite;
@@ -253,6 +256,33 @@ it('finds a returning Google customer by Google id after an email change', funct
 
     $this->get('/auth/google/callback?code=x')->assertRedirect('/user/dashboard');
     $this->assertAuthenticatedAs($customer);
+});
+
+it('tells the owner of every Google sign-in, in the bell and by email', function () {
+    Mail::fake();
+    $this->travelTo('2026-10-30 12:15:00');
+    $customer = User::factory()->create(['role' => 'user', 'email' => 'ana.reyes@gmail.com']);
+    googleReturns(googleAccount());
+
+    $this->withHeader('User-Agent', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Safari/537.36')
+        ->get('/auth/google/callback?code=x')->assertRedirect('/user/dashboard');
+
+    $alert = Notification::where('user_id', $customer->id)->where('title', 'New sign-in with Google')->sole();
+    expect($alert->message)->toContain('Chrome')->toContain('Oct 30, 2026 8:15 PM');
+    Mail::assertSent(NotificationMail::class, fn (NotificationMail $m) => $m->hasTo('ana.reyes@gmail.com')
+        && $m->notification->is($alert));
+});
+
+it('sends no sign-in alert when Google sign-in is refused', function () {
+    Mail::fake();
+    $customer = User::factory()->create(['role' => 'user', 'email' => 'ana.reyes@gmail.com']);
+    $customer->forceFill(['google_id' => 'g-other'])->save();
+    googleReturns(googleAccount());
+
+    $this->get('/auth/google/callback?code=x')->assertRedirect('/login');
+
+    expect(Notification::where('user_id', $customer->id)->exists())->toBeFalse();
+    Mail::assertNothingSent();
 });
 
 it('refuses an email linked to a different Google account', function () {
