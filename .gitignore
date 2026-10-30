@@ -34,3 +34,6 @@ MV_OXYGEN_CREDENTIALS.docx
 
 /cloudflare/.wrangler
 /cloudflare/.dev.vars
+
+# VS Code Local History: copies of every saved file, .env included
+.history/
