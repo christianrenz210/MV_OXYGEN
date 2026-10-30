@@ -13,6 +13,7 @@ import { PaymentDetailsCard, type PaymentDetails, type BillingSummary } from '@/
 import DepositPlanCard, { type DepositPlanStatus } from '@/components/rentals/deposit-plan-card';
 import RefillHistoryCard, { type RefillHistoryItem } from '@/components/rentals/refill-history-card';
 import { ApproveRequestModal, type Collection } from '@/components/rentals/approve-request-modal';
+import { DeliveryTaskCell, isStorePickup, type AdminTask, type RiderOption } from '@/components/rentals/delivery-task-cell';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
 interface Customer {
@@ -77,6 +78,9 @@ interface RentalRequest {
     pod_signed_by?: string | null;
     pod_notes?: string | null;
     pod_delivered_at?: string | null;
+    recipient_name?: string | null;
+    /** Its deliveries and return pickups, oldest first. */
+    delivery_tasks?: AdminTask[];
 }
 
 interface Props {
@@ -89,6 +93,31 @@ interface Props {
     refills?: RefillHistoryItem[];
     // Offered when rejecting the GCash payment (config/gcash.php).
     paymentRejectionReasons?: string[];
+    /** For Assign Rider / Assign Pickup in Status & Actions. */
+    riders?: RiderOption[];
+    today?: string;
+}
+
+/** What Status & Actions asks of the admin next, once the request is approved. */
+function nextStepHint(request: RentalRequest): string {
+    const tasks = request.delivery_tasks ?? [];
+    const last = (type: AdminTask['type']) => [...tasks].reverse().find((t) => t.type === type) ?? null;
+    const open = (t: AdminTask | null) => t !== null && (t.status === 'assigned' || t.status === 'in_progress');
+    const delivery = last('delivery');
+    const pickup = last('pickup');
+    const store = isStorePickup(request);
+
+    if (request.status === 'approved' || request.status === 'preparing') {
+        if (store) return 'The customer collects this order at the store. Release it to them when they come.';
+        if (open(delivery)) return 'A rider has the delivery. They start the trip and mark it delivered.';
+        if (delivery?.status === 'failed') return 'The delivery failed. Reschedule it or give it to another rider.';
+        return 'Assign a rider to deliver the tank to the customer.';
+    }
+    if (request.status === 'in_transit') return 'The rider is on the way to the customer.';
+    if (store) return 'The tank is with the customer. Mark it returned when they bring it back to the store.';
+    if (open(pickup)) return 'A rider is collecting the tank from the customer.';
+    if (pickup?.status === 'completed') return 'The rider collected the tank. Confirm once it is back at the store.';
+    return 'The tank is with the customer. When the rental ends, assign a rider to collect it, or mark it returned if they bring it to the store.';
 }
 
 /**
@@ -115,7 +144,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
-export default function RentalShow({ rentalRequest, billing, depositPlan, collection = null, refills = [], paymentRejectionReasons = [] }: Props) {
+export default function RentalShow({ rentalRequest, billing, depositPlan, collection = null, refills = [], paymentRejectionReasons = [], riders = [], today = '' }: Props) {
     // The status moves on as the rider starts and delivers; no refresh needed.
     useLiveRefresh(['rentalRequest', 'billing', 'depositPlan', 'refills', 'navCounts']);
     // What the server said about the last action: approve refused, payment
@@ -821,15 +850,26 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, collec
                                 </div>
                             )}
 
-                            {rentalRequest.status === 'approved' && (
+                            {['approved', 'preparing', 'in_transit', 'delivered'].includes(rentalRequest.status) && (
                                 <div className="space-y-3">
-                                    <button
-                                        onClick={handleMarkAsReturned}
-                                        className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center"
-                                    >
-                                        <CheckCircle className="w-4 h-4 mr-2" />
-                                        Mark as Returned/Completed
-                                    </button>
+                                    <div>
+                                        <label className="text-sm font-medium text-gray-500 dark:text-gray-400">Next Step</label>
+                                        <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{nextStepHint(rentalRequest)}</p>
+                                    </div>
+                                    {/* Assign Rider, Release at Store, Reschedule, Assign Pickup, Confirm Received. */}
+                                    <DeliveryTaskCell size="lg" request={rentalRequest} riders={riders} today={today} onConfirmReceived={() => handleMarkAsReturned()} />
+                                    {/* Brought back to the store without a rider. */}
+                                    {rentalRequest.status === 'delivered' &&
+                                        !isStorePickup(rentalRequest) &&
+                                        [...(rentalRequest.delivery_tasks ?? [])].reverse().find((t) => t.type === 'pickup')?.status !== 'completed' && (
+                                            <button
+                                                onClick={handleMarkAsReturned}
+                                                className="w-full px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors flex items-center justify-center text-sm dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50"
+                                            >
+                                                <CheckCircle className="w-4 h-4 mr-2" />
+                                                Mark as Returned/Completed
+                                            </button>
+                                        )}
                                 </div>
                             )}
 

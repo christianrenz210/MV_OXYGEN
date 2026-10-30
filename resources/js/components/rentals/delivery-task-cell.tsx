@@ -5,10 +5,11 @@ import { createPortal } from 'react-dom';
 import { type TravelEta } from '@/components/rider/types';
 
 /**
- * Section K on the admin's Rentals list: who is delivering or collecting, and
- * the next step — Assign Rider while Preparing, Reschedule / Reassign after a
- * failed attempt, Assign Pickup on a delivered rental, Confirm Received once
- * the rider has collected the tanks.
+ * Section K on the admin's Rentals list and in Status & Actions on a rental:
+ * who is delivering or collecting, and the next step — Assign Rider (or
+ * Release at Store) once approved, Reschedule / Reassign after a failed
+ * attempt, Assign Pickup on a delivered rental, Confirm Received once the
+ * rider has collected the tanks.
  */
 
 export interface AdminTask {
@@ -36,6 +37,8 @@ interface Props {
     riders: RiderOption[];
     today: string;
     onConfirmReceived: (id: number) => void;
+    /** 'lg': full-width buttons, for Status & Actions on the rental page. */
+    size?: 'sm' | 'lg';
 }
 
 const latest = (tasks: AdminTask[] | undefined, type: AdminTask['type']) => [...(tasks ?? [])].reverse().find((t) => t.type === type) ?? null;
@@ -73,9 +76,9 @@ function Chip({ task }: { task: AdminTask }) {
 }
 
 // The customer collects a Store Pickup order at the counter: no rider goes out.
-const isStorePickup = (r: Props['request']) => r.fulfillment_method === 'pickup' || ['Pickup at Store', 'Pickup'].includes((r.address ?? '').trim());
+export const isStorePickup = (r: Props['request']) => r.fulfillment_method === 'pickup' || ['Pickup at Store', 'Pickup'].includes((r.address ?? '').trim());
 
-export function DeliveryTaskCell({ request, riders, today, onConfirmReceived }: Props) {
+export function DeliveryTaskCell({ request, riders, today, onConfirmReceived, size = 'sm' }: Props) {
     const [dialog, setDialog] = useState<null | { kind: 'delivery' | 'pickup'; title: string; riderId: number | '' }>(null);
     const [releasing, setReleasing] = useState(false);
     const storePickup = isStorePickup(request);
@@ -84,19 +87,26 @@ export function DeliveryTaskCell({ request, riders, today, onConfirmReceived }: 
     const deliveryOpen = delivery && (delivery.status === 'assigned' || delivery.status === 'in_progress');
     const pickupOpen = pickup && (pickup.status === 'assigned' || pickup.status === 'in_progress');
 
-    const button = 'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium text-white transition-colors';
+    // Approved or preparing: the tank is ready to go out (the dispatch accepts both).
+    const ready = request.status === 'approved' || request.status === 'preparing';
+    const lg = size === 'lg';
+    const button = lg
+        ? 'flex w-full items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors'
+        : 'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium text-white transition-colors';
+    const icon = lg ? 'h-4 w-4' : 'h-3 w-3';
+    const group = lg ? 'flex flex-col items-stretch gap-2' : 'inline-flex flex-wrap items-center gap-1.5';
 
     if (storePickup) {
         return (
             <>
-                {request.status === 'preparing' && (
+                {ready && (
                     <button type="button" onClick={() => setReleasing(true)} className={`${button} bg-teal-600 hover:bg-teal-700`}>
-                        <Store className="h-3 w-3" /> Release at Store
+                        <Store className={icon} /> Release at Store
                     </button>
                 )}
                 {request.status === 'delivered' && (
                     <button type="button" onClick={() => onConfirmReceived(request.id)} className={`${button} bg-green-600 hover:bg-green-700`}>
-                        <PackageCheck className="h-3 w-3" /> Returned at Store
+                        <PackageCheck className={icon} /> Returned at Store
                     </button>
                 )}
                 {releasing && (
@@ -112,23 +122,23 @@ export function DeliveryTaskCell({ request, riders, today, onConfirmReceived }: 
 
     return (
         <>
-            {request.status === 'preparing' &&
+            {ready &&
                 (delivery && deliveryOpen ? (
                     <Chip task={delivery} />
                 ) : delivery?.status === 'failed' ? (
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className={group}>
                         <Chip task={delivery} />
                         <button
                             type="button"
                             onClick={() => setDialog({ kind: 'delivery', title: `Reschedule or Reassign ${delivery.code}`, riderId: delivery.rider?.id ?? '' })}
                             className={`${button} bg-amber-600 hover:bg-amber-700`}
                         >
-                            <CalendarClock className="h-3 w-3" /> Reschedule / Reassign
+                            <CalendarClock className={icon} /> Reschedule / Reassign
                         </button>
                     </span>
                 ) : (
                     <button type="button" onClick={() => setDialog({ kind: 'delivery', title: 'Assign Rider', riderId: '' })} className={`${button} bg-blue-600 hover:bg-blue-700`}>
-                        <UserPlus className="h-3 w-3" /> Assign Rider
+                        <UserPlus className={icon} /> Assign Rider
                     </button>
                 ))}
 
@@ -138,16 +148,16 @@ export function DeliveryTaskCell({ request, riders, today, onConfirmReceived }: 
                 (pickup && pickupOpen ? (
                     <Chip task={pickup} />
                 ) : pickup?.status === 'completed' ? (
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className={group}>
                         <span className="inline-flex items-center gap-1 rounded-md border border-green-200 bg-green-50 px-2 py-1 text-[11px] font-semibold text-green-700 dark:border-green-800 dark:bg-green-900/30 dark:text-green-300">
                             <CheckCircle2 className="h-3 w-3" /> Picked up — confirm received
                         </span>
                         <button type="button" onClick={() => onConfirmReceived(request.id)} className={`${button} bg-green-600 hover:bg-green-700`}>
-                            <PackageCheck className="h-3 w-3" /> Confirm Received
+                            <PackageCheck className={icon} /> Confirm Received
                         </button>
                     </span>
                 ) : (
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className={group}>
                         {pickup?.status === 'failed' && <Chip task={pickup} />}
                         <button
                             type="button"
@@ -160,7 +170,7 @@ export function DeliveryTaskCell({ request, riders, today, onConfirmReceived }: 
                             }
                             className={`${button} bg-violet-600 hover:bg-violet-700`}
                         >
-                            <Truck className="h-3 w-3" /> {pickup?.status === 'failed' ? 'Reschedule Pickup' : 'Assign Pickup'}
+                            <Truck className={icon} /> {pickup?.status === 'failed' ? 'Reschedule Pickup' : 'Assign Pickup'}
                         </button>
                     </span>
                 ))}

@@ -436,3 +436,17 @@ it('shows no drive estimate for an address that is not on the map', function () 
     $this->actingAs($this->rider)->get('/rider/tasks')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('tasks.0.eta', null));
 });
+
+it('gives the rental page what Status & Actions needs for the next step', function () {
+    $this->request->update(['status' => 'approved']);
+    assignRider()->assertSessionHasNoErrors();
+
+    $this->actingAs($this->admin)->get('/rentals/' . $this->request->id)
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('rentals/show')
+            ->where('rentalRequest.status', 'preparing')
+            ->where('rentalRequest.delivery_tasks.0.rider.name', 'Daniel Reyes')
+            ->where('riders.0.id', $this->rider->id)
+            ->where('riders.0.id_verified', true)
+            ->has('today'));
+});

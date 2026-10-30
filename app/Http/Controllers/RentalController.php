@@ -39,13 +39,7 @@ class RentalController extends Controller
 
         return Inertia::render('rentals/index', [
             'rentalRequests' => $rentalRequests,
-            // Each rider says whether their valid ID is verified: only those can be assigned.
-            'riders' => \App\Models\User::riders()->where('status', 'active')->get(['id', 'name'])
-                ->map(fn ($r) => [
-                    'id' => $r->id,
-                    'name' => $r->name,
-                    'id_verified' => \App\Models\StaffRequirement::where('user_id', $r->id)->where('requirement', 'valid_id')->whereNotNull('verified_at')->exists(),
-                ])->values(),
+            'riders' => $this->riderOptions(),
             'today' => \App\Services\DeliveryDispatch::today()->toDateString(),
             'cancellationReasons' => config('tanks.cancellation_reasons'),
             'auth' => [
@@ -579,7 +573,15 @@ class RentalController extends Controller
 
     public function show(RentalRequest $rentalRequest)
     {
-        $rentalRequest->load(['customer', 'product', 'rental', 'paymentReviewer:id,name']);
+        $rentalRequest->load(['customer', 'product', 'rental', 'paymentReviewer:id,name', 'deliveryTasks.rider:id,name']);
+
+        // Status & Actions shows the next step: an open delivery shows its drive from the store.
+        $travel = app(\App\Services\TravelEstimate::class);
+        foreach ($rentalRequest->deliveryTasks as $task) {
+            if ($task->isDelivery() && $task->isOpen()) {
+                $task->setAttribute('eta', $travel->for($rentalRequest, $task->status === 'in_progress' ? $task->started_at : null));
+            }
+        }
 
         // Use customer address from directory table as delivery address
         if ($rentalRequest->customer && $rentalRequest->customer->address) {
@@ -602,10 +604,24 @@ class RentalController extends Controller
             // Every refill asked for on this rental's tanks.
             'refills' => $rentalRequest->refillHistory(),
             'paymentRejectionReasons' => config('gcash.rejection_reasons'),
+            // For Assign Rider / Assign Pickup in Status & Actions.
+            'riders' => $this->riderOptions(),
+            'today' => \App\Services\DeliveryDispatch::today()->toDateString(),
             'auth' => [
                 'user' => auth()->user()
             ]
         ]);
+    }
+
+    /** The riders to assign; each says whether their valid ID is verified, as only those can be chosen. */
+    private function riderOptions()
+    {
+        return \App\Models\User::riders()->where('status', 'active')->get(['id', 'name'])
+            ->map(fn ($r) => [
+                'id' => $r->id,
+                'name' => $r->name,
+                'id_verified' => \App\Models\StaffRequirement::where('user_id', $r->id)->where('requirement', 'valid_id')->whereNotNull('verified_at')->exists(),
+            ])->values();
     }
 
     public function updateNotes(Request $request, RentalRequest $rentalRequest)
