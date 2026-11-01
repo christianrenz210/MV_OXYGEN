@@ -62,7 +62,7 @@ return [
     // Owner's Deposit | Contract prices per cylinder, used by Request a Rental.
     'deposit_contract_rates' => [
         ['tank_type' => 'MO2 (Medical Oxygen Big)', 'deposit' => 7000, 'contract' => 600],
-        ['tank_type' => 'Flask Type Standard', 'deposit' => 3500, 'contract' => 1540],
+        ['tank_type' => 'Flask Type Standard', 'deposit' => 3500, 'contract' => 400],
         ['tank_type' => 'MO2 Medium', 'deposit' => 5000, 'contract' => 500],
         ['tank_type' => 'Flask Type Small', 'deposit' => 3000, 'contract' => 350],
         ['tank_type' => 'IO2 (Industrial Oxygen)', 'deposit' => 7000, 'contract' => 570],

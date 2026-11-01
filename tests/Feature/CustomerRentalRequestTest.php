@@ -447,7 +447,7 @@ it('charges the owner content price once per cylinder for every tank type', func
         ->and($r->getBillingSummary()['outstanding_balance'])->toBe($total - $due);
 })->with([
     ['Medical Oxygen Big', 7000.0, 600.0],
-    ['Flask Type Standard', 3500.0, 1540.0],
+    ['Flask Type Standard', 3500.0, 400.0],
     ['Medical Oxygen Medium', 5000.0, 500.0],
     ['Flask Type Small', 3000.0, 350.0],
     ['Industrial Oxygen', 7000.0, 570.0],
