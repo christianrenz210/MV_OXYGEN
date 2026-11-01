@@ -192,7 +192,8 @@ class Supplier extends Model
             'Oxygen Tank' => 'oxygen_tank_price',
             'Argon Small' => 'argon_small_price',
             'Argon Big' => 'argon_big_price',
-            'Nitro' => 'nitro_price',
+            // One supplier price column covers both nitrogen sizes.
+            'Nitro', 'Nitro Big', 'Nitro Small' => 'nitro_price',
             'Medical Oxygen Big' => 'medical_oxygen_big_price',
             'Medical Oxygen Medium' => 'medical_oxygen_medium_price',
             'Flask Type Standard' => 'flask_type_standard_price',

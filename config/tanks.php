@@ -213,7 +213,10 @@ return [
     'catalogue' => [
         'Argon Small' => ['artwork' => 'argon-small', 'scale' => 0.59, 'rate' => 1100],
         'Argon Big' => ['artwork' => 'argon-big', 'scale' => 1.00, 'rate' => 2200],
-        'Nitro' => ['artwork' => 'nitrogen-cylinder', 'scale' => 1.00, 'rate' => 800],
+        // Big and Small, as on the owner's Deposit / Content list. One drawing
+        // for both until a photo of the small cylinder is supplied.
+        'Nitro Big' => ['artwork' => 'nitrogen-cylinder', 'scale' => 1.00, 'rate' => 900],
+        'Nitro Small' => ['artwork' => 'nitrogen-cylinder', 'scale' => 0.59, 'rate' => 700],
         'Medical Oxygen Big' => ['artwork' => 'medical-oxygen-big', 'scale' => 0.97, 'rate' => 550],
         'Medical Oxygen Medium' => ['artwork' => 'medical-oxygen-medium', 'scale' => 0.78, 'rate' => 500],
         'Flask Type Standard' => ['artwork' => 'flask-type-standard', 'scale' => 0.66, 'rate' => 350],

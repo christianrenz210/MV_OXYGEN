@@ -130,3 +130,23 @@ it('checks the quantity against the stock of the size picked', function () {
         ->post('/user/rentals', sizedPayload(['quantity' => 2]))
         ->assertSessionHasErrors(['quantity' => 'Only 1 of this tank are in stock.']);
 });
+
+it('shows Nitro Big and Nitro Small as one Nitro card, each at the owner\'s price', function () {
+    cylinders('Nitro Big', 2, 'available', 123);
+    cylinders('Nitro Small', 4, 'available', 123);
+    cylinders('Industrial Oxygen', 1, 'available', 123);
+
+    $this->actingAs($this->user)->get('/user/rentals/create')->assertInertia(fn (AssertableInertia $page) => $page
+        // Industrial Oxygen has no size: its own card.
+        ->where('tankTypes.0.group', 'Industrial Oxygen')
+        ->where('tankTypes.0.price', 570)
+        ->where('tankTypes.0.deposit', 7000)
+        ->where('tankTypes.1.type', 'Nitro Big')
+        ->where('tankTypes.1.group', 'Nitro')
+        ->where('tankTypes.1.price', 900)
+        ->where('tankTypes.1.deposit', 7000)
+        ->where('tankTypes.2.type', 'Nitro Small')
+        ->where('tankTypes.2.group', 'Nitro')
+        ->where('tankTypes.2.price', 700)
+        ->where('tankTypes.2.deposit', 4000));
+});
