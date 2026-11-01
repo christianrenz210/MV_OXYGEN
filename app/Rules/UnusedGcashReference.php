@@ -23,6 +23,7 @@ class UnusedGcashReference implements ValidationRule
         ['rentals', 'deposit_reference_number'],
         ['sales', 'gcash_reference'],
         ['purchase_order_payments', 'gcash_reference'],
+        ['counter_refills', 'gcash_reference'],
     ];
 
     /**

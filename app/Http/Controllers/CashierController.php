@@ -11,7 +11,9 @@ use App\Models\Tank;
 use App\Models\TankType;
 use App\Rules\PersonName;
 use App\Rules\UnusedGcashReference;
+use App\Models\CounterRefill;
 use App\Services\CounterCheckout;
+use App\Services\CounterRefillCheckout;
 use App\Services\InsufficientTanks;
 use App\Services\TankInventory;
 use Illuminate\Http\RedirectResponse;
@@ -92,6 +94,48 @@ class CashierController extends Controller
 
         return back()->with('success', "Rental {$rental->tracking_number} checked out: " . $rental->tanks->pluck('tank_id')->implode(', ') . '.')
             ->with('receiptId', $rental->id);
+    }
+
+    /**
+     * Walk-in Refill: the customer's tanks refilled at the counter, paid in
+     * full on the spot. No approval and no delivery; Inventory is untouched.
+     */
+    public function refill(Request $request, CounterRefillCheckout $checkout): RedirectResponse
+    {
+        $this->authoriseCashier($request);
+
+        $shift = CashierShift::openFor($request->user());
+        if (! $shift) {
+            return back()->with('error', 'Start your shift before taking a refill.');
+        }
+
+        $data = $request->validate([
+            'customer_name' => ['required', 'string', 'max:150', new PersonName()],
+            'contact_number' => ['nullable', 'string', 'max:20', new \App\Rules\PhilippineMobileNumber()],
+            'arrival' => ['required', Rule::in(CounterRefill::ARRIVALS)],
+            'lines' => ['required', 'array', 'min:1', 'max:20'],
+            'lines.*.tank_type_id' => ['required', 'exists:tank_types,id'],
+            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
+            'lines.*.fill_litres' => ['nullable', 'integer'],
+            'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
+            'amount_paid' => ['required', 'numeric', 'gt:0', new \App\Rules\Money()],
+            'cash_tendered' => ['nullable', 'numeric', 'min:0', new \App\Rules\Money()],
+            'gcash_reference' => ['required_if:payment_method,gcash', 'nullable', 'string', 'max:255', new UnusedGcashReference()],
+            'confirmed' => ['accepted_if:payment_method,gcash'],
+        ], [
+            'customer_name.required' => 'Type the customer\'s name.',
+            'lines.required' => 'Add at least one tank to refill.',
+            'lines.*.quantity.min' => 'Each tank needs a quantity of at least 1.',
+            'gcash_reference.required_if' => 'Enter the GCash reference number shown on the verified transaction.',
+            'confirmed.accepted_if' => 'Confirm that you verified the payment details.',
+        ]);
+
+        $data['customer_id'] = $this->walkInNamed(trim($data['customer_name']), $request)->id;
+
+        $refill = $checkout->checkout($shift, $request->user(), $data);
+
+        return back()->with('success', "Refill {$refill->number} recorded: ₱" . number_format((float) $refill->total, 2) . '.')
+            ->with('refillReceiptId', $refill->id);
     }
 
     /** Start Shift, with the cash in the drawer. */
@@ -194,6 +238,10 @@ class CashierController extends Controller
             ] : null,
             'recent' => $shift ? $this->recent($shift) : [],
             'receipt' => $receiptId ? $this->receipt(RentalRequest::with(['tanks', 'rental', 'customer'])->find($receiptId)) : null,
+            // Walk-in Refill tab: the tank types with a refill (content) price.
+            'refillTypes' => CounterRefillCheckout::options(),
+            'recentRefills' => $shift ? $this->recentRefills($shift) : [],
+            'refillReceipt' => ($id = $request->session()->get('refillReceiptId')) ? $this->refillReceipt(CounterRefill::find($id)) : null,
             'durations' => CounterCheckout::DURATIONS,
             'rateBasisDays' => (int) config('tanks.rate_basis_days', 7),
             // 12% VAT on top of the rental charge, as CounterCheckout charges it.
@@ -240,6 +288,46 @@ class CashierController extends Controller
             ->all();
     }
 
+    private function recentRefills(CashierShift $shift): array
+    {
+        return $shift->counterRefills()->latest('id')->limit(10)->get()
+            ->map(fn (CounterRefill $r) => [
+                'id' => $r->id,
+                'number' => $r->number,
+                'time' => $r->created_at->timezone('Asia/Manila')->format('g:i A'),
+                'customer' => $r->customer_name,
+                'arrival' => $r->arrivalLabel(),
+                'tanks' => $r->quantity,
+                'total' => (float) $r->total,
+                'method' => $r->payment_method === 'gcash' ? 'GCash' : 'Cash',
+            ])
+            ->all();
+    }
+
+    private function refillReceipt(?CounterRefill $r): ?array
+    {
+        if (! $r) {
+            return null;
+        }
+
+        return [
+            'number' => $r->number,
+            'tracking' => $r->tracking_number,
+            'customer' => $r->customer_name,
+            'contact' => $r->contact_number,
+            'arrival' => $r->arrivalLabel(),
+            'lines' => $r->lines,
+            'total' => (float) $r->total,
+            'paid' => (float) $r->amount_paid,
+            'tendered' => $r->cash_tendered !== null ? (float) $r->cash_tendered : null,
+            'change' => (float) ($r->change_amount ?? 0),
+            'method' => $r->payment_method === 'gcash' ? 'GCash' : 'Cash',
+            'reference' => $r->gcash_reference,
+            'cashier' => $r->cashier?->name ?? request()->user()?->name,
+            'issued_at' => $r->created_at->timezone('Asia/Manila')->format('M j, Y g:i A'),
+        ];
+    }
+
     private function receipt(?RentalRequest $r): ?array
     {
         if (! $r) {
@@ -268,6 +356,7 @@ class CashierController extends Controller
     private function shiftReport(CashierShift $shift): array
     {
         $rentals = $shift->rentalRequests()->with(['customer', 'rental', 'tanks'])->get();
+        $refills = $shift->counterRefills()->get();
 
         return [
             'code' => $shift->code,
@@ -285,6 +374,17 @@ class CashierController extends Controller
             'rentals' => $rentals->count(),
             'tanks' => $rentals->sum(fn ($r) => $r->tanks->count()),
             'charged' => round((float) $rentals->sum(fn ($r) => $r->rental?->total_amount ?? 0), 2),
+            // Walk-in refills taken on the shift.
+            'refills' => $refills->count(),
+            'refill_tanks' => (int) $refills->sum('quantity'),
+            'refill_total' => round((float) $refills->sum('total'), 2),
+            'refill_rows' => $refills->map(fn (CounterRefill $r) => [
+                'number' => $r->number,
+                'customer' => $r->customer_name,
+                'tanks' => $r->quantity,
+                'total' => (float) $r->total,
+                'method' => $r->payment_method === 'gcash' ? 'GCash' : 'Cash',
+            ])->all(),
             'rows' => $rentals->map(fn (RentalRequest $r) => [
                 'number' => 'RNT-' . str_pad((string) $r->id, 4, '0', STR_PAD_LEFT),
                 'customer' => $r->customer?->name,

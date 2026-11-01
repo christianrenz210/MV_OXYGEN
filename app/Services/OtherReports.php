@@ -297,8 +297,10 @@ class OtherReports
     }
 
     /**
-     * Refills customers asked for in the period (/user/refills): a refill is
-     * a rental request with request_type refill, tied to an active rental.
+     * Refills in the period: those customers asked for online (/user/refills,
+     * a rental request with request_type refill, tied to an active rental),
+     * and walk-in refills taken at the counter (CounterRefill), one row per
+     * tank type refilled.
      */
     public function refills(CarbonImmutable $from, CarbonImmutable $to, array $buckets): array
     {
@@ -320,6 +322,20 @@ class OtherReports
                     ? 'Refilled' : (self::DELIVERY_STATUSES[$r->status] ?? ucfirst((string) $r->status)),
                 'link' => "/refills/{$r->id}",
             ])
+            ->concat(\App\Models\CounterRefill::whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])->get()
+                ->flatMap(fn (\App\Models\CounterRefill $r) => collect($r->lines)->map(fn ($l) => [
+                    'date' => CarbonImmutable::parse($r->created_at),
+                    'customer' => $r->customer_name,
+                    'reference' => $r->tracking_number,
+                    'tank_id' => null,
+                    'tank_type' => $l['tank_type'],
+                    'method' => $r->arrivalLabel(),
+                    'total' => (float) $l['subtotal'],
+                    'status' => 'completed',
+                    'status_label' => 'Refilled',
+                    // No page of its own: it is complete when it is recorded.
+                    'link' => null,
+                ])))
             ->sortByDesc(fn ($r) => $r['date']->timestamp)
             ->values();
 
@@ -328,7 +344,7 @@ class OtherReports
 
         return [
             'kpis' => [
-                ['label' => 'Refill Requests', 'value' => $refills->count(), 'note' => 'placed in the period'],
+                ['label' => 'Refill Requests', 'value' => $refills->count(), 'note' => 'online and walk-in, in the period'],
                 ['label' => 'Refilled', 'value' => $done->count(), 'note' => 'delivered or picked up', 'tone' => 'good'],
                 ['label' => 'In Progress', 'value' => $open->count(), 'note' => 'pending to out for delivery', 'tone' => 'warn'],
                 ['label' => 'Refill Sales', 'value' => $done->sum('total'), 'money' => true, 'note' => 'content charged on refills done'],

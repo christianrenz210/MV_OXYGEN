@@ -23,6 +23,22 @@ interface RefillRow {
     created_at: string | null;
 }
 
+/** A walk-in refill taken at the cashier's counter. */
+interface CounterRefillRow {
+    id: number;
+    number: string;
+    tracking_number: string;
+    customer: string;
+    contact_number: string | null;
+    arrival: string;
+    lines: { tank_type: string; size: string | null; fill_litres: number | null; quantity: number; unit_price: number; subtotal: number }[];
+    quantity: number;
+    total: number;
+    payment_method: 'cash' | 'gcash';
+    cashier: string | null;
+    created_at: string | null;
+}
+
 type Filter = 'all' | 'pending' | 'active' | 'done';
 
 const ACTIVE = ['approved', 'preparing', 'in_transit'];
@@ -37,7 +53,7 @@ const breadcrumbs: BreadcrumbItem[] = [
  * Refill requests customers send from My Refills, for staff to look over.
  * View only: approving and dispatching happen on the request's Rentals page.
  */
-export default function RefillsIndex({ refills }: { refills: RefillRow[] }) {
+export default function RefillsIndex({ refills, counterRefills = [] }: { refills: RefillRow[]; counterRefills?: CounterRefillRow[] }) {
     const [filter, setFilter] = useState<Filter>('all');
     const [search, setSearch] = useState('');
 
@@ -206,6 +222,58 @@ export default function RefillsIndex({ refills }: { refills: RefillRow[] }) {
                         </div>
                     </>
                 )}
+
+                {/* Walk-in refills from the cashier: done and paid when recorded, no approval. */}
+                <section className="space-y-3">
+                    <div>
+                        <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Walk-in Refills</h2>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">Refills taken at the cashier's counter. Paid in full when recorded; no approval needed.</p>
+                    </div>
+                    {counterRefills.length === 0 ? (
+                        <div className="rounded-lg bg-white p-8 text-center text-gray-500 shadow dark:bg-gray-800 dark:text-gray-400">No walk-in refills yet.</div>
+                    ) : (
+                        <div className="overflow-x-auto rounded-lg bg-white shadow dark:bg-gray-800">
+                            <table className="w-full min-w-max text-sm">
+                                <thead>
+                                    <tr className="border-b border-gray-200 dark:border-gray-700">
+                                        {['Refill No.', 'Customer', 'Tanks', 'Received', 'Payment', 'Amount', 'Date', 'Cashier'].map((h) => (
+                                            <th key={h} className="px-4 py-3 text-left font-semibold text-gray-700 dark:text-gray-300">
+                                                {h}
+                                            </th>
+                                        ))}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {counterRefills.map((r) => (
+                                        <tr key={r.id} className="border-b border-gray-100 align-top dark:border-gray-700">
+                                            <td className="px-4 py-3">
+                                                <div className="font-semibold text-gray-800 dark:text-gray-100">{r.number}</div>
+                                                <div className="font-mono text-xs text-gray-500 dark:text-gray-400">{r.tracking_number}</div>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <div className="font-medium text-gray-800 dark:text-gray-100">{r.customer}</div>
+                                                <div className="text-xs text-gray-500 dark:text-gray-400">{r.contact_number}</div>
+                                            </td>
+                                            <td className="px-4 py-3 text-gray-800 dark:text-gray-100">
+                                                {r.lines.map((l, i) => (
+                                                    <div key={i}>
+                                                        {l.quantity} × {l.tank_type}
+                                                        {l.fill_litres ? <span className="text-xs text-gray-500 dark:text-gray-400"> · {l.fill_litres.toLocaleString('en-PH')} L</span> : null}
+                                                    </div>
+                                                ))}
+                                            </td>
+                                            <td className="px-4 py-3 text-gray-800 dark:text-gray-100">{r.arrival}</td>
+                                            <td className="px-4 py-3 text-gray-800 dark:text-gray-100">{r.payment_method === 'gcash' ? 'GCash' : 'Cash'}</td>
+                                            <td className="px-4 py-3 font-semibold tabular-nums text-gray-900 dark:text-gray-100">{peso(r.total)}</td>
+                                            <td className="px-4 py-3 text-gray-800 dark:text-gray-100">{shortDate(r.created_at)}</td>
+                                            <td className="px-4 py-3 text-gray-800 dark:text-gray-100">{r.cashier ?? '—'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
             </div>
         </AppLayout>
     );
