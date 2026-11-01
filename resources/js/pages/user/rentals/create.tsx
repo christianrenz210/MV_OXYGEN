@@ -10,7 +10,6 @@ import { useEffect, useState } from 'react';
 interface Props {
     breadcrumbs?: BreadcrumbItem[];
     tankTypes?: TankOption[];
-    tankSizes?: string[];
     /** Chosen with "Rent Now" on the home page. */
     selectedTank?: string | null;
     profile: RentalFormProfile;
@@ -22,7 +21,6 @@ interface Props {
 export default function RentalRequestCreate({
     breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }],
     tankTypes = [],
-    tankSizes = [],
     selectedTank = null,
     profile,
     pricing,
@@ -58,7 +56,6 @@ export default function RentalRequestCreate({
                 {profile.saved_address ? (
                     <RentalRequestForm
                         tankTypes={tankTypes}
-                        tankSizes={tankSizes}
                         initialTank={selectedTank}
                         profile={profile}
                         pricing={pricing}

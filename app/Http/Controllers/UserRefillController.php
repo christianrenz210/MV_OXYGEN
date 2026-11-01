@@ -126,6 +126,8 @@ class UserRefillController extends Controller
                 'assigned_tank_id' => $tank->tank_id,
                 'tank_type' => $tank->tank_type,
                 'tank_size' => $source->rentalRequest->tank_size,
+                'tank_size_key' => $source->rentalRequest->tank_size_key,
+                'tank_fill_litres' => $source->rentalRequest->tank_fill_litres,
                 'quantity' => 1,
                 'request_type' => $data['request_type'],
                 'start_date' => null,

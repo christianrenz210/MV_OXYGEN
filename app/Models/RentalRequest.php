@@ -18,6 +18,8 @@ class RentalRequest extends Model
         'product_id',
         'tank_type',
         'tank_size',
+        'tank_size_key',
+        'tank_fill_litres',
         'assigned_tank_id',
         'rider_id',
         'quantity',

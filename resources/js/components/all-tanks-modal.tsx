@@ -31,7 +31,6 @@ interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     tanks: TankOption[];
-    tankSizes?: string[];
     /** Where the request button should point, based on who is looking. */
     isSignedIn?: boolean;
     /** At or below this many cylinders a tank reads as low stock. */
@@ -43,7 +42,7 @@ interface Props {
 const peso = (n: number) =>
     `₱${n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSignedIn = false, lowStockThreshold = 10, onSelect }: Props) {
+export function AllTanksModal({ open, onOpenChange, tanks, isSignedIn = false, lowStockThreshold = 10, onSelect }: Props) {
     const [filter, setFilter] = useState<Filter>('all');
 
     const availableCount = tanks.filter((t) => t.quantity > 0).length;
@@ -67,9 +66,8 @@ export function AllTanksModal({ open, onOpenChange, tanks, tankSizes = [], isSig
                 <DialogHeader>
                     <DialogTitle>All Tanks</DialogTitle>
                     <DialogDescription>
-                        Everything we carry, in stock or not. You choose the size when you send a request
-                        {tankSizes.length > 0 ? ` (${tankSizes.join(', ')})` : ''} — every size is charged at the
-                        same rate.
+                        Everything we carry, in stock or not. Each size is listed with its own price; you choose
+                        the size when you send a request.
                     </DialogDescription>
                 </DialogHeader>
 

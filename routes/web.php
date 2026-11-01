@@ -77,7 +77,6 @@ Route::get('/', function () {
 
     return Inertia::render('welcome', [
         'tanks' => $tanks,
-        'tankSizes' => config('tanks.sizes'),
         'lowStockThreshold' => (int) config('tanks.low_stock_threshold', 10),
     ]);
 })->name('home');

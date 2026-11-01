@@ -7,25 +7,26 @@ return [
     | Tank Sizes / Capacity
     |--------------------------------------------------------------------------
     |
-    | Selectable sizes shown when a customer picks a tank on a rental request.
-    | Stated in millilitres, as the panelists asked, with the litre figure
-    | alongside because that is how cylinders are labelled and ordered.
+    | A tank's size is part of its type's name: Argon Small and Argon Big are
+    | two tank types, each with its own price and stock. Request a Rental
+    | shows them as one "Argon" card with a Size dropdown (Small / Big).
+    | 'words' are the size words read off the end of a name; the name itself
+    | is never changed, so "Medical Oxygen Medium" still reads "Medium".
     |
-    | THESE CAPACITIES ARE STILL PLACEHOLDERS. The millilitre conversion is
-    | exact, but the underlying 10/20/40/50 L figures were invented before the
-    | business confirmed what it actually stocks. Replace them with the real
-    | cylinder capacities — edit this list and the whole app follows.
+    | After the size, the customer picks how much it is filled with: up to
+    | the size's own capacity, and a bigger size also offers the smaller
+    | sizes' amounts (Standard/Medium: 10,000 L or 20,000 L; Small: 10,000 L
+    | only). App\Support\TankSize reads this list.
     |
-    | Existing rental requests keep whatever string they were saved with, so
-    | changing this list never rewrites history.
+    | Small = 10,000 L and Standard = 20,000 L as the team agreed. BIG IS STILL
+    | A PLACEHOLDER: replace its litres with the real figure.
     |
     */
 
     'sizes' => [
-        '10,000 mL (10 L)',
-        '20,000 mL (20 L)',
-        '40,000 mL (40 L)',
-        '50,000 mL (50 L)',
+        'small' => ['label' => 'Small', 'litres' => 10000, 'words' => ['small']],
+        'standard' => ['label' => 'Standard', 'litres' => 20000, 'words' => ['standard', 'std', 'medium']],
+        'big' => ['label' => 'Big', 'litres' => 30000, 'words' => ['big']],
     ],
 
     /*
@@ -212,7 +213,10 @@ return [
     'catalogue' => [
         'Argon Small' => ['artwork' => 'argon-small', 'scale' => 0.59, 'rate' => 1100],
         'Argon Big' => ['artwork' => 'argon-big', 'scale' => 1.00, 'rate' => 2200],
-        'Nitro' => ['artwork' => 'nitrogen-cylinder', 'scale' => 1.00, 'rate' => 800],
+        // Big and Small, as on the owner's Deposit / Content list. One drawing
+        // for both until a photo of the small cylinder is supplied.
+        'Nitro Big' => ['artwork' => 'nitrogen-cylinder', 'scale' => 1.00, 'rate' => 900],
+        'Nitro Small' => ['artwork' => 'nitrogen-cylinder', 'scale' => 0.59, 'rate' => 700],
         'Medical Oxygen Big' => ['artwork' => 'medical-oxygen-big', 'scale' => 0.97, 'rate' => 550],
         'Medical Oxygen Medium' => ['artwork' => 'medical-oxygen-medium', 'scale' => 0.78, 'rate' => 500],
         'Flask Type Standard' => ['artwork' => 'flask-type-standard', 'scale' => 0.66, 'rate' => 350],

@@ -40,7 +40,7 @@ beforeEach(function () {
 function depositRequest(array $overrides = [])
 {
     return test()->actingAs(test()->user)->post('/user/rentals', array_merge([
-        'tank_type' => 'Medical Oxygen Medium', 'tank_size' => '20,000 mL (20 L)', 'quantity' => 2,
+        'tank_type' => 'Medical Oxygen Medium', 'tank_fill' => 20000, 'quantity' => 2,
         'start_date' => '2026-10-03', 'end_date' => '2026-10-10',
         'fulfillment_method' => 'delivery', 'recipient_name' => 'Diego Santos', 'contact_number' => '+639171234567',
         'address_source' => 'saved', 'purpose' => 'Medical Use', 'terms_accepted' => true,
@@ -258,7 +258,7 @@ it('keeps the deposit when the customer edits the request', function () {
     $r = RentalRequest::sole();
 
     $this->actingAs($this->user)->put("/user/rentals/{$r->id}", [
-        'tank_type' => 'Medical Oxygen Medium', 'tank_size' => '20,000 mL (20 L)', 'quantity' => 2,
+        'tank_type' => 'Medical Oxygen Medium', 'tank_fill' => 20000, 'quantity' => 2,
         'start_date' => '2026-10-04', 'end_date' => '2026-10-20',
         'fulfillment_method' => 'delivery', 'recipient_name' => 'Diego Santos', 'contact_number' => '+639171234567',
         'address_source' => 'saved', 'purpose' => 'Medical Use',

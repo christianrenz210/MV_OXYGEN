@@ -140,7 +140,6 @@ class UserRentalController extends Controller
             'tankTypes' => $tankTypes,
             // "Rent Now" on the home page opens the form on that tank.
             'selectedTank' => $tankTypes->firstWhere('type', (string) request()->query('tank'))['type'] ?? null,
-            'tankSizes' => config('tanks.sizes'),
             // Recipient & Contact and the saved address start from the profile.
             'profile' => [
                 'name' => $customer->name ?? $user->name,
@@ -800,7 +799,6 @@ class UserRentalController extends Controller
             ],
             'rentalRequest' => $rentalRequest,
             'tankTypes' => $tankTypes,
-            'tankSizes' => config('tanks.sizes'),
             'profile' => [
                 'name' => $customer->name,
                 'contact_number' => $customer->contact_number ?: $user->phone,
@@ -1195,6 +1193,27 @@ class UserRentalController extends Controller
         ];
     }
 
+    /**
+     * The size, read off the tank type's name, and the fill amount picked:
+     * tank_size reads "Small – 10,000 L". A type with no size word has none.
+     */
+    private function sizeFields(Request $request): array
+    {
+        $size = \App\Support\TankSize::ofType(trim(explode(',', (string) $request->tank_type)[0] ?? ''));
+
+        if (! $size['key']) {
+            return ['tank_size' => null, 'tank_size_key' => null, 'tank_fill_litres' => null];
+        }
+
+        $fill = (int) $request->tank_fill;
+
+        return [
+            'tank_size' => \App\Support\TankSize::describe($size['word'], $fill),
+            'tank_size_key' => $size['key'],
+            'tank_fill_litres' => $fill,
+        ];
+    }
+
     /** Request a Rental fields shared by submitting and editing a request. */
     private function requestRules(): array
     {
@@ -1207,7 +1226,16 @@ class UserRentalController extends Controller
                 }
             }],
             'tank_type' => 'required|string|max:255',
-            'tank_size' => 'required|string|max:255',
+            // The size is in the tank type's name (Argon Small / Argon Big);
+            // a sized tank needs a fill amount up to its capacity.
+            'tank_fill' => ['nullable', \Illuminate\Validation\Rule::requiredIf(
+                fn () => \App\Support\TankSize::ofType(trim(explode(',', (string) request()->input('tank_type'))[0] ?? ''))['key'] !== null
+            ), 'integer', function (string $attribute, mixed $value, \Closure $fail) {
+                $size = \App\Support\TankSize::ofType(trim(explode(',', (string) request()->input('tank_type'))[0] ?? ''));
+                if ($size['key'] && ! in_array((int) $value, \App\Support\TankSize::fills($size['key']), true)) {
+                    $fail('A ' . $size['word'] . ' tank cannot be filled with that amount.');
+                }
+            }],
             'quantity' => 'required|integer|min:1|max:999',
             'start_date' => 'required|date_format:Y-m-d',
             'end_date' => 'required|date_format:Y-m-d|after:start_date',
@@ -1233,6 +1261,7 @@ class UserRentalController extends Controller
     {
         return [
             'start_date.after_or_equal' => 'The start date cannot be in the past.',
+            'tank_fill.required' => 'Choose the fill amount.',
             'end_date.after' => 'The expected return date must be after the start date.',
             'address_source.required_if' => 'Choose the saved address or enter another one.',
             'address.required_if' => 'Enter the delivery address.',
@@ -1316,7 +1345,7 @@ class UserRentalController extends Controller
         return [
             'recipient_name' => $request->recipient_name,
             'tank_type' => $request->tank_type,
-            'tank_size' => $request->tank_size,
+            ...$this->sizeFields($request),
             'start_date' => $request->start_date,
             'end_date' => $request->end_date,
             'purpose' => $request->purpose,

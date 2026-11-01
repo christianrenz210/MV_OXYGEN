@@ -34,7 +34,8 @@ function rentalPayload(array $overrides = []): array
 {
     return array_merge([
         'tank_type' => 'Medical Oxygen Medium',
-        'tank_size' => '20,000 mL (20 L)',
+        // 10,000 L fits every size, so any tank type can use this payload.
+        'tank_fill' => 10000,
         'quantity' => 1,
         'start_date' => '2026-10-03',
         'end_date' => '2026-10-10',

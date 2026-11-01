@@ -15,14 +15,13 @@ interface Props {
     breadcrumbs: BreadcrumbItem[];
     rentalRequest: EditableRequest;
     tankTypes?: TankOption[];
-    tankSizes?: string[];
     profile: RentalFormProfile;
     pricing: RentalFormPricing;
     today: string;
 }
 
 /** Edit a request still awaiting review; saving returns to the request page. */
-export default function RentalRequestEdit({ breadcrumbs, rentalRequest, tankTypes = [], tankSizes = [], profile, pricing, today }: Props) {
+export default function RentalRequestEdit({ breadcrumbs, rentalRequest, tankTypes = [], profile, pricing, today }: Props) {
     return (
         <AppLayout>
             <Head title={`Edit Rental Request #${rentalRequest.id}`} />
@@ -42,7 +41,7 @@ export default function RentalRequestEdit({ breadcrumbs, rentalRequest, tankType
                     </Link>
                 </div>
 
-                <RentalRequestForm tankTypes={tankTypes} tankSizes={tankSizes} profile={profile} pricing={pricing} today={today} request={rentalRequest} />
+                <RentalRequestForm tankTypes={tankTypes} profile={profile} pricing={pricing} today={today} request={rentalRequest} />
             </div>
         </AppLayout>
     );

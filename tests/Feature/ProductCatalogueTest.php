@@ -34,7 +34,8 @@ it('offers the price board, in board order', function () {
     expect(array_keys(config('tanks.catalogue')))->toBe([
         'Argon Small',
         'Argon Big',
-        'Nitro',
+        'Nitro Big',
+        'Nitro Small',
         'Medical Oxygen Big',
         'Medical Oxygen Medium',
         'Flask Type Standard',
@@ -72,7 +73,8 @@ it('draws the right cylinder for each board item', function (string $type, ?stri
 })->with([
     ['Argon Small', '/images/tanks/argon-small.png'],
     ['Argon Big', '/images/tanks/argon-big.png'],
-    ['Nitro', '/images/tanks/nitrogen-cylinder.png'],
+    ['Nitro Big', '/images/tanks/nitrogen-cylinder.png'],
+    ['Nitro Small', '/images/tanks/nitrogen-cylinder.png'],
     // The same cylinder as industrial: only the grade of gas inside differs.
     ['Medical Oxygen Big', '/images/tanks/medical-oxygen-big.png'],
     ['Medical Oxygen Medium', '/images/tanks/medical-oxygen-medium.png'],
@@ -102,6 +104,7 @@ it('draws the smaller variant shorter than its bigger twin', function (string $s
     ['Argon Small', 'Argon Big'],
     ['Medical Oxygen Medium', 'Medical Oxygen Big'],
     ['Flask Type Small', 'Flask Type Standard'],
+    ['Nitro Small', 'Nitro Big'],
 ]);
 
 it('gives every catalogue item a usable scale', function () {
