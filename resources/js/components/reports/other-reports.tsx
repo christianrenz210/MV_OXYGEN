@@ -18,7 +18,7 @@ interface PaymentRow { date: string; reference: string; customer: string; method
 interface OwingRow { reference: string; customer: string; charge: number; paid: number; balance: number; days: number; status: string; link: string }
 interface PurchaseRow { date: string; reference: string; supplier: string; status: string; total: number; paid: number; owed: number }
 interface DeliveryRow { date: string; customer: string; reference: string; tank_type: string | null; status: string; status_label: string; link: string }
-interface RefillRow { date: string; customer: string; reference: string; tank_id: string | null; tank_type: string | null; method: string; total: number; status: string; status_label: string; link: string }
+interface RefillRow { date: string; customer: string; reference: string; tank_id: string | null; tank_type: string | null; method: string; total: number; status: string; status_label: string; link: string | null }
 
 export interface OtherReportsData {
     slide: Slide;
@@ -399,7 +399,7 @@ function RefillsSlide({ s, period }: { s: OtherReportsData['slides']['refills'];
                 columns={[
                     { label: 'Date', cell: (r) => r.date },
                     { label: 'Customer', cell: (r) => r.customer },
-                    { label: 'Tracking No.', cell: (r) => <a href={r.link} className="font-medium text-blue-600 hover:underline dark:text-blue-400">{r.reference}</a> },
+                    { label: 'Tracking No.', cell: (r) => (r.link ? <a href={r.link} className="font-medium text-blue-600 hover:underline dark:text-blue-400">{r.reference}</a> : <span className="font-medium">{r.reference}</span>) },
                     { label: 'Tank ID', cell: (r) => r.tank_id ?? '—' },
                     { label: 'Tank Type', cell: (r) => r.tank_type ?? '—' },
                     { label: 'Method', cell: (r) => r.method },

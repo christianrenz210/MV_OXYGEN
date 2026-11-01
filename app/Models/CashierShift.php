@@ -45,6 +45,12 @@ class CashierShift extends Model
         return $this->hasMany(Deposit::class);
     }
 
+    /** Walk-in refills taken on this shift. */
+    public function counterRefills(): HasMany
+    {
+        return $this->hasMany(CounterRefill::class);
+    }
+
     public function rentalRequests(): HasMany
     {
         return $this->hasMany(RentalRequest::class);
@@ -69,12 +75,14 @@ class CashierShift extends Model
 
     public function cashTaken(): float
     {
-        return round((float) $this->payments()->where('payment_method', 'cash')->sum('amount'), 2);
+        return round((float) $this->payments()->where('payment_method', 'cash')->sum('amount')
+            + (float) $this->counterRefills()->where('payment_method', 'cash')->sum('amount_paid'), 2);
     }
 
     public function gcashTaken(): float
     {
-        return round((float) $this->payments()->where('payment_method', 'gcash')->sum('amount'), 2);
+        return round((float) $this->payments()->where('payment_method', 'gcash')->sum('amount')
+            + (float) $this->counterRefills()->where('payment_method', 'gcash')->sum('amount_paid'), 2);
     }
 
     /** "SH-260930-0001": the date, then the day's running number. */

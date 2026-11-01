@@ -38,7 +38,24 @@ class RefillController extends Controller
                 'created_at' => $r->created_at?->toIso8601String(),
             ]);
 
-        return Inertia::render('refills/index', ['refills' => $refills]);
+        // Walk-in refills taken at the cashier's counter (no approval, already paid).
+        $counter = \App\Models\CounterRefill::with('cashier:id,name')->latest('id')->limit(200)->get()
+            ->map(fn (\App\Models\CounterRefill $r) => [
+                'id' => $r->id,
+                'number' => $r->number,
+                'tracking_number' => $r->tracking_number,
+                'customer' => $r->customer_name,
+                'contact_number' => $r->contact_number,
+                'arrival' => $r->arrivalLabel(),
+                'lines' => $r->lines,
+                'quantity' => $r->quantity,
+                'total' => (float) $r->total,
+                'payment_method' => $r->payment_method,
+                'cashier' => $r->cashier?->name,
+                'created_at' => $r->created_at?->toIso8601String(),
+            ]);
+
+        return Inertia::render('refills/index', ['refills' => $refills, 'counterRefills' => $counter]);
     }
 
     public function show(RentalRequest $rentalRequest)

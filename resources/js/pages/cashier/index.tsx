@@ -8,6 +8,7 @@ import { showAlert } from '@/lib/toast';
 import { SelfieCapture } from '@/components/selfie-capture';
 import { storageUrl } from '@/utils/storage';
 import { nameOnly } from '@/lib/utils';
+import { CounterRefill, type RecentRefill, type RefillReceipt, type RefillType } from '@/components/cashier/counter-refill';
 
 /**
  * Cashier Rental Checkout.
@@ -22,7 +23,11 @@ interface TankLine { id: number; tank_type: string; quantity: number; price: num
 interface Shift { code: string; cashier: string; started_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number }
 interface Recent { id: number; number: string; time: string; customer: string; tanks: number; total: number; paid: number; method: string }
 interface Receipt { number: string; tracking: string; customer: string; contact: string | null; tanks: { tank_id: string; tank_type: string }[]; start: string; due: string; total: number; vat?: number; paid: number; change: number; method: string; reference: string | null; cashier: string; issued_at: string }
-interface ShiftReport { code: string; cashier: string; started_at: string; ended_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; rentals: number; tanks: number; charged: number; rows: { number: string; customer: string; tanks: string; total: number; paid: number; method: string }[] }
+interface ShiftReport {
+    code: string; cashier: string; started_at: string; ended_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; rentals: number; tanks: number; charged: number; rows: { number: string; customer: string; tanks: string; total: number; paid: number; method: string }[];
+    /** Walk-in refills taken on the shift. */
+    refills?: number; refill_tanks?: number; refill_total?: number; refill_rows?: { number: string; customer: string; tanks: number; total: number; method: string }[];
+}
 
 interface Props {
     tanks: TankLine[];
@@ -35,6 +40,10 @@ interface Props {
     vatRate?: number;
     today: string;
     endShiftReport?: ShiftReport;
+    /** Walk-in Refill tab. */
+    refillTypes?: RefillType[];
+    recentRefills?: RecentRefill[];
+    refillReceipt?: RefillReceipt | null;
 }
 
 interface Line { key: number; typeId: number; tankId: number | null }
@@ -86,7 +95,9 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
     );
 }
 
-export default function CashierIndex({ tanks, shift, recent, receipt, durations, rateBasisDays, vatRate, today, endShiftReport }: Props) {
+export default function CashierIndex({ tanks, shift, recent, receipt, durations, rateBasisDays, vatRate, today, endShiftReport, refillTypes = [], recentRefills = [], refillReceipt = null }: Props) {
+    // Rental checkout, or a walk-in refill. A refill just recorded opens on its tab.
+    const [tab, setTab] = useState<'rental' | 'refill'>(refillReceipt ? 'refill' : 'rental');
     const { flash, errors } = usePage<{ flash?: { success?: string; error?: string }; errors: Record<string, string> }>().props;
     useEffect(() => {
         if (flash?.success) showAlert('Done', flash.success, 'success');
@@ -224,9 +235,13 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                 {/* Header + shift */}
                 <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">Cashier Rental Checkout</h1>
+                        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">{tab === 'refill' ? 'Cashier Walk-in Refill' : 'Cashier Rental Checkout'}</h1>
                         <p className="mt-1 text-gray-600 dark:text-gray-400">
-                            {shift ? 'Process rentals, accept payments, and issue rental receipts.' : 'Start your shift to begin processing rental transactions and payments.'}
+                            {!shift
+                                ? 'Start your shift to begin processing rental transactions and payments.'
+                                : tab === 'refill'
+                                  ? "Refill customers' tanks at the counter: no approval, paid in full, with a refill receipt."
+                                  : 'Process rentals, accept payments, and issue rental receipts.'}
                         </p>
                     </div>
                     {shift ? (
@@ -262,6 +277,29 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                     )}
                 </div>
 
+                <div className="mb-6 inline-flex rounded-xl border border-gray-200 bg-white p-1 dark:border-gray-700 dark:bg-gray-800" role="tablist" aria-label="Cashier task">
+                    {([
+                        ['rental', 'Rental Checkout'],
+                        ['refill', 'Walk-in Refill'],
+                    ] as const).map(([key, text]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === key}
+                            onClick={() => setTab(key)}
+                            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                                tab === key ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700'
+                            }`}
+                        >
+                            {text}
+                        </button>
+                    ))}
+                </div>
+
+                {tab === 'refill' ? (
+                    <CounterRefill types={refillTypes} recent={recentRefills} receipt={refillReceipt} shiftOpen={!!shift} />
+                ) : (
                 <div className={`grid gap-6 xl:grid-cols-[7fr_5fr] ${shift ? '' : 'pointer-events-none opacity-50'}`}>
                     {/* ------------------------------------------------ left -- */}
                     <div className="space-y-6">
@@ -517,6 +555,7 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                         </Panel>
                     </div>
                 </div>
+                )}
             </div>
 
             {/* ------------------------------------------------ modals -- */}
@@ -671,6 +710,21 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                     ))}
                                 </tbody>
                             </table>
+                        )}
+                        {(endShiftReport.refills ?? 0) > 0 && (
+                            <>
+                                <p className="text-gray-600 dark:text-gray-300">
+                                    {endShiftReport.refills} walk-in refill{endShiftReport.refills === 1 ? '' : 's'} · {endShiftReport.refill_tanks} tank{endShiftReport.refill_tanks === 1 ? '' : 's'} · {peso(endShiftReport.refill_total ?? 0)}
+                                </p>
+                                <table className="w-full text-xs">
+                                    <thead><tr className="border-b text-left text-gray-500"><th className="py-1">Refill No.</th><th>Customer</th><th className="text-right">Tanks</th><th className="text-right">Total</th><th>Method</th></tr></thead>
+                                    <tbody>
+                                        {(endShiftReport.refill_rows ?? []).map((r) => (
+                                            <tr key={r.number} className="border-b last:border-0"><td className="py-1">{r.number}</td><td>{r.customer}</td><td className="text-right">{r.tanks}</td><td className="text-right">{peso(r.total)}</td><td>{r.method}</td></tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </>
                         )}
                         {endShiftReport.notes && <p className="text-gray-600">Notes: {endShiftReport.notes}</p>}
                     </div>
