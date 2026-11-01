@@ -135,7 +135,7 @@ it('adds a tank type, then registers its cylinders with their own IDs', function
     expect($type->tanks()->count())->toBe(0);
 
     $this->actingAs($this->admin)
-        ->post('/inventory/units', ['tank_type_id' => $type->id, 'count' => 3, 'size' => 'small'])
+        ->post('/inventory/units', ['tank_type_id' => $type->id, 'count' => 3])
         ->assertSessionHas('success');
 
     // Every oxygen type shares the OXY prefix, so the sequence is shared too.
@@ -145,7 +145,7 @@ it('adds a tank type, then registers its cylinders with their own IDs', function
 
 it('adds stock of a new product named on the spot, without Add Tank Type first', function () {
     $this->actingAs($this->admin)
-        ->post('/inventory/units', ['name' => 'Carbon Dioxide', 'rental_rate' => 950, 'count' => 2, 'size' => 'small'])
+        ->post('/inventory/units', ['name' => 'Carbon Dioxide', 'rental_rate' => 950, 'count' => 2])
         ->assertSessionHas('success');
 
     $type = TankType::where('name', 'Carbon Dioxide')->sole();
@@ -154,11 +154,11 @@ it('adds stock of a new product named on the spot, without Add Tank Type first',
 
     // A name already in Inventory is picked from the list, not added twice.
     $this->actingAs($this->admin)
-        ->post('/inventory/units', ['name' => 'Carbon Dioxide', 'rental_rate' => 950, 'count' => 1, 'size' => 'small'])
+        ->post('/inventory/units', ['name' => 'Carbon Dioxide', 'rental_rate' => 950, 'count' => 1])
         ->assertSessionHasErrors('name');
     // A new product needs its price.
     $this->actingAs($this->admin)
-        ->post('/inventory/units', ['name' => 'Hydrogen', 'count' => 1, 'size' => 'small'])
+        ->post('/inventory/units', ['name' => 'Hydrogen', 'count' => 1])
         ->assertSessionHasErrors('rental_rate');
     expect(TankType::where('name', 'Hydrogen')->exists())->toBeFalse();
 });

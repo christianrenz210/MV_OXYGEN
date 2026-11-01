@@ -39,7 +39,6 @@ class Tank extends Model
         'tank_id',
         'tank_type',
         'tank_type_id',
-        'size',
         'status',
         'last_refilled_at',
     ];

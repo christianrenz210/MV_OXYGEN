@@ -19,17 +19,21 @@ export interface TankOption {
     deposit?: number | null;
     rate_label?: string;
     quantity: number;
-    /** On the shelf per size key (small / standard / big). */
-    sizes?: Record<string, number>;
+    /** The name without its size word: Argon Small and Argon Big are both "Argon". */
+    group?: string;
+    /** The size word in the name ("Small", "Big", "Medium"), or null. */
+    size?: string | null;
+    /** Fill amounts (litres) this size can take; empty for a tank with no size. */
+    fills?: number[];
     image?: string | null;
 }
 
-/** A tank size and the fill amounts (litres) it can take, from App\Support\TankSize. */
-export interface TankSizeOption {
-    key: string;
-    label: string;
-    litres: number;
-    fills: number[];
+/** One card on Select Tank: the tank types that share a name, one per size. */
+interface TankGroup {
+    name: string;
+    variants: TankOption[];
+    quantity: number;
+    image?: string | null;
 }
 
 const litres = (n: number) => `${n.toLocaleString('en-PH')} L`;
@@ -81,7 +85,6 @@ export interface EditableRequest {
 
 interface Props {
     tankTypes: TankOption[];
-    tankSizes: TankSizeOption[];
     profile: RentalFormProfile;
     pricing: RentalFormPricing;
     today: string;
@@ -208,7 +211,7 @@ const toManilaInput = (iso?: string | null) => {
 
 type AddressSource = 'saved' | 'other' | 'current';
 
-export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, today, request, onSubmitted, initialTank }: Props) {
+export function RentalRequestForm({ tankTypes, profile, pricing, today, request, onSubmitted, initialTank }: Props) {
     const editing = Boolean(request);
     const profilePhone = formatPhoneNumber(profile.contact_number ?? '');
     const profilePhoneOk = isValidPhilippinePhone(profilePhone);
@@ -226,11 +229,30 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     const initialPurpose = request?.purpose ?? (startTank ? autoPurpose(startTank) : '');
     const knownPurpose = PURPOSES.includes(initialPurpose) || initialPurpose === '';
 
+    // Argon Small and Argon Big share one card ("Argon"); its Size dropdown picks the type.
+    const groupOf = (type: string) => tankTypes.find((t) => t.type === type)?.group ?? type;
+    const groups = useMemo<TankGroup[]>(() => {
+        const byName = new Map<string, TankOption[]>();
+        tankTypes.forEach((t) => {
+            const name = t.group ?? t.type;
+            byName.set(name, [...(byName.get(name) ?? []), t]);
+        });
+        return [...byName.entries()].map(([name, variants]) => {
+            // Smallest size first.
+            const sorted = [...variants].sort((a, b) => Math.max(0, ...(a.fills ?? [])) - Math.max(0, ...(b.fills ?? [])));
+            return { name, variants: sorted, quantity: sorted.reduce((n, t) => n + t.quantity, 0), image: sorted.find((t) => t.image)?.image };
+        });
+    }, [tankTypes]);
+    const fullFill = (t?: TankOption) => (t?.fills?.length ? String(Math.max(...t.fills)) : '');
+    const startOption = tankTypes.find((t) => t.type === startTank);
+    // A card with only one size picks that type straight away.
+    const startGroup = startTank ? groupOf(startTank) : '';
+
     const [form, setForm] = useState({
+        tank_group: startGroup,
         tank_type: startTank,
-        // Small / Standard / Big, then how much it is filled with.
-        tank_size: request?.tank_size_key ?? '',
-        tank_fill: request?.tank_fill_litres ? String(request.tank_fill_litres) : '',
+        // How much the tank is filled with, up to its size's capacity.
+        tank_fill: request?.tank_fill_litres ? String(request.tank_fill_litres) : fullFill(startOption),
         quantity: String(request?.quantity ?? 1),
         start_date: request?.start_date?.slice(0, 10) ?? today,
         end_date: request?.end_date?.slice(0, 10) ?? addDays(today, pricing.rate_basis_days),
@@ -272,13 +294,16 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     };
 
     const tank = tankTypes.find((t) => t.type === form.tank_type);
-    // Select Tank's search box (shown when there are more than three types).
+    const group = groups.find((g) => g.name === form.tank_group);
+    const hasSizes = (group?.variants.length ?? 0) > 1;
+    // Select Tank's search box (shown when there are more than three cards).
     const [tankSearch, setTankSearch] = useState('');
-    const visibleTanks = tankTypes.filter((t) => t.type.toLowerCase().includes(tankSearch.trim().toLowerCase()) || t.type === form.tank_type);
+    const needle = tankSearch.trim().toLowerCase();
+    const visibleGroups = groups.filter(
+        (g) => g.name === form.tank_group || g.name.toLowerCase().includes(needle) || g.variants.some((t) => t.type.toLowerCase().includes(needle)),
+    );
     const quantity = Math.max(parseInt(form.quantity, 10) || 0, 0);
-    const size = tankSizes.find((s) => s.key === form.tank_size);
-    // Stock of the chosen size; before a size is chosen, the whole type.
-    const available = size ? (tank?.sizes?.[size.key] ?? 0) : (tank?.quantity ?? 0);
+    const available = tank?.quantity ?? 0;
     const notEnoughStock = Boolean(tank) && quantity > available;
     const delivery = form.fulfillment_method === 'delivery';
 
@@ -340,16 +365,26 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     const amountPaid = parseFloat(form.amount_paid) || 0;
     const datesOk = quote.days > 0;
 
-    // A new size starts filled to its own capacity; the smaller amounts stay in the list.
-    const chooseSize = (key: string) => {
-        const next = tankSizes.find((s) => s.key === key);
-        setForm((prev) => ({ ...prev, tank_size: key, tank_fill: next ? String(next.litres) : '' }));
-        setErrors((prev) => ({ ...prev, tank_size: '', tank_fill: '', quantity: '' }));
+    // A size starts filled to its own capacity; the smaller amounts stay in the list.
+    const chooseSize = (type: string) => {
+        const next = tankTypes.find((t) => t.type === type);
+        setForm((prev) => ({ ...prev, tank_type: type, tank_fill: fullFill(next) }));
+        setErrors((prev) => ({ ...prev, tank_type: '', tank_size: '', tank_fill: '', quantity: '' }));
     };
 
-    const chooseTank = (type: string) => {
-        setForm((prev) => ({ ...prev, tank_type: type, purpose: autoPurpose(type), purpose_other: '' }));
-        setErrors((prev) => ({ ...prev, tank_type: '', quantity: '' }));
+    const chooseTank = (name: string) => {
+        const variants = groups.find((g) => g.name === name)?.variants ?? [];
+        // One size: that is the tank. Several: the customer picks the size next.
+        const only = variants.length === 1 ? variants[0] : undefined;
+        setForm((prev) => ({
+            ...prev,
+            tank_group: name,
+            tank_type: only?.type ?? '',
+            tank_fill: fullFill(only),
+            purpose: autoPurpose(name),
+            purpose_other: '',
+        }));
+        setErrors((prev) => ({ ...prev, tank_type: '', tank_size: '', tank_fill: '', quantity: '' }));
     };
 
     const changeStart = (value: string) => {
@@ -397,8 +432,13 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                 return;
             }
         }
+        if (group && !tank) {
+            setErrors((prev) => ({ ...prev, tank_size: 'Choose a size.' }));
+            setSubmitError('Some details need your attention below. Please review and try again.');
+            return;
+        }
         if (notEnoughStock) {
-            setErrors((prev) => ({ ...prev, quantity: `Only ${available} ${size ? `${size.label} ` : ''}of this tank are available.` }));
+            setErrors((prev) => ({ ...prev, quantity: `Only ${available} of this tank are available.` }));
             setSubmitError('There is not enough stock for the quantity you selected.');
             return;
         }
@@ -424,8 +464,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
 
         const data: Record<string, string | number | boolean | null | File> = {
             tank_type: form.tank_type,
-            tank_size: form.tank_size,
-            tank_fill: form.tank_fill,
+            tank_fill: tank?.fills?.length ? form.tank_fill : null,
             quantity,
             start_date: form.start_date,
             end_date: form.end_date,
@@ -490,7 +529,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                         tank as a row (picture, name, deposit and refill); wider screens show a grid of
                         cards with the stock and the tick over the picture. */}
                     <Section n={1} title="Select Tank" hint="Deposit is refundable when the cylinder is returned. Content is the gas/refill inside the tank, charged per cylinder.">
-                        {tankTypes.length > 3 && (
+                        {groups.length > 3 && (
                             <label className="hidden h-11 items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 text-gray-500 sm:flex sm:max-w-xs dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400">
                                 <Search className="h-4 w-4 flex-none" aria-hidden="true" />
                                 <span className="sr-only">Search tanks</span>
@@ -504,8 +543,11 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                             </label>
                         )}
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] sm:gap-4" role="radiogroup" aria-label="Tank type">
-                            {visibleTanks.map((t) => {
-                                const selected = form.tank_type === t.type;
+                            {visibleGroups.map((g) => {
+                                // Argon Small and Argon Big: one card, its sizes listed with their prices.
+                                const t = g.variants[0];
+                                const many = g.variants.length > 1;
+                                const selected = form.tank_group === g.name;
                                 const tick = (
                                     <span
                                         className={`flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full border-2 sm:h-6 sm:w-6 ${
@@ -523,17 +565,17 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                 const stock = (
                                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-[#7EE2B8]">
                                         <span className="h-2 w-2 rounded-full bg-emerald-500 dark:bg-[#3DD68C]" aria-hidden="true" />
-                                        {t.quantity} available
+                                        {g.quantity} available
                                     </span>
                                 );
 
                                 return (
                                     <button
                                         type="button"
-                                        key={t.type}
+                                        key={g.name}
                                         role="radio"
                                         aria-checked={selected}
-                                        onClick={() => chooseTank(t.type)}
+                                        onClick={() => chooseTank(g.name)}
                                         className={`flex gap-3.5 rounded-2xl border-2 bg-white p-3 text-left transition-all sm:flex-col sm:p-3.5 dark:bg-gray-800 ${
                                             selected
                                                 ? 'border-blue-600 shadow-[0_0_0_4px_rgba(29,91,240,0.15)] dark:border-blue-500 dark:shadow-[0_0_0_4px_rgba(59,91,255,0.18)]'
@@ -543,7 +585,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                         {/* Picture: a tile on a phone, a tall panel with stock and tick on wider screens. */}
                                         <span className="relative flex w-[88px] flex-none items-end justify-center overflow-hidden rounded-xl bg-gray-100 pt-2.5 sm:h-[170px] sm:w-full sm:pt-0 dark:bg-[#1C2D72]">
                                             <span className="flex h-28 w-full items-end justify-center sm:h-[150px]">
-                                                <TankPicture src={t.image} />
+                                                <TankPicture src={g.image} />
                                             </span>
                                             <span className="absolute top-2.5 left-2.5 hidden rounded-full bg-white/90 px-2.5 py-1 sm:inline-flex dark:bg-[#0B1440]">{stock}</span>
                                             <span className="absolute top-2.5 right-2.5 hidden sm:inline-flex">{tick}</span>
@@ -551,11 +593,32 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
 
                                         <span className="flex min-w-0 flex-1 flex-col gap-2 sm:gap-1.5">
                                             <span className="flex items-start justify-between gap-2">
-                                                <span className="text-[17px] font-bold text-gray-900 dark:text-gray-100">{t.type}</span>
+                                                <span className="text-[17px] font-bold text-gray-900 dark:text-gray-100">{g.name}</span>
                                                 <span className="sm:hidden">{tick}</span>
                                             </span>
 
-                                            {t.deposit != null ? (
+                                            {many ? (
+                                                // One line per size: its deposit and refill.
+                                                <span className="flex flex-col gap-1.5 text-sm">
+                                                    {g.variants.map((v) => (
+                                                        <span key={v.type} className="flex justify-between gap-2 rounded-[10px] bg-gray-50 px-2.5 py-1.5 dark:bg-[#0B1440]">
+                                                            <span className="font-semibold text-gray-700 dark:text-gray-200">{v.size ?? v.type}</span>
+                                                            <span className="tabular-nums text-gray-900 dark:text-gray-100">
+                                                                {v.deposit != null ? (
+                                                                    <>
+                                                                        <span className="text-gray-500 dark:text-[#9DB2FF]">Deposit </span>
+                                                                        <span className="font-bold">{pesoShort(v.deposit)}</span>
+                                                                        <span className="text-gray-500 dark:text-[#9DB2FF]"> · Refill </span>
+                                                                        <span className="font-bold">{pesoShort(v.price)}</span>
+                                                                    </>
+                                                                ) : (
+                                                                    <span className="font-bold">{peso(v.price)} / {pricing.rate_basis_days} days</span>
+                                                                )}
+                                                            </span>
+                                                        </span>
+                                                    ))}
+                                                </span>
+                                            ) : t.deposit != null ? (
                                                 <>
                                                     {/* Phone: two little boxes. */}
                                                     <span className="grid grid-cols-2 gap-2 sm:hidden">
@@ -595,40 +658,49 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                 );
                             })}
                         </div>
-                        {tankTypes.length > 0 && visibleTanks.length === 0 && (
+                        {groups.length > 0 && visibleGroups.length === 0 && (
                             <p className="text-sm text-gray-500 dark:text-gray-400">No tank matches "{tankSearch}".</p>
                         )}
                         {tankTypes.length === 0 && <p className="text-sm text-gray-500">No tanks are available right now.</p>}
                         <FieldError message={errors.tank_type} />
 
-                        {tank && (
+                        {group && (
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                                <div>
-                                    <Label htmlFor="tank_size">Tank Size *</Label>
-                                    <select id="tank_size" value={form.tank_size} onChange={(e) => chooseSize(e.target.value)} className={input(errors.tank_size)} required>
-                                        <option value="">Select size</option>
-                                        {tankSizes.map((s) => {
-                                            const n = tank.sizes?.[s.key] ?? 0;
-                                            return (
-                                                <option key={s.key} value={s.key} disabled={n === 0 && form.tank_size !== s.key}>
-                                                    {s.label} ({litres(s.litres)}) · {n > 0 ? `${n} available` : 'out of stock'}
+                                {hasSizes && (
+                                    <div>
+                                        <Label htmlFor="tank_size">Tank Size *</Label>
+                                        {/* Each size is its own tank type, with its own price and stock. */}
+                                        <select id="tank_size" value={form.tank_type} onChange={(e) => chooseSize(e.target.value)} className={input(errors.tank_size)} required>
+                                            <option value="">Select size</option>
+                                            {group.variants.map((v) => (
+                                                <option key={v.type} value={v.type}>
+                                                    {v.size ?? v.type} · {v.deposit != null ? `Refill ${peso(v.price)}` : `${peso(v.price)} / ${pricing.rate_basis_days} days`} · {v.quantity} available
                                                 </option>
-                                            );
-                                        })}
-                                    </select>
-                                    <FieldError message={errors.tank_size} />
-                                </div>
-                                <div>
-                                    <Label htmlFor="tank_fill">Fill Amount *</Label>
-                                    {/* Up to the size's own capacity: a Small only 10,000 L; a Standard also offers the Small's amount. */}
-                                    <select id="tank_fill" value={form.tank_fill} onChange={(e) => set('tank_fill', e.target.value)} className={input(errors.tank_fill)} disabled={!size} required>
-                                        <option value="">{size ? 'Select fill amount' : 'Choose a size first'}</option>
-                                        {size?.fills.map((l) => (
-                                            <option key={l} value={String(l)}>{litres(l)}{l === size.litres ? ' (full)' : ''}</option>
-                                        ))}
-                                    </select>
-                                    <FieldError message={errors.tank_fill} />
-                                </div>
+                                            ))}
+                                        </select>
+                                        <FieldError message={errors.tank_size} />
+                                    </div>
+                                )}
+                                {(hasSizes || (tank?.fills?.length ?? 0) > 0) && (
+                                    <div>
+                                        <Label htmlFor="tank_fill">Fill Amount *</Label>
+                                        {/* Up to the size's own capacity: a Small only 10,000 L; a Standard also offers the Small's amount. */}
+                                        <select
+                                            id="tank_fill"
+                                            value={form.tank_fill}
+                                            onChange={(e) => set('tank_fill', e.target.value)}
+                                            className={input(errors.tank_fill)}
+                                            disabled={!tank?.fills?.length}
+                                            required={(tank?.fills?.length ?? 0) > 0}
+                                        >
+                                            <option value="">{tank ? (tank.fills?.length ? 'Select fill amount' : 'Not needed for this tank') : 'Choose a size first'}</option>
+                                            {tank?.fills?.map((l) => (
+                                                <option key={l} value={String(l)}>{litres(l)}{l === Math.max(...(tank.fills ?? [])) ? ' (full)' : ''}</option>
+                                            ))}
+                                        </select>
+                                        <FieldError message={errors.tank_fill} />
+                                    </div>
+                                )}
                                 <div>
                                     <Label htmlFor="quantity">Quantity *</Label>
                                     <input id="quantity" type="number" min={1} max={available} step={1} value={form.quantity} onChange={(e) => set('quantity', e.target.value)} className={input(errors.quantity)} required />
@@ -640,7 +712,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                             </p>
                                         </div>
                                     ) : (
-                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{available} available in stock</p>
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{tank ? `${available} available in stock` : 'Choose a size to see the stock'}</p>
                                     )}
                                     <FieldError message={errors.quantity} />
                                 </div>

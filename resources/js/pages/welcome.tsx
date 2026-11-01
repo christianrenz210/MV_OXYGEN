@@ -7,7 +7,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { useRef, useState } from 'react';
 
-export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold = 10 }: { tanks?: TankOption[]; tankSizes?: string[]; lowStockThreshold?: number }) {
+export default function Welcome({ tanks = [], lowStockThreshold = 10 }: { tanks?: TankOption[]; lowStockThreshold?: number }) {
     const { props: { auth } } = usePage<SharedData>();
     const [showAllTanks, setShowAllTanks] = useState(false);
     // Feature card tapped on a touch screen; stays lit until tapped again or
@@ -212,9 +212,8 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                                     Available Tanks / Rental Options
                                 </h2>
                                 <p className="text-gray-500 dark:text-gray-400 max-w-2xl">
-                                    Choose from our available tanks. You pick the size when you send a request
-                                    {tankSizes.length > 0 ? ` (${tankSizes.join(', ')})` : ''} — every size is
-                                    charged at the same rate.
+                                    Choose from our available tanks. Where a tank comes in more than one size
+                                    (e.g. Argon Small and Argon Big), you pick the size when you send a request.
                                 </p>
                             </div>
                             <button
@@ -304,7 +303,6 @@ export default function Welcome({ tanks = [], tankSizes = [], lowStockThreshold 
                 open={showAllTanks}
                 onOpenChange={setShowAllTanks}
                 tanks={tanks}
-                tankSizes={tankSizes}
                 isSignedIn={Boolean(auth?.user)}
                 lowStockThreshold={lowStockThreshold}
                 onSelect={(tank) => {

@@ -4,13 +4,12 @@ import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle, MapPin } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { RentalRequestForm, type RentalFormPricing, type RentalFormProfile, type TankOption, type TankSizeOption } from '@/components/rentals/rental-request-form';
+import { RentalRequestForm, type RentalFormPricing, type RentalFormProfile, type TankOption } from '@/components/rentals/rental-request-form';
 import { useEffect, useState } from 'react';
 
 interface Props {
     breadcrumbs?: BreadcrumbItem[];
     tankTypes?: TankOption[];
-    tankSizes?: TankSizeOption[];
     /** Chosen with "Rent Now" on the home page. */
     selectedTank?: string | null;
     profile: RentalFormProfile;
@@ -22,7 +21,6 @@ interface Props {
 export default function RentalRequestCreate({
     breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }],
     tankTypes = [],
-    tankSizes = [],
     selectedTank = null,
     profile,
     pricing,
@@ -58,7 +56,6 @@ export default function RentalRequestCreate({
                 {profile.saved_address ? (
                     <RentalRequestForm
                         tankTypes={tankTypes}
-                        tankSizes={tankSizes}
                         initialTank={selectedTank}
                         profile={profile}
                         pricing={pricing}

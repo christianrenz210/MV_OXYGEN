@@ -7,24 +7,26 @@ return [
     | Tank Sizes / Capacity
     |--------------------------------------------------------------------------
     |
-    | Every cylinder in Inventory is Small, Standard or Big, and stock is
-    | counted per size. On Request a Rental the customer picks the size, then
-    | how much it is filled with: a size can be filled up to its own capacity,
-    | and a bigger size also offers the smaller sizes' amounts (a Standard can
-    | take 10,000 L or 20,000 L; a Small only 10,000 L). App\Support\TankSize
-    | reads this list.
+    | A tank's size is part of its type's name: Argon Small and Argon Big are
+    | two tank types, each with its own price and stock. Request a Rental
+    | shows them as one "Argon" card with a Size dropdown (Small / Big).
+    | 'words' are the size words read off the end of a name; the name itself
+    | is never changed, so "Medical Oxygen Medium" still reads "Medium".
+    |
+    | After the size, the customer picks how much it is filled with: up to
+    | the size's own capacity, and a bigger size also offers the smaller
+    | sizes' amounts (Standard/Medium: 10,000 L or 20,000 L; Small: 10,000 L
+    | only). App\Support\TankSize reads this list.
     |
     | Small = 10,000 L and Standard = 20,000 L as the team agreed. BIG IS STILL
     | A PLACEHOLDER: replace its litres with the real figure.
     |
-    | Requests saved before sizes existed keep the text they were saved with.
-    |
     */
 
     'sizes' => [
-        'small' => ['label' => 'Small', 'litres' => 10000],
-        'standard' => ['label' => 'Standard', 'litres' => 20000],
-        'big' => ['label' => 'Big', 'litres' => 30000],
+        'small' => ['label' => 'Small', 'litres' => 10000, 'words' => ['small']],
+        'standard' => ['label' => 'Standard', 'litres' => 20000, 'words' => ['standard', 'std', 'medium']],
+        'big' => ['label' => 'Big', 'litres' => 30000, 'words' => ['big']],
     ],
 
     /*

@@ -7,7 +7,6 @@ use App\Models\Maintenance;
 use App\Models\Tank;
 use App\Models\TankType;
 use App\Services\TankInventory;
-use App\Support\TankSize;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -31,12 +30,11 @@ class InventoryController extends Controller
     public function index(): Response
     {
         $counts = $this->inventory->countsByType();
-        $bySize = $this->inventory->availableBySize();
 
         $types = TankType::orderBy('name')
             ->with(['tanks' => fn ($q) => $q->orderBy('tank_id')])
             ->get()
-            ->map(function (TankType $type) use ($counts, $bySize) {
+            ->map(function (TankType $type) use ($counts) {
                 $c = $counts[$type->name] ?? [];
 
                 return [
@@ -53,13 +51,9 @@ class InventoryController extends Controller
                         'maintenance' => $c['maintenance'] ?? 0,
                         'retired' => $c['retired'] ?? 0,
                     ],
-                    // On the shelf per size, and how many cylinders still need one set.
-                    'available_by_size' => (object) ($bySize[$type->name] ?? []),
-                    'unsized' => $type->tanks->where('status', '!=', Tank::STATUS_RETIRED)->whereNull('size')->count(),
                     'tanks' => $type->tanks->map(fn (Tank $tank) => [
                         'id' => $tank->id,
                         'tank_id' => $tank->tank_id,
-                        'size' => $tank->size,
                         'status' => $tank->status,
                         'last_refilled_at' => $tank->last_refilled_at?->toDateString(),
                     ])->values(),
@@ -89,7 +83,6 @@ class InventoryController extends Controller
             'issues' => Maintenance::ISSUES,
             'rateBasisDays' => (int) config('tanks.rate_basis_days', 7),
             'lowStockThreshold' => (int) config('tanks.low_stock_threshold', 10),
-            'tankSizes' => TankSize::options(),
         ]);
     }
 
@@ -162,9 +155,7 @@ class InventoryController extends Controller
             'rental_rate' => ['required_with:name', 'nullable', 'numeric', 'min:1', new \App\Rules\Money()],
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
             'count' => 'required|integer|min:1|max:200',
-            'size' => ['required', Rule::in(TankSize::keys())],
         ], [
-            'size.required' => 'Choose the size of these units.',
             'name.unique' => 'A product with this name is already in Inventory. Choose it from the list instead.',
             'rental_rate.required_with' => 'Enter the price of the new product.',
         ]);
@@ -176,47 +167,12 @@ class InventoryController extends Controller
                 'rental_rate' => $validated['rental_rate'],
                 'image' => $this->storeImage($request),
             ]);
-        $tanks = $this->inventory->receive($type->name, (int) $validated['count'], 'Registered in Inventory', $validated['size']);
+        $tanks = $this->inventory->receive($type->name, (int) $validated['count'], 'Registered in Inventory');
 
         $ids = $tanks->pluck('tank_id');
         $range = $ids->count() > 1 ? "{$ids->first()} to {$ids->last()}" : $ids->first();
 
-        $size = TankSize::label($validated['size']);
-
-        return redirect()->back()->with('success', "Registered {$ids->count()} {$size} {$type->name}: {$range}.");
-    }
-
-    /**
-     * Set Size: mark cylinders Small, Standard or Big. Cylinders out with a
-     * customer keep theirs until they come back, so a rental is never
-     * changed under it.
-     */
-    public function setSize(Request $request)
-    {
-        $this->authoriseStaff();
-
-        $validated = $request->validate([
-            'tank_ids' => 'required|array|min:1',
-            'tank_ids.*' => 'integer|exists:tanks,id',
-            'size' => ['required', Rule::in(TankSize::keys())],
-        ], [
-            'tank_ids.required' => 'Pick at least one cylinder.',
-            'size.required' => 'Choose a size.',
-        ]);
-
-        $tanks = Tank::whereIn('id', $validated['tank_ids'])->get();
-
-        $refused = $tanks->whereIn('status', [Tank::STATUS_RESERVED, Tank::STATUS_RENTED, Tank::STATUS_RETIRED]);
-        if ($refused->isNotEmpty()) {
-            return redirect()->back()->with(
-                'error',
-                'Only cylinders on the shelf or in maintenance can be resized: ' . $refused->pluck('tank_id')->implode(', ') . ' are not.'
-            );
-        }
-
-        Tank::whereIn('id', $tanks->pluck('id'))->update(['size' => $validated['size']]);
-
-        return redirect()->back()->with('success', 'Set to ' . TankSize::label($validated['size']) . ': ' . $tanks->pluck('tank_id')->implode(', ') . '.');
+        return redirect()->back()->with('success', "Registered {$ids->count()} {$type->name}: {$range}.");
     }
 
     /** Record Refill — the only way Last Refilled changes. */

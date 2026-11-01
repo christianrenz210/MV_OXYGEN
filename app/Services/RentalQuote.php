@@ -65,6 +65,8 @@ class RentalQuote
     public static function tankOption(array $line): array
     {
         $terms = self::priceTerms($line['tank_type']);
+        // Argon Small and Argon Big show as one "Argon" card with a Size dropdown.
+        $size = \App\Support\TankSize::ofType($line['tank_type']);
         $rate = (float) ($terms['contract'] ?? $line['price']);
 
         return [
@@ -73,8 +75,10 @@ class RentalQuote
             'rate_label' => $terms ? 'Content / Refill: ₱' . number_format($rate, 2) . ' per cylinder' : $line['rate_label'],
             'deposit' => $terms ? (float) $terms['deposit'] : null,
             'quantity' => $line['quantity'],
-            // On the shelf per size (small / standard / big).
-            'sizes' => $line['sizes'] ?? (object) [],
+            'group' => $size['group'],
+            'size' => $size['word'],
+            // The fill amounts this size can take (none for a type with no size).
+            'fills' => \App\Support\TankSize::fills($size['key']),
             'image' => $line['image'] ?? $line['artwork_url'],
         ];
     }

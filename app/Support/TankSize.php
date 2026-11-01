@@ -3,39 +3,64 @@
 namespace App\Support;
 
 /**
- * Tank sizes (Small / Standard / Big) and how much each can be filled with.
+ * Tank sizes, read off the tank type's name.
  *
- * A size can be filled up to its own capacity, and a bigger size also offers
- * the smaller sizes' amounts: Small → 10,000 L; Standard → 10,000 L or
- * 20,000 L; Big → all three. The list lives in config('tanks.sizes').
+ * "Argon Small" and "Argon Big" are two tank types (own price, own stock)
+ * that Request a Rental shows as one "Argon" card with a Size dropdown. The
+ * size word is taken from the name as it is written — "Medical Oxygen
+ * Medium" stays "Medium" — and decides the fill amounts offered: a size can
+ * be filled up to its own capacity, and a bigger size also offers the
+ * smaller sizes' amounts. The list lives in config('tanks.sizes').
  */
 class TankSize
 {
-    /** @return array<string, array{label: string, litres: int}> keyed small/standard/big, smallest first */
+    /** @return array<string, array{label: string, litres: int, words: list<string>}> smallest first */
     public static function all(): array
     {
-        $sizes = collect((array) config('tanks.sizes', []))
+        return collect((array) config('tanks.sizes', []))
             ->filter(fn ($s) => is_array($s) && isset($s['litres']))
-            ->map(fn ($s, $key) => ['label' => (string) ($s['label'] ?? ucfirst((string) $key)), 'litres' => (int) $s['litres']])
-            ->sortBy('litres');
-
-        return $sizes->all();
+            ->map(fn ($s, $key) => [
+                'label' => (string) ($s['label'] ?? ucfirst((string) $key)),
+                'litres' => (int) $s['litres'],
+                'words' => array_map('strtolower', (array) ($s['words'] ?? [$key])),
+            ])
+            ->sortBy('litres')
+            ->all();
     }
 
-    /** @return list<string> */
-    public static function keys(): array
+    /**
+     * The size in a tank type's name, and the name without it.
+     *
+     * "Argon Small" → group "Argon", word "Small"; "Nitro Big (Nitrogen)" →
+     * "Nitro (Nitrogen)", "Big". A name with no size word is its own group.
+     *
+     * @return array{group: string, key: ?string, word: ?string}
+     */
+    public static function ofType(string $name): array
     {
-        return array_keys(self::all());
-    }
+        $words = [];
+        foreach (self::all() as $key => $size) {
+            foreach ($size['words'] as $word) {
+                $words[$word] = $key;
+            }
+        }
 
-    public static function exists(?string $key): bool
-    {
-        return $key !== null && array_key_exists($key, self::all());
-    }
+        $name = trim($name);
+        if ($words === []) {
+            return ['group' => $name, 'key' => null, 'word' => null];
+        }
 
-    public static function label(?string $key): ?string
-    {
-        return self::all()[$key]['label'] ?? null;
+        $pattern = '/\b(' . implode('|', array_map(fn ($w) => preg_quote($w, '/'), array_keys($words))) . ')\b/i';
+        if (! preg_match_all($pattern, $name, $m, PREG_OFFSET_CAPTURE)) {
+            return ['group' => $name, 'key' => null, 'word' => null];
+        }
+
+        // The last size word counts: "Small Engine Oxygen Big" is a Big.
+        [$word, $offset] = end($m[1]);
+        $group = substr($name, 0, $offset) . substr($name, $offset + strlen($word));
+        $group = preg_replace(['/\(\s+/', '/\s+\)/', '/\(\s*\)/', '/\s{2,}/'], ['(', ')', '', ' '], $group);
+
+        return ['group' => trim($group), 'key' => $words[strtolower($word)], 'word' => $word];
     }
 
     /**
@@ -47,7 +72,7 @@ class TankSize
     public static function fills(?string $key): array
     {
         $all = self::all();
-        if (! isset($all[$key])) {
+        if ($key === null || ! isset($all[$key])) {
             return [];
         }
         $cap = $all[$key]['litres'];
@@ -61,30 +86,9 @@ class TankSize
         return number_format($litres) . ' L';
     }
 
-    /** "Standard – 10,000 L", as saved on a request and shown everywhere. */
-    public static function describe(string $key, int $litres): string
+    /** "Medium – 10,000 L", as saved on a request and shown everywhere. */
+    public static function describe(string $word, int $litres): string
     {
-        return (self::label($key) ?? ucfirst($key)) . ' – ' . self::litres($litres);
-    }
-
-    /** "Small (10,000 L)", "Standard (20,000 L)", … for the home page's list. */
-    public static function labels(): array
-    {
-        return collect(self::all())->map(fn ($s) => $s['label'] . ' (' . self::litres($s['litres']) . ')')->values()->all();
-    }
-
-    /**
-     * For the pages: [{ key, label, litres, fills }].
-     *
-     * @return list<array{key: string, label: string, litres: int, fills: list<int>}>
-     */
-    public static function options(): array
-    {
-        return collect(self::all())->map(fn ($s, $key) => [
-            'key' => $key,
-            'label' => $s['label'],
-            'litres' => $s['litres'],
-            'fills' => self::fills($key),
-        ])->values()->all();
+        return ucfirst($word) . ' – ' . self::litres($litres);
     }
 }
