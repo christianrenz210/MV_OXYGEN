@@ -2,7 +2,7 @@ import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
-import { Package, AlertCircle, CheckCircle, Clock, User, Calendar, ArrowRight, ArrowUp, ArrowDown, BarChart3 } from 'lucide-react';
+import { Package, AlertCircle, CheckCircle, Clock, User, Calendar, ArrowRight, ArrowUp, ArrowDown, BarChart3, Printer } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, LabelList } from 'recharts';
 import ConfirmModal from '@/components/confirm-modal';
@@ -579,9 +579,10 @@ export default function Dashboard({
     return (
         <AppLayout>
             <Head title="Admin Dashboard" />
-            <div className="min-h-screen w-full max-w-none bg-gray-50 dark:bg-gray-900 p-4 sm:p-6">
+            {/* report-print-area: Print shows only this, without the sidebar, top bar or buttons (app.css). */}
+            <div id="report-print-area" className="min-h-screen w-full max-w-none bg-gray-50 dark:bg-gray-900 p-4 sm:p-6">
                 {/* Breadcrumbs */}
-                <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
+                <div className="no-print flex items-center space-x-2 text-sm text-muted-foreground mb-6">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
                 {/* Header */}
@@ -598,6 +599,15 @@ export default function Dashboard({
                             <Calendar className="h-3.5 w-3.5" />
                             {today}
                         </span>
+                        {/* Panel revision #11: the dashboard prints, not only exports. */}
+                        <button
+                            type="button"
+                            onClick={() => window.print()}
+                            className="no-print inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                        >
+                            <Printer className="h-4 w-4" />
+                            Print Dashboard
+                        </button>
                     </div>
                 </div>
 

@@ -281,6 +281,28 @@
     #report-print-area .print-only {
         display: block !important;
     }
+
+    /* Sections that fade in as they scroll into view (the dashboard) would
+       print blank if they had not been scrolled to yet. */
+    #report-print-area .opacity-0 {
+        opacity: 1 !important;
+    }
+
+    #report-print-area,
+    #report-print-area * {
+        animation: none !important;
+    }
+
+    /* The page's own background and min-height would add an empty page. */
+    #report-print-area {
+        min-height: 0 !important;
+    }
+
+    /* Keep each card whole on one sheet instead of splitting it. */
+    #report-print-area .rounded-2xl,
+    #report-print-area .rounded-\[14px\] {
+        break-inside: avoid;
+    }
 }
 
 .print-only {
