@@ -187,7 +187,7 @@ class InventoryController extends Controller
     }
 
     /**
-     * Set Size: mark cylinders Small, Medium or Large. Cylinders out with a
+     * Set Size: mark cylinders Small, Standard or Big. Cylinders out with a
      * customer keep theirs until they come back, so a rental is never
      * changed under it.
      */

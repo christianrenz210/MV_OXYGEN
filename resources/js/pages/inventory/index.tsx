@@ -40,7 +40,7 @@ type TankStatus = 'available' | 'reserved' | 'rented' | 'maintenance' | 'retired
 interface Cylinder {
     id: number;
     tank_id: string;
-    /** small / medium / large; null until staff set it. */
+    /** small / standard / big; null until staff set it. */
     size: string | null;
     status: TankStatus;
     last_refilled_at: string | null;
@@ -201,7 +201,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
         open: false, typeId: '', tankIds: [], condition: '', issue: '', issueDetail: '',
     });
     const [pending, setPending] = useState<{ kind: 'refill' | 'retire'; tank: Cylinder } | null>(null);
-    // Set Size: pick cylinders of one type and mark them Small, Medium or Large.
+    // Set Size: pick cylinders of one type and mark them Small, Standard or Big.
     const [sizeForm, setSizeForm] = useState<{ open: boolean; typeId: string; tankIds: number[]; size: string }>({
         open: false, typeId: '', tankIds: [], size: '',
     });

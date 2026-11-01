@@ -3,15 +3,15 @@
 namespace App\Support;
 
 /**
- * Tank sizes (Small / Medium / Large) and how much each can be filled with.
+ * Tank sizes (Small / Standard / Big) and how much each can be filled with.
  *
  * A size can be filled up to its own capacity, and a bigger size also offers
- * the smaller sizes' amounts: Small → 10,000 L; Medium → 10,000 L or
- * 20,000 L; Large → all three. The list lives in config('tanks.sizes').
+ * the smaller sizes' amounts: Small → 10,000 L; Standard → 10,000 L or
+ * 20,000 L; Big → all three. The list lives in config('tanks.sizes').
  */
 class TankSize
 {
-    /** @return array<string, array{label: string, litres: int}> keyed small/medium/large, smallest first */
+    /** @return array<string, array{label: string, litres: int}> keyed small/standard/big, smallest first */
     public static function all(): array
     {
         $sizes = collect((array) config('tanks.sizes', []))
@@ -61,13 +61,13 @@ class TankSize
         return number_format($litres) . ' L';
     }
 
-    /** "Medium – 10,000 L", as saved on a request and shown everywhere. */
+    /** "Standard – 10,000 L", as saved on a request and shown everywhere. */
     public static function describe(string $key, int $litres): string
     {
         return (self::label($key) ?? ucfirst($key)) . ' – ' . self::litres($litres);
     }
 
-    /** "Small (10,000 L)", "Medium (20,000 L)", … for the home page's list. */
+    /** "Small (10,000 L)", "Standard (20,000 L)", … for the home page's list. */
     public static function labels(): array
     {
         return collect(self::all())->map(fn ($s) => $s['label'] . ' (' . self::litres($s['litres']) . ')')->values()->all();

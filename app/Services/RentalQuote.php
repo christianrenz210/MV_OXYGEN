@@ -73,7 +73,7 @@ class RentalQuote
             'rate_label' => $terms ? 'Content / Refill: ₱' . number_format($rate, 2) . ' per cylinder' : $line['rate_label'],
             'deposit' => $terms ? (float) $terms['deposit'] : null,
             'quantity' => $line['quantity'],
-            // On the shelf per size (small / medium / large).
+            // On the shelf per size (small / standard / big).
             'sizes' => $line['sizes'] ?? (object) [],
             'image' => $line['image'] ?? $line['artwork_url'],
         ];

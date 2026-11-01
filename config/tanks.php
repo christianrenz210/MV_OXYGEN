@@ -7,14 +7,14 @@ return [
     | Tank Sizes / Capacity
     |--------------------------------------------------------------------------
     |
-    | Every cylinder in Inventory is Small, Medium or Large, and stock is
+    | Every cylinder in Inventory is Small, Standard or Big, and stock is
     | counted per size. On Request a Rental the customer picks the size, then
     | how much it is filled with: a size can be filled up to its own capacity,
-    | and a bigger size also offers the smaller sizes' amounts (a Medium can
+    | and a bigger size also offers the smaller sizes' amounts (a Standard can
     | take 10,000 L or 20,000 L; a Small only 10,000 L). App\Support\TankSize
     | reads this list.
     |
-    | Small = 10,000 L and Medium = 20,000 L as the team agreed. LARGE IS STILL
+    | Small = 10,000 L and Standard = 20,000 L as the team agreed. BIG IS STILL
     | A PLACEHOLDER: replace its litres with the real figure.
     |
     | Requests saved before sizes existed keep the text they were saved with.
@@ -23,8 +23,8 @@ return [
 
     'sizes' => [
         'small' => ['label' => 'Small', 'litres' => 10000],
-        'medium' => ['label' => 'Medium', 'litres' => 20000],
-        'large' => ['label' => 'Large', 'litres' => 30000],
+        'standard' => ['label' => 'Standard', 'litres' => 20000],
+        'big' => ['label' => 'Big', 'litres' => 30000],
     ],
 
     /*

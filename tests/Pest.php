@@ -66,7 +66,7 @@ function something()
 |
 */
 
-function cylinders(string $type, int $count, string $status = 'available', float $rate = 100, ?string $size = 'medium'): \Illuminate\Support\Collection
+function cylinders(string $type, int $count, string $status = 'available', float $rate = 100, ?string $size = 'standard'): \Illuminate\Support\Collection
 {
     $tankType = \App\Models\TankType::firstOrCreate(['name' => $type], ['rental_rate' => $rate]);
 

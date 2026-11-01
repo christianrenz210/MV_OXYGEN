@@ -19,7 +19,7 @@ export interface TankOption {
     deposit?: number | null;
     rate_label?: string;
     quantity: number;
-    /** On the shelf per size key (small / medium / large). */
+    /** On the shelf per size key (small / standard / big). */
     sizes?: Record<string, number>;
     image?: string | null;
 }
@@ -228,7 +228,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
 
     const [form, setForm] = useState({
         tank_type: startTank,
-        // Small / Medium / Large, then how much it is filled with.
+        // Small / Standard / Big, then how much it is filled with.
         tank_size: request?.tank_size_key ?? '',
         tank_fill: request?.tank_fill_litres ? String(request.tank_fill_litres) : '',
         quantity: String(request?.quantity ?? 1),
@@ -620,7 +620,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                                 </div>
                                 <div>
                                     <Label htmlFor="tank_fill">Fill Amount *</Label>
-                                    {/* Up to the size's own capacity: a Small only 10,000 L; a Medium also offers the Small's amount. */}
+                                    {/* Up to the size's own capacity: a Small only 10,000 L; a Standard also offers the Small's amount. */}
                                     <select id="tank_fill" value={form.tank_fill} onChange={(e) => set('tank_fill', e.target.value)} className={input(errors.tank_fill)} disabled={!size} required>
                                         <option value="">{size ? 'Select fill amount' : 'Choose a size first'}</option>
                                         {size?.fills.map((l) => (
