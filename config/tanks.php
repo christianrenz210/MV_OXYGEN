@@ -7,25 +7,24 @@ return [
     | Tank Sizes / Capacity
     |--------------------------------------------------------------------------
     |
-    | Selectable sizes shown when a customer picks a tank on a rental request.
-    | Stated in millilitres, as the panelists asked, with the litre figure
-    | alongside because that is how cylinders are labelled and ordered.
+    | Every cylinder in Inventory is Small, Medium or Large, and stock is
+    | counted per size. On Request a Rental the customer picks the size, then
+    | how much it is filled with: a size can be filled up to its own capacity,
+    | and a bigger size also offers the smaller sizes' amounts (a Medium can
+    | take 10,000 L or 20,000 L; a Small only 10,000 L). App\Support\TankSize
+    | reads this list.
     |
-    | THESE CAPACITIES ARE STILL PLACEHOLDERS. The millilitre conversion is
-    | exact, but the underlying 10/20/40/50 L figures were invented before the
-    | business confirmed what it actually stocks. Replace them with the real
-    | cylinder capacities — edit this list and the whole app follows.
+    | Small = 10,000 L and Medium = 20,000 L as the team agreed. LARGE IS STILL
+    | A PLACEHOLDER: replace its litres with the real figure.
     |
-    | Existing rental requests keep whatever string they were saved with, so
-    | changing this list never rewrites history.
+    | Requests saved before sizes existed keep the text they were saved with.
     |
     */
 
     'sizes' => [
-        '10,000 mL (10 L)',
-        '20,000 mL (20 L)',
-        '40,000 mL (40 L)',
-        '50,000 mL (50 L)',
+        'small' => ['label' => 'Small', 'litres' => 10000],
+        'medium' => ['label' => 'Medium', 'litres' => 20000],
+        'large' => ['label' => 'Large', 'litres' => 30000],
     ],
 
     /*

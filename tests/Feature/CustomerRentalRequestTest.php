@@ -34,7 +34,8 @@ function rentalPayload(array $overrides = []): array
 {
     return array_merge([
         'tank_type' => 'Medical Oxygen Medium',
-        'tank_size' => '20,000 mL (20 L)',
+        'tank_size' => 'medium',
+        'tank_fill' => 20000,
         'quantity' => 1,
         'start_date' => '2026-10-03',
         'end_date' => '2026-10-10',

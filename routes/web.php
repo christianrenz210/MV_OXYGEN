@@ -77,7 +77,7 @@ Route::get('/', function () {
 
     return Inertia::render('welcome', [
         'tanks' => $tanks,
-        'tankSizes' => config('tanks.sizes'),
+        'tankSizes' => \App\Support\TankSize::labels(),
         'lowStockThreshold' => (int) config('tanks.low_stock_threshold', 10),
     ]);
 })->name('home');
@@ -687,6 +687,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('inventory/types', [InventoryController::class, 'storeType'])->name('inventory.types.store');
         Route::put('inventory/types/{tankType}', [InventoryController::class, 'updateType'])->name('inventory.types.update');
         Route::post('inventory/units', [InventoryController::class, 'registerUnits'])->name('inventory.units.store');
+        Route::post('inventory/tanks/size', [InventoryController::class, 'setSize'])->name('inventory.tanks.size');
         Route::post('inventory/tanks/{tank}/refill', [InventoryController::class, 'recordRefill'])->name('inventory.tanks.refill');
         Route::post('inventory/tanks/{tank}/retire', [InventoryController::class, 'retire'])->name('inventory.tanks.retire');
         Route::post('inventory/maintenance', [InventoryController::class, 'sendToMaintenance'])->name('inventory.maintenance.store');

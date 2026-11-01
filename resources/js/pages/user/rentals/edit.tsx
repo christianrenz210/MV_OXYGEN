@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import {
     RentalRequestForm,
+    type TankSizeOption,
     type EditableRequest,
     type RentalFormPricing,
     type RentalFormProfile,
@@ -15,7 +16,7 @@ interface Props {
     breadcrumbs: BreadcrumbItem[];
     rentalRequest: EditableRequest;
     tankTypes?: TankOption[];
-    tankSizes?: string[];
+    tankSizes?: TankSizeOption[];
     profile: RentalFormProfile;
     pricing: RentalFormPricing;
     today: string;

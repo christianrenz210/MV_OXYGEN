@@ -66,7 +66,7 @@ function something()
 |
 */
 
-function cylinders(string $type, int $count, string $status = 'available', float $rate = 100): \Illuminate\Support\Collection
+function cylinders(string $type, int $count, string $status = 'available', float $rate = 100, ?string $size = 'medium'): \Illuminate\Support\Collection
 {
     $tankType = \App\Models\TankType::firstOrCreate(['name' => $type], ['rental_rate' => $rate]);
 
@@ -75,6 +75,7 @@ function cylinders(string $type, int $count, string $status = 'available', float
         ->map(fn () => \App\Models\Tank::create([
             'tank_type' => $tankType->name,
             'tank_type_id' => $tankType->id,
+            'size' => $size,
             'status' => $status,
         ]))
         ->values();

@@ -12,6 +12,7 @@ import {
     Phone,
     Plus,
     RefreshCw,
+    Ruler,
     Truck,
     Wrench,
     X,
@@ -39,8 +40,16 @@ type TankStatus = 'available' | 'reserved' | 'rented' | 'maintenance' | 'retired
 interface Cylinder {
     id: number;
     tank_id: string;
+    /** small / medium / large; null until staff set it. */
+    size: string | null;
     status: TankStatus;
     last_refilled_at: string | null;
+}
+
+interface TankSizeOption {
+    key: string;
+    label: string;
+    litres: number;
 }
 
 interface TankType {
@@ -51,6 +60,10 @@ interface TankType {
     image_url: string | null;
     artwork_url: string | null;
     counts: Record<TankStatus, number>;
+    /** On the shelf per size key. */
+    available_by_size: Record<string, number>;
+    /** Cylinders (not retired) with no size set yet. */
+    unsized: number;
     tanks: Cylinder[];
 }
 
@@ -73,6 +86,7 @@ interface Props {
     rateBasisDays: number;
     /** At or below this many available cylinders a type counts as low stock. */
     lowStockThreshold?: number;
+    tankSizes?: TankSizeOption[];
 }
 
 /** The summary cards double as filters; the dashboard links in with ?status=. */
@@ -161,7 +175,9 @@ function StatCard({ label, value, active, tone, icon, onClick }: {
     return <StatTile label={label} value={value} tone={map[tone]} icon={icon} active={active} onClick={onClick} />;
 }
 
-export default function InventoryIndex({ tankTypes, maintenances, conditions, issues, rateBasisDays, lowStockThreshold = 10 }: Props) {
+export default function InventoryIndex({ tankTypes, maintenances, conditions, issues, rateBasisDays, lowStockThreshold = 10, tankSizes = [] }: Props) {
+    const sizeLabel = (key: string | null) => tankSizes.find(s => s.key === key)?.label ?? null;
+    const sizeText = (s: TankSizeOption) => `${s.label} (${s.litres.toLocaleString('en-PH')} L)`;
     // Every guard on the server answers with a flash message.
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
     useEffect(() => {
@@ -179,12 +195,16 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
         open: false, editing: null, name: '', rate: '', image: null,
     });
     // Register Product: an existing product, or 'new' with its name, price and picture typed here.
-    const emptyUnits = { open: false, typeId: '', count: '1', name: '', rate: '', image: null as File | null };
+    const emptyUnits = { open: false, typeId: '', count: '1', size: '', name: '', rate: '', image: null as File | null };
     const [unitsForm, setUnitsForm] = useState(emptyUnits);
     const [maintenanceForm, setMaintenanceForm] = useState<{ open: boolean; typeId: string; tankIds: number[]; condition: string; issue: string; issueDetail: string }>({
         open: false, typeId: '', tankIds: [], condition: '', issue: '', issueDetail: '',
     });
     const [pending, setPending] = useState<{ kind: 'refill' | 'retire'; tank: Cylinder } | null>(null);
+    // Set Size: pick cylinders of one type and mark them Small, Medium or Large.
+    const [sizeForm, setSizeForm] = useState<{ open: boolean; typeId: string; tankIds: number[]; size: string }>({
+        open: false, typeId: '', tankIds: [], size: '',
+    });
 
     const [showLowStockModal, setShowLowStockModal] = useState(false);
     const [purchaseRequestQuantities, setPurchaseRequestQuantities] = useState<Record<number, string>>({});
@@ -253,10 +273,10 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
     const saveUnits = () => {
         const count = parseInt(unitsForm.count, 10);
         const isNew = unitsForm.typeId === 'new';
-        if (!unitsForm.typeId || !count || count < 1 || (isNew && (!unitsForm.name.trim() || unitsForm.rate === ''))) {
+        if (!unitsForm.typeId || !count || count < 1 || !unitsForm.size || (isNew && (!unitsForm.name.trim() || unitsForm.rate === ''))) {
             showAlert(
                 'Incomplete Details',
-                isNew ? 'Enter the product name, its price and how many units to add.' : 'Pick a product and how many units to add.',
+                isNew ? 'Enter the product name, its price, the size and how many units to add.' : 'Pick a product, its size and how many units to add.',
                 'warning',
             );
             return;
@@ -270,7 +290,30 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
             data.append('tank_type_id', unitsForm.typeId);
         }
         data.append('count', String(count));
+        data.append('size', unitsForm.size);
         submit('/inventory/units', data, () => setUnitsForm(emptyUnits));
+    };
+
+    // Cylinders that can be resized: on the shelf or in maintenance (not out on a rental).
+    const resizable = (tank: Cylinder) => tank.status === 'available' || tank.status === 'maintenance';
+    const openSetSize = (type: TankType, tank?: Cylinder) =>
+        setSizeForm({
+            open: true,
+            typeId: String(type.id),
+            // One cylinder, or every one still without a size.
+            tankIds: tank ? [tank.id] : type.tanks.filter(t => resizable(t) && !t.size).map(t => t.id),
+            size: tank?.size ?? '',
+        });
+    const sizeType = tankTypes.find(type => String(type.id) === sizeForm.typeId);
+    const sizeCylinders = sizeType?.tanks.filter(resizable) ?? [];
+    const toggleSizeCylinder = (id: number) =>
+        setSizeForm(prev => ({ ...prev, tankIds: prev.tankIds.includes(id) ? prev.tankIds.filter(x => x !== id) : [...prev.tankIds, id] }));
+    const saveSize = () => {
+        if (sizeForm.tankIds.length === 0 || !sizeForm.size) {
+            showAlert('Incomplete Details', 'Pick the cylinders and their size.', 'warning');
+            return;
+        }
+        submit('/inventory/tanks/size', { tank_ids: sizeForm.tankIds, size: sizeForm.size }, () => setSizeForm(prev => ({ ...prev, open: false })));
     };
 
     const openMaintenance = (type?: TankType, tank?: Cylinder) =>
@@ -450,6 +493,15 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                             <span className="px-2 py-0.5 text-xs rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 font-medium">Low Stock</span>
                                                         )}
                                                     </div>
+                                                    {/* On the shelf per size. */}
+                                                    <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-gray-500 dark:text-gray-400">
+                                                        {tankSizes.map(s => (
+                                                            <span key={s.key}>{s.label}: {type.available_by_size?.[s.key] ?? 0}</span>
+                                                        ))}
+                                                    </div>
+                                                    {type.unsized > 0 && (
+                                                        <div className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">{type.unsized} without a size</div>
+                                                    )}
                                                 </td>
                                                 <td className={td}>{type.counts.reserved}</td>
                                                 <td className={td}>{type.counts.rented}</td>
@@ -464,6 +516,13 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                             className={`${linkButton} text-blue-600 hover:text-blue-800 dark:text-blue-400`}
                                                         >
                                                             <Layers className="w-3.5 h-3.5" /> Register Product
+                                                        </button>
+                                                        <button
+                                                            onClick={() => openSetSize(type)}
+                                                            disabled={!type.tanks.some(resizable)}
+                                                            className={`${linkButton} text-blue-600 hover:text-blue-800 dark:text-blue-400`}
+                                                        >
+                                                            <Ruler className="w-3.5 h-3.5" /> Set Size
                                                         </button>
                                                     </div>
                                                 </td>
@@ -480,6 +539,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                                 <thead>
                                                                     <tr className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">
                                                                         <th className="text-left py-2 px-3">Tank ID</th>
+                                                                        <th className="text-left py-2 px-3">Size</th>
                                                                         <th className="text-left py-2 px-3">Status</th>
                                                                         <th className="text-left py-2 px-3">Last Refilled</th>
                                                                         <th className="text-left py-2 px-3">Actions</th>
@@ -489,6 +549,13 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                                     {cylinders.map((tank) => (
                                                                         <tr key={tank.id} className="border-t border-gray-200 dark:border-gray-700">
                                                                             <td className="py-2 px-3 font-mono font-medium text-gray-800 dark:text-gray-100">{tank.tank_id}</td>
+                                                                            <td className="py-2 px-3">
+                                                                                {tank.size ? (
+                                                                                    <span className="text-gray-700 dark:text-gray-300">{sizeLabel(tank.size) ?? tank.size}</span>
+                                                                                ) : (
+                                                                                    <span className="px-2 py-1 text-xs rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Not set</span>
+                                                                                )}
+                                                                            </td>
                                                                             <td className="py-2 px-3">
                                                                                 <span className={`px-2 py-1 text-xs rounded-full ${STATUS_STYLE[tank.status]}`}>{STATUS_LABEL[tank.status]}</span>
                                                                             </td>
@@ -501,6 +568,13 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                                                         className={`${linkButton} text-blue-600 hover:text-blue-800 dark:text-blue-400`}
                                                                                     >
                                                                                         <RefreshCw className="w-3.5 h-3.5" /> Record Refill
+                                                                                    </button>
+                                                                                    <button
+                                                                                        onClick={() => openSetSize(type, tank)}
+                                                                                        disabled={!resizable(tank)}
+                                                                                        className={`${linkButton} text-blue-600 hover:text-blue-800 dark:text-blue-400`}
+                                                                                    >
+                                                                                        <Ruler className="w-3.5 h-3.5" /> Set Size
                                                                                     </button>
                                                                                     <button
                                                                                         onClick={() => openMaintenance(type, tank)}
@@ -662,6 +736,15 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                 </div>
                             )}
                             <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Size</label>
+                                <select value={unitsForm.size} onChange={(e) => setUnitsForm({ ...unitsForm, size: e.target.value })} className={inputClass}>
+                                    <option value="">Select a size</option>
+                                    {tankSizes.map((s) => (
+                                        <option key={s.key} value={s.key}>{sizeText(s)}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
                                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">How many units</label>
                                 <input type="number" min="1" max="200" value={unitsForm.count} onChange={(e) => setUnitsForm({ ...unitsForm, count: e.target.value })} className={inputClass} />
                             </div>
@@ -670,6 +753,52 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                             </p>
                         </div>
                         <ModalActions onCancel={() => setUnitsForm(emptyUnits)} onConfirm={saveUnits} confirmText="Register Product" busy={busy} />
+                    </Modal>
+                )}
+
+                {/* Set Size */}
+                {sizeForm.open && sizeType && (
+                    <Modal title={`Set Size — ${sizeType.name}`} onClose={() => setSizeForm({ ...sizeForm, open: false })}>
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Size</label>
+                                <select value={sizeForm.size} onChange={(e) => setSizeForm({ ...sizeForm, size: e.target.value })} className={inputClass}>
+                                    <option value="">Select a size</option>
+                                    {tankSizes.map((s) => (
+                                        <option key={s.key} value={s.key}>{sizeText(s)}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <div className="flex items-center justify-between gap-2 mb-1">
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Tank IDs ({sizeForm.tankIds.length} selected)
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSizeForm({ ...sizeForm, tankIds: sizeCylinders.map(t => t.id) })}
+                                        className="text-xs font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400"
+                                    >
+                                        Select all
+                                    </button>
+                                </div>
+                                {sizeCylinders.length === 0 ? (
+                                    <p className="text-sm text-gray-500 dark:text-gray-400">No {sizeType.name} cylinders are on the shelf or in maintenance.</p>
+                                ) : (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg p-2">
+                                        {sizeCylinders.map((tank) => (
+                                            <label key={tank.id} className="flex items-center gap-2 text-sm text-gray-800 dark:text-gray-100">
+                                                <input type="checkbox" checked={sizeForm.tankIds.includes(tank.id)} onChange={() => toggleSizeCylinder(tank.id)} className="rounded border-gray-300" />
+                                                <span className="font-mono">{tank.tank_id}</span>
+                                                <span className="text-xs text-gray-500 dark:text-gray-400">{sizeLabel(tank.size) ?? 'Not set'}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                )}
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Cylinders out on a rental keep their size until they come back.</p>
+                            </div>
+                        </div>
+                        <ModalActions onCancel={() => setSizeForm({ ...sizeForm, open: false })} onConfirm={saveSize} confirmText="Save Size" busy={busy} />
                     </Modal>
                 )}
 

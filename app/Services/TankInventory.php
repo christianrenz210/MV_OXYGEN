@@ -28,12 +28,34 @@ use Illuminate\Support\Facades\DB;
  */
 class TankInventory
 {
-    /** How many of a type are on the shelf right now. */
-    public function available(string $type): int
+    /**
+     * How many of a type are on the shelf right now; with a size, only
+     * cylinders of that size (a cylinder with no size set is not counted).
+     */
+    public function available(string $type, ?string $size = null): int
     {
         return Tank::where('tank_type', $type)
             ->where('status', Tank::STATUS_AVAILABLE)
+            ->when($size !== null, fn ($q) => $q->where('size', $size))
             ->count();
+    }
+
+    /**
+     * Cylinders on the shelf per type and size: [type => [size => n]].
+     * Cylinders with no size set are left out.
+     *
+     * @return Collection<string, array<string, int>>
+     */
+    public function availableBySize(): Collection
+    {
+        return Tank::query()
+            ->selectRaw('tank_type, size, COUNT(*) as n')
+            ->where('status', Tank::STATUS_AVAILABLE)
+            ->whereNotNull('size')
+            ->groupBy('tank_type', 'size')
+            ->get()
+            ->groupBy('tank_type')
+            ->map(fn ($rows) => $rows->mapWithKeys(fn ($r) => [$r->size => (int) $r->n])->all());
     }
 
     /**
@@ -79,12 +101,15 @@ class TankInventory
     public function stockLines(bool $onlyInStock = false): Collection
     {
         $counts = $this->countsByType();
+        $bySize = $this->availableBySize();
 
         return TankType::orderBy('name')->get()
             ->map(fn (TankType $type) => [
                 'id' => $type->id,
                 'tank_type' => $type->name,
                 'quantity' => (int) ($counts[$type->name][Tank::STATUS_AVAILABLE] ?? 0),
+                // On the shelf per size, for Request a Rental's Size dropdown.
+                'sizes' => (object) ($bySize[$type->name] ?? []),
                 'price' => (float) $type->rental_rate,
                 'rate_label' => $type->rate_label,
                 'status' => Tank::STATUS_AVAILABLE,
@@ -106,9 +131,11 @@ class TankInventory
     public function reserve(RentalRequest $request, int $n): Collection
     {
         $type = $request->primary_tank_type;
+        // A request made with a size gets cylinders of that size only.
+        $size = $request->tank_size_key ?: null;
 
-        return DB::transaction(function () use ($request, $type, $n) {
-            $tanks = $this->pick($type, $n);
+        return DB::transaction(function () use ($request, $type, $size, $n) {
+            $tanks = $this->pick($type, $n, [], $size);
 
             Tank::whereIn('id', $tanks->pluck('id'))->update(['status' => Tank::STATUS_RESERVED]);
             $request->tanks()->syncWithoutDetaching($tanks->pluck('id'));
@@ -225,15 +252,16 @@ class TankInventory
      * customer's rental price with whatever the supplier had charged for the
      * stock, which are different numbers.
      */
-    public function receive(string $type, int $n, ?string $note = null): Collection
+    public function receive(string $type, int $n, ?string $note = null, ?string $size = null): Collection
     {
         $tankType = TankType::named($type);
 
-        return DB::transaction(function () use ($tankType, $n, $note) {
-            return collect(range(1, max($n, 0)))->map(function () use ($tankType, $note) {
+        return DB::transaction(function () use ($tankType, $n, $note, $size) {
+            return collect(range(1, max($n, 0)))->map(function () use ($tankType, $note, $size) {
                 $tank = Tank::create([
                     'tank_type' => $tankType->name,
                     'tank_type_id' => $tankType->id,
+                    'size' => $size,
                     'status' => Tank::STATUS_AVAILABLE,
                 ]);
 
@@ -319,12 +347,13 @@ class TankInventory
      *
      * @throws InsufficientTanks
      */
-    private function pick(string $type, int $n, array $exclude = []): Collection
+    private function pick(string $type, int $n, array $exclude = [], ?string $size = null): Collection
     {
         $n = max($n, 1);
 
         $tanks = Tank::where('tank_type', $type)
             ->where('status', Tank::STATUS_AVAILABLE)
+            ->when($size !== null, fn ($q) => $q->where('size', $size))
             ->when($exclude, fn ($q) => $q->whereNotIn('id', $exclude))
             // Never-refilled cylinders last: they may be empty.
             ->orderByRaw('last_refilled_at IS NULL')

@@ -19,8 +19,20 @@ export interface TankOption {
     deposit?: number | null;
     rate_label?: string;
     quantity: number;
+    /** On the shelf per size key (small / medium / large). */
+    sizes?: Record<string, number>;
     image?: string | null;
 }
+
+/** A tank size and the fill amounts (litres) it can take, from App\Support\TankSize. */
+export interface TankSizeOption {
+    key: string;
+    label: string;
+    litres: number;
+    fills: number[];
+}
+
+const litres = (n: number) => `${n.toLocaleString('en-PH')} L`;
 
 export interface RentalFormProfile {
     name: string;
@@ -50,6 +62,8 @@ export interface EditableRequest {
     recipient_name?: string | null;
     tank_type: string;
     tank_size?: string | null;
+    tank_size_key?: string | null;
+    tank_fill_litres?: number | null;
     quantity: number;
     start_date?: string | null;
     end_date?: string | null;
@@ -67,7 +81,7 @@ export interface EditableRequest {
 
 interface Props {
     tankTypes: TankOption[];
-    tankSizes: string[];
+    tankSizes: TankSizeOption[];
     profile: RentalFormProfile;
     pricing: RentalFormPricing;
     today: string;
@@ -214,7 +228,9 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
 
     const [form, setForm] = useState({
         tank_type: startTank,
-        tank_size: request ? (request.tank_size ?? '').split(',')[0].trim() : '',
+        // Small / Medium / Large, then how much it is filled with.
+        tank_size: request?.tank_size_key ?? '',
+        tank_fill: request?.tank_fill_litres ? String(request.tank_fill_litres) : '',
         quantity: String(request?.quantity ?? 1),
         start_date: request?.start_date?.slice(0, 10) ?? today,
         end_date: request?.end_date?.slice(0, 10) ?? addDays(today, pricing.rate_basis_days),
@@ -260,7 +276,9 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     const [tankSearch, setTankSearch] = useState('');
     const visibleTanks = tankTypes.filter((t) => t.type.toLowerCase().includes(tankSearch.trim().toLowerCase()) || t.type === form.tank_type);
     const quantity = Math.max(parseInt(form.quantity, 10) || 0, 0);
-    const available = tank?.quantity ?? 0;
+    const size = tankSizes.find((s) => s.key === form.tank_size);
+    // Stock of the chosen size; before a size is chosen, the whole type.
+    const available = size ? (tank?.sizes?.[size.key] ?? 0) : (tank?.quantity ?? 0);
     const notEnoughStock = Boolean(tank) && quantity > available;
     const delivery = form.fulfillment_method === 'delivery';
 
@@ -322,6 +340,13 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
     const amountPaid = parseFloat(form.amount_paid) || 0;
     const datesOk = quote.days > 0;
 
+    // A new size starts filled to its own capacity; the smaller amounts stay in the list.
+    const chooseSize = (key: string) => {
+        const next = tankSizes.find((s) => s.key === key);
+        setForm((prev) => ({ ...prev, tank_size: key, tank_fill: next ? String(next.litres) : '' }));
+        setErrors((prev) => ({ ...prev, tank_size: '', tank_fill: '', quantity: '' }));
+    };
+
     const chooseTank = (type: string) => {
         setForm((prev) => ({ ...prev, tank_type: type, purpose: autoPurpose(type), purpose_other: '' }));
         setErrors((prev) => ({ ...prev, tank_type: '', quantity: '' }));
@@ -373,7 +398,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
             }
         }
         if (notEnoughStock) {
-            setErrors((prev) => ({ ...prev, quantity: `Only ${available} of this tank are available.` }));
+            setErrors((prev) => ({ ...prev, quantity: `Only ${available} ${size ? `${size.label} ` : ''}of this tank are available.` }));
             setSubmitError('There is not enough stock for the quantity you selected.');
             return;
         }
@@ -400,6 +425,7 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
         const data: Record<string, string | number | boolean | null | File> = {
             tank_type: form.tank_type,
             tank_size: form.tank_size,
+            tank_fill: form.tank_fill,
             quantity,
             start_date: form.start_date,
             end_date: form.end_date,
@@ -576,16 +602,32 @@ export function RentalRequestForm({ tankTypes, tankSizes, profile, pricing, toda
                         <FieldError message={errors.tank_type} />
 
                         {tank && (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                 <div>
-                                    <Label htmlFor="tank_size">Tank Size / Capacity *</Label>
-                                    <select id="tank_size" value={form.tank_size} onChange={(e) => set('tank_size', e.target.value)} className={input(errors.tank_size)} required>
+                                    <Label htmlFor="tank_size">Tank Size *</Label>
+                                    <select id="tank_size" value={form.tank_size} onChange={(e) => chooseSize(e.target.value)} className={input(errors.tank_size)} required>
                                         <option value="">Select size</option>
-                                        {tankSizes.map((s) => (
-                                            <option key={s} value={s}>{s}</option>
-                                        ))}
+                                        {tankSizes.map((s) => {
+                                            const n = tank.sizes?.[s.key] ?? 0;
+                                            return (
+                                                <option key={s.key} value={s.key} disabled={n === 0 && form.tank_size !== s.key}>
+                                                    {s.label} ({litres(s.litres)}) · {n > 0 ? `${n} available` : 'out of stock'}
+                                                </option>
+                                            );
+                                        })}
                                     </select>
                                     <FieldError message={errors.tank_size} />
+                                </div>
+                                <div>
+                                    <Label htmlFor="tank_fill">Fill Amount *</Label>
+                                    {/* Up to the size's own capacity: a Small only 10,000 L; a Medium also offers the Small's amount. */}
+                                    <select id="tank_fill" value={form.tank_fill} onChange={(e) => set('tank_fill', e.target.value)} className={input(errors.tank_fill)} disabled={!size} required>
+                                        <option value="">{size ? 'Select fill amount' : 'Choose a size first'}</option>
+                                        {size?.fills.map((l) => (
+                                            <option key={l} value={String(l)}>{litres(l)}{l === size.litres ? ' (full)' : ''}</option>
+                                        ))}
+                                    </select>
+                                    <FieldError message={errors.tank_fill} />
                                 </div>
                                 <div>
                                     <Label htmlFor="quantity">Quantity *</Label>

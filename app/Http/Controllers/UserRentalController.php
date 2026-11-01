@@ -140,7 +140,7 @@ class UserRentalController extends Controller
             'tankTypes' => $tankTypes,
             // "Rent Now" on the home page opens the form on that tank.
             'selectedTank' => $tankTypes->firstWhere('type', (string) request()->query('tank'))['type'] ?? null,
-            'tankSizes' => config('tanks.sizes'),
+            'tankSizes' => \App\Support\TankSize::options(),
             // Recipient & Contact and the saved address start from the profile.
             'profile' => [
                 'name' => $customer->name ?? $user->name,
@@ -255,11 +255,11 @@ class UserRentalController extends Controller
         $quantity = max((int) $request->quantity, 1);
 
         if ($tankType) {
-            $onShelf = app(\App\Services\TankInventory::class)->available($primaryTankType);
+            $onShelf = app(\App\Services\TankInventory::class)->available($primaryTankType, $request->tank_size);
 
             if ($quantity > $onShelf) {
                 return redirect()->back()
-                    ->withErrors(['quantity' => "Only {$onShelf} of this tank are in stock."])
+                    ->withErrors(['quantity' => $this->sizeStockMessage($onShelf, $request->tank_size)])
                     ->withInput();
             }
         }
@@ -800,7 +800,7 @@ class UserRentalController extends Controller
             ],
             'rentalRequest' => $rentalRequest,
             'tankTypes' => $tankTypes,
-            'tankSizes' => config('tanks.sizes'),
+            'tankSizes' => \App\Support\TankSize::options(),
             'profile' => [
                 'name' => $customer->name,
                 'contact_number' => $customer->contact_number ?: $user->phone,
@@ -873,10 +873,10 @@ class UserRentalController extends Controller
         $primaryTankType = trim(explode(',', (string) $request->tank_type)[0] ?? '');
         $quantity = max((int) $request->quantity, 1);
         if (\App\Models\TankType::where('name', $primaryTankType)->exists()) {
-            $onShelf = app(\App\Services\TankInventory::class)->available($primaryTankType);
+            $onShelf = app(\App\Services\TankInventory::class)->available($primaryTankType, $request->tank_size);
             if ($quantity > $onShelf) {
                 return redirect()->back()
-                    ->withErrors(['quantity' => "Only {$onShelf} of this tank are in stock."])
+                    ->withErrors(['quantity' => $this->sizeStockMessage($onShelf, $request->tank_size)])
                     ->withInput();
             }
         }
@@ -1195,6 +1195,16 @@ class UserRentalController extends Controller
         ];
     }
 
+    /** "Only 3 Medium tanks are in stock." */
+    private function sizeStockMessage(int $onShelf, ?string $size): string
+    {
+        $label = \App\Support\TankSize::label($size);
+
+        return $label
+            ? "Only {$onShelf} {$label} " . ($onShelf === 1 ? 'tank is' : 'tanks are') . ' in stock.'
+            : "Only {$onShelf} of this tank are in stock.";
+    }
+
     /** Request a Rental fields shared by submitting and editing a request. */
     private function requestRules(): array
     {
@@ -1207,7 +1217,15 @@ class UserRentalController extends Controller
                 }
             }],
             'tank_type' => 'required|string|max:255',
-            'tank_size' => 'required|string|max:255',
+            // Small / Medium / Large, then how much it is filled with: up to
+            // the size's own capacity (App\Support\TankSize::fills).
+            'tank_size' => ['required', 'string', \Illuminate\Validation\Rule::in(\App\Support\TankSize::keys())],
+            'tank_fill' => ['required', 'integer', function (string $attribute, mixed $value, \Closure $fail) {
+                $size = request()->input('tank_size');
+                if (\App\Support\TankSize::exists($size) && ! in_array((int) $value, \App\Support\TankSize::fills($size), true)) {
+                    $fail('A ' . \App\Support\TankSize::label($size) . ' tank cannot be filled with that amount.');
+                }
+            }],
             'quantity' => 'required|integer|min:1|max:999',
             'start_date' => 'required|date_format:Y-m-d',
             'end_date' => 'required|date_format:Y-m-d|after:start_date',
@@ -1316,7 +1334,9 @@ class UserRentalController extends Controller
         return [
             'recipient_name' => $request->recipient_name,
             'tank_type' => $request->tank_type,
-            'tank_size' => $request->tank_size,
+            'tank_size' => \App\Support\TankSize::describe((string) $request->tank_size, (int) $request->tank_fill),
+            'tank_size_key' => $request->tank_size,
+            'tank_fill_litres' => (int) $request->tank_fill,
             'start_date' => $request->start_date,
             'end_date' => $request->end_date,
             'purpose' => $request->purpose,
