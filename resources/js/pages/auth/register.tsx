@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import TermsModal from '@/components/terms-modal';
 import PrivacyModal from '@/components/privacy-modal';
 import { GoogleButton } from '@/components/google-button';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { NAME_SUFFIXES, nameOnly } from '@/lib/utils';
 import { addressPartError } from '@/lib/address';
 
@@ -54,7 +55,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [passwordStrength, setPasswordStrength] = useState(0);
     const [passwordStrengthText, setPasswordStrengthText] = useState('Enter a password');
-    const [passwordStrengthColor, setPasswordStrengthColor] = useState('text-gray-600');
+    const [passwordStrengthColor, setPasswordStrengthColor] = useState('text-gray-600 dark:text-gray-400');
     const [passwordMatch, setPasswordMatch] = useState<'empty' | 'match' | 'nomatch'>('empty');
     const [showOtpModal, setShowOtpModal] = useState(false);
     const [showSuccessModal, setShowSuccessModal] = useState(false);
@@ -66,6 +67,20 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     const [recaptchaLoaded, setRecaptchaLoaded] = useState(false);
     const [showTermsModal, setShowTermsModal] = useState(false);
     const [showPrivacyModal, setShowPrivacyModal] = useState(false);
+
+    // The theme as the page shows it, so reCAPTCHA can follow a Light/Dark switch.
+    const [isDark, setIsDark] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
+    useEffect(() => {
+        const html = document.documentElement;
+        const observer = new MutationObserver(() => setIsDark(html.classList.contains('dark')));
+        observer.observe(html, { attributes: true, attributeFilter: ['class'] });
+        return () => observer.disconnect();
+    }, []);
+
+    // Shared look of the text fields and selects, light and dark (as on Login).
+    const FIELD = 'rounded-lg border border-gray-200 bg-white text-gray-900 placeholder:text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:placeholder:text-gray-400 focus-visible:border-[#1D5BF0] focus-visible:ring-[3px] focus-visible:ring-[#DBEAFE] dark:focus-visible:border-[#7692FF] dark:focus-visible:ring-[rgba(118,146,255,.2)] focus:outline-none';
+    const LABEL = 'form-label font-semibold text-[#374151] dark:text-[#ABD2FA]';
+    const EYE = 'absolute right-0 top-0 h-full px-3 flex items-center rounded-r-lg border border-l-0 bg-[#F9FAFB] text-[#6B7280] hover:text-[#111827] dark:bg-[#122463] dark:text-[#8FA6E0] dark:hover:text-white transition-colors';
 
     // Register form data
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
@@ -166,6 +181,35 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
         if (problem) return;
         if (step === 1 && !(await contactIsFree())) return;
         setStep((n) => Math.min(n + 1, LAST_STEP));
+    };
+
+    // Furthest step reached, so its number (and every one before it) can be
+    // clicked to jump straight there.
+    const [maxStep, setMaxStep] = useState(0);
+    useEffect(() => setMaxStep((m) => Math.max(m, step)), [step]);
+
+    const goTo = async (target: number) => {
+        if (target === step || target > maxStep) return;
+        if (target < step) {
+            setStepError('');
+            setStep(target);
+            return;
+        }
+        // Going forward: each step on the way must still be valid.
+        for (let n = step; n < target; n++) {
+            const problem = checkStep(n);
+            if (problem) {
+                setStep(n);
+                setStepError(problem);
+                return;
+            }
+            if (n === 1 && !(await contactIsFree())) {
+                setStep(1);
+                return;
+            }
+        }
+        setStepError('');
+        setStep(target);
     };
 
     const goPrev = () => {
@@ -302,10 +346,18 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
         const renderWidget = () => {
             if (!recaptchaSiteKey || !(window as any).grecaptcha) return;
             const container = document.getElementById('recaptcha-container');
-            if (container && container.children.length > 0) return;
+            if (!container) return;
             (window as any).grecaptcha.ready(() => {
-                widgetId = (window as any).grecaptcha.render('recaptcha-container', {
+                // reCAPTCHA cannot change theme once drawn, so it is drawn again
+                // in the new one (a fresh widget, so the tick is asked for again).
+                container.innerHTML = '';
+                const slot = document.createElement('div');
+                container.appendChild(slot);
+                setRecaptchaToken('');
+                setData('recaptcha_token', '');
+                widgetId = (window as any).grecaptcha.render(slot, {
                     sitekey: recaptchaSiteKey,
+                    theme: isDark ? 'dark' : 'light',
                     callback: 'onRecaptchaSuccess',
                     'expired-callback': 'onRecaptchaExpired',
                 });
@@ -333,7 +385,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                 (window as any).grecaptcha.reset(widgetId);
             }
         };
-    }, [recaptchaSiteKey, setData]);
+    }, [recaptchaSiteKey, setData, isDark]);
 
     useEffect(() => {
         checkPasswordMatch();
@@ -356,19 +408,18 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
     }, [user_id, otp_code]);
 
     return (
-        <div className="min-h-screen bg-gray-50 flex items-center justify-center py-4">
+        <div className="min-h-screen bg-[#F6F7F9] dark:bg-[#091540] flex items-center justify-center py-4">
             <Head title="Register" />
             
             <div className="w-full max-w-6xl px-4">
-                <div className="bg-white rounded-2xl shadow-xl overflow-hidden animate-fadeInUp" style={{ minHeight: '500px' }}>
+                <div className="bg-white border border-[#E5E7EB] dark:bg-[#0E1D52] dark:border-[#1F3277] rounded-2xl shadow-xl overflow-hidden animate-fadeInUp" style={{ minHeight: '500px' }}>
                     <div className="flex flex-col lg:flex-row">
                         {/* Left Image Column */}
                         {/* No entrance animation here: .animate-fadeInUp starts at opacity 0, and a
                             CSS animation does not run while the element is display:none. Below lg this
                             column is hidden, so crossing the breakpoint could leave it invisible. */}
                         <div
-                            className="lg:w-1/2 relative hidden lg:flex items-center justify-center"
-                            style={{ background: 'linear-gradient(160deg, #EAF3FF 0%, #F7FBFF 100%)' }}
+                            className="lg:w-1/2 relative hidden lg:flex items-center justify-center bg-gradient-to-br from-[#EAF3FF] to-[#F7FBFF] dark:from-[#060F30] dark:to-[#122463]"
                         >
                             {/* The artwork is an illustration with wide white margins, so it is
                                 contained and centred rather than cropped to fill this tall column
@@ -382,14 +433,15 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                         </div>
                         
                         {/* Right Form Column */}
-                        <div className="lg:w-1/2 flex items-center justify-center p-3 md:p-4 bg-white">
+                        <div className="relative lg:w-1/2 flex items-center justify-center p-3 pt-16 md:p-4 md:pt-16 bg-white dark:bg-[#0E1D52]">
+                            {/* Light / Dark, as on Login and the rest of the app. */}
+                            <ThemeToggle variant="pill" className="absolute top-5 right-5" />
                             <div className="w-full animate-fadeInUp" style={{ maxWidth: '350px', animationDelay: '0.4s' }}>
                                 {/* Back to Home */}
                                 <div className="mb-3 animate-fadeInUp" style={{ animationDelay: '0.5s' }}>
                                     <a 
                                         href="/" 
-                                        className="flex items-center gap-2 text-decoration-none transition-colors"
-                                        style={{ color: '#1E88E5' }}
+                                        className="flex items-center gap-2 text-decoration-none text-[#1D5BF0] hover:text-[#1440B8] dark:text-[#ABD2FA] dark:hover:text-white transition-colors"
                                     >
                                         <ArrowLeft className="w-4 h-4" />
                                         <span>Back to Home</span>
@@ -399,15 +451,12 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                 {/* Welcome Title */}
                                 <div className="mb-4 animate-fadeInUp" style={{ animationDelay: '0.6s' }}>
                                     <h1 
-                                        className="fw-bold mb-1 italic"
-                                        style={{ 
-                                            fontSize: '2.5rem', 
-                                            color: '#1E88E5'
-                                        }}
+                                        className="fw-bold mb-1 italic text-[#1E88E5] dark:text-[#EAF3FE]"
+                                        style={{ fontSize: '2.5rem' }}
                                     >
                                         Create your account
                                     </h1>
-                                    <p className="text-gray-600 mb-0" style={{ fontSize: '0.95rem' }}>
+                                    <p className="text-gray-600 dark:text-gray-400 mb-0" style={{ fontSize: '0.95rem' }}>
                                         Create an account to request and track oxygen tank rentals.
                                     </p>
                                 </div>
@@ -439,26 +488,39 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                 <form
                                     onSubmit={submit}
-                                    className="animate-fadeInUp [&_input:not([type=checkbox])]:bg-white [&_input:not([type=checkbox])]:text-gray-900 [&_select]:bg-white [&_select]:text-gray-900"
+                                    className="animate-fadeInUp"
                                     style={{ animationDelay: '0.7s' }}
                                 >
-                                    <p className="mb-3 text-sm text-gray-600">
+                                    <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
                                         Fields marked <span className="text-red-600">*</span> are required.
                                     </p>
 
                                     {/* Step indicator */}
                                     <ol className="mb-4 flex items-center gap-2" aria-label="Registration steps">
                                         {STEPS.map((label, i) => (
-                                            <li key={label} className="flex flex-1 flex-col items-center gap-1">
-                                                <span
-                                                    className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-colors ${
-                                                        i < step ? 'bg-green-500 text-white' : i === step ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-500'
-                                                    }`}
+                                            <li key={label} className="flex flex-1">
+                                                {/* A step already reached can be clicked to go back (or forward again). */}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => goTo(i)}
+                                                    disabled={i > maxStep || i === step || checkingContact}
+                                                    className="group flex flex-1 flex-col items-center gap-1 rounded-lg bg-transparent p-0 enabled:cursor-pointer disabled:cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1D5BF0]"
                                                     aria-current={i === step ? 'step' : undefined}
+                                                    aria-label={`Step ${i + 1}: ${label}`}
                                                 >
-                                                    {i < step ? '✓' : i + 1}
-                                                </span>
-                                                <span className={`text-[11px] ${i === step ? 'font-semibold text-blue-700' : 'text-gray-500'}`}>{label}</span>
+                                                    <span
+                                                        className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all ${
+                                                            i === step
+                                                                ? 'bg-blue-600 text-white dark:bg-[#1B2CC1]'
+                                                                : i <= maxStep
+                                                                  ? 'bg-green-500 text-white group-hover:scale-110 group-hover:ring-2 group-hover:ring-green-300 dark:group-hover:ring-green-700'
+                                                                  : 'bg-gray-200 text-gray-500 dark:bg-[#1F3277] dark:text-[#8FA6E0]'
+                                                        }`}
+                                                    >
+                                                        {i !== step && i <= maxStep ? '✓' : i + 1}
+                                                    </span>
+                                                    <span className={`text-[11px] ${i === step ? 'font-semibold text-blue-700 dark:text-white' : i <= maxStep ? 'text-gray-700 group-hover:underline dark:text-[#ABD2FA]' : 'text-gray-500 dark:text-[#8FA6E0]'}`}>{label}</span>
+                                                </button>
                                             </li>
                                         ))}
                                     </ol>
@@ -468,14 +530,13 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                     {/* Name, collected in parts */}
                                     <div className="mb-3 grid grid-cols-1 gap-3">
                                         <div>
-                                            <Label htmlFor="first_name" className="form-label fw-semibold text-black">
+                                            <Label htmlFor="first_name" className={LABEL}>
                                                 First Name <span className="text-red-600">*</span>
                                             </Label>
                                             <Input
                                                 id="first_name"
                                                 type="text"
-                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                className={`w-full transition-all duration-300 ${FIELD}`}
                                                 value={data.first_name}
                                                 onChange={(e) => setData('first_name', capitalizeName(nameOnly(e.target.value)))}
                                                 required
@@ -487,14 +548,13 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         </div>
 
                                         <div>
-                                            <Label htmlFor="middle_name" className="form-label fw-semibold text-black">
-                                                Middle Name <span className="fw-normal text-gray-600">(optional)</span>
+                                            <Label htmlFor="middle_name" className={LABEL}>
+                                                Middle Name <span className="fw-normal text-gray-600 dark:text-gray-400">(optional)</span>
                                             </Label>
                                             <Input
                                                 id="middle_name"
                                                 type="text"
-                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                className={`w-full transition-all duration-300 ${FIELD}`}
                                                 value={data.middle_name}
                                                 onChange={(e) => setData('middle_name', capitalizeName(nameOnly(e.target.value)))}
                                                 autoComplete="additional-name"
@@ -504,14 +564,13 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         </div>
 
                                         <div>
-                                            <Label htmlFor="last_name" className="form-label fw-semibold text-black">
+                                            <Label htmlFor="last_name" className={LABEL}>
                                                 Last Name <span className="text-red-600">*</span>
                                             </Label>
                                             <Input
                                                 id="last_name"
                                                 type="text"
-                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                className={`w-full transition-all duration-300 ${FIELD}`}
                                                 value={data.last_name}
                                                 onChange={(e) => setData('last_name', capitalizeName(nameOnly(e.target.value)))}
                                                 required
@@ -522,13 +581,12 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         </div>
 
                                         <div>
-                                            <Label htmlFor="suffix" className="form-label fw-semibold text-black">
-                                                Suffix <span className="fw-normal text-gray-600">(optional)</span>
+                                            <Label htmlFor="suffix" className={LABEL}>
+                                                Suffix <span className="fw-normal text-gray-600 dark:text-gray-400">(optional)</span>
                                             </Label>
                                             <select
                                                 id="suffix"
-                                                className="h-9 w-full px-3 text-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                className={`h-9 w-full px-3 text-sm transition-all duration-300 ${FIELD}`}
                                                 value={data.suffix}
                                                 onChange={(e) => setData('suffix', nameOnly(e.target.value))}
                                                 autoComplete="honorific-suffix"
@@ -548,17 +606,13 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                     <div className={step === 1 ? '' : 'hidden'}>
                                     {/* Email Address */}
                                     <div className="mb-3">
-                                        <Label htmlFor="email" className="form-label fw-semibold text-black">
+                                        <Label htmlFor="email" className={LABEL}>
                                             Email Address <span className="text-red-600">*</span>
                                         </Label>
                                         <Input
                                             id="email"
                                             type="email"
-                                            className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                            style={{
-                                                borderRadius: '8px',
-                                                border: '1px solid #ddd'
-                                            }}
+                                            className={`w-full transition-all duration-300 ${FIELD}`}
                                             value={data.email}
                                             onChange={(e) => {
                                                 setData('email', e.target.value);
@@ -572,21 +626,17 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                     {/* Phone Number */}
                                     <div className="mb-3">
-                                        <Label htmlFor="phone" className="form-label fw-semibold text-black">
+                                        <Label htmlFor="phone" className={LABEL}>
                                             Phone Number (Optional)
                                         </Label>
                                         <div className="flex items-center gap-2">
-                                            <span className="text-gray-600 text-sm font-medium">+63</span>
+                                            <span className="text-gray-600 dark:text-gray-400 text-sm font-medium">+63</span>
                                             <Input
                                                 id="phone"
                                                 type="tel"
                                                 inputMode="numeric"
                                                 maxLength={10}
-                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                                style={{
-                                                    borderRadius: '8px',
-                                                    border: '1px solid #ddd'
-                                                }}
+                                                className={`w-full transition-all duration-300 ${FIELD}`}
                                                 value={stripCountryCode(data.phone || '')}
                                                 onChange={(e) => {
                                                     const digits = sanitizePhoneDigits(e.target.value);
@@ -603,17 +653,16 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                     {/* Step 3 — default address */}
                                     <div className={step === 2 ? '' : 'hidden'}>
-                                        <p className="mb-3 text-sm text-gray-600">
+                                        <p className="mb-3 text-sm text-gray-600 dark:text-gray-400">
                                             Your default delivery address. It is filled in for you when you request a rental, and you can still choose another address then.
                                         </p>
                                         <div className="mb-3">
-                                            <Label htmlFor="barangay" className="form-label fw-semibold text-black">
+                                            <Label htmlFor="barangay" className={LABEL}>
                                                 Barangay <span className="text-red-600">*</span>
                                             </Label>
                                             <select
                                                 id="barangay"
-                                                className="h-9 w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                className={`h-9 w-full px-3 text-sm ${FIELD}`}
                                                 value={data.barangay}
                                                 onChange={(e) => setData('barangay', e.target.value)}
                                             >
@@ -625,7 +674,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             <InputError message={errors.barangay} />
                                         </div>
                                         <div className="mb-3">
-                                            <Label htmlFor="street" className="form-label fw-semibold text-black">
+                                            <Label htmlFor="street" className={LABEL}>
                                                 Street <span className="text-red-600">*</span>
                                             </Label>
                                             <Input
@@ -633,8 +682,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 type="text"
                                                 list="street-suggestions"
                                                 disabled={!data.barangay}
-                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-60"
-                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                className={`w-full transition-all duration-300 disabled:opacity-60 ${FIELD}`}
                                                 value={data.street}
                                                 onChange={(e) => setData('street', e.target.value)}
                                                 autoComplete="address-line1"
@@ -646,19 +694,18 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 ))}
                                             </datalist>
                                             {data.barangay && (streetSuggestions[data.barangay]?.length ?? 0) > 0 && (
-                                                <p className="mt-1 text-xs text-gray-500">Start typing to pick a street in {data.barangay}, or type your own.</p>
+                                                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Start typing to pick a street in {data.barangay}, or type your own.</p>
                                             )}
                                             <InputError message={errors.street} />
                                         </div>
                                         <div className="mb-3">
-                                            <Label htmlFor="house_no" className="form-label fw-semibold text-black">
-                                                House No. / Block / Lot <span className="fw-normal text-gray-600">(optional)</span>
+                                            <Label htmlFor="house_no" className={LABEL}>
+                                                House No. / Block / Lot <span className="fw-normal text-gray-600 dark:text-gray-400">(optional)</span>
                                             </Label>
                                             <Input
                                                 id="house_no"
                                                 type="text"
-                                                className="w-full transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                                                style={{ borderRadius: '8px', border: '1px solid #ddd' }}
+                                                className={`w-full transition-all duration-300 ${FIELD}`}
                                                 value={data.house_no}
                                                 onChange={(e) => setData('house_no', e.target.value)}
                                                 placeholder="e.g., Block 1 Lot 23"
@@ -666,8 +713,8 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             <InputError message={errors.house_no} />
                                         </div>
                                         <div className="mb-3">
-                                            <Label className="form-label fw-semibold text-black">Municipality</Label>
-                                            <p className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700">General Tinio, Nueva Ecija</p>
+                                            <Label className={LABEL}>Municipality</Label>
+                                            <p className="rounded-lg bg-gray-100 px-3 py-2 text-sm text-gray-700 dark:bg-[#122463] dark:text-gray-200">General Tinio, Nueva Ecija</p>
                                         </div>
                                     </div>
 
@@ -675,18 +722,14 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                     <div className={step === 3 ? '' : 'hidden'}>
                                     {/* Password */}
                                     <div className="mb-3">
-                                        <Label htmlFor="password" className="form-label fw-semibold text-black">
+                                        <Label htmlFor="password" className={LABEL}>
                                             Password <span className="text-red-600">*</span>
                                         </Label>
                                         <div className="relative">
                                             <Input
                                                 id="password"
                                                 type={showPassword ? 'text' : 'password'}
-                                                className="w-full pr-12"
-                                                style={{
-                                                    borderRadius: '8px',
-                                                    border: '1px solid #ddd'
-                                                }}
+                                                className={`w-full pr-12 ${FIELD}`}
                                                 value={data.password}
                                                 onChange={(e) => {
                                                     const noSpaces = e.target.value.replace(/\s/g, '');
@@ -708,15 +751,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             <button
                                                 type="button"
                                                 onClick={() => setShowPassword(!showPassword)}
-                                                className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700"
-                                                style={{
-                                                    borderRadius: '0 8px 8px 0',
-                                                    borderTop: '1px solid #ddd',
-                                                    borderRight: '1px solid #ddd',
-                                                    borderBottom: '1px solid #ddd',
-                                                    borderLeft: 'none',
-                                                    backgroundColor: '#f8f9fa'
-                                                }}
+                                                className={`${EYE} border-gray-200 dark:border-gray-700`}
                                             >
                                                 {showPassword ? (
                                                     <EyeOff className="w-4 h-4" />
@@ -729,7 +764,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         
                                         {/* Password Strength Meter */}
                                         <div className="mt-2">
-                                            <div className="progress mt-2" style={{ height: '12px', backgroundColor: '#e9ecef', borderRadius: '6px' }}>
+                                            <div className="progress mt-2 !bg-[#e9ecef] dark:!bg-[#1F3277]" style={{ height: '12px', borderRadius: '6px' }}>
                                                 <div 
                                                     className="progress-bar" 
                                                     role="progressbar" 
@@ -748,21 +783,21 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             </small>
                                             
                                             {/* Requirements stay visible, so they can be read before typing */}
-                                            <div className="mt-2 p-3 bg-gray-100 rounded">
-                                                <h6 className="fw-semibold mb-2 text-black small">Your password must have:</h6>
+                                            <div className="mt-2 p-3 bg-gray-100 dark:bg-[#122463] rounded">
+                                                <h6 className="fw-semibold mb-2 text-black dark:text-gray-100 small">Your password must have:</h6>
                                                 <ul className="mb-0 ps-3 small">
-                                                    <li className={requirements.length ? 'text-green-600' : 'text-black'}>
+                                                    <li className={requirements.length ? 'text-green-600 dark:text-green-400' : 'text-black dark:text-gray-200'}>
                                                         {requirements.length ? '✓ ' : ''}At least 8 characters
                                                     </li>
-                                                    <li className={requirements.letters ? 'text-green-600' : 'text-black'}>
+                                                    <li className={requirements.letters ? 'text-green-600 dark:text-green-400' : 'text-black dark:text-gray-200'}>
                                                         {requirements.letters ? '✓ ' : ''}At least one letter
                                                     </li>
-                                                    <li className={requirements.number ? 'text-green-600' : 'text-black'}>
+                                                    <li className={requirements.number ? 'text-green-600 dark:text-green-400' : 'text-black dark:text-gray-200'}>
                                                         {requirements.number ? '✓ ' : ''}At least one number
                                                     </li>
-                                                    <li className="text-black">No spaces</li>
+                                                    <li className="text-black dark:text-gray-200">No spaces</li>
                                                 </ul>
-                                                <p className="mb-0 mt-2 text-gray-600" style={{ fontSize: '0.75rem' }}>
+                                                <p className="mb-0 mt-2 text-gray-600 dark:text-gray-400" style={{ fontSize: '0.75rem' }}>
                                                     Adding capitals, symbols or more length raises the strength rating,
                                                     but is not required.
                                                 </p>
@@ -772,18 +807,14 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                     {/* Confirm Password */}
                                     <div className="mb-4">
-                                        <Label htmlFor="password_confirmation" className="form-label fw-semibold text-black">
+                                        <Label htmlFor="password_confirmation" className={LABEL}>
                                             Confirm password <span className="text-red-600">*</span>
                                         </Label>
                                         <div className="relative">
                                             <Input
                                                 id="password_confirmation"
                                                 type={showConfirmPassword ? 'text' : 'password'}
-                                                className="w-full pr-12"
-                                                style={{
-                                                    borderRadius: '8px',
-                                                    border: passwordMatch === 'match' ? '1px solid #198754' : passwordMatch === 'nomatch' ? '1px solid #dc3545' : '1px solid #ddd'
-                                                }}
+                                                className={`w-full pr-12 ${FIELD} ${passwordMatch === 'match' ? '!border-green-600' : passwordMatch === 'nomatch' ? '!border-red-600' : ''}`}
                                                 value={data.password_confirmation}
                                                 onChange={(e) => setData('password_confirmation', e.target.value.replace(/\s/g, ''))}
                                                 onPaste={(e) => {
@@ -809,15 +840,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             <button
                                                 type="button"
                                                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                                                className="absolute right-0 top-0 h-full px-3 flex items-center text-gray-500 hover:text-gray-700"
-                                                style={{
-                                                    borderRadius: '0 8px 8px 0',
-                                                    borderTop: passwordMatch === 'match' ? '1px solid #198754' : passwordMatch === 'nomatch' ? '1px solid #dc3545' : '1px solid #ddd',
-                                                    borderRight: passwordMatch === 'match' ? '1px solid #198754' : passwordMatch === 'nomatch' ? '1px solid #dc3545' : '1px solid #ddd',
-                                                    borderBottom: passwordMatch === 'match' ? '1px solid #198754' : passwordMatch === 'nomatch' ? '1px solid #dc3545' : '1px solid #ddd',
-                                                    borderLeft: 'none',
-                                                    backgroundColor: '#f8f9fa'
-                                                }}
+                                                className={`${EYE} ${passwordMatch === 'match' ? 'border-green-600' : passwordMatch === 'nomatch' ? 'border-red-600' : 'border-gray-200 dark:border-gray-700'}`}
                                             >
                                                 {showConfirmPassword ? (
                                                     <EyeOff className="w-4 h-4" />
@@ -830,7 +853,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                         
                                         {/* Password Match Indicator */}
                                         <div className="mt-2">
-                                            <div className="progress" style={{ height: '4px' }}>
+                                            <div className="progress !bg-[#e9ecef] dark:!bg-[#1F3277]" style={{ height: '4px' }}>
                                                 <div 
                                                     className="progress-bar" 
                                                     role="progressbar" 
@@ -841,7 +864,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                     }}
                                                 />
                                             </div>
-                                            <small className={`mt-1 d-block ${passwordMatch === 'match' ? 'text-green-600 fw-semibold' : passwordMatch === 'nomatch' ? 'text-red-600 fw-semibold' : 'text-gray-600'}`}>
+                                            <small className={`mt-1 d-block ${passwordMatch === 'match' ? 'text-green-600 fw-semibold' : passwordMatch === 'nomatch' ? 'text-red-600 fw-semibold' : 'text-gray-600 dark:text-gray-400'}`}>
                                                 {passwordMatch === 'empty' && <><Info className="w-3 h-3 me-1" />Re-enter your password</>}
                                                 {passwordMatch === 'match' && <><CheckCircle className="w-3 h-3 me-1" />Passwords match! ✓</>}
                                                 {passwordMatch === 'nomatch' && <><X className="w-3 h-3 me-1" />Passwords do not match ✗</>}
@@ -853,8 +876,8 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                     {/* Step 5 — check and finish */}
                                     <div className={step === LAST_STEP ? '' : 'hidden'}>
-                                    <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700">
-                                        <p className="font-semibold text-gray-900">
+                                    <div className="mb-4 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700 dark:border-[#1F3277] dark:bg-[#122463] dark:text-gray-200">
+                                        <p className="font-semibold text-gray-900 dark:text-white">
                                             {[data.first_name, data.middle_name, data.last_name, data.suffix].filter(Boolean).join(' ')}
                                         </p>
                                         <p>{data.email}</p>
@@ -866,8 +889,8 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                     {/* Google reCAPTCHA v2 Checkbox */}
                                     <div className="mb-4">
                                         <div className="flex items-center gap-2 mb-2">
-                                            <Shield className="w-5 h-5 text-gray-600" />
-                                            <span className="text-sm text-gray-700">Security Verification</span>
+                                            <Shield className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                                            <span className="text-sm text-gray-700 dark:text-gray-200">Security Verification</span>
                                             {recaptchaToken && (
                                                 <CheckCircle className="w-5 h-5 text-green-600 ml-auto" />
                                             )}
@@ -894,8 +917,8 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                 className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
                                                 required
                                             />
-                                            <Label htmlFor="accept_terms" className="text-sm text-gray-600 cursor-pointer">
-                                                I agree to the <button type="button" onClick={() => setShowTermsModal(true)} className="text-blue-600 hover:underline bg-transparent border-0 p-0 cursor-pointer">Terms &amp; Conditions</button> and acknowledge the <button type="button" onClick={() => setShowPrivacyModal(true)} className="text-blue-600 hover:underline bg-transparent border-0 p-0 cursor-pointer">Privacy Notice</button>.
+                                            <Label htmlFor="accept_terms" className="text-sm text-gray-600 dark:text-gray-400 cursor-pointer">
+                                                I agree to the <button type="button" onClick={() => setShowTermsModal(true)} className="text-blue-600 dark:text-[#ABD2FA] hover:underline bg-transparent border-0 p-0 cursor-pointer">Terms &amp; Conditions</button> and acknowledge the <button type="button" onClick={() => setShowPrivacyModal(true)} className="text-blue-600 dark:text-[#ABD2FA] hover:underline bg-transparent border-0 p-0 cursor-pointer">Privacy Notice</button>.
                                             </Label>
                                         </div>
                                         {errors.accept_terms && (
@@ -912,7 +935,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             // clicked. It used to key off recaptchaToken, but the reCAPTCHA
                                             // is bypassed and submission is gated on accepting the terms —
                                             // so the button looked disabled (grey) while being clickable.
-                                            backgroundColor: !processing && data.accept_terms ? '#42A5F5' : '#ccc',
+                                            backgroundColor: !processing && data.accept_terms ? (isDark ? '#1B2CC1' : '#42A5F5') : (isDark ? '#1F3277' : '#ccc'),
                                             border: 'none',
                                             borderRadius: '8px',
                                             padding: '12px',
@@ -934,7 +957,7 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                     </div>
 
                                     {stepError && (
-                                        <p role="alert" className="mt-3 text-sm text-red-600">{stepError}</p>
+                                        <p role="alert" className="mt-3 text-sm text-red-600 dark:text-[#FCA5A5]">{stepError}</p>
                                     )}
 
                                     {/* Prev / Next */}
@@ -943,16 +966,16 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                             type="button"
                                             onClick={goPrev}
                                             disabled={step === 0}
-                                            className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:invisible"
+                                            className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-[#1F3277] dark:text-[#ABD2FA] dark:hover:bg-[#122463] disabled:invisible"
                                         >
                                             Prev
                                         </button>
-                                        <span className="text-xs text-gray-500">Step {step + 1} of {STEPS.length}</span>
+                                        <span className="text-xs text-gray-500 dark:text-[#8FA6E0]">Step {step + 1} of {STEPS.length}</span>
                                         <button
                                             type="button"
                                             onClick={goNext}
                                             disabled={checkingContact}
-                                            className={`rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60 ${step === LAST_STEP ? 'invisible' : ''}`}
+                                            className={`rounded-lg bg-blue-600 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-700 dark:bg-[#1B2CC1] dark:hover:brightness-110 disabled:opacity-60 ${step === LAST_STEP ? 'invisible' : ''}`}
                                         >
                                             {checkingContact ? 'Checking…' : 'Next'}
                                         </button>
@@ -961,19 +984,18 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                 {/* Login Link */}
                                 <div className="text-center mt-4 animate-fadeInUp" style={{ animationDelay: '0.8s' }}>
-                                    <p className="text-gray-600 small mb-0" style={{ color: 'black' }}>
+                                    <p className="text-black dark:text-gray-300 small mb-0">
                                         Already have an account?{' '}
                                         <a 
                                             href={route('login')} 
-                                            className="text-decoration-none fw-semibold transition-colors"
-                                            style={{ color: '#194587' }}
+                                            className="text-decoration-none fw-semibold transition-colors text-[#194587] hover:text-[#1440B8] dark:text-[#ABD2FA] dark:hover:text-white"
                                         >
                                             Login
                                         </a>
                                     </p>
                                 </div>
 
-                                {googleEnabled && <GoogleButton label="Continue with Google" intent="register" />}
+                                {googleEnabled && <GoogleButton label="Continue with Google" intent="register" themed />}
                             </div>
                         </div>
                     </div>
