@@ -497,7 +497,13 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
 
                                     {/* Step indicator */}
                                     <ol className="mb-4 flex items-center gap-2" aria-label="Registration steps">
-                                        {STEPS.map((label, i) => (
+                                        {STEPS.map((label, i) => {
+                                            // ✓ only for a step that was passed with Next and is still
+                                            // filled in correctly; a step merely reached (e.g. Contact
+                                            // after going back to Name) is only highlighted.
+                                            const done = i !== step && i < maxStep && !checkStep(i);
+                                            const reached = i !== step && i <= maxStep;
+                                            return (
                                             <li key={label} className="flex flex-1">
                                                 {/* A step already reached can be clicked to go back (or forward again). */}
                                                 <button
@@ -512,17 +518,20 @@ export default function Register({ status, otp_sent, otp_error, user_id, otp_cod
                                                         className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold transition-all ${
                                                             i === step
                                                                 ? 'bg-blue-600 text-white dark:bg-[#1B2CC1]'
-                                                                : i <= maxStep
+                                                                : done
                                                                   ? 'bg-green-500 text-white group-hover:scale-110 group-hover:ring-2 group-hover:ring-green-300 dark:group-hover:ring-green-700'
-                                                                  : 'bg-gray-200 text-gray-500 dark:bg-[#1F3277] dark:text-[#8FA6E0]'
+                                                                  : reached
+                                                                    ? 'bg-blue-100 text-blue-700 ring-2 ring-blue-400 group-hover:scale-110 dark:bg-[#122463] dark:text-[#ABD2FA] dark:ring-[#7692FF]'
+                                                                    : 'bg-gray-200 text-gray-500 dark:bg-[#1F3277] dark:text-[#8FA6E0]'
                                                         }`}
                                                     >
-                                                        {i !== step && i <= maxStep ? '✓' : i + 1}
+                                                        {done ? '✓' : i + 1}
                                                     </span>
-                                                    <span className={`text-[11px] ${i === step ? 'font-semibold text-blue-700 dark:text-white' : i <= maxStep ? 'text-gray-700 group-hover:underline dark:text-[#ABD2FA]' : 'text-gray-500 dark:text-[#8FA6E0]'}`}>{label}</span>
+                                                    <span className={`text-[11px] ${i === step ? 'font-semibold text-blue-700 dark:text-white' : reached ? 'text-gray-700 group-hover:underline dark:text-[#ABD2FA]' : 'text-gray-500 dark:text-[#8FA6E0]'}`}>{label}</span>
                                                 </button>
                                             </li>
-                                        ))}
+                                            );
+                                        })}
                                     </ol>
 
                                     {/* Step 1 — name */}
