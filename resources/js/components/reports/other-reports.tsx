@@ -218,7 +218,7 @@ function OutstandingSlide({ s }: { s: OtherReportsData['slides']['outstanding'] 
                         </BarChart>
                     </ChartBox>
                 </Panel>
-                <Panel title="Unpaid vs Partially Paid" subtitle="Where the balance sits">
+                <Panel title="Unpaid vs Deposit Paid" subtitle="Where the balance sits">
                     {total === 0 ? <Empty>No outstanding balances — everything is fully paid.</Empty> : (
                         <div className="space-y-6">
                             {s.split.map((p) => (

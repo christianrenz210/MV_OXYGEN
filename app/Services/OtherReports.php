@@ -181,7 +181,7 @@ class OtherReports
                 'paid' => $r->amount_paid,
                 'balance' => $r->outstanding_balance,
                 'days' => $r->start_date ? max(0, (int) CarbonImmutable::parse($r->start_date)->diffInDays($today)) : 0,
-                'status' => $r->amount_paid > 0 ? 'Partially paid' : 'Unpaid',
+                'status' => $r->amount_paid > 0 ? 'Deposit paid' : 'Unpaid',
                 'link' => "/rentals/{$r->rental_request_id}",
             ])
             ->sortByDesc('balance')
@@ -203,7 +203,7 @@ class OtherReports
             ],
             'split' => [
                 ['label' => 'Unpaid', 'value' => round($owing->where('status', 'Unpaid')->sum('balance'), 2), 'count' => $owing->where('status', 'Unpaid')->count()],
-                ['label' => 'Partially paid', 'value' => round($owing->where('status', 'Partially paid')->sum('balance'), 2), 'count' => $owing->where('status', 'Partially paid')->count()],
+                ['label' => 'Deposit paid', 'value' => round($owing->where('status', 'Deposit paid')->sum('balance'), 2), 'count' => $owing->where('status', 'Deposit paid')->count()],
             ],
             'rows' => $owing->all(),
         ];
