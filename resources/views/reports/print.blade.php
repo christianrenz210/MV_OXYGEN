@@ -290,8 +290,9 @@
 
             <h2>Summary</h2>
             <table class="kpis four">
+                @foreach (array_chunk($kpis, 4) as $kpiRow)
                 <tr>
-                    @foreach ($kpis as $kpi)
+                    @foreach ($kpiRow as $kpi)
                         <td>
                             <div class="kpi-label">{{ $kpi['label'] }}</div>
                             <div class="kpi-value">{{ ! empty($kpi['money']) ? $peso($kpi['value']) : $int($kpi['value']) }}</div>
@@ -299,6 +300,7 @@
                         </td>
                     @endforeach
                 </tr>
+                @endforeach
             </table>
 
             @if ($seriesRows)

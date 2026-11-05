@@ -28,6 +28,10 @@ class OtherReports
 {
     public const SLIDES = ['inventory', 'payments', 'outstanding', 'purchases', 'deliveries', 'refills'];
 
+    public const STOCK_LABELS = ['out' => 'Out of Stock', 'low' => 'Low Stock', 'ok' => 'In Stock'];
+
+    public const MOVEMENT_LABELS = ['fast' => 'Fast Moving', 'slow' => 'Slow Moving', 'non_moving' => 'Non-Moving'];
+
     private const DELIVERY_STATUSES = [
         'pending' => 'Pending Review',
         'approved' => 'Approved',
@@ -53,7 +57,7 @@ class OtherReports
             'periodLabel' => $this->rental->periodLabel($filters['range'], $from, $to),
             'rangeLabel' => $this->rental->rangeLabel($from, $to),
             'slides' => [
-                'inventory' => $this->inventory(),
+                'inventory' => $this->inventory($from, $to),
                 'payments' => $this->payments($from, $to, $buckets),
                 'outstanding' => $this->outstanding(),
                 'purchases' => $this->purchases($from, $to, $buckets),
@@ -63,15 +67,37 @@ class OtherReports
         ];
     }
 
-    /** Standing stock — what the fleet looks like right now. */
-    public function inventory(): array
+    /**
+     * Standing stock — what the fleet looks like right now — and how each
+     * tank type moved in the period.
+     *
+     * Stock: Out of Stock (none available), Low Stock (at or below the
+     * threshold) or In Stock.
+     *
+     * Movement, from the rentals and walk-in sales in the period, per
+     * cylinder so a big fleet is not called fast just for being big:
+     *  - Non-Moving: not rented at all in the period;
+     *  - Fast Moving: rented at least as often per cylinder as the average
+     *    tank type;
+     *  - Slow Moving: rented, but less often than that.
+     * Most Rented is the type rented the most times in the period.
+     */
+    public function inventory(?CarbonImmutable $from = null, ?CarbonImmutable $to = null): array
     {
+        $to ??= CarbonImmutable::today();
+        $from ??= $to->startOfMonth();
+
         $counts = $this->inventory->countsByType();
         $threshold = (int) config('tanks.low_stock_threshold', 10);
 
-        $rows = TankType::orderBy('name')->get()->map(function (TankType $type) use ($counts, $threshold) {
+        $rented = $this->rental->rows($from, $to, ['status' => '', 'tank_type' => '', 'customer' => ''])
+            ->filter(fn ($r) => filled($r['tank_type']))
+            ->countBy(fn ($r) => mb_strtolower((string) $r['tank_type']));
+
+        $rows = TankType::orderBy('name')->get()->map(function (TankType $type) use ($counts, $threshold, $rented) {
             $c = $counts[$type->name] ?? ['available' => 0, 'reserved' => 0, 'rented' => 0, 'maintenance' => 0, 'retired' => 0];
             $fleet = $c['available'] + $c['reserved'] + $c['rented'] + $c['maintenance'];
+            $times = (int) ($rented[mb_strtolower($type->name)] ?? 0);
 
             return [
                 'tank_type' => $type->name,
@@ -83,16 +109,42 @@ class OtherReports
                 'rate_label' => $type->rate_label,
                 'rate' => (float) $type->rental_rate,
                 'low' => $c['available'] <= $threshold,
+                'stock' => $c['available'] <= 0 ? 'out' : ($c['available'] <= $threshold ? 'low' : 'ok'),
+                'times_rented' => $times,
+                'turnover' => $fleet > 0 ? round($times / $fleet, 2) : 0.0,
             ];
         })->filter(fn ($r) => $r['fleet'] > 0)->values();
+
+        $average = $rows->isNotEmpty() ? $rows->avg('turnover') : 0;
+        $rows = $rows->map(fn ($r) => $r + [
+            'movement' => match (true) {
+                $r['times_rented'] === 0 => 'non_moving',
+                $r['turnover'] >= $average => 'fast',
+                default => 'slow',
+            },
+        ]);
+
+        $top = $rows->where('times_rented', '>', 0)
+            ->sortBy([['times_rented', 'desc'], ['turnover', 'desc']])
+            ->first();
+        $rows = $rows->map(fn ($r) => $r + ['most_rented' => $top !== null && $r['tank_type'] === $top['tank_type']])
+            ->sortBy([['times_rented', 'desc'], ['tank_type', 'asc']])
+            ->values();
+
+        $names = fn (string $key, string $value) => $rows->where($key, $value)->pluck('tank_type')->implode(', ');
 
         return [
             'kpis' => [
                 ['label' => 'Total Tanks', 'value' => $rows->sum('fleet'), 'note' => 'cylinders in the fleet'],
-                ['label' => 'Tank Types', 'value' => $rows->count(), 'note' => $rows->pluck('tank_type')->implode(', ') ?: 'none yet'],
+                ['label' => 'Tank Types', 'value' => $rows->count(), 'note' => $rows->pluck('tank_type')->sort()->implode(', ') ?: 'none yet'],
                 ['label' => 'Low Stock Types', 'value' => $rows->where('low', true)->count(), 'note' => "at or below {$threshold} available", 'tone' => 'bad'],
                 ['label' => 'Shelf Value', 'value' => $rows->sum(fn ($r) => $r['available'] * $r['rate']), 'money' => true, 'note' => 'available × rental rate'],
+                ['label' => 'Out of Stock', 'value' => $rows->where('stock', 'out')->count(), 'note' => $names('stock', 'out') ?: 'every type has stock', 'tone' => 'bad'],
+                ['label' => 'Fast Moving', 'value' => $rows->where('movement', 'fast')->count(), 'note' => $names('movement', 'fast') ?: 'no rentals this period', 'tone' => 'good'],
+                ['label' => 'Non-Moving', 'value' => $rows->where('movement', 'non_moving')->count(), 'note' => $names('movement', 'non_moving') ?: 'every type was rented', 'tone' => 'warn'],
+                ['label' => 'Most Rented', 'value' => $top['times_rented'] ?? 0, 'note' => $top ? "{$top['tank_type']} · times rented" : 'no rentals this period', 'tone' => 'info'],
             ],
+            'averageTurnover' => round($average, 2),
             'rows' => $rows->all(),
         ];
     }
@@ -385,8 +437,10 @@ class OtherReports
                 ...array_map(fn ($r) => [$r['date'], $r['customer'], $r['reference'], $r['tank_type'], $r['status_label']], $rows)],
             'refills' => [['Date', 'Customer', 'Tracking No.', 'Tank ID', 'Tank Type', 'Method', 'Total', 'Status'],
                 ...array_map(fn ($r) => [$r['date'], $r['customer'], $r['reference'], $r['tank_id'], $r['tank_type'], $r['method'], $peso($r['total']), $r['status_label']], $rows)],
-            default => [['Tank Type', 'Available', 'Reserved', 'Rented', 'Maintenance', 'Fleet', 'Rental Rate', 'Stock'],
-                ...array_map(fn ($r) => [$r['tank_type'], $r['available'], $r['reserved'], $r['rented'], $r['maintenance'], $r['fleet'], $r['rate_label'], $r['low'] ? 'Low Stock' : 'OK'], $rows)],
+            default => [['Tank Type', 'Available', 'Reserved', 'Rented', 'Maintenance', 'Fleet', 'Rental Rate', 'Stock', 'Times Rented', 'Per Cylinder', 'Movement'],
+                ...array_map(fn ($r) => [$r['tank_type'], $r['available'], $r['reserved'], $r['rented'], $r['maintenance'], $r['fleet'], $r['rate_label'],
+                    self::STOCK_LABELS[$r['stock']], $r['times_rented'], number_format($r['turnover'], 2) . '×',
+                    self::MOVEMENT_LABELS[$r['movement']] . ($r['most_rented'] ? ' (Most Rented)' : '')], $rows)],
         };
     }
 
