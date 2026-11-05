@@ -17,8 +17,6 @@ export default function Welcome({ tanks = [], lowStockThreshold = 10 }: { tanks?
     // The tank whose details are open: description, content, Rent Now.
     const [selectedTank, setSelectedTank] = useState<TankOption | null>(null);
 
-
-
     return (
         <>
             <Head title="MV Oxygen Trading">
@@ -48,9 +46,9 @@ export default function Welcome({ tanks = [], lowStockThreshold = 10 }: { tanks?
                                     </p>
                                     <ul className="mb-6 max-w-xl space-y-1.5 text-sm sm:text-base text-[#706f6c] dark:text-[#A1A09A]">
                                         {[
-                                            ['📍', 'Location', 'Poblacion East, General Tinio, Nueva Ecija'],
-                                            ['📅', 'Operating Days', 'Monday – Sunday (Daily)'],
-                                            ['🕒', 'Operating Hours', '7:00 AM – 4:00 PM'],
+                                            ['📍', 'Location', '0075 Rizal St. Concepcion, General Tinio, Nueva Ecija'],
+                                            ['📅', 'Operating Days', 'Monday – Saturday'],
+                                            ['🕒', 'Operating Hours', '8:00 AM – 5:00 PM'],
                                             ['🌐', 'Online Access', 'Available 24/7'],
                                         ].map(([icon, label, value]) => (
                                             <li key={label} className="flex gap-2">
@@ -97,8 +95,8 @@ export default function Welcome({ tanks = [], lowStockThreshold = 10 }: { tanks?
                                     )}
                                     {/* One tap to the store: oxygen is often needed now. On a phone it is in the menu instead. */}
                                     <a
-                                        href="tel:+639773305640"
-                                        title="Call 0977-330-5640"
+                                        href="tel:+639568844408"
+                                        title="Call 0956-884-4408"
                                         className="hidden sm:inline-flex items-center justify-center gap-2 rounded-lg border border-blue-600 dark:border-blue-500 bg-white dark:bg-transparent px-6 py-3 font-semibold whitespace-nowrap text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950 transition-all duration-300 hover:scale-105"
                                     >
                                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">

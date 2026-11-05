@@ -147,7 +147,7 @@ const EndShiftReport: React.FC<EndShiftReportProps> = ({ reportData }) => {
                 <div style="text-align: center; margin-bottom: 8px;">
                     <div style="font-size: 16px; font-weight: bold; letter-spacing: 2px;">MV OXYGEN</div>
                     <div style="font-size: 10px;">Gas Cylinder Sales & Services</div>
-                    <div style="font-size: 9px; margin-top: 2px;">Contact No: 0977-330-5640</div>
+                    <div style="font-size: 9px; margin-top: 2px;">Contact No: 0956-884-4408</div>
                 </div>
                 <div style="text-align: center; margin: 8px 0;">***************************************</div>
                 <div style="text-align: center; font-size: 13px; font-weight: bold; letter-spacing: 2px; margin: 8px 0;">END SHIFT REPORT</div>
@@ -271,7 +271,7 @@ const EndShiftReport: React.FC<EndShiftReportProps> = ({ reportData }) => {
             <div style={{ textAlign: 'center', marginBottom: '8px' }}>
                 <div style={{ fontSize: '16px', fontWeight: 'bold', letterSpacing: '2px' }}>MV OXYGEN</div>
                 <div style={{ fontSize: '10px' }}>Gas Cylinder Sales & Services</div>
-                <div style={{ fontSize: '9px', marginTop: '2px' }}>Contact No: 0977-330-5640</div>
+                <div style={{ fontSize: '9px', marginTop: '2px' }}>Contact No: 0956-884-4408</div>
             </div>
 
             <div style={{ textAlign: 'center', margin: '8px 0' }}>***************************************</div>

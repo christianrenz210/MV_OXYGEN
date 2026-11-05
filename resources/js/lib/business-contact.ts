@@ -7,10 +7,10 @@
  */
 export const BUSINESS_CONTACT = {
     name: 'MV Oxygen Trading',
-    phone: '0977-330-5640',
-    phoneHref: 'tel:+639773305640',
+    phone: '0956-884-4408',
+    phoneHref: 'tel:+639568844408',
     email: 'michael121617@yahoo.com',
-    address: '0075 Rizal St. Conception, General Tinio, Nueva Ecija',
+    address: '0075 Rizal St. Concepcion, General Tinio, Nueva Ecija',
     hours: 'Monday–Saturday, 8:00 AM–5:00 PM',
     facebook: 'https://www.facebook.com/mvoxygentrading',
 } as const;

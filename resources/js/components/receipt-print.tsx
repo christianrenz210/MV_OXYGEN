@@ -157,7 +157,7 @@ export default function ReceiptPrint({ isOpen, onClose, saleData }: ReceiptPrint
                 <div style="text-align: center; margin-bottom: 8px;">
                     <div style="font-size: 16px; font-weight: bold; letter-spacing: 2px;">MV OXYGEN</div>
                     <div style="font-size: 10px;">Gas Cylinder Sales & Services</div>
-                    <div style="font-size: 9px; margin-top: 2px;">Contact No: 0977-330-5640</div>
+                    <div style="font-size: 9px; margin-top: 2px;">Contact No: 0956-884-4408</div>
                 </div>
 
                 <div style="text-align: center; margin: 8px 0;">***************************************</div>
@@ -314,7 +314,7 @@ export default function ReceiptPrint({ isOpen, onClose, saleData }: ReceiptPrint
                         <div className="text-center mb-2">
                             <div className="font-bold text-sm tracking-wider">MV OXYGEN</div>
                             <div className="text-[10px]">Gas Cylinder Sales & Services</div>
-                            <div className="text-[9px] mt-0.5">Contact No: 0977-330-5640</div>
+                            <div className="text-[9px] mt-0.5">Contact No: 0956-884-4408</div>
                         </div>
 
                         <div className="text-center my-2">***************************************</div>
