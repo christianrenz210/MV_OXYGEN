@@ -160,6 +160,9 @@ class RentalReport
                     'charge' => $earned ?? ((float) $rental->total_amount > 0 ? (float) $rental->total_amount : null),
                     'paid' => $earned !== null ? DepositPlan::collected($request) : (float) $rental->deposit_amount,
                     'online' => true,
+                    // Released at the cashier's counter: a walk-in, though it is
+                    // the same rental record as an online one.
+                    'walk_in' => $request->source === 'counter',
                     'deposit_plan' => $earned !== null,
                     'link' => "/rentals/{$request->id}",
                 ];
@@ -184,12 +187,16 @@ class RentalReport
                     'charge' => (float) $sale->total_amount > 0 ? (float) $sale->total_amount : null,
                     'paid' => (float) $sale->amount_paid,
                     'online' => false,
+                    'walk_in' => true,
                     'link' => null,
                 ];
             });
 
         return $online->concat($walkIns)
-            ->when($filters['status'] !== '', fn ($c) => $c->where('status', $filters['status']))
+            // Walk-in is where the rental came from, not how far along it is: it
+            // matches counter rentals whatever their status, and the old sales.
+            ->when($filters['status'] === 'walk_in', fn ($c) => $c->where('walk_in', true))
+            ->when(! in_array($filters['status'], ['', 'walk_in'], true), fn ($c) => $c->where('status', $filters['status']))
             ->when($filters['tank_type'] !== '', fn ($c) => $c->filter(
                 fn ($r) => strcasecmp((string) $r['tank_type'], $filters['tank_type']) === 0
             ))
@@ -435,7 +442,9 @@ class RentalReport
             'tank_ids' => $row['tank_ids'],
             'period' => $row['end'] ? $this->rangeLabel($row['date'], $row['end'], false) : null,
             'status' => $row['status'],
-            'status_label' => self::STATUS_LABELS[$row['status']],
+            'status_label' => ($row['walk_in'] ?? false) && $row['status'] !== 'walk_in'
+                ? 'Walk-in · ' . self::STATUS_LABELS[$row['status']]
+                : self::STATUS_LABELS[$row['status']],
             'charge' => $row['charge'],
             'paid' => round($row['paid'], 2),
             'link' => $row['link'],

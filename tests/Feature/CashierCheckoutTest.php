@@ -255,6 +255,22 @@ it('counts counter rentals once in Rental Reports', function () {
     expect($built['kpis']['sales']['value'])->toBe(6600.0);
 });
 
+it('lists counter rentals under the Walk-in filter in Rental Reports', function () {
+    openShift();
+    checkout();
+
+    $report = app(RentalReport::class);
+
+    $walkIn = $report->build($report->filters(Request::create('/reports', 'GET', ['status' => 'walk_in'])));
+    expect($walkIn['kpis']['rentals']['value'])->toBe(1);
+    expect($walkIn['kpis']['sales']['value'])->toBe(6600.0);
+    expect($walkIn['table']['rows'][0]['status_label'])->toBe('Walk-in · Active');
+
+    // Still an Active rental too, so it can be followed until it is returned.
+    $active = $report->build($report->filters(Request::create('/reports', 'GET', ['status' => 'active'])));
+    expect($active['kpis']['rentals']['value'])->toBe(1);
+});
+
 it('keeps the till to staff', function () {
     $user = User::factory()->create(['role' => 'user']);
 
