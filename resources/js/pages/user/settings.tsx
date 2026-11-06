@@ -10,6 +10,7 @@ import { Separator } from '@/components/ui/separator';
 import { User, Mail, Phone, MapPin, Shield } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import { router } from '@inertiajs/react';
+import { showAlert } from '@/lib/toast';
 import { useAppearance } from '@/hooks/use-appearance';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 import { storageUrl } from '@/utils/storage';
@@ -58,17 +59,9 @@ export default function UserSettings() {
     // Get flash messages from Inertia
     const flash = usePage().props.flash as any;
     const [addressErrors, setAddressErrors] = React.useState<{ street: string; house_no: string }>({ street: '', house_no: '' });
-    const [successMessage, setSuccessMessage] = React.useState(flash?.success || '');
-    
-    // Clear success message after 3 seconds
     React.useEffect(() => {
-        if (successMessage) {
-            const timer = setTimeout(() => {
-                setSuccessMessage('');
-            }, 3000);
-            return () => clearTimeout(timer);
-        }
-    }, [successMessage]);
+        if (flash?.success) showAlert('Done', flash.success, 'success');
+    }, [flash?.success]);
 
     const [formData, setFormData] = React.useState({
         name: user.name || '',
@@ -126,13 +119,6 @@ export default function UserSettings() {
             <Head title="Settings" />
 
             <div className="w-full space-y-6 p-4 sm:p-6">
-                {/* Success Message */}
-                {successMessage && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg dark:bg-green-900/20 dark:border-green-800 dark:text-green-300">
-                        {successMessage}
-                    </div>
-                )}
-
                 {/* Header */}
                 <div>
                     <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Settings</h1>

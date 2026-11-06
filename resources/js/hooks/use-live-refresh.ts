@@ -1,6 +1,6 @@
 import { usePoll } from '@inertiajs/react';
 import { useEffect, useRef } from 'react';
-import { toast } from 'sonner';
+import { showToast } from '@/lib/toast';
 
 /**
  * Keep a page current without a refresh: re-fetch the listed props every few
@@ -27,7 +27,7 @@ export function useAnnounceNew<T>(items: T[], idOf: (item: T) => number | string
         if (seen.current) {
             for (const item of items) {
                 if (!seen.current.has(idOf(item))) {
-                    toast.info(message(item));
+                    showToast(message(item));
                 }
             }
         }

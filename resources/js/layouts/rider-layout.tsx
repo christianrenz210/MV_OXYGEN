@@ -5,7 +5,7 @@ import { RiderSidebar } from '@/components/rider-sidebar';
 import { WelcomeModal } from '@/components/welcome-modal';
 import { usePage } from '@inertiajs/react';
 import { ReactNode, useEffect } from 'react';
-import { toast } from 'sonner';
+import { showAlert } from '@/lib/toast';
 
 interface RiderLayoutProps {
     children: ReactNode;
@@ -16,8 +16,8 @@ export default function RiderLayout({ children }: RiderLayoutProps) {
     // Start, delivered, failed… every rider action answers with a flash message.
     const flash = usePage<{ flash?: { success?: string | null; error?: string | null } }>().props.flash;
     useEffect(() => {
-        if (flash?.success) toast.success(flash.success);
-        if (flash?.error) toast.error(flash.error);
+        if (flash?.success) showAlert('Done', flash.success, 'success');
+        if (flash?.error) showAlert('Could not continue', flash.error, 'error');
     }, [flash?.success, flash?.error]);
 
     return (

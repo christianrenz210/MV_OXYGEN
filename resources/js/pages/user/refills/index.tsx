@@ -5,7 +5,8 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { activeRentalLabel, REFILL_LOCKED_MESSAGE, type DeliveryStatus } from '@/lib/rental-status';
 import { formatPhoneNumber, isValidPhilippinePhone, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
 import { Package, Phone, RefreshCw, Truck } from 'lucide-react';
-import { type FormEvent, type ReactNode } from 'react';
+import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { showAlert } from '@/lib/toast';
 
 interface ActiveTank {
     rental_id: number;
@@ -63,6 +64,11 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 }
 
 export default function Refills({ activeTanks, waitingRentals = [], selectedRental = null, profile, flash, recentRequests }: Props) {
+    useEffect(() => {
+        if (flash?.success) showAlert('Done', flash.success, 'success');
+        if (flash?.error) showAlert('Could not continue', flash.error, 'error');
+    }, [flash?.success, flash?.error]);
+
     // "Refill" on My Rentals: that rental's first tank, chosen already.
     const preselected = activeTanks.find((tank) => tank.rental_id === selectedRental);
     const form = useForm({
@@ -132,16 +138,6 @@ export default function Refills({ activeTanks, waitingRentals = [], selectedRent
                         View My Rentals
                     </Link>
                 </div>
-                {flash?.success && (
-                    <p role="status" className="rounded-lg bg-green-50 p-4 text-green-800 dark:bg-green-900/30 dark:text-green-200">
-                        {flash.success}
-                    </p>
-                )}
-                {flash?.error && (
-                    <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-700">
-                        {flash.error}
-                    </p>
-                )}
 
                 <section className={sectionClass}>
                     <h2 className="flex items-center gap-2 font-semibold">

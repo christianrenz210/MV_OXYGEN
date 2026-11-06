@@ -440,20 +440,27 @@ Route::middleware(['auth'])->group(function () {
 
         // Requests per day, bucketed the same way as the sales and transaction
         // series so all three graphs answer to the Daily/Weekly/Monthly selector.
-        $requestsPerDay = \App\Models\RentalRequest::selectRaw('DATE(created_at) as request_date')
+        $requestsPerDay = \App\Models\RentalRequest::selectRaw('DATE(created_at) as request_date, status')
             ->selectRaw('COUNT(*) as total')
             ->whereBetween('created_at', [$salesRangeStart, $salesRangeEnd])
-            ->groupBy('request_date')
-            ->pluck('total', 'request_date');
+            ->groupBy('request_date', 'status')
+            ->get()
+            ->groupBy('request_date');
 
         $rentalRequestsChartData = [];
 
         for ($i = $salesBuckets - 1; $i >= 0; $i--) {
             $day = $referenceDate->copy()->subDays($i);
 
-            $rentalRequestsChartData[] = [
+            // Pending, Declined, Cancelled, and Approved for everything past
+            // approval, wherever its tank is now. Bars and table share these.
+            $byStatus = ($requestsPerDay[$day->toDateString()] ?? collect())
+                ->groupBy(fn ($row) => in_array($row->status, ['pending', 'rejected', 'canceled'], true) ? $row->status : 'approved')
+                ->map(fn ($rows) => (int) $rows->sum('total'));
+
+            $rentalRequestsChartData[] = $byStatus->all() + [
                 'label' => $day->format('M d'),
-                'count' => (int) ($requestsPerDay[$day->toDateString()] ?? 0),
+                'count' => $byStatus->sum(),
             ];
         }
 

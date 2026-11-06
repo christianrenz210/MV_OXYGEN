@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Badge, Empty, KpiRow, PagedTable, Panel, PeriodBar, peso, pesoShort, type Kpi } from './report-ui';
 
 /**
@@ -13,7 +13,7 @@ import { Badge, Empty, KpiRow, PagedTable, Panel, PeriodBar, peso, pesoShort, ty
 
 export type Slide = 'inventory' | 'payments' | 'outstanding' | 'purchases' | 'deliveries' | 'refills';
 
-interface InventoryRow { tank_type: string; available: number; reserved: number; rented: number; maintenance: number; fleet: number; rate_label: string; low: boolean }
+interface InventoryRow { tank_type: string; available: number; reserved: number; rented: number; maintenance: number; fleet: number; rate_label: string; low: boolean; rented_recently: number; non_moving: boolean; fast_moving: boolean; most_rented: boolean }
 interface PaymentRow { date: string; reference: string; customer: string; method: 'cash' | 'gcash'; kind: string; amount: number }
 interface OwingRow { reference: string; customer: string; charge: number; paid: number; balance: number; days: number; status: string; link: string }
 interface PurchaseRow { date: string; reference: string; supplier: string; status: string; total: number; paid: number; owed: number }
@@ -25,7 +25,7 @@ export interface OtherReportsData {
     periodLabel: string;
     rangeLabel: string;
     slides: {
-        inventory: { kpis: Kpi[]; rows: InventoryRow[] };
+        inventory: { kpis: Kpi[]; movementDays: number; fastMovingMin: number; rows: InventoryRow[] };
         payments: { kpis: Kpi[]; series: { label: string; cash: number; gcash: number }[]; split: { label: string; value: number; count: number }[]; rows: PaymentRow[] };
         outstanding: { kpis: Kpi[]; series: { label: string; amount: number; count: number }[]; split: { label: string; value: number; count: number }[]; rows: OwingRow[] };
         purchases: { kpis: Kpi[]; series: { label: string; ordered: number; paid: number; owed: number }[]; bySupplier: { supplier: string; orders: number; total: number; owed: number }[]; rows: PurchaseRow[] };
@@ -94,6 +94,53 @@ function Donut({ data, money }: { data: { label: string; value: number; colour: 
     );
 }
 
+/** Fast Moving and Non-Moving read the same here as the arrows in Inventory. */
+const movementLabel = (r: InventoryRow) => (r.fast_moving ? 'Fast Moving' : r.non_moving ? 'Non-Moving' : 'Moving');
+const movementColour = (r: InventoryRow) => (r.fast_moving ? C.green : r.non_moving ? C.red : C.slate);
+
+function MovementTooltip({ active, payload }: { active?: boolean; payload?: { payload: InventoryRow }[] }) {
+    const row = payload?.[0]?.payload;
+    if (!active || !row) return null;
+
+    return (
+        <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-gray-700 dark:bg-gray-800">
+            <p className="font-bold text-gray-900 dark:text-gray-100">{row.tank_type}</p>
+            <p className="text-gray-600 dark:text-gray-300">{row.rented_recently} rented · {movementLabel(row)}{row.most_rented ? ' · Most Rented' : ''}</p>
+        </div>
+    );
+}
+
+function MovementChart({ rows, days, fastMin }: { rows: InventoryRow[]; days: number; fastMin: number }) {
+    const ranked = [...rows].sort((a, b) => b.rented_recently - a.rented_recently || a.tank_type.localeCompare(b.tank_type));
+    const top = ranked.filter((r) => r.most_rented).map((r) => r.tank_type).join(', ');
+
+    return (
+        <Panel title="Stock Movement" subtitle={`Cylinders rented in the last ${days} days, most rented first${top ? `. Most Rented: ${top}` : ''}`}>
+            {ranked.length === 0 ? <Empty>No cylinders registered.</Empty> : (
+                <>
+                    <ChartBox height={ranked.length * 34 + 16}>
+                        <BarChart data={ranked} layout="vertical" margin={{ top: 0, right: 32, bottom: 0, left: 0 }}>
+                            <XAxis type="number" hide allowDecimals={false} />
+                            <YAxis type="category" dataKey="tank_type" width={150} interval={0} {...axis} />
+                            <Tooltip cursor={{ fill: 'rgba(37,99,235,0.06)' }} content={<MovementTooltip />} />
+                            {/* minPointSize keeps a sliver of red on a Non-Moving type's 0. */}
+                            <Bar dataKey="rented_recently" radius={[0, 4, 4, 0]} barSize={16} minPointSize={4} isAnimationActive={false}>
+                                {ranked.map((r) => <Cell key={r.tank_type} fill={movementColour(r)} />)}
+                                <LabelList dataKey="rented_recently" position="right" style={{ fontSize: 11, fontWeight: 700, fill: '#6B7280' }} />
+                            </Bar>
+                        </BarChart>
+                    </ChartBox>
+                    <div className="mt-3 flex flex-wrap gap-4 text-xs text-gray-500 dark:text-gray-400">
+                        <span className="flex items-center gap-1"><ArrowUp className="h-4 w-4" style={{ color: C.green }} /> Fast Moving ({fastMin}+)</span>
+                        <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: C.slate }} /> Moving (1–{fastMin - 1})</span>
+                        <span className="flex items-center gap-1"><ArrowDown className="h-4 w-4" style={{ color: C.red }} /> Non-Moving (0)</span>
+                    </div>
+                </>
+            )}
+        </Panel>
+    );
+}
+
 // ------------------------------------------------------------------ slides --
 
 function InventorySlide({ s }: { s: OtherReportsData['slides']['inventory'] }) {
@@ -137,6 +184,7 @@ function InventorySlide({ s }: { s: OtherReportsData['slides']['inventory'] }) {
                     )}
                 </Panel>
             </div>
+            <MovementChart rows={s.rows} days={s.movementDays} fastMin={s.fastMovingMin} />
             <PagedTable
                 title="Current Stock"
                 rows={s.rows}
@@ -151,6 +199,13 @@ function InventorySlide({ s }: { s: OtherReportsData['slides']['inventory'] }) {
                     { label: 'Maintenance', cell: (r) => r.maintenance, align: 'right' },
                     { label: 'Rental Rate', cell: (r) => r.rate_label },
                     { label: 'Stock', cell: (r) => <Badge tone={r.low ? 'bad' : 'good'}>{r.low ? 'Low Stock' : 'OK'}</Badge> },
+                    { label: `Rented (${s.movementDays} days)`, cell: (r) => r.rented_recently, align: 'right' },
+                    {
+                        label: 'Movement',
+                        cell: (r) => r.fast_moving
+                            ? <Badge tone="good">↑ Fast Moving</Badge>
+                            : r.non_moving ? <Badge tone="bad">↓ Non-Moving</Badge> : <Badge>Moving</Badge>,
+                    },
                 ]}
             />
         </>

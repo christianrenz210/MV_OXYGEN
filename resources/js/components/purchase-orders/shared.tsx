@@ -2,7 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { toast } from 'sonner';
+import { showAlert } from '@/lib/toast';
 
 /** Section H — shared types and small pieces for the Purchase Orders pages. */
 
@@ -174,7 +174,7 @@ export function Field({ label, required, error, hint, group, children }: { label
 export function useFlashToasts() {
     const flash = usePage<{ flash?: { success?: string | null; error?: string | null } }>().props.flash;
     useEffect(() => {
-        if (flash?.success) toast.success(flash.success);
-        if (flash?.error) toast.error(flash.error);
+        if (flash?.success) showAlert('Done', flash.success, 'success');
+        if (flash?.error) showAlert('Could not continue', flash.error, 'error');
     }, [flash?.success, flash?.error]);
 }

@@ -65,6 +65,54 @@ class TankInventory
     }
 
     /**
+     * Cylinders rented in the last `$days`, keyed by type name. Counted from
+     * the cylinders assigned, so a mixed request counts under each of its
+     * types. Refills are left out: the same cylinder, still on the same rental.
+     *
+     * @return Collection<string, int>
+     */
+    public function rentedByType(int $days): Collection
+    {
+        return DB::table('rental_request_tanks')
+            ->join('rental_requests', 'rental_requests.id', '=', 'rental_request_tanks.rental_request_id')
+            ->join('tanks', 'tanks.id', '=', 'rental_request_tanks.tank_id')
+            ->whereNotIn('rental_requests.status', ['pending', 'rejected', 'canceled'])
+            ->whereNull('rental_requests.source_rental_id')
+            ->where('rental_requests.created_at', '>=', now()->subDays($days))
+            ->groupBy('tanks.tank_type')
+            ->selectRaw('tanks.tank_type, COUNT(*) as n')
+            ->pluck('n', 'tank_type')
+            ->map(fn ($n) => (int) $n);
+    }
+
+    /**
+     * The Inventory labels per type, keyed by type name: one rule, so Inventory
+     * and Reports cannot call the same tank different things.
+     *
+     * @return Collection<string, array{rented_recently: int, out_of_stock: bool, non_moving: bool, fast_moving: bool, most_rented: bool}>
+     */
+    public function movement(): Collection
+    {
+        $counts = $this->countsByType();
+        $rented = $this->rentedByType((int) config('tanks.movement_days', 30));
+        $top = $rented->max() ?? 0;
+        $fastMin = (int) config('tanks.fast_moving_min', 10);
+
+        return TankType::pluck('name')->mapWithKeys(function (string $name) use ($counts, $rented, $top, $fastMin) {
+            $available = $counts[$name][Tank::STATUS_AVAILABLE] ?? 0;
+            $n = $rented[$name] ?? 0;
+
+            return [$name => [
+                'rented_recently' => $n,
+                'out_of_stock' => $available === 0,
+                'non_moving' => $available > 0 && $n === 0,
+                'fast_moving' => $n >= $fastMin,
+                'most_rented' => $n > 0 && $n === $top,
+            ]];
+        });
+    }
+
+    /**
      * One line per tank type with what is on the shelf, in the shape the
      * pages built for the old aggregate rows expect:
      * { id, tank_type, quantity, price, status, image, artwork_url }.

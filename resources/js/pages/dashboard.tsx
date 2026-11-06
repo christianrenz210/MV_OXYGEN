@@ -95,6 +95,38 @@ interface Tank {
     retired: number;
 }
 
+/** How the chart and table sort requests. Approved covers everything past approval. */
+const REQUEST_STATUSES = [
+    { key: 'pending', name: 'Pending', color: '#38bdf8' },
+    { key: 'approved', name: 'Approved', color: '#22c55e' },
+    { key: 'rejected', name: 'Declined', color: '#f97316' },
+    { key: 'canceled', name: 'Cancelled', color: '#94a3b8' },
+] as const;
+
+type RequestStatus = (typeof REQUEST_STATUSES)[number]['key'];
+type RequestsDay = { label: string; count: number } & Partial<Record<RequestStatus, number>>;
+
+/** Hovering a day's bar: only the statuses that day has. */
+function RequestsTooltip({ active, payload }: { active?: boolean; payload?: { payload: RequestsDay }[] }) {
+    const day = payload?.[0]?.payload;
+    if (!active || !day) return null;
+
+    return (
+        <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-gray-700 dark:bg-gray-800">
+            <p className="mb-1 font-bold text-gray-900 dark:text-gray-100">
+                {day.label} · {day.count} {day.count === 1 ? 'request' : 'requests'}
+            </p>
+            {REQUEST_STATUSES.filter((status) => day[status.key]).map((status) => (
+                <p key={status.key} className="flex items-center gap-2 text-gray-600 dark:text-gray-300">
+                    <span className="h-2 w-2 flex-none rounded-full" style={{ backgroundColor: status.color }} />
+                    <span className="flex-1">{status.name}</span>
+                    <span className="font-semibold tabular-nums">{day[status.key]}</span>
+                </p>
+            ))}
+        </div>
+    );
+}
+
 interface RentalStats {
     pending: number;
     approved: number;
@@ -164,7 +196,7 @@ interface Props {
     upcomingReturns?: UpcomingReturn[];
     /** This month's Rental Sales and what is unpaid, as Reports counts them. */
     monthSales?: { month: string; sales: number; outstanding: number };
-    rentalRequestsChartData?: { label: string; count: number }[];
+    rentalRequestsChartData?: RequestsDay[];
     rentalActivityLast7Days?: { label: string; count: number }[];
     /** Rental Revenue per day (last 7 days), week (last 8 weeks) and month (last 12 months), as Reports counts Rental Sales. */
     revenueSeries?: Record<RevenuePeriod, { label: string; amount: number }[]>;
@@ -489,9 +521,7 @@ export default function Dashboard({
             ? totalTransactionsInChart > 0
                 ? `${formatNumber(busiestTransactionsDay.count)} peak transactions (${busiestTransactionsDay.label})`
                 : 'No completed transactions for this period.'
-            : `${formatNumber(
-                  rentalStats.pending + rentalStats.approved + rentalStats.rejected,
-              )} total requests`;
+            : `${formatNumber(rentalRequestsChartData.reduce((sum, day) => sum + day.count, 0))} total requests`;
 
     // Show all activities (no date filtering)
     const filteredActivities = activities.filter(activity => {
@@ -503,14 +533,12 @@ export default function Dashboard({
     const startIndex = (activityPage - 1) * itemsPerPage;
     const paginatedActivities = filteredActivities.slice(startIndex, startIndex + itemsPerPage);
 
-    // Prepare chart data using real rental stats only
-    // A request ends at Approved, Declined or Cancelled. "Completed" belongs to
-    // the rental lifecycle, so it is no longer shown as a request status.
-    const chartData = [
-        { name: 'Pending', value: rentalStats.pending || 0, color: '#38bdf8' },
-        { name: 'Approved', value: rentalStats.approved || 0, color: '#22c55e' },
-        { name: 'Declined', value: rentalStats.rejected || 0, color: '#f97316' },
-    ];
+    // The table adds up the same days as the bars above it, so the two always agree.
+    const chartData = REQUEST_STATUSES.map((status) => ({
+        name: status.name,
+        color: status.color,
+        value: rentalRequestsChartData.reduce((sum, day) => sum + (day[status.key] ?? 0), 0),
+    }));
 
     const handleActivityPrevPage = () => {
         if (activityPage > 1) {
@@ -1105,11 +1133,12 @@ export default function Dashboard({
                                             tick={{ fontSize: 10.5, fill: '#9ca3af' }}
                                         />
                                         <YAxis hide />
-                                        <Tooltip
-                                            cursor={{ fill: 'rgba(37,99,235,0.06)' }}
-                                            formatter={(value) => `${Number(value)} ${Number(value) === 1 ? 'request' : 'requests'}`}
-                                        />
-                                        <Bar dataKey="count" fill="#2563eb" radius={[4, 4, 0, 0]} maxBarSize={44}>
+                                        <Tooltip cursor={{ fill: 'rgba(37,99,235,0.06)' }} content={<RequestsTooltip />} />
+                                        {REQUEST_STATUSES.map((status) => (
+                                            <Bar key={status.key} dataKey={status.key} name={status.name} stackId="requests" fill={status.color} maxBarSize={44} />
+                                        ))}
+                                        {/* Empty, on top of the stack: it only carries the day's total. */}
+                                        <Bar dataKey={() => 0} stackId="requests" maxBarSize={44} tooltipType="none" legendType="none">
                                             <LabelList
                                                 dataKey="count"
                                                 position="top"

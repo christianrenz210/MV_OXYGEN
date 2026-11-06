@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label';
 import { User, Mail, Phone, MapPin, Building2 } from 'lucide-react';
 import { type BreadcrumbItem } from '@/types';
 import { router } from '@inertiajs/react';
+import { showAlert } from '@/lib/toast';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 
@@ -46,17 +47,9 @@ export default function SupplierSettings() {
 
     // Get flash messages from Inertia
     const flash = usePage().props.flash as any;
-    const [successMessage, setSuccessMessage] = React.useState(flash?.success || '');
-    
-    // Clear success message after 3 seconds
     React.useEffect(() => {
-        if (successMessage) {
-            const timer = setTimeout(() => {
-                setSuccessMessage('');
-            }, 3000);
-            return () => clearTimeout(timer);
-        }
-    }, [successMessage]);
+        if (flash?.success) showAlert('Done', flash.success, 'success');
+    }, [flash?.success]);
 
     const [formData, setFormData] = React.useState({
         name: supplier?.name || '',
@@ -97,13 +90,6 @@ export default function SupplierSettings() {
                 <div className="flex items-center space-x-2 text-sm text-muted-foreground">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
-
-                {/* Success Message */}
-                {successMessage && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-lg">
-                        {successMessage}
-                    </div>
-                )}
 
                 {/* Header */}
                 <div>

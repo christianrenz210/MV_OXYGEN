@@ -1,11 +1,12 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link } from '@inertiajs/react';
-import { ArrowLeft, CheckCircle, MapPin } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, MapPin } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { alertDefaults } from '@/lib/toast';
 import { RentalRequestForm, type RentalFormPricing, type RentalFormProfile, type TankOption } from '@/components/rentals/rental-request-form';
 import { useEffect, useState } from 'react';
+import Swal from 'sweetalert2';
 
 interface Props {
     breadcrumbs?: BreadcrumbItem[];
@@ -32,6 +33,39 @@ export default function RentalRequestCreate({
     useEffect(() => {
         if (flash?.success) setShowSuccess(true);
     }, [flash]);
+
+    useEffect(() => {
+        if (!showSuccess) return;
+        const requestId = flash?.new_request_id;
+
+        // Built as elements so the tracking number stays plain text.
+        const body = document.createElement('div');
+        const lead = body.appendChild(document.createElement('p'));
+        lead.textContent = flash?.new_tracking_number
+            ? `Your rental request #${flash.new_tracking_number} has been submitted.`
+            : 'Your rental request has been submitted successfully.';
+        const next = body.appendChild(document.createElement('div'));
+        next.className = 'app-alert-note';
+        next.appendChild(document.createElement('strong')).textContent = 'What happens next';
+        next.appendChild(document.createElement('p')).textContent =
+            "Our team will review and confirm your rental request shortly. You'll be notified as it moves through Confirmed → Preparing → Out for Delivery.";
+
+        Swal.fire({
+            ...alertDefaults,
+            icon: 'success',
+            title: 'Rental Request Placed!',
+            html: body,
+            showDenyButton: true,
+            reverseButtons: true,
+            denyButtonText: 'View My Rentals',
+            confirmButtonText: requestId ? 'Track Rental' : 'Close',
+        }).then((result) => {
+            setShowSuccess(false);
+            if (result.isDenied) router.visit('/user/rentals');
+            else if (result.isConfirmed && requestId) router.visit(`/user/rentals/${requestId}`);
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [showSuccess]);
 
     return (
         <AppLayout>
@@ -77,43 +111,6 @@ export default function RentalRequestCreate({
                     </div>
                 )}
 
-                <Dialog open={showSuccess} onOpenChange={setShowSuccess}>
-                    <DialogContent>
-                        <DialogHeader>
-                            <div className="flex flex-col items-center text-center">
-                                <div className="w-16 h-16 bg-green-100 dark:bg-green-900/40 rounded-full flex items-center justify-center mb-4">
-                                    <CheckCircle className="w-8 h-8 text-green-600 dark:text-green-300" />
-                                </div>
-                                <DialogTitle className="text-2xl">Rental Request Placed!</DialogTitle>
-                                <DialogDescription className="text-base mt-2">
-                                    {flash?.new_tracking_number ? (
-                                        <>Your rental request <span className="font-semibold text-gray-800 dark:text-gray-100">#{flash.new_tracking_number}</span> has been submitted.</>
-                                    ) : (
-                                        'Your rental request has been submitted successfully.'
-                                    )}
-                                </DialogDescription>
-                            </div>
-                        </DialogHeader>
-                        <div className="mt-2 rounded-lg border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800 dark:bg-blue-900/20 dark:border-blue-800 dark:text-blue-300">
-                            <p className="font-semibold">What happens next</p>
-                            <p className="mt-1">Our team will review and confirm your rental request shortly. You'll be notified as it moves through Confirmed → Preparing → Out for Delivery.</p>
-                        </div>
-                        <div className="flex flex-col-reverse sm:flex-row gap-3 mt-6">
-                            <Link href="/user/rentals" className="w-full sm:w-auto text-center px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">
-                                View My Rentals
-                            </Link>
-                            {flash?.new_request_id ? (
-                                <Link href={`/user/rentals/${flash.new_request_id}`} className="w-full sm:w-auto text-center px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                                    Track Rental
-                                </Link>
-                            ) : (
-                                <button onClick={() => setShowSuccess(false)} className="w-full sm:w-auto px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
-                                    Close
-                                </button>
-                            )}
-                        </div>
-                    </DialogContent>
-                </Dialog>
             </div>
         </AppLayout>
     );

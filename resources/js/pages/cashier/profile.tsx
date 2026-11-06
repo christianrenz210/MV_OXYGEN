@@ -14,7 +14,8 @@ import {
     ArrowLeft,
     Save
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { showAlert } from '@/lib/toast';
 import { sanitizePhoneDigits, formatPhoneNumber, stripCountryCode } from '@/utils/phone';
 import { router, usePage } from '@inertiajs/react';
 import { storageUrl } from '@/utils/storage';
@@ -45,6 +46,11 @@ export default function CashierProfile({ auth }: ProfileProps) {
     const page = usePage();
     const flashSuccess = (page.props as any).flash?.success as string | undefined;
     const flashError = (page.props as any).flash?.error as string | undefined;
+
+    useEffect(() => {
+        if (flashSuccess) showAlert('Done', flashSuccess, 'success');
+        if (flashError) showAlert('Could not continue', flashError, 'error');
+    }, [flashSuccess, flashError]);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -175,19 +181,6 @@ export default function CashierProfile({ auth }: ProfileProps) {
                                 <CardTitle>Edit Profile Information</CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {/* Flash Messages */}
-                                {flashSuccess && (
-                                    <div className="mb-4 p-4 bg-green-50 border border-green-200 rounded-lg">
-                                        <p className="text-green-800 text-sm">{flashSuccess}</p>
-                                    </div>
-                                )}
-                                
-                                {flashError && (
-                                    <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-                                        <p className="text-red-800 text-sm">{flashError}</p>
-                                    </div>
-                                )}
-
                                 <form onSubmit={handleSubmit} className="space-y-6">
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                         <div className="space-y-2">

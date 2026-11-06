@@ -5,7 +5,7 @@ import { type BreadcrumbItem } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, CheckCircle2, ClipboardList, ExternalLink, FileText, IdCard, Mail, Pencil, Phone, RotateCcw, ShieldCheck, Trash2, UserX } from 'lucide-react';
 import { FormEventHandler, useEffect, useState } from 'react';
-import { showAlert } from '@/lib/toast';
+import { showAlert, showConfirm } from '@/lib/toast';
 import { storageUrl } from '@/utils/storage';
 import { formatPhoneNumber, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
 import { Chip, RoleBadge, StaffAvatar } from '@/components/staff/staff-ui';
@@ -339,8 +339,14 @@ function RequirementRow({ staffId, staffName, r }: { staffId: number; staffName:
                     {r.document && (
                         <button
                             type="button"
-                            onClick={() => {
-                                if (window.confirm(`Remove the ${r.label} on file?`)) {
+                            onClick={async () => {
+                                const remove = await showConfirm({
+                                    title: 'Remove document?',
+                                    message: `Remove the ${r.label} on file?`,
+                                    confirmText: 'Remove',
+                                    type: 'danger',
+                                });
+                                if (remove) {
                                     router.delete(`/admin/staff/${staffId}/documents/${r.document!.id}`, { preserveScroll: true });
                                 }
                             }}

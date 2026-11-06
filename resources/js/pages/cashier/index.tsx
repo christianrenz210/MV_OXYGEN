@@ -8,6 +8,7 @@ import { showAlert } from '@/lib/toast';
 import { SelfieCapture } from '@/components/selfie-capture';
 import { storageUrl } from '@/utils/storage';
 import { nameOnly } from '@/lib/utils';
+import { ReceiptPaper, ReceiptRow, ReceiptRule } from '@/components/cashier/receipt-paper';
 import { CounterRefill, type RecentRefill, type RefillReceipt, type RefillType } from '@/components/cashier/counter-refill';
 
 /**
@@ -640,37 +641,26 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
 
 
             {showReceipt && receipt && (
-                <Modal title="Rental Receipt" onClose={() => setShowReceipt(false)}>
-                    <div id="report-print-area" className="space-y-3 text-sm">
-                        <div className="text-center">
-                            <p className="text-base font-bold">MV Oxygen Trading</p>
-                            <p className="text-xs text-gray-500">Rental receipt · {receipt.issued_at}</p>
-                        </div>
-                        <div className="flex justify-between"><span className="text-gray-500">Rental No.</span><span className="font-semibold">{receipt.number}</span></div>
-                        <div className="flex justify-between"><span className="text-gray-500">Tracking</span><span>{receipt.tracking}</span></div>
-                        <div className="flex justify-between"><span className="text-gray-500">Customer</span><span>{receipt.customer}</span></div>
-                        <div className="rounded-lg bg-gray-50 p-3 dark:bg-gray-900/40">
-                            {receipt.tanks.map((t) => (
-                                <div key={t.tank_id} className="flex justify-between"><span className="font-mono">{t.tank_id}</span><span>{t.tank_type}</span></div>
-                            ))}
-                        </div>
-                        <div className="flex justify-between"><span className="text-gray-500">Rental period</span><span>{receipt.start} – {receipt.due}</span></div>
-                        <div className="flex justify-between font-semibold"><span>Return by</span><span>{receipt.due}</span></div>
-                        <div className="space-y-1 border-t pt-2 dark:border-gray-700">
-                            <div className="flex justify-between"><span>Rental charge</span><span>{peso(receipt.total - (receipt.vat ?? 0))}</span></div>
-                            {(receipt.vat ?? 0) > 0 && <div className="flex justify-between"><span>VAT</span><span>{peso(receipt.vat ?? 0)}</span></div>}
-                            {(receipt.vat ?? 0) > 0 && <div className="flex justify-between font-semibold"><span>Total</span><span>{peso(receipt.total)}</span></div>}
-                            <div className="flex justify-between"><span>Paid ({receipt.method})</span><span>{peso(receipt.paid)}</span></div>
-                            {receipt.change > 0 && <div className="flex justify-between"><span>Change</span><span>{peso(receipt.change)}</span></div>}
-                            <div className="flex justify-between font-bold"><span>Balance</span><span>{peso(Math.max(receipt.total - receipt.paid, 0))}</span></div>
-                            {receipt.reference && <p className="text-xs text-gray-500">GCash reference {receipt.reference}</p>}
-                        </div>
-                        <p className="text-center text-xs text-gray-500">Cashier: {receipt.cashier}</p>
-                    </div>
-                    <button type="button" onClick={() => window.print()} className="no-print mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white hover:bg-blue-700">
-                        <Printer className="h-4 w-4" /> Print Receipt
-                    </button>
-                </Modal>
+                <ReceiptPaper title="Rental Receipt" number={receipt.number} issuedAt={receipt.issued_at} cashier={receipt.cashier} onClose={() => setShowReceipt(false)}>
+                    <ReceiptRow label="Tracking" value={receipt.tracking} />
+                    <ReceiptRow label="Customer" value={receipt.customer} />
+                    {receipt.contact && <ReceiptRow label="Contact" value={receipt.contact} />}
+                    <ReceiptRule />
+                    {receipt.tanks.map((t) => (
+                        <ReceiptRow key={t.tank_id} label={t.tank_type} value={<span className="font-mono">{t.tank_id}</span>} />
+                    ))}
+                    <ReceiptRule />
+                    <ReceiptRow label="Rental period" value={`${receipt.start} – ${receipt.due}`} />
+                    <ReceiptRow label="Return by" value={receipt.due} strong />
+                    <ReceiptRule />
+                    <ReceiptRow label="Rental charge" value={peso(receipt.total - (receipt.vat ?? 0))} />
+                    {(receipt.vat ?? 0) > 0 && <ReceiptRow label="VAT" value={peso(receipt.vat ?? 0)} />}
+                    <ReceiptRow label="Total" value={peso(receipt.total)} strong />
+                    <ReceiptRow label={`Paid (${receipt.method})`} value={peso(receipt.paid)} />
+                    {receipt.change > 0 && <ReceiptRow label="Change" value={peso(receipt.change)} />}
+                    <ReceiptRow label="Balance" value={peso(Math.max(receipt.total - receipt.paid, 0))} strong />
+                    {receipt.reference && <ReceiptRow label="GCash ref." value={receipt.reference} />}
+                </ReceiptPaper>
             )}
 
             {showReport && endShiftReport && (

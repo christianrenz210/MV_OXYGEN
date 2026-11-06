@@ -45,6 +45,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Stock Movement
+    |--------------------------------------------------------------------------
+    |
+    | The Inventory labels, counted over the last 'movement_days'. Fast Moving
+    | is at least 'fast_moving_min' cylinders rented in that time; Non-Moving
+    | is in stock with none rented; Most Rented is the highest count.
+    |
+    */
+
+    'movement_days' => 30,
+    'fast_moving_min' => 10,
+
+    /*
+    |--------------------------------------------------------------------------
     | Minimum Security Deposit
     |--------------------------------------------------------------------------
     |

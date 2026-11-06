@@ -1,8 +1,9 @@
 import { showAlert } from '@/lib/toast';
 import { nameOnly } from '@/lib/utils';
 import { router } from '@inertiajs/react';
-import { CheckCircle2, CreditCard, Plus, Printer, RefreshCw, Trash2, Users, X } from 'lucide-react';
+import { CheckCircle2, CreditCard, Plus, RefreshCw, Trash2, Users } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ReceiptPaper, ReceiptRow, ReceiptRule } from '@/components/cashier/receipt-paper';
 
 /**
  * Walk-in Refill at the cashier.
@@ -524,96 +525,27 @@ export function CounterRefill({
             </div>
 
             {showReceipt && receipt && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-                    <div
-                        id="report-print-area"
-                        className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl dark:bg-gray-800"
-                    >
-                        <div className="mb-4 flex items-start justify-between gap-3">
-                            <div>
-                                <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">MV Oxygen Trading</h3>
-                                <p className="text-xs text-gray-500">Refill receipt · {receipt.issued_at}</p>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => setShowReceipt(false)}
-                                className="no-print text-gray-400 hover:text-gray-600"
-                                aria-label="Close"
-                            >
-                                <X className="h-5 w-5" />
-                            </button>
+                <ReceiptPaper title="Refill Receipt" number={receipt.number} issuedAt={receipt.issued_at} cashier={receipt.cashier} onClose={() => setShowReceipt(false)}>
+                    <ReceiptRow label="Tracking" value={receipt.tracking} />
+                    <ReceiptRow label="Customer" value={receipt.customer} />
+                    {receipt.contact && <ReceiptRow label="Contact" value={receipt.contact} />}
+                    <ReceiptRow label="Received" value={receipt.arrival} />
+                    <ReceiptRule />
+                    {receipt.lines.map((l, i) => (
+                        <div key={i} className="mb-1">
+                            <ReceiptRow
+                                label={<span className="text-gray-900">{l.tank_type}{l.fill_litres ? ` (${litres(l.fill_litres)})` : ''}</span>}
+                                value={peso(l.subtotal)}
+                            />
+                            <p className="text-[11px] text-gray-600">{l.quantity} × {peso(l.unit_price)}</p>
                         </div>
-                        <div className="space-y-2 text-sm text-gray-800 dark:text-gray-100">
-                            <div className="flex justify-between">
-                                <span className="text-gray-500">Refill No.</span>
-                                <span className="font-semibold">{receipt.number}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-gray-500">Tracking</span>
-                                <span>{receipt.tracking}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-gray-500">Customer</span>
-                                <span>{receipt.customer}</span>
-                            </div>
-                            {receipt.contact && (
-                                <div className="flex justify-between">
-                                    <span className="text-gray-500">Contact</span>
-                                    <span>{receipt.contact}</span>
-                                </div>
-                            )}
-                            <div className="flex justify-between">
-                                <span className="text-gray-500">Received</span>
-                                <span>{receipt.arrival}</span>
-                            </div>
-                            <div className="border-t border-dashed border-gray-300 pt-2 dark:border-gray-600">
-                                {receipt.lines.map((l, i) => (
-                                    <div key={i} className="flex justify-between gap-3">
-                                        <span>
-                                            {l.quantity} × {l.tank_type}
-                                            {l.fill_litres ? ` (${litres(l.fill_litres)})` : ''} @ {peso(l.unit_price)}
-                                        </span>
-                                        <span className="tabular-nums">{peso(l.subtotal)}</span>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="space-y-1 border-t border-dashed border-gray-300 pt-2 dark:border-gray-600">
-                                <div className="flex justify-between font-semibold">
-                                    <span>Total</span>
-                                    <span>{peso(receipt.total)}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span>Paid ({receipt.method})</span>
-                                    <span>{peso(receipt.tendered ?? receipt.paid)}</span>
-                                </div>
-                                {receipt.change > 0 && (
-                                    <div className="flex justify-between">
-                                        <span>Change</span>
-                                        <span>{peso(receipt.change)}</span>
-                                    </div>
-                                )}
-                                {receipt.reference && <p className="text-xs text-gray-500">GCash reference {receipt.reference}</p>}
-                            </div>
-                            <p className="pt-2 text-center text-xs text-gray-500">Cashier: {receipt.cashier}</p>
-                        </div>
-                        <div className="no-print mt-5 flex gap-2">
-                            <button
-                                type="button"
-                                onClick={() => window.print()}
-                                className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-                            >
-                                <Printer className="h-4 w-4" /> Print Receipt
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setShowReceipt(false)}
-                                className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200"
-                            >
-                                Done
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                    ))}
+                    <ReceiptRule />
+                    <ReceiptRow label="Total" value={peso(receipt.total)} strong />
+                    <ReceiptRow label={`Paid (${receipt.method})`} value={peso(receipt.tendered ?? receipt.paid)} />
+                    {receipt.change > 0 && <ReceiptRow label="Change" value={peso(receipt.change)} />}
+                    {receipt.reference && <ReceiptRow label="GCash ref." value={receipt.reference} />}
+                </ReceiptPaper>
             )}
         </>
     );

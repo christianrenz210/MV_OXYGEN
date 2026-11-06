@@ -30,11 +30,12 @@ class InventoryController extends Controller
     public function index(): Response
     {
         $counts = $this->inventory->countsByType();
+        $movement = $this->inventory->movement();
 
         $types = TankType::orderBy('name')
             ->with(['tanks' => fn ($q) => $q->orderBy('tank_id')])
             ->get()
-            ->map(function (TankType $type) use ($counts) {
+            ->map(function (TankType $type) use ($counts, $movement) {
                 $c = $counts[$type->name] ?? [];
 
                 return [
@@ -51,6 +52,7 @@ class InventoryController extends Controller
                         'maintenance' => $c['maintenance'] ?? 0,
                         'retired' => $c['retired'] ?? 0,
                     ],
+                    ...$movement[$type->name],
                     'tanks' => $type->tanks->map(fn (Tank $tank) => [
                         'id' => $tank->id,
                         'tank_id' => $tank->tank_id,
@@ -83,6 +85,8 @@ class InventoryController extends Controller
             'issues' => Maintenance::ISSUES,
             'rateBasisDays' => (int) config('tanks.rate_basis_days', 7),
             'lowStockThreshold' => (int) config('tanks.low_stock_threshold', 10),
+            'movementDays' => (int) config('tanks.movement_days', 30),
+            'fastMovingMin' => (int) config('tanks.fast_moving_min', 10),
         ]);
     }
 

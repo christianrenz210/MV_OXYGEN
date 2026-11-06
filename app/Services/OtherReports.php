@@ -68,8 +68,9 @@ class OtherReports
     {
         $counts = $this->inventory->countsByType();
         $threshold = (int) config('tanks.low_stock_threshold', 10);
+        $movement = $this->inventory->movement();
 
-        $rows = TankType::orderBy('name')->get()->map(function (TankType $type) use ($counts, $threshold) {
+        $rows = TankType::orderBy('name')->get()->map(function (TankType $type) use ($counts, $threshold, $movement) {
             $c = $counts[$type->name] ?? ['available' => 0, 'reserved' => 0, 'rented' => 0, 'maintenance' => 0, 'retired' => 0];
             $fleet = $c['available'] + $c['reserved'] + $c['rented'] + $c['maintenance'];
 
@@ -83,6 +84,7 @@ class OtherReports
                 'rate_label' => $type->rate_label,
                 'rate' => (float) $type->rental_rate,
                 'low' => $c['available'] <= $threshold,
+                ...$movement[$type->name],
             ];
         })->filter(fn ($r) => $r['fleet'] > 0)->values();
 
@@ -93,6 +95,8 @@ class OtherReports
                 ['label' => 'Low Stock Types', 'value' => $rows->where('low', true)->count(), 'note' => "at or below {$threshold} available", 'tone' => 'bad'],
                 ['label' => 'Shelf Value', 'value' => $rows->sum(fn ($r) => $r['available'] * $r['rate']), 'money' => true, 'note' => 'available × rental rate'],
             ],
+            'movementDays' => (int) config('tanks.movement_days', 30),
+            'fastMovingMin' => (int) config('tanks.fast_moving_min', 10),
             'rows' => $rows->all(),
         ];
     }
@@ -385,8 +389,8 @@ class OtherReports
                 ...array_map(fn ($r) => [$r['date'], $r['customer'], $r['reference'], $r['tank_type'], $r['status_label']], $rows)],
             'refills' => [['Date', 'Customer', 'Tracking No.', 'Tank ID', 'Tank Type', 'Method', 'Total', 'Status'],
                 ...array_map(fn ($r) => [$r['date'], $r['customer'], $r['reference'], $r['tank_id'], $r['tank_type'], $r['method'], $peso($r['total']), $r['status_label']], $rows)],
-            default => [['Tank Type', 'Available', 'Reserved', 'Rented', 'Maintenance', 'Fleet', 'Rental Rate', 'Stock'],
-                ...array_map(fn ($r) => [$r['tank_type'], $r['available'], $r['reserved'], $r['rented'], $r['maintenance'], $r['fleet'], $r['rate_label'], $r['low'] ? 'Low Stock' : 'OK'], $rows)],
+            default => [['Tank Type', 'Available', 'Reserved', 'Rented', 'Maintenance', 'Fleet', 'Rental Rate', 'Stock', 'Rented (' . $data['slides']['inventory']['movementDays'] . ' days)', 'Movement'],
+                ...array_map(fn ($r) => [$r['tank_type'], $r['available'], $r['reserved'], $r['rented'], $r['maintenance'], $r['fleet'], $r['rate_label'], $r['low'] ? 'Low Stock' : 'OK', $r['rented_recently'], $r['fast_moving'] ? 'Fast Moving' : ($r['non_moving'] ? 'Non-Moving' : '')], $rows)],
         };
     }
 

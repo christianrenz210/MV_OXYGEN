@@ -4,14 +4,18 @@ import { Head, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     Archive,
+    ArrowDown,
+    ArrowUp,
     ChevronDown,
     ChevronRight,
     Layers,
     Package,
+    PackageX,
     Pencil,
     Phone,
     Plus,
     RefreshCw,
+    Trophy,
     Truck,
     Wrench,
     X,
@@ -51,6 +55,12 @@ interface TankType {
     image_url: string | null;
     artwork_url: string | null;
     counts: Record<TankStatus, number>;
+    /** Cylinders rented in the last `movementDays`. */
+    rented_recently: number;
+    out_of_stock: boolean;
+    non_moving: boolean;
+    fast_moving: boolean;
+    most_rented: boolean;
     tanks: Cylinder[];
 }
 
@@ -73,10 +83,17 @@ interface Props {
     rateBasisDays: number;
     /** At or below this many available cylinders a type counts as low stock. */
     lowStockThreshold?: number;
+    movementDays?: number;
+    fastMovingMin?: number;
 }
 
 /** The summary cards double as filters; the dashboard links in with ?status=. */
-type Filter = 'all' | 'available' | 'out' | 'maintenance';
+type LabelFilter = 'out_of_stock' | 'non_moving' | 'fast_moving' | 'most_rented';
+type Filter = 'all' | 'available' | 'out' | 'maintenance' | LabelFilter;
+
+/** These filter by the type's label, each named after its field on TankType. */
+const isLabelFilter = (filter: Filter): filter is LabelFilter =>
+    filter === 'out_of_stock' || filter === 'non_moving' || filter === 'fast_moving' || filter === 'most_rented';
 
 const STATUS_LABEL: Record<TankStatus, string> = {
     available: 'Available',
@@ -94,11 +111,17 @@ const STATUS_STYLE: Record<TankStatus, string> = {
     retired: 'bg-gray-200 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
 };
 
+const ACTIVE_STATUSES: TankStatus[] = ['available', 'reserved', 'rented', 'maintenance'];
+
 const FILTER_STATUSES: Record<Filter, TankStatus[]> = {
-    all: ['available', 'reserved', 'rented', 'maintenance'],
+    all: ACTIVE_STATUSES,
     available: ['available'],
     out: ['reserved', 'rented'],
     maintenance: ['maintenance'],
+    out_of_stock: ACTIVE_STATUSES,
+    non_moving: ACTIVE_STATUSES,
+    fast_moving: ACTIVE_STATUSES,
+    most_rented: ACTIVE_STATUSES,
 };
 
 const inputClass =
@@ -161,7 +184,7 @@ function StatCard({ label, value, active, tone, icon, onClick }: {
     return <StatTile label={label} value={value} tone={map[tone]} icon={icon} active={active} onClick={onClick} />;
 }
 
-export default function InventoryIndex({ tankTypes, maintenances, conditions, issues, rateBasisDays, lowStockThreshold = 10 }: Props) {
+export default function InventoryIndex({ tankTypes, maintenances, conditions, issues, rateBasisDays, lowStockThreshold = 10, movementDays = 30, fastMovingMin = 10 }: Props) {
     // Every guard on the server answers with a flash message.
     const { flash } = usePage<{ flash?: { success?: string; error?: string } }>().props;
     useEffect(() => {
@@ -199,13 +222,33 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
     }, [tankTypes]);
 
     const visibleTypes = useMemo(() => {
-        if (filter === 'all') return tankTypes;
-        return tankTypes.filter(type => FILTER_STATUSES[filter].some(status => (type.counts[status] ?? 0) > 0));
+        const ranked = [...tankTypes].sort((a, b) => b.rented_recently - a.rented_recently || a.name.localeCompare(b.name));
+
+        if (filter === 'all') return ranked;
+        if (isLabelFilter(filter)) return ranked.filter(type => type[filter]);
+        return ranked.filter(type => FILTER_STATUSES[filter].some(status => (type.counts[status] ?? 0) > 0));
     }, [tankTypes, filter]);
+
+    const labelFilters = useMemo(() => {
+        const count = (filter: LabelFilter) => tankTypes.filter(type => type[filter]).length;
+        const top = tankTypes.filter(type => type.most_rented);
+
+        return [
+            { key: 'out_of_stock', label: 'Out of Stock', value: count('out_of_stock'), icon: <PackageX className="w-4 h-4 text-red-500" /> },
+            { key: 'non_moving', label: 'Non-Moving', value: count('non_moving'), icon: <ArrowDown className="w-4 h-4 text-red-500" /> },
+            { key: 'fast_moving', label: 'Fast Moving', value: count('fast_moving'), icon: <ArrowUp className="w-4 h-4 text-green-500" /> },
+            {
+                key: 'most_rented',
+                label: 'Most Rented',
+                value: top.length > 0 ? `${top.map(type => type.name).join(', ')} (${top[0].rented_recently})` : 'None',
+                icon: <Trophy className="w-4 h-4 text-blue-500" />,
+            },
+        ] satisfies { key: LabelFilter; label: string; value: ReactNode; icon: ReactNode }[];
+    }, [tankTypes]);
 
     // Opening a filter from the dashboard should show the cylinders it counted.
     useEffect(() => {
-        if (filter === 'all') return;
+        if (filter === 'all' || isLabelFilter(filter)) return;
         setExpanded(Object.fromEntries(visibleTypes.map(type => [type.id, true])));
     }, [filter, visibleTypes]);
 
@@ -336,6 +379,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
 
     const th = 'text-left py-3 px-4 font-semibold text-gray-700 dark:text-gray-300';
     const td = 'py-3 px-4 text-gray-800 dark:text-gray-100';
+    const badge = 'px-2 py-0.5 text-xs rounded-full font-medium whitespace-nowrap';
     const linkButton = 'inline-flex items-center gap-1 font-medium disabled:opacity-40 disabled:cursor-not-allowed';
 
     return (
@@ -385,6 +429,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                             <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">Tank Types</h2>
                             <p className="text-xs text-gray-500 dark:text-gray-400">
                                 Rental rate is per cylinder for a {rateBasisDays}-day rental. Open a type to see its cylinders.
+                                {' '}Most rented first. Fast Moving is {fastMovingMin}+ rented in {movementDays} days; Non-Moving is in stock with none rented.
                             </p>
                         </div>
                         <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
@@ -393,26 +438,54 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                         </label>
                     </div>
 
+                    {/* Filters on the table below: pressing the active one clears it. */}
+                    <div className="flex flex-wrap gap-2 mb-4">
+                        {labelFilters.map((item) => {
+                            const active = filter === item.key;
+
+                            return (
+                                <button
+                                    key={item.key}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => setFilter(active ? 'all' : item.key)}
+                                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                                        active
+                                            ? 'border-blue-600 bg-blue-50 text-blue-700 dark:border-blue-400 dark:bg-blue-900/30 dark:text-blue-200'
+                                            : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-700/50'
+                                    }`}
+                                >
+                                    {item.icon}
+                                    {item.label}
+                                    <span className="font-semibold tabular-nums">{item.value}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
                     <div className="overflow-x-auto">
                         <table className="min-w-max w-full text-sm">
                             <thead>
                                 <tr className="border-b border-gray-200 dark:border-gray-700">
                                     <th className={th}></th>
+                                    <th className={th}>Movement</th>
                                     <th className={th}>Image</th>
                                     <th className={th}>Tank Type</th>
+                                    <th className={th}>Most Rented</th>
                                     <th className={th}>Rental Rate</th>
                                     <th className={th}>Available</th>
                                     <th className={th}>Reserved</th>
                                     <th className={th}>Rented</th>
                                     <th className={th}>Maintenance</th>
+                                    <th className={th}>Rented ({movementDays} days)</th>
                                     <th className={th}>Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {visibleTypes.length === 0 && (
                                     <tr>
-                                        <td colSpan={9} className="py-12 text-center text-gray-500 dark:text-gray-400">
-                                            {tankTypes.length === 0 ? 'No tank types yet. Add one, then register its cylinders.' : 'No cylinders match this filter.'}
+                                        <td colSpan={12} className="py-12 text-center text-gray-500 dark:text-gray-400">
+                                            {tankTypes.length === 0 ? 'No tank types yet. Add one, then register its cylinders.' : 'No tank types match this filter.'}
                                         </td>
                                     </tr>
                                 )}
@@ -435,18 +508,32 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                     </button>
                                                 </td>
                                                 <td className="py-3 px-4">
+                                                    {type.fast_moving && <ArrowUp className="w-5 h-5 text-green-500" role="img" aria-label="Fast Moving" />}
+                                                    {type.non_moving && <ArrowDown className="w-5 h-5 text-red-500" role="img" aria-label="Non-Moving" />}
+                                                </td>
+                                                <td className="py-3 px-4">
                                                     <div className="w-12 h-12 flex items-center justify-center">
                                                         <TankArt src={type.image_url} fallbackSrc={type.artwork_url} alt={type.name} className="h-12" />
                                                     </div>
                                                 </td>
                                                 <td className={`${td} font-medium`}>{type.name}</td>
+                                                <td className="py-3 px-4">
+                                                    {type.most_rented && (
+                                                        <span className={`${badge} inline-flex items-center gap-1 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300`}>
+                                                            <Trophy className="w-3 h-3" /> Most Rented
+                                                        </span>
+                                                    )}
+                                                </td>
                                                 <td className={td}>{type.rate_label}</td>
                                                 <td className="py-3 px-4">
                                                     <div className="flex items-center gap-2">
                                                         <span className={`font-semibold ${low ? 'text-red-600 dark:text-red-400' : 'text-gray-800 dark:text-gray-100'}`}>
                                                             {type.counts.available}
                                                         </span>
-                                                        {low && (
+                                                        {type.out_of_stock && (
+                                                            <span className={`${badge} bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300`}>Out of Stock</span>
+                                                        )}
+                                                        {low && !type.out_of_stock && (
                                                             <span className="px-2 py-0.5 text-xs rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300 font-medium">Low Stock</span>
                                                         )}
                                                     </div>
@@ -454,6 +541,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                                 <td className={td}>{type.counts.reserved}</td>
                                                 <td className={td}>{type.counts.rented}</td>
                                                 <td className={td}>{type.counts.maintenance}</td>
+                                                <td className={td}>{type.rented_recently}</td>
                                                 <td className="py-3 px-4">
                                                     <div className="flex flex-wrap gap-3">
                                                         <button onClick={() => openEditType(type)} className={`${linkButton} text-blue-600 hover:text-blue-800 dark:text-blue-400`}>
@@ -470,7 +558,7 @@ export default function InventoryIndex({ tankTypes, maintenances, conditions, is
                                             </tr>
                                             {isOpen && (
                                                 <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40">
-                                                    <td colSpan={9} className="px-4 py-3">
+                                                    <td colSpan={12} className="px-4 py-3">
                                                         {cylinders.length === 0 ? (
                                                             <p className="py-4 text-center text-gray-500 dark:text-gray-400">
                                                                 No units to show. Use Register Product to add them.

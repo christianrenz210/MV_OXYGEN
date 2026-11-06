@@ -72,6 +72,29 @@ test('the analytics period switch reloads only its own props, in place', functio
         ->toContain('preserveScroll: true');
 });
 
+test('the requests chart sorts every request into four groups, so its total matches the table', function () {
+    $this->travelTo('2026-10-25 04:00:00');
+    $admin = User::factory()->create(['role' => 'admin']);
+    $customer = \App\Models\Customer::create(['name' => 'Jefferson Casino', 'contact_number' => '+639171234567', 'address' => 'Gapan', 'status' => 'active', 'join_date' => now()]);
+
+    foreach (['pending', 'pending', 'approved', 'preparing', 'in_transit', 'delivered', 'completed', 'rejected', 'canceled'] as $status) {
+        \App\Models\RentalRequest::create([
+            'customer_id' => $customer->id, 'tank_type' => 'Acetylene', 'quantity' => 1, 'contact_number' => '+639171234567',
+            'address' => 'Gapan', 'purpose' => 'Welding', 'status' => $status, 'start_date' => today(), 'end_date' => today()->addDays(7),
+        ]);
+    }
+
+    $day = collect($this->actingAs($admin)->get('/dashboard?period=monthly')->viewData('page')['props']['rentalRequestsChartData'])
+        ->firstWhere('label', 'Oct 25');
+
+    expect($day['count'])->toBe(9)
+        ->and($day['pending'])->toBe(2)
+        ->and($day['approved'])->toBe(5)
+        ->and($day['rejected'])->toBe(1)
+        ->and($day['canceled'])->toBe(1)
+        ->and($day)->not->toHaveKey('delivered');
+});
+
 test('upcoming returns are grouped by customer, most urgent first, and the month shows its rental sales', function () {
     $this->travelTo('2026-10-25 04:00:00');
     $admin = User::factory()->create(['role' => 'admin']);

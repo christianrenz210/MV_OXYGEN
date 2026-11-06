@@ -8,6 +8,8 @@
      * by script — so the browser's print and "Save as PDF" give the same page
      * on a phone as on a computer.
      */
+    $storeAddress = '0075 Rizal St., Concepcion, General Tinio, Nueva Ecija';
+    $storeContact = '0956-884-4408 · michael121617@yahoo.com';
     $peso = fn ($n) => '₱' . number_format((float) $n, 2);
     $int = fn ($n) => number_format((float) $n);
     $pct = fn ($part, $whole) => $whole > 0 ? max(0, min(100, round($part / $whole * 100))) : 0;
@@ -33,7 +35,12 @@
     <meta name="robots" content="noindex">
     <title>{{ $title }} – {{ $periodLabel }} – MV Oxygen Trading</title>
     <style>
-        @page { size: A4; margin: 12mm 12mm 14mm; }
+        @page {
+            size: A4;
+            margin: 12mm 12mm 16mm;
+            @bottom-left { content: "MV Oxygen Trading · {{ $title }}"; font: 8pt "Segoe UI", Arial, sans-serif; color: #6b7280; }
+            @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #6b7280; }
+        }
         * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         html, body { margin: 0; background: #e5e7eb; color: #111827; }
         body { font: 10.5pt/1.45 "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -49,22 +56,25 @@
            fit (zoom, set below) so the preview is the page that prints. */
         .sheet { width: 210mm; margin: 16px auto; padding: 12mm; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .15); }
 
-        .head { width: 100%; border-collapse: collapse; border-bottom: 2.5px solid #1d4ed8; margin-bottom: 14px; }
-        .head td { vertical-align: middle; padding: 0 0 10px; }
-        .brand img { width: 46px; height: 46px; vertical-align: middle; margin-right: 10px; }
-        .brand .name { display: inline-block; vertical-align: middle; }
-        .brand strong { display: block; font-size: 15pt; color: #1d4ed8; }
-        .brand span { font-size: 9pt; color: #4b5563; }
-        .doc { text-align: right; }
-        .doc strong { display: block; font-size: 15pt; }
-        .doc span { display: block; font-size: 9pt; color: #4b5563; }
+        /* Letterhead, then the document's own title under it. */
+        .head { width: 100%; border-collapse: collapse; background: #12296b; }
+        .head td { vertical-align: middle; padding: 11px 14px; }
+        .brand img { width: 44px; height: 44px; padding: 3px; border-radius: 50%; background: #fff; vertical-align: middle; margin-right: 11px; }
+        .brand .name { display: inline-block; vertical-align: middle; color: #fff; }
+        .brand strong { display: block; font-size: 15pt; line-height: 1.2; }
+        .brand span span { display: block; font-size: 8.5pt; color: #dbe4ff; }
+        .doc-title { width: 100%; border-collapse: collapse; margin-bottom: 12px; border-bottom: 1px solid #d1d5db; }
+        .doc-title td { padding: 10px 0 8px; vertical-align: bottom; }
+        .doc-title strong { display: block; font-size: 17pt; line-height: 1.15; color: #12296b; }
+        .doc-title .period { font-size: 10pt; color: #374151; }
+        .doc-title .meta { text-align: right; font-size: 8.5pt; color: #6b7280; }
 
-        h2 { font-size: 11.5pt; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #d1d5db; color: #1e3a8a; }
+        h2 { font-size: 11pt; margin: 18px 0 7px; padding-left: 8px; border-left: 3.5px solid #1d4ed8; color: #12296b; }
         p.note { margin: 4px 0 0; font-size: 8.5pt; color: #6b7280; }
         .filters { margin: 0 0 10px; font-size: 9pt; color: #374151; }
 
         table.kpis { width: 100%; border-collapse: separate; border-spacing: 6px; margin: 0 -6px; }
-        table.kpis td { width: 33.33%; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 10px; vertical-align: top; }
+        table.kpis td { width: 33.33%; border: 1px solid #e5e7eb; border-top: 2.5px solid #1d4ed8; border-radius: 4px; padding: 8px 10px; vertical-align: top; background: #f8fafc; }
         table.kpis.four td { width: 25%; }
         .kpi-label { font-size: 8.5pt; color: #4b5563; }
         .kpi-value { font-size: 15pt; font-weight: 700; margin: 2px 0; }
@@ -72,7 +82,7 @@
         .up { color: #047857; } .down { color: #b91c1c; }
 
         table.data { width: 100%; border-collapse: collapse; font-size: 9pt; }
-        table.data th { background: #eff6ff; color: #1e3a8a; text-align: left; font-weight: 600; padding: 5px 6px; border-bottom: 1.5px solid #93c5fd; }
+        table.data th { background: #e8eefc; color: #12296b; text-align: left; font-weight: 600; padding: 5px 6px; border-bottom: 1.5px solid #93c5fd; }
         table.data td { padding: 4.5px 6px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
         table.data tr:nth-child(even) td { background: #f9fafb; }
         table.data .num { text-align: right; white-space: nowrap; }
@@ -86,6 +96,10 @@
         .bar { height: 9px; background: #e5e7eb; border-radius: 5px; overflow: hidden; min-width: 60px; }
         .bar i { display: block; height: 100%; background: #2563eb; border-radius: 5px; }
         .bar.green i { background: #059669; }
+        .bar.gray i { background: #94a3b8; }
+        .bar.red i { background: #dc2626; }
+        .tag { white-space: nowrap; font-weight: 600; }
+        .tag.fast { color: #047857; } .tag.non { color: #b91c1c; }
 
         .keep { page-break-inside: avoid; break-inside: avoid; }
         table.sign { width: 100%; margin-top: 34px; border-collapse: collapse; font-size: 9pt; }
@@ -115,14 +129,18 @@
                     <img src="/images/mv-oxygen-logo.png" alt="">
                     <span class="name">
                         <strong>MV Oxygen Trading</strong>
-                        <span>General Tinio, Nueva Ecija</span>
+                        <span><span>{{ $storeAddress }}</span><span>{{ $storeContact }}</span></span>
                     </span>
                 </td>
-                <td class="doc">
+            </tr>
+        </table>
+        <table class="doc-title">
+            <tr>
+                <td>
                     <strong>{{ $title }}</strong>
-                    <span>{{ $periodLabel }}@if ($periodLabel !== $rangeLabel) ({{ $rangeLabel }})@endif</span>
-                    <span>Generated {{ $generatedAt }} by {{ $generatedBy }}</span>
+                    <span class="period">{{ $periodLabel }}@if ($periodLabel !== $rangeLabel) ({{ $rangeLabel }})@endif</span>
                 </td>
+                <td class="meta">Generated {{ $generatedAt }}<br>by {{ $generatedBy }}</td>
             </tr>
         </table>
 
@@ -300,6 +318,36 @@
                     @endforeach
                 </tr>
             </table>
+
+            @if ($slide === 'inventory')
+                @php
+                    $ranked = collect($slideData['rows'])->sortBy([['rented_recently', 'desc'], ['tank_type', 'asc']])->values();
+                    $maxRented = max(1, $ranked->max('rented_recently') ?? 0);
+                @endphp
+                <div class="keep">
+                    <h2>Stock Movement (last {{ $slideData['movementDays'] }} days)</h2>
+                    <table class="data">
+                        <thead><tr><th style="width:28%">Tank Type</th><th class="num" style="width:10%">Rented</th><th></th><th style="width:22%">Movement</th></tr></thead>
+                        <tbody>
+                            @foreach ($ranked as $r)
+                                <tr>
+                                    <td>{{ $r['tank_type'] }}</td>
+                                    <td class="num">{{ $r['rented_recently'] }}</td>
+                                    <td><div class="bar {{ $r['fast_moving'] ? 'green' : ($r['non_moving'] ? 'red' : 'gray') }}"><i style="width: {{ $pct($r['rented_recently'], $maxRented) }}%"></i></div></td>
+                                    <td>
+                                        @if ($r['fast_moving'])<span class="tag fast">▲ Fast Moving</span>
+                                        @elseif ($r['non_moving'])<span class="tag non">▼ Non-Moving</span>
+                                        @else Moving
+                                        @endif
+                                        @if ($r['most_rented'])· Most Rented @endif
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    <p class="note">Fast Moving is {{ $slideData['fastMovingMin'] }} or more cylinders rented; Non-Moving is in stock with none rented.</p>
+                </div>
+            @endif
 
             @if ($seriesRows)
                 <div class="keep">
