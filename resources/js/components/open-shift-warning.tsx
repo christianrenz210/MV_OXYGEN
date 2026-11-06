@@ -12,10 +12,10 @@ export function useOpenShift(): OpenShift | null {
 }
 
 /**
- * Shown in the logout confirmation while the cashier's shift is open.
- * Logging out does not end a shift: it stays open, with its cash and
- * payments, until End Shift is pressed — which is where the cash is counted
- * and the end-of-shift report is made.
+ * Shown in place of the logout confirmation while the cashier's shift is
+ * open. A cashier cannot log out then (AuthenticatedSessionController
+ * refuses it too): the shift is closed only by End Shift, which is where the
+ * cash is counted and the end-of-shift report is made.
  */
 export function OpenShiftWarning({ shift, onEndShift }: { shift: OpenShift; onEndShift?: () => void }) {
     const endShift = () => {
@@ -32,8 +32,8 @@ export function OpenShiftWarning({ shift, onEndShift }: { shift: OpenShift; onEn
                 Your shift {shift.code} is still open
             </p>
             <p className="mt-1 text-gray-800">
-                {shift.started_at ? `Started ${shift.started_at}. ` : ''}Logging out does not end it. End the shift first so the cash is counted and the
-                end-of-shift report is saved.
+                {shift.started_at ? `Started ${shift.started_at}. ` : ''}You can log out only after ending the shift, so the cash is counted
+                and the end-of-shift report is saved.
             </p>
             <button
                 type="button"

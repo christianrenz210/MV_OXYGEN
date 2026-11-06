@@ -149,8 +149,15 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
-        // Log logout activity before logging out
         $user = Auth::user();
+
+        // A cashier cannot leave a shift open: it is only closed by End Shift,
+        // where the drawer is counted and the end-of-shift report is saved.
+        if ($user?->role === 'cashier' && \App\Models\CashierShift::openFor($user)) {
+            return back()->with('error', 'End your shift before logging out, so the cash is counted and the end-of-shift report is saved.');
+        }
+
+        // Log logout activity before logging out
         if ($user) {
             Activity::create([
                 'user_id' => $user->id,

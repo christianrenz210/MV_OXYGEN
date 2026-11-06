@@ -351,7 +351,7 @@ it('uses the panelists\' wording', function () {
     }
 });
 
-it('tells every page the cashier has a shift open, so logging out can warn', function () {
+it('tells every page the cashier has a shift open, and refuses to log out until it is ended', function () {
     $this->actingAs($this->cashier)->get('/cashier')
         ->assertInertia(fn (AssertableInertia $page) => $page->where('openShift', null));
 
@@ -362,13 +362,20 @@ it('tells every page the cashier has a shift open, so logging out can warn', fun
             ->where('openShift.code', $shift->code)
             ->where('openShift.started_at', 'Sep 30, 5:00 PM'));
 
-    // Logging out leaves it open; only End Shift closes it.
-    $this->actingAs($this->cashier)->post('/logout');
+    // Logging out is refused while it is open; only End Shift closes it.
+    $this->actingAs($this->cashier)->from('/cashier')->post('/logout')
+        ->assertRedirect('/cashier')
+        ->assertSessionHas('error');
+    $this->assertAuthenticatedAs($this->cashier);
     expect($shift->fresh()->ended_at)->toBeNull();
 
     $this->actingAs($this->cashier)->post('/cashier/end-shift', ['counted_cash' => 2000]);
     $this->actingAs($this->cashier)->get('/cashier')
         ->assertInertia(fn (AssertableInertia $page) => $page->where('openShift', null));
+
+    // With the shift ended, the cashier can log out.
+    $this->actingAs($this->cashier)->post('/logout')->assertRedirect('/');
+    $this->assertGuest();
 
     // Nobody else is asked about a shift.
     $this->actingAs(User::factory()->create(['role' => 'admin']))->get('/dashboard')
