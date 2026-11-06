@@ -27,7 +27,7 @@ use Illuminate\Validation\ValidationException;
  */
 class CounterCheckout
 {
-    /** Rentals are priced per rate period (7 days); these are the choices. */
+    /** How long the rental runs, so its due date can be set; these are the choices. */
     public const DURATIONS = [7, 14, 21, 28];
 
     public function __construct(private TankInventory $inventory)
@@ -36,7 +36,7 @@ class CounterCheckout
 
     /**
      * @param  array{customer_id: int, lines: array<int, array{tank_type_id: int, tank_id?: int|null}>, start_date: string,
-     *               days: int, payment_method: string, payment_type: string, amount_paid: float,
+     *               days: int, payment_method: string, payment_type: string, amount_paid: float, deposit_amount?: float|null,
      *               cash_tendered?: float|null, gcash_reference?: string|null}  $data
      */
     public function checkout(CashierShift $shift, User $cashier, array $data): RentalRequest
@@ -44,42 +44,45 @@ class CounterCheckout
         $customer = Customer::findOrFail($data['customer_id']);
         $start = CarbonImmutable::parse($data['start_date'])->startOfDay();
         $days = (int) $data['days'];
-        $periods = $days / (int) config('tanks.rate_basis_days', 7);
+        $end = $start->addDays($days);
 
         $types = TankType::whereIn('id', collect($data['lines'])->pluck('tank_type_id'))->get()->keyBy('id');
         $lines = collect($data['lines'])->map(fn ($l) => [
             'type' => $types[$l['tank_type_id']]->name,
-            'rate' => (float) $types[$l['tank_type_id']]->rental_rate,
             'tank_id' => $l['tank_id'] ?? null,
         ]);
 
-        // The rental for the period, plus 12% VAT on top (Vat).
-        $subtotal = round($lines->sum(fn ($l) => $l['rate'] * $periods), 2);
-        $due = round($subtotal + Vat::of($subtotal), 2);
+        $quote = $this->quote($lines->pluck('type')->all(), $start, $end, $data['payment_type'],
+            isset($data['deposit_amount']) ? (float) $data['deposit_amount'] : null);
+        $due = $quote['amount_due'];
         $paid = round((float) $data['amount_paid'], 2);
         $this->checkPayment($data, $due, $paid);
+        $byDeposit = $data['payment_type'] === DepositPlan::TYPE;
 
-        return DB::transaction(function () use ($shift, $cashier, $data, $customer, $start, $days, $lines, $subtotal, $due, $paid) {
+        return DB::transaction(function () use ($shift, $cashier, $data, $customer, $start, $end, $lines, $quote, $paid, $byDeposit) {
             $request = RentalRequest::create([
                 'customer_id' => $customer->id,
                 'recipient_name' => $customer->name,
                 'tank_type' => $lines->pluck('type')->unique()->implode(', '),
                 'quantity' => $lines->count(),
                 'start_date' => $start->toDateString(),
-                'end_date' => $start->addDays($days)->toDateString(),
+                'end_date' => $end->toDateString(),
                 'purpose' => 'Counter rental',
                 'contact_number' => $customer->contact_number ?: '—',
                 'address' => $customer->address ?: 'Picked up at the counter',
-                // Released at the counter: the customer walks out with it.
+                'fulfillment_method' => 'pickup',
+                // Released at the counter: the customer walks out with it, and
+                // by Deposit the 30-day deduction clock starts now.
                 'status' => 'delivered',
+                'pod_delivered_at' => now(),
                 'payment_method' => $data['payment_method'],
                 'payment_type' => $data['payment_type'],
                 'amount_paid' => $paid,
-                // Kept like an online request's quote, so its VAT can be read back (vat_amount).
-                'rental_charge' => $subtotal,
-                'security_deposit' => 0,
+                // The same quote as Request a Rental (RentalQuote), with no delivery fee.
+                'rental_charge' => $quote['rental_charge'],
+                'security_deposit' => $quote['security_deposit'],
                 'delivery_fee' => 0,
-                'estimated_total' => $due,
+                'estimated_total' => $quote['estimated_total'],
                 'reference_number' => $data['gcash_reference'] ?? null,
                 'paid_at' => now(),
                 'tracking_number' => 'MV-' . strtoupper(Str::random(8)),
@@ -95,19 +98,19 @@ class CounterCheckout
                 'customer_id' => $customer->id,
                 'tank_id' => $request->fresh()->assigned_tank_id,
                 'start_date' => $start->toDateString(),
-                'end_date' => $start->addDays($days)->toDateString(),
+                'end_date' => $end->toDateString(),
                 'status' => 'active',
                 'pickup_date' => now(),
-                'total_amount' => $due,
+                'total_amount' => $quote['estimated_total'],
                 'payment_type' => $data['payment_type'],
                 'deposit_amount' => $paid,
                 'deposit_payment_method' => $data['payment_method'],
                 'deposit_payment_date' => now(),
-                'deposit_status' => $paid >= $due ? 'paid' : 'partial_paid',
+                'deposit_status' => $paid >= $quote['estimated_total'] ? 'paid' : 'partial_paid',
                 'deposit_reference_number' => $data['gcash_reference'] ?? null,
                 'cash_amount' => $data['payment_method'] === 'cash' ? ($data['cash_tendered'] ?? $paid) : null,
                 'change_amount' => $data['payment_method'] === 'cash' ? max((float) ($data['cash_tendered'] ?? $paid) - $paid, 0) : null,
-            ]);
+            ] + ($byDeposit ? ['deposit_type' => 'Deposit'] : []));
 
             // The payment, on the shift that took it. Payment time is the
             // server's clock, never typed in.
@@ -131,12 +134,50 @@ class CounterCheckout
                 'rental_request_id' => $request->id,
                 'action' => 'counter_rental',
                 'description' => "{$cashier->name} released {$lines->count()} tank(s) to {$customer->name} at the counter"
-                    . " (₱" . number_format($paid, 2) . " of ₱" . number_format($due, 2) . ", {$data['payment_method']})",
+                    . " (₱" . number_format($paid, 2) . " of ₱" . number_format($quote['estimated_total'], 2)
+                    . ($byDeposit ? ', by Deposit' : '') . ", {$data['payment_method']})",
                 'type' => 'success',
             ]);
 
             return $request->fresh(['tanks', 'rental', 'customer']);
         });
+    }
+
+    /**
+     * The checkout priced exactly as Request a Rental prices it (RentalQuote),
+     * one tank type at a time, picked up so there is no delivery fee: Full
+     * Payment pays content, deposit and VAT now; by Deposit only the tank
+     * deposit is paid now and the content charge stays as the balance.
+     *
+     * @param  list<string>  $types  one entry per cylinder
+     * @return array{rental_charge: float, security_deposit: float, vat: float, estimated_total: float, amount_due: float, balance: float}
+     */
+    public function quote(array $types, CarbonImmutable $start, CarbonImmutable $end, string $paymentType, ?float $depositAmount = null): array
+    {
+        $sum = ['rental_charge' => 0.0, 'security_deposit' => 0.0, 'vat' => 0.0, 'estimated_total' => 0.0, 'amount_due' => 0.0, 'balance' => 0.0];
+
+        foreach (collect($types)->countBy() as $type => $quantity) {
+            if ($paymentType === DepositPlan::TYPE && ! RentalQuote::priceTerms((string) $type)) {
+                $this->checkDepositAmount($depositAmount);
+            }
+
+            $line = app(RentalQuote::class)->for((string) $type, $quantity, $start->toDateString(), $end->toDateString(), 'pickup', null,
+                $paymentType, $depositAmount);
+
+            foreach ($sum as $key => $value) {
+                $sum[$key] = round($value + $line[$key], 2);
+            }
+        }
+
+        return $sum;
+    }
+
+    private function checkDepositAmount(?float $amount): void
+    {
+        if ($amount === null || $amount < DepositPlan::minimum() || $amount > DepositPlan::maximum()) {
+            throw ValidationException::withMessages(['deposit_amount' => 'Enter a deposit from ₱' . number_format(DepositPlan::minimum())
+                . ' to ₱' . number_format(DepositPlan::maximum()) . '.']);
+        }
     }
 
     /**
@@ -153,8 +194,10 @@ class CounterCheckout
             throw ValidationException::withMessages(['amount_paid' => 'Enter the amount paid.']);
         }
 
-        if ($data['payment_type'] === 'full' && abs($paid - $due) > 0.009) {
-            throw ValidationException::withMessages(['amount_paid' => 'A full payment is the whole amount due: ₱' . number_format($due, 2) . '.']);
+        if (abs($paid - $due) > 0.009) {
+            throw ValidationException::withMessages(['amount_paid' => ($data['payment_type'] === DepositPlan::TYPE
+                ? 'By Deposit, the amount to pay now is the tank deposit: ₱'
+                : 'A full payment is the whole amount due: ₱') . number_format($due, 2) . '.']);
         }
 
         if ($data['payment_method'] === 'cash' && isset($data['cash_tendered']) && (float) $data['cash_tendered'] < $paid) {

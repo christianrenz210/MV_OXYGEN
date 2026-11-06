@@ -58,8 +58,9 @@ function checkout(array $overrides = [])
         'days' => 14,
         'payment_method' => 'cash',
         'payment_type' => 'full',
-        'amount_paid' => 6600,   // (1100 + 2200) × 2 weeks
-        'cash_tendered' => 7000,
+        // Priced as Request a Rental: content 570 + 2,000 and tank deposit 7,000 + 7,000.
+        'amount_paid' => 16570,
+        'cash_tendered' => 17000,
     ], $overrides));
 }
 
@@ -113,9 +114,12 @@ it('releases a real rental with its own Tank IDs and due date', function () {
     expect($request->end_date->toDateString())->toBe('2026-10-14');
     expect($request->tanks)->toHaveCount(2);
     expect($request->tanks->pluck('status')->unique()->all())->toBe(['rented']);
-    expect((float) $request->rental->total_amount)->toBe(6600.0);
-    expect((float) $request->rental->deposit_amount)->toBe(6600.0);
-    expect((float) $request->rental->change_amount)->toBe(400.0);
+    expect((float) $request->rental->total_amount)->toBe(16570.0);
+    expect((float) $request->rental->deposit_amount)->toBe(16570.0);
+    expect((float) $request->rental->change_amount)->toBe(430.0);
+    expect((float) $request->rental_charge)->toBe(2570.0);
+    expect((float) $request->security_deposit)->toBe(14000.0);
+    expect($request->payment_type)->toBe('full');
 
     // The payment belongs to the shift; no separate sale is booked.
     expect(Deposit::sole()->cashier_shift_id)->toBe($shift->id);
@@ -130,8 +134,10 @@ it('hands back a receipt with the Tank IDs and the return date', function () {
     checkout()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('receipt.due', 'Oct 14, 2026')
         ->has('receipt.tanks', 2)
-        ->where('receipt.total', 6600)
-        ->where('receipt.change', 400)
+        ->where('receipt.total', 16570)
+        ->where('receipt.change', 430)
+        ->where('receipt.payment_type', 'Full Payment')
+        ->where('receipt.deposit', 14000)
         ->has('recent', 1)
     );
 });
@@ -140,30 +146,74 @@ it('uses the Tank ID the cashier picked, and refuses one that is gone', function
     openShift();
     $wanted = Tank::where('tank_type', 'Industrial Oxygen')->orderByDesc('id')->first();
 
-    checkout(['lines' => [['tank_type_id' => $this->oxygen->id, 'tank_id' => $wanted->id]], 'amount_paid' => 2200, 'cash_tendered' => null])
+    checkout(['lines' => [['tank_type_id' => $this->oxygen->id, 'tank_id' => $wanted->id]], 'amount_paid' => 7570, 'cash_tendered' => null])
         ->assertSessionHas('success');
     expect(RentalRequest::sole()->tanks->pluck('id')->all())->toBe([$wanted->id]);
 
-    checkout(['lines' => [['tank_type_id' => $this->oxygen->id, 'tank_id' => $wanted->id]], 'amount_paid' => 2200, 'cash_tendered' => null])
+    checkout(['lines' => [['tank_type_id' => $this->oxygen->id, 'tank_id' => $wanted->id]], 'amount_paid' => 7570, 'cash_tendered' => null])
         ->assertSessionHas('error');
     expect(RentalRequest::count())->toBe(1);
 });
 
-it('prices per 7 days and only accepts the offered durations', function () {
+it('only accepts the offered durations, and charges a listed type its content once', function () {
     openShift();
 
     checkout(['days' => 10])->assertSessionHasErrors('days');
-    checkout(['days' => 7, 'amount_paid' => 3300, 'cash_tendered' => null])->assertSessionHas('success');
+    checkout(['days' => 7, 'cash_tendered' => null])->assertSessionHas('success');
 
-    expect((float) RentalRequest::sole()->rental->total_amount)->toBe(3300.0);
+    expect((float) RentalRequest::sole()->rental->total_amount)->toBe(16570.0);
 });
 
-it('takes Full Payment only: the whole amount due', function () {
+it('prices a type with no price list per 7 days, with the minimum deposit, as Request a Rental does', function () {
+    config(['tanks.minimum_deposit' => 1000]);
+    $helium = cylinders('Helium', 1, 'available', 500)->first()->type;
+    openShift();
+
+    // 500 × 2 weeks, plus the 1,000 minimum deposit.
+    checkout(['lines' => [['tank_type_id' => $helium->id]], 'amount_paid' => 2000, 'cash_tendered' => null])->assertSessionHas('success');
+
+    expect((float) RentalRequest::sole()->rental->total_amount)->toBe(2000.0);
+});
+
+it('takes a Deposit like Request a Rental: the tank deposit now, the content as the balance', function () {
+    openShift();
+
+    checkout(['payment_type' => 'deposit'])->assertSessionHasErrors('amount_paid');
+    expect(RentalRequest::count())->toBe(0);
+
+    checkout(['payment_type' => 'deposit', 'amount_paid' => 14000, 'cash_tendered' => 14000])->assertSessionHas('success');
+
+    $request = RentalRequest::with('rental')->sole();
+    expect($request->payment_type)->toBe('deposit')
+        ->and($request->pod_delivered_at)->not->toBeNull()
+        ->and((float) $request->rental->total_amount)->toBe(16570.0)
+        ->and((float) $request->rental->deposit_amount)->toBe(14000.0)
+        ->and($request->rental->deposit_type)->toBe('Deposit')
+        ->and($request->getBillingSummary()['outstanding_balance'])->toBe(2570.0);
+
+    // ₱100 comes off the deposit every 30 days out, as online.
+    $this->travel(31)->days();
+    expect(\App\Services\DepositPlan::status($request->fresh())['deducted'])->toBe(100.0);
+});
+
+it('asks for the deposit amount of a type with no price list, paid by Deposit', function () {
+    $helium = cylinders('Helium', 1, 'available', 500)->first()->type;
+    openShift();
+
+    checkout(['payment_type' => 'deposit', 'lines' => [['tank_type_id' => $helium->id]], 'amount_paid' => 3000, 'cash_tendered' => null])
+        ->assertSessionHasErrors('deposit_amount');
+
+    checkout(['payment_type' => 'deposit', 'lines' => [['tank_type_id' => $helium->id]], 'deposit_amount' => 3000, 'amount_paid' => 3000, 'cash_tendered' => null])
+        ->assertSessionHas('success');
+    expect((float) RentalRequest::sole()->security_deposit)->toBe(3000.0);
+});
+
+it('takes a Full Payment as the whole amount due', function () {
     openShift();
 
     checkout(['payment_type' => 'full', 'amount_paid' => 5000])->assertSessionHasErrors('amount_paid');
     checkout(['payment_type' => 'full', 'amount_paid' => 0])->assertSessionHasErrors('amount_paid');
-    // Partial is no longer offered at the counter.
+    // Partial is not offered, online or at the counter.
     checkout(['payment_type' => 'partial', 'amount_paid' => 2000, 'cash_tendered' => 2000])->assertSessionHasErrors('payment_type');
     expect(RentalRequest::count())->toBe(0);
 
@@ -186,7 +236,7 @@ it('checks out a walk-in by the name typed, without registering them', function 
         ->and(RentalRequest::sole()->recipient_name)->toBe('Pedro Santos');
 
     // The same name again is the same walk-in, not a copy.
-    checkout(['customer_id' => null, 'customer_name' => 'pedro santos', 'lines' => [['tank_type_id' => test()->oxygen->id]], 'amount_paid' => 2200, 'cash_tendered' => 2200])
+    checkout(['customer_id' => null, 'customer_name' => 'pedro santos', 'lines' => [['tank_type_id' => test()->oxygen->id]], 'amount_paid' => 7570, 'cash_tendered' => 7570])
         ->assertSessionHas('success');
     expect(Customer::where('account_source', Customer::SOURCE_WALK_IN)->count())->toBe(1)
         ->and(RentalRequest::where('customer_id', $walkIn->id)->count())->toBe(2);
@@ -216,16 +266,16 @@ it('has no customer search or registration: the name typed at checkout is enough
 
 it('counts the drawer at End Shift', function () {
     $shift = openShift(2000);
-    checkout();   // ₱6,600 cash
+    checkout();   // ₱16,570 cash
     checkout(['payment_method' => 'gcash', 'cash_tendered' => null, 'gcash_reference' => 'REF-GCASH-1', 'confirmed' => true,
-        'lines' => [['tank_type_id' => $this->oxygen->id]], 'amount_paid' => 2200]);
+        'lines' => [['tank_type_id' => $this->oxygen->id]], 'amount_paid' => 7570]);
 
-    $this->actingAs($this->cashier)->post('/cashier/end-shift', ['counted_cash' => 8500])
+    $this->actingAs($this->cashier)->post('/cashier/end-shift', ['counted_cash' => 18470])
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('endShiftReport.expected_cash', 8600)
-            ->where('endShiftReport.counted_cash', 8500)
+            ->where('endShiftReport.expected_cash', 18570)
+            ->where('endShiftReport.counted_cash', 18470)
             ->where('endShiftReport.difference', -100)
-            ->where('endShiftReport.gcash_taken', 2200)
+            ->where('endShiftReport.gcash_taken', 7570)
             ->where('endShiftReport.rentals', 2)
         );
 
@@ -252,7 +302,7 @@ it('counts counter rentals once in Rental Reports', function () {
     $built = $report->build($report->filters(Request::create('/reports', 'GET', [])));
 
     expect($built['kpis']['rentals']['value'])->toBe(1);
-    expect($built['kpis']['sales']['value'])->toBe(6600.0);
+    expect($built['kpis']['sales']['value'])->toBe(16570.0);
 });
 
 it('lists counter rentals under the Walk-in filter in Rental Reports', function () {
@@ -263,7 +313,7 @@ it('lists counter rentals under the Walk-in filter in Rental Reports', function 
 
     $walkIn = $report->build($report->filters(Request::create('/reports', 'GET', ['status' => 'walk_in'])));
     expect($walkIn['kpis']['rentals']['value'])->toBe(1);
-    expect($walkIn['kpis']['sales']['value'])->toBe(6600.0);
+    expect($walkIn['kpis']['sales']['value'])->toBe(16570.0);
     expect($walkIn['table']['rows'][0]['status_label'])->toBe('Walk-in · Active');
 
     // Still an Active rental too, so it can be followed until it is returned.
@@ -329,20 +379,20 @@ it('adds 12% VAT at the counter and shows it on the receipt', function () {
     config(['tanks.vat.rate' => 0.12]);
     openShift();
 
-    // (1,100 + 2,200) × 2 weeks = 6,600, plus VAT 792.
+    // Content 2,570 plus VAT 308.40; the tank deposit 14,000 is not taxed.
     checkout()->assertSessionHasErrors('amount_paid');
     expect(RentalRequest::count())->toBe(0);
 
     $this->from('/cashier')->followingRedirects();
-    checkout(['amount_paid' => 7392, 'cash_tendered' => 8000])->assertInertia(fn (AssertableInertia $page) => $page
+    checkout(['amount_paid' => 16878.40, 'cash_tendered' => 17000])->assertInertia(fn (AssertableInertia $page) => $page
         ->where('vatRate', 0.12)
-        ->where('receipt.total', 7392)
-        ->where('receipt.vat', 792)
-        ->where('receipt.change', 608)
+        ->where('receipt.total', 16878.4)
+        ->where('receipt.vat', 308.4)
+        ->where('receipt.change', 121.6)
     );
 
     $r = RentalRequest::sole();
-    expect((float) $r->rental->total_amount)->toBe(7392.0)
-        ->and($r->vat_amount)->toBe(792.0)
+    expect((float) $r->rental->total_amount)->toBe(16878.4)
+        ->and($r->vat_amount)->toBe(308.4)
         ->and($r->rental->outstanding_balance)->toBe(0.0);
 });

@@ -20,10 +20,12 @@ import { CounterRefill, type RecentRefill, type RefillReceipt, type RefillType }
  */
 
 interface Cylinder { id: number; tank_id: string }
-interface TankLine { id: number; tank_type: string; quantity: number; price: number; rate_label: string; image: string | null; artwork_url: string | null; cylinders: Cylinder[] }
+/** terms: content / refill and tank deposit per cylinder, as Request a Rental prices it; null prices by rental rate per 7 days. */
+interface TankLine { id: number; tank_type: string; quantity: number; price: number; rate_label: string; image: string | null; artwork_url: string | null; cylinders: Cylinder[]; terms?: { content: number; deposit: number } | null }
+interface DepositTerms { minimum: number; maximum: number; deduction: number; every_days: number }
 interface Shift { code: string; cashier: string; started_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number }
 interface Recent { id: number; number: string; time: string; customer: string; tanks: number; total: number; paid: number; method: string }
-interface Receipt { number: string; tracking: string; customer: string; contact: string | null; tanks: { tank_id: string; tank_type: string }[]; start: string; due: string; total: number; vat?: number; paid: number; change: number; method: string; reference: string | null; cashier: string; issued_at: string }
+interface Receipt { number: string; tracking: string; customer: string; contact: string | null; tanks: { tank_id: string; tank_type: string }[]; start: string; due: string; total: number; vat?: number; payment_type?: string; content?: number; deposit?: number; deposit_terms?: DepositTerms | null; paid: number; change: number; method: string; reference: string | null; cashier: string; issued_at: string }
 interface ShiftReport {
     code: string; cashier: string; started_at: string; ended_at: string; opening_cash: number; start_selfie?: string | null; cash_taken: number; gcash_taken: number; expected_cash: number; counted_cash: number; difference: number; notes: string | null; rentals: number; tanks: number; charged: number; rows: { number: string; customer: string; tanks: string; total: number; paid: number; method: string }[];
     /** Walk-in refills taken on the shift. */
@@ -39,6 +41,12 @@ interface Props {
     rateBasisDays: number;
     /** VAT added on top of the rental charge (app/Services/Vat.php). */
     vatRate?: number;
+    /** VAT on the tank deposit too (config tanks.vat.on_deposit). */
+    vatOnDeposit?: boolean;
+    /** The Deposit way of paying, as on Request a Rental. */
+    depositTerms?: DepositTerms;
+    /** The deposit of a type with no price list, paid in full. */
+    minimumDeposit?: number;
     today: string;
     endShiftReport?: ShiftReport;
     /** Walk-in Refill tab. */
@@ -96,7 +104,7 @@ function Modal({ title, onClose, children, wide }: { title: string; onClose: () 
     );
 }
 
-export default function CashierIndex({ tanks, shift, recent, receipt, durations, rateBasisDays, vatRate, today, endShiftReport, refillTypes = [], recentRefills = [], refillReceipt = null }: Props) {
+export default function CashierIndex({ tanks, shift, recent, receipt, durations, rateBasisDays, vatRate, vatOnDeposit = false, depositTerms = { minimum: 3000, maximum: 7000, deduction: 100, every_days: 30 }, minimumDeposit = 0, today, endShiftReport, refillTypes = [], recentRefills = [], refillReceipt = null }: Props) {
     // Rental checkout, or a walk-in refill. A refill just recorded opens on its tab.
     const [tab, setTab] = useState<'rental' | 'refill'>(refillReceipt ? 'refill' : 'rental');
     const { flash, errors } = usePage<{ flash?: { success?: string; error?: string }; errors: Record<string, string> }>().props;
@@ -112,7 +120,8 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
     const [startDate, setStartDate] = useState(today);
     const [days, setDays] = useState(durations[0] ?? 7);
     const dueDate = addDays(startDate, days);
-    const weeks = days / rateBasisDays;
+    // Rate blocks for a type with no price list: 1–7 days is one, 8–14 two.
+    const blocks = Math.max(Math.ceil(days / rateBasisDays), 1);
 
     const typeById = useMemo(() => Object.fromEntries(tanks.map((t) => [t.id, t])), [tanks]);
     const used = (typeId: number) => lines.filter((l) => l.typeId === typeId).length;
@@ -123,10 +132,38 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
         setNextKey((k) => k + 1);
     };
 
-    // The rental for the period, then VAT on top, rounded as the server does.
-    const rentalCharge = Math.round(lines.reduce((sum, l) => sum + (typeById[l.typeId]?.price ?? 0) * weeks, 0) * 100) / 100;
-    const vat = Math.round(rentalCharge * (vatRate ?? 0) * 100) / 100;
-    const amountDue = Math.round((rentalCharge + vat) * 100) / 100;
+    // ---------------------------------------------------- payment type --
+    // The same two ways to pay as Request a Rental (app/Services/RentalQuote.php).
+    const [paymentType, setPaymentType] = useState<'full' | 'deposit'>('full');
+    const [depositAmount, setDepositAmount] = useState('');
+    const byDeposit = paymentType === 'deposit';
+    // Only a type with no deposit price of its own asks for the deposit amount.
+    const needsDepositAmount = byDeposit && lines.some((l) => !typeById[l.typeId]?.terms);
+
+    // Priced one tank type at a time, as the server does (CounterCheckout::quote).
+    const quote = useMemo(() => {
+        const rate = vatRate ?? 0;
+        const r2 = (n: number) => Math.round(n * 100) / 100;
+        const sum = { content: 0, deposit: 0, vat: 0, total: 0, due: 0 };
+        const counts = lines.reduce<Record<number, number>>((c, l) => ({ ...c, [l.typeId]: (c[l.typeId] ?? 0) + 1 }), {});
+        for (const [id, qty] of Object.entries(counts)) {
+            const t = typeById[Number(id)];
+            if (!t) continue;
+            const content = r2(t.terms ? t.terms.content * qty : t.price * qty * blocks);
+            const deposit = r2(t.terms ? t.terms.deposit * qty : byDeposit ? Number(depositAmount || 0) : minimumDeposit);
+            const upfrontVat = vatOnDeposit ? r2(deposit * rate) : 0;
+            const vat = r2(r2(content * rate) + upfrontVat);
+            const total = r2(content + deposit + vat);
+            sum.content = r2(sum.content + content);
+            sum.deposit = r2(sum.deposit + deposit);
+            sum.vat = r2(sum.vat + vat);
+            sum.total = r2(sum.total + total);
+            sum.due = r2(sum.due + (byDeposit ? r2(deposit + upfrontVat) : total));
+        }
+        return sum;
+    }, [lines, typeById, blocks, byDeposit, depositAmount, minimumDeposit, vatRate, vatOnDeposit]);
+    const amountDue = quote.due;
+    const lineContent = (t?: TankLine) => (t ? (t.terms ? t.terms.content : t.price * blocks) : 0);
 
     // --------------------------------------------------------- customer --
     // The customer is the name typed at the till: no search, no registration.
@@ -141,15 +178,18 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
     const [showGcash, setShowGcash] = useState(false);
     const [busy, setBusy] = useState(false);
 
-    // Full Payment only: the counter takes the whole amount due.
+    // The whole amount due now: the total (Full Payment) or the tank deposit (Deposit).
     const amountPaid = amountDue;
-    const remaining = Math.max(amountDue - amountPaid, 0);
+    // By Deposit, the content charge stays as the balance, paid later.
+    const remaining = Math.max(Math.round((quote.total - amountPaid) * 100) / 100, 0);
     const change = method === 'cash' && cashTendered ? Math.max(Number(cashTendered) - amountPaid, 0) : 0;
 
     const paymentProblem = (() => {
         if (!shift) return 'Start your shift first.';
         if (!hasCustomer) return 'Type the customer\'s name.';
         if (lines.length === 0) return 'Add at least one tank.';
+        if (needsDepositAmount && (Number(depositAmount) < depositTerms.minimum || Number(depositAmount) > depositTerms.maximum))
+            return `Enter a deposit from ${peso(depositTerms.minimum)} to ${peso(depositTerms.maximum)}.`;
         if (amountPaid <= 0) return 'Enter the amount paid.';
         if (method === 'cash' && cashTendered && Number(cashTendered) < amountPaid) return 'Cash received is less than the amount paid.';
         if (method === 'gcash' && (!gcashReference.trim() || !gcashConfirmed)) return 'Verify the GCash payment first.';
@@ -162,6 +202,8 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
         setCashTendered('');
         setGcashReference('');
         setGcashConfirmed(false);
+        setPaymentType('full');
+        setDepositAmount('');
         setStartDate(today);
         setDays(durations[0] ?? 7);
     };
@@ -177,7 +219,8 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                 start_date: startDate,
                 days,
                 payment_method: method,
-                payment_type: 'full',
+                payment_type: paymentType,
+                deposit_amount: needsDepositAmount ? Number(depositAmount) : null,
                 amount_paid: Number(amountPaid.toFixed(2)),
                 cash_tendered: method === 'cash' && cashTendered ? Number(cashTendered) : null,
                 gcash_reference: method === 'gcash' ? gcashReference.trim() : null,
@@ -323,7 +366,9 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                                     <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${left > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-700'}`}>
                                                         {left > 0 ? `${left} available` : 'None available'}
                                                     </span>
-                                                    <p className="mt-1 text-sm font-medium text-gray-700 dark:text-gray-300">{t.rate_label}</p>
+                                                    <p className="mt-1 text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                        {t.terms ? `Content ${peso(t.terms.content)} · Deposit ${peso(t.terms.deposit)}` : t.rate_label}
+                                                    </p>
                                                 </div>
                                             </div>
                                             <button
@@ -362,8 +407,8 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                                 <th className="px-2 py-2">Tank Type</th>
                                                 <th className="px-2 py-2">Period</th>
                                                 <th className="px-2 py-2 text-right">Days</th>
-                                                <th className="px-2 py-2 text-right">Rate</th>
-                                                <th className="px-2 py-2 text-right">Amount</th>
+                                                <th className="px-2 py-2 text-right">Content</th>
+                                                <th className="px-2 py-2 text-right">Tank Deposit</th>
                                                 <th className="px-2 py-2" />
                                             </tr>
                                         </thead>
@@ -390,8 +435,8 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                                         <td className="px-2 py-2 font-medium text-gray-900 dark:text-gray-100">{t?.tank_type}</td>
                                                         <td className="px-2 py-2 text-gray-600 dark:text-gray-300">{fmtDate(startDate).replace(/, \d{4}$/, '')} – {fmtDate(dueDate)}</td>
                                                         <td className="px-2 py-2 text-right">{days}</td>
-                                                        <td className="px-2 py-2 text-right">{peso(t?.price ?? 0)}</td>
-                                                        <td className="px-2 py-2 text-right font-medium">{peso((t?.price ?? 0) * weeks)}</td>
+                                                        <td className="px-2 py-2 text-right font-medium">{peso(lineContent(t))}</td>
+                                                        <td className="px-2 py-2 text-right">{t?.terms ? peso(t.terms.deposit) : '—'}</td>
                                                         <td className="px-2 py-2 text-right">
                                                             <button type="button" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} className="text-rose-500 hover:text-rose-700" aria-label="Remove">
                                                                 <Trash2 className="h-4 w-4" />
@@ -403,12 +448,15 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                         </tbody>
                                     </table>
                                     <div className="mt-4 ml-auto max-w-xs space-y-1 text-sm">
-                                        <div className="flex justify-between text-gray-600 dark:text-gray-300"><span>Rental Charge</span><span>{peso(rentalCharge)}</span></div>
+                                        <div className="flex justify-between text-gray-600 dark:text-gray-300"><span>Content / Refill</span><span>{peso(quote.content)}</span></div>
+                                        <div className="flex justify-between text-gray-600 dark:text-gray-300"><span>Tank Deposit</span><span>{peso(quote.deposit)}</span></div>
                                         {(vatRate ?? 0) > 0 && (
-                                            <div className="flex justify-between text-gray-600 dark:text-gray-300"><span>VAT ({Math.round((vatRate ?? 0) * 100)}%)</span><span>{peso(vat)}</span></div>
+                                            <div className="flex justify-between text-gray-600 dark:text-gray-300"><span>VAT ({Math.round((vatRate ?? 0) * 100)}%)</span><span>{peso(quote.vat)}</span></div>
                                         )}
-                                        <div className="flex justify-between rounded-lg bg-blue-50 px-3 py-2 text-base font-bold text-blue-900 dark:bg-blue-900/30 dark:text-blue-200"><span>Amount Due</span><span>{peso(amountDue)}</span></div>
-                                        <p className="text-xs text-gray-400">Rate × {weeks} {weeks === 1 ? 'week' : 'weeks'} per tank. The Tank ID is set on each line; "Auto" takes the one refilled longest ago.</p>
+                                        <div className="flex justify-between border-t border-gray-100 pt-1 font-semibold text-gray-800 dark:border-gray-700 dark:text-gray-100"><span>Total</span><span>{peso(quote.total)}</span></div>
+                                        <div className="flex justify-between rounded-lg bg-blue-50 px-3 py-2 text-base font-bold text-blue-900 dark:bg-blue-900/30 dark:text-blue-200"><span>{byDeposit ? 'Pay Now (Deposit)' : 'Amount Due'}</span><span>{peso(amountDue)}</span></div>
+                                        {byDeposit && <div className="flex justify-between text-amber-700 dark:text-amber-300"><span>Balance (content, paid later)</span><span>{peso(remaining)}</span></div>}
+                                        <p className="text-xs text-gray-400">Priced as Request a Rental: content and tank deposit per cylinder. The Tank ID is set on each line; "Auto" takes the one refilled longest ago.</p>
                                     </div>
                                 </div>
                             )}
@@ -491,15 +539,30 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                                         <option value="gcash">GCash</option>
                                     </select>
                                 </label>
-                                <div className="text-sm">
+                                <label className="text-sm">
                                     <span className="mb-1 block text-xs font-medium text-gray-500">Payment Type</span>
-                                    <p className="flex h-10 items-center font-medium text-gray-700 dark:text-gray-200">Full Payment</p>
-                                </div>
+                                    <select value={paymentType} onChange={(e) => { setPaymentType(e.target.value as 'full' | 'deposit'); setGcashConfirmed(false); }} className={input}>
+                                        <option value="full">Full Payment</option>
+                                        <option value="deposit">Deposit</option>
+                                    </select>
+                                </label>
                             </div>
+
+                            {byDeposit && (
+                                <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                                    The customer pays the tank deposit now; the content charge stays as the balance, paid later. {peso(depositTerms.deduction)} is taken from the deposit every {depositTerms.every_days} days the tank is out, and what is left is refunded on return.
+                                </div>
+                            )}
+                            {needsDepositAmount && (
+                                <label className="mt-3 block text-sm">
+                                    <span className="mb-1 block text-xs font-medium text-gray-500">Deposit Amount ({peso(depositTerms.minimum)} – {peso(depositTerms.maximum)})</span>
+                                    <input type="number" min={depositTerms.minimum} max={depositTerms.maximum} step="0.01" value={depositAmount} onChange={(e) => { setDepositAmount(e.target.value); setGcashConfirmed(false); }} placeholder={depositTerms.minimum.toFixed(2)} className={input} />
+                                </label>
+                            )}
 
                             <div className="mt-4 grid grid-cols-3 gap-3">
                                 <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40">
-                                    <p className="text-xs text-gray-500">Amount Due</p>
+                                    <p className="text-xs text-gray-500">{byDeposit ? 'Pay Now' : 'Amount Due'}</p>
                                     <p className="mt-1 text-lg font-bold text-gray-900 dark:text-gray-100">{peso(amountDue)}</p>
                                 </div>
                                 <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-900/40">
@@ -653,12 +716,25 @@ export default function CashierIndex({ tanks, shift, recent, receipt, durations,
                     <ReceiptRow label="Rental period" value={`${receipt.start} – ${receipt.due}`} />
                     <ReceiptRow label="Return by" value={receipt.due} strong />
                     <ReceiptRule />
-                    <ReceiptRow label="Rental charge" value={peso(receipt.total - (receipt.vat ?? 0))} />
+                    {receipt.payment_type && <ReceiptRow label="Payment type" value={receipt.payment_type} />}
+                    {receipt.content !== undefined ? (
+                        <>
+                            <ReceiptRow label="Content / refill" value={peso(receipt.content)} />
+                            <ReceiptRow label="Tank deposit" value={peso(receipt.deposit ?? 0)} />
+                        </>
+                    ) : (
+                        <ReceiptRow label="Rental charge" value={peso(receipt.total - (receipt.vat ?? 0))} />
+                    )}
                     {(receipt.vat ?? 0) > 0 && <ReceiptRow label="VAT" value={peso(receipt.vat ?? 0)} />}
                     <ReceiptRow label="Total" value={peso(receipt.total)} strong />
                     <ReceiptRow label={`Paid (${receipt.method})`} value={peso(receipt.paid)} />
                     {receipt.change > 0 && <ReceiptRow label="Change" value={peso(receipt.change)} />}
                     <ReceiptRow label="Balance" value={peso(Math.max(receipt.total - receipt.paid, 0))} strong />
+                    {receipt.deposit_terms && (
+                        <p className="mt-2 text-[11px] leading-snug text-gray-600">
+                            {peso(receipt.deposit_terms.deduction)} is deducted from the tank deposit every {receipt.deposit_terms.every_days} days the tank is out. The rest is refunded when the tank is returned.
+                        </p>
+                    )}
                     {receipt.reference && <ReceiptRow label="GCash ref." value={receipt.reference} />}
                 </ReceiptPaper>
             )}

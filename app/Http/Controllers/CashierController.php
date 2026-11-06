@@ -65,8 +65,10 @@ class CashierController extends Controller
             'start_date' => ['required', 'date', 'after_or_equal:today'],
             'days' => ['required', 'integer', Rule::in(CounterCheckout::DURATIONS)],
             'payment_method' => ['required', Rule::in(['cash', 'gcash'])],
-            // Full Payment only: the counter no longer takes partial payments.
-            'payment_type' => ['required', Rule::in(['full'])],
+            // The same two ways to pay as Request a Rental.
+            'payment_type' => ['required', Rule::in(['full', \App\Services\DepositPlan::TYPE])],
+            // Only for a type with no deposit price of its own, paid by Deposit.
+            'deposit_amount' => ['nullable', 'numeric', 'min:0', new \App\Rules\Money()],
             'amount_paid' => ['required', 'numeric', 'gt:0', new \App\Rules\Money()],
             'cash_tendered' => ['nullable', 'numeric', 'min:0', new \App\Rules\Money()],
             'gcash_reference' => ['required_if:payment_method,gcash', 'nullable', 'string', 'max:255', new UnusedGcashReference()],
@@ -76,7 +78,7 @@ class CashierController extends Controller
             'lines.required' => 'Add at least one tank to the rental.',
             'customer_id.required_without' => 'Select a customer or type the walk-in customer\'s name.',
             'customer_name.required_without' => 'Select a customer or type the walk-in customer\'s name.',
-            'payment_type.in' => 'The counter takes Full Payment only.',
+            'payment_type.in' => 'Choose Full Payment or Deposit.',
             'gcash_reference.required_if' => 'Enter the GCash reference number shown on the verified transaction.',
             'confirmed.accepted_if' => 'Confirm that you verified the payment details.',
             'amount_paid.gt' => 'Enter the amount paid.',
@@ -243,6 +245,10 @@ class CashierController extends Controller
             'recentRefills' => $shift ? $this->recentRefills($shift) : [],
             'refillReceipt' => ($id = $request->session()->get('refillReceiptId')) ? $this->refillReceipt(CounterRefill::find($id)) : null,
             'durations' => CounterCheckout::DURATIONS,
+            // Priced like Request a Rental: the deposit plan's limits and rate.
+            'depositTerms' => \App\Services\DepositPlan::terms(),
+            'minimumDeposit' => (float) config('tanks.minimum_deposit', 0),
+            'vatOnDeposit' => \App\Services\Vat::onDeposit(),
             'rateBasisDays' => (int) config('tanks.rate_basis_days', 7),
             // 12% VAT on top of the rental charge, as CounterCheckout charges it.
             'vatRate' => \App\Services\Vat::rate(),
@@ -262,6 +268,9 @@ class CashierController extends Controller
 
         return $this->inventory->stockLines()
             ->map(fn ($line) => $line + [
+                // Content / refill and tank deposit per cylinder, when the type has them (RentalQuote).
+                'terms' => ($terms = \App\Services\RentalQuote::priceTerms($line['tank_type']))
+                    ? ['content' => (float) $terms['contract'], 'deposit' => (float) $terms['deposit']] : null,
                 'cylinders' => ($available[$line['tank_type']] ?? collect())
                     ->map(fn (Tank $t) => ['id' => $t->id, 'tank_id' => $t->tank_id])->values()->all(),
             ])
@@ -343,6 +352,10 @@ class CashierController extends Controller
             'start' => $r->start_date?->format('M j, Y'),
             'due' => $r->end_date?->format('M j, Y'),
             'total' => (float) ($r->rental?->total_amount ?? 0),
+            'payment_type' => $r->payment_type === \App\Services\DepositPlan::TYPE ? 'Deposit' : 'Full Payment',
+            'content' => (float) $r->rental_charge,
+            'deposit' => (float) $r->security_deposit,
+            'deposit_terms' => $r->payment_type === \App\Services\DepositPlan::TYPE ? \App\Services\DepositPlan::terms() : null,
             'vat' => $r->vat_amount,
             'paid' => (float) ($r->rental?->deposit_amount ?? 0),
             'change' => (float) ($r->rental?->change_amount ?? 0),
