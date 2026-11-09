@@ -984,7 +984,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                             {!fixedDeposit && <> × {quote.blocks} {quote.blocks === 1 ? 'period' : 'periods'} of {pricing.rate_basis_days} days</>}
                                         </span>
                                     )}
-                                    {byDeposit && <span className="block text-xs text-gray-500 dark:text-gray-400">Paid later: it stays as your balance.</span>}
+                                    {byDeposit && <span className="block text-xs text-gray-500 dark:text-gray-400">Your balance: paid once the tank is delivered.</span>}
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
                             </div>
@@ -1021,7 +1021,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                         VAT ({Math.round(pricing.vat.rate * 100)}%)
                                         <span className="block text-xs text-gray-500 dark:text-gray-400">
                                             {pricing.vat.on_deposit ? 'On the content, deposit and delivery fee' : 'On the content and delivery fee'}
-                                            {byDeposit && quote.contentVat > 0 && ` · ${peso(quote.contentVat)} of it is paid later with the content`}
+                                            {byDeposit && quote.contentVat > 0 && ` · ${peso(quote.contentVat)} of it is paid with the content once the tank is delivered`}
                                         </span>
                                     </dt>
                                     <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.vat)}</dd>
@@ -1116,7 +1116,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                     <FieldError message={errors.amount_paid} />
                                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                         {byDeposit
-                                            ? `${quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee' : 'Your deposit'}${quote.vat - quote.contentVat > 0 ? ' and its VAT' : ''}. The content charge of ${peso(quote.rental + quote.contentVat)}${quote.contentVat > 0 ? ' (with VAT)' : ''} is your balance, paid later.`
+                                            ? `${quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee' : 'Your deposit'}${quote.vat - quote.contentVat > 0 ? ' and its VAT' : ''}. The content charge of ${peso(quote.rental + quote.contentVat)}${quote.contentVat > 0 ? ' (with VAT)' : ''} is your balance, paid once the tank is delivered.`
                                             : `Content, deposit${quote.deliveryFee > 0 ? ', delivery fee' : ''}${quote.vat > 0 ? ' and VAT' : ''}: the estimated total, paid in full.`}
                                     </p>
                                 </div>

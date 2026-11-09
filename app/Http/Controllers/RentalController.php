@@ -603,6 +603,8 @@ class RentalController extends Controller
             'collection' => $rentalRequest->collection(),
             // Every refill asked for on this rental's tanks.
             'refills' => $rentalRequest->refillHistory(),
+            // A receipt for online orders too, not only counter sales.
+            'receipt' => $rentalRequest->receipt(),
             'paymentRejectionReasons' => config('gcash.rejection_reasons'),
             // For Assign Rider / Assign Pickup in Status & Actions.
             'riders' => $this->riderOptions(),

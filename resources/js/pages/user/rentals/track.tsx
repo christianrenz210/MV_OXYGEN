@@ -304,7 +304,7 @@ export default function RentalTracking({
                   <p className="text-xs text-gray-600 dark:text-gray-300">Outstanding balance</p>
                   <p className={`text-xl font-bold ${rental.order.balance > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'}`}>{peso(rental.order.balance)}</p>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
-                    {rental.order.balance > 0 ? 'Still owed after that payment, paid later.' : 'Nothing owed after that payment.'}
+                    {rental.order.balance > 0 ? 'Still owed after that payment, paid once the tank is delivered.' : 'Nothing owed after that payment.'}
                   </p>
                 </div>
               </div>
