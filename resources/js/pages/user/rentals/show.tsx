@@ -13,6 +13,7 @@ import { PaymentDetailsCard, ReceiptImage, type PaymentDetails } from '@/compone
 import DepositPlanCard, { type DepositPlanStatus } from '@/components/rentals/deposit-plan-card';
 import RefillHistoryCard, { type RefillHistoryItem } from '@/components/rentals/refill-history-card';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
+import { RentalReceiptButton, type RentalReceiptData } from '@/components/rentals/rental-receipt';
 
 interface RentalRequest {
     id: number;
@@ -64,6 +65,8 @@ interface PageProps {
     depositPlan?: DepositPlanStatus | null;
     /** Refills asked for on this rental's tanks, newest first. */
     refills?: RefillHistoryItem[];
+    /** The receipt for this order, once it is approved. */
+    receipt?: RentalReceiptData | null;
     auth: {
         user: {
             id: number;
@@ -76,9 +79,9 @@ interface PageProps {
 
 export default function RentalShow() {
     // Approved, payment checked, out for delivery: each change shows without a refresh.
-    useLiveRefresh(['rentalRequest', 'billingInfo', 'depositPlan', 'refills']);
+    useLiveRefresh(['rentalRequest', 'billingInfo', 'depositPlan', 'refills', 'receipt']);
     const { props } = usePage<PageProps>();
-    const { rentalRequest, breadcrumbs, auth, billingInfo, depositPlan, refills = [] } = props;
+    const { rentalRequest, breadcrumbs, auth, billingInfo, depositPlan, refills = [], receipt = null } = props;
     const isPickup = rentalRequest.fulfillment_method === 'pickup' || rentalRequest.address === 'Pickup at Store';
     const peso = (value: string | number | null | undefined) =>
         `₱${Number(value ?? 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -447,6 +450,23 @@ export default function RentalShow() {
                             />
                         )}
 
+                        {/* Receipt: online orders get one too, once approved */}
+                        {receipt && (
+                            <Card>
+                                <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
+                                    <div>
+                                        <p className="font-semibold text-gray-900 dark:text-gray-100">Receipt {receipt.number}</p>
+                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                            Paid {new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(receipt.paid)}
+                                            {receipt.balance > 0 &&
+                                                ` · Balance ${new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(receipt.balance)}`}
+                                        </p>
+                                    </div>
+                                    <RentalReceiptButton receipt={receipt} />
+                                </CardContent>
+                            </Card>
+                        )}
+
                         {/* Estimated Charges, quoted when the request was submitted */}
                         {rentalRequest.estimated_total != null && (
                             <Card>
@@ -463,7 +483,7 @@ export default function RentalShow() {
                                             : depositPlan
                                             ? [
                                                   // Requests from before content was charged on Deposit have none.
-                                                  ...(Number(rentalRequest.rental_charge) > 0 ? [['Content Charge (paid later)', rentalRequest.rental_charge]] : []),
+                                                  ...(Number(rentalRequest.rental_charge) > 0 ? [['Content Charge (paid when delivered)', rentalRequest.rental_charge]] : []),
                                                   ['Deposit (refundable)', rentalRequest.security_deposit],
                                                   ['Delivery Fee', rentalRequest.delivery_fee],
                                               ]

@@ -321,14 +321,23 @@ class RentalRequest extends Model
      * (Deposit: ₱100 every 30 days out) and what comes back on return, with
      * what the customer has paid against the total.
      *
+     * The price itself is broken down too (content, delivery fee, VAT, total),
+     * so a Deposit rental shows what the balance is for: the deposit and
+     * delivery fee are paid first and the content charge is still owed. The
+     * balance falls due once the tank is delivered (balance_due).
+     *
      * @return array{payment_type: ?string, tank_deposit: float, deducted: float, refund_due: float,
-     *               periods: int, paid: float, balance: float, returned: bool}
+     *               periods: int, paid: float, balance: float, returned: bool, content: float,
+     *               delivery_fee: float, vat: float, total: float, delivered: bool,
+     *               balance_due: 'settled'|'on_delivery'|'due_now'}
      */
     public function depositInfo(): array
     {
         $billing = $this->getBillingSummary();
         $plan = \App\Services\DepositPlan::applies($this) ? \App\Services\DepositPlan::status($this) : null;
         $deposit = round((float) $this->security_deposit, 2);
+        $balance = round($billing['outstanding_balance'], 2);
+        $delivered = $this->isDelivered();
 
         return [
             'payment_type' => $this->payment_type,
@@ -337,8 +346,79 @@ class RentalRequest extends Model
             'refund_due' => $plan['balance'] ?? $deposit,
             'periods' => $plan['periods'] ?? 0,
             'paid' => round($billing['amount_paid'], 2),
-            'balance' => round($billing['outstanding_balance'], 2),
+            'balance' => $balance,
             'returned' => $this->status === 'completed',
+            'content' => round((float) $this->rental_charge, 2),
+            'delivery_fee' => round((float) $this->delivery_fee, 2),
+            'vat' => $this->vat_amount,
+            'total' => round($billing['total_amount'], 2),
+            'delivered' => $delivered,
+            'balance_due' => $balance <= 0 ? 'settled' : ($delivered ? 'due_now' : 'on_delivery'),
+        ];
+    }
+
+    /** The tank has reached the customer (delivered, or released at the store). */
+    public function isDelivered(): bool
+    {
+        return $this->pod_delivered_at !== null || in_array($this->status, ['delivered', 'completed'], true);
+    }
+
+    /**
+     * The receipt for a rental ordered online, laid out like the counter's
+     * (CashierController::receipt) but with the full price breakdown. Issued
+     * once the request is approved; null before that and for a declined or
+     * cancelled request.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function receipt(): ?array
+    {
+        if (! $this->rental || in_array($this->status, ['pending', 'rejected', 'canceled'], true)) {
+            return null;
+        }
+
+        $this->loadMissing(['customer', 'tanks']);
+        $billing = $this->getBillingSummary();
+        $byDeposit = \App\Services\DepositPlan::applies($this);
+        $refill = (bool) $this->source_rental_id;
+
+        $lines = array_values(array_filter([
+            [$refill ? 'Content / Refill' : ($byDeposit ? 'Content charge' : 'Rental charge'), round((float) $this->rental_charge, 2)],
+            [$byDeposit ? 'Deposit (refundable)' : 'Security deposit (refundable)', round((float) $this->security_deposit, 2)],
+            ['Delivery fee', round((float) $this->delivery_fee, 2)],
+            ['VAT (12%)', $this->vat_amount],
+        ], fn ($line) => $line[1] > 0));
+
+        $tanks = $this->tanks->map(fn (Tank $t) => ['tank_id' => $t->tank_id, 'tank_type' => $t->tank_type])->all();
+        if (! $tanks && $this->assigned_tank_id) {
+            $tanks = [['tank_id' => $this->assigned_tank_id, 'tank_type' => $this->primary_tank_type]];
+        }
+
+        $paidAt = $this->paid_at ?? $this->payment_verified_at ?? $this->rental->created_at;
+
+        return [
+            'number' => 'RNT-' . str_pad((string) $this->id, 4, '0', STR_PAD_LEFT),
+            'tracking' => $this->tracking_number,
+            'customer' => $this->customer?->name,
+            'contact' => $this->contact_number ?: $this->customer?->contact_number,
+            'address' => $this->fulfillment_method === 'pickup' ? 'Store pickup' : $this->address,
+            'tank_type' => $this->tank_type,
+            'quantity' => (int) $this->quantity,
+            'tanks' => $tanks,
+            'start' => $this->start_date ? \Illuminate\Support\Carbon::parse($this->start_date)->format('M j, Y') : null,
+            'due' => $this->end_date ? \Illuminate\Support\Carbon::parse($this->end_date)->format('M j, Y') : null,
+            'lines' => $lines,
+            'total' => round($billing['total_amount'], 2),
+            'paid' => round($billing['amount_paid'], 2),
+            'balance' => round($billing['outstanding_balance'], 2),
+            'balance_note' => $billing['outstanding_balance'] > 0
+                ? ($this->isDelivered() ? 'Balance is due now: the tank has been delivered.' : 'Balance is due when the tank is delivered.')
+                : null,
+            'payment_type' => $byDeposit ? 'Deposit' : ($this->payment_type === 'full' ? 'Full Payment' : ucfirst((string) ($this->payment_type ?? '—'))),
+            'method' => $this->payment_method === 'gcash' ? 'GCash' : 'Cash',
+            'reference' => $this->reference_number,
+            'source' => $this->source === 'counter' ? 'Counter' : 'Online order',
+            'issued_at' => \Illuminate\Support\Carbon::parse($paidAt)->timezone('Asia/Manila')->format('M j, Y g:i A'),
         ];
     }
 

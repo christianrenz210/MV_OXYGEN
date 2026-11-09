@@ -15,6 +15,7 @@ import RefillHistoryCard, { type RefillHistoryItem } from '@/components/rentals/
 import { ApproveRequestModal, type Collection } from '@/components/rentals/approve-request-modal';
 import { DeliveryTaskCell, isStorePickup, type AdminTask, type RiderOption } from '@/components/rentals/delivery-task-cell';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
+import { RentalReceiptButton, type RentalReceiptData } from '@/components/rentals/rental-receipt';
 
 interface Customer {
     id: number;
@@ -52,6 +53,9 @@ interface RentalRequest {
     security_deposit?: number | string | null;
     delivery_fee?: number | string | null;
     estimated_total?: number | string | null;
+    /** VAT inside the quoted total. */
+    vat_amount?: number | null;
+    payment_type?: string | null;
     fulfillment_method?: 'delivery' | 'pickup' | null;
     /** Delivery: the time wanted. Store Pickup: the pickup schedule. */
     preferred_delivery_at?: string | null;
@@ -96,6 +100,8 @@ interface Props {
     /** For Assign Rider / Assign Pickup in Status & Actions. */
     riders?: RiderOption[];
     today?: string;
+    /** RentalRequest::receipt(): issued once the request is approved, online orders included. */
+    receipt?: RentalReceiptData | null;
 }
 
 /** What Status & Actions asks of the admin next, once the request is approved. */
@@ -144,7 +150,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 const getStatusLabel = (status: string) => STATUS_LABELS[status] || status;
 
-export default function RentalShow({ rentalRequest, billing, depositPlan, collection = null, refills = [], paymentRejectionReasons = [], riders = [], today = '' }: Props) {
+export default function RentalShow({ rentalRequest, billing, depositPlan, collection = null, refills = [], paymentRejectionReasons = [], riders = [], today = '', receipt = null }: Props) {
     // The status moves on as the rider starts and delivers; no refresh needed.
     useLiveRefresh(['rentalRequest', 'billing', 'depositPlan', 'refills', 'navCounts']);
     // What the server said about the last action: approve refused, payment
@@ -191,6 +197,15 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, collec
     const totalRentalCost = rentalRequest.rental?.total_amount ?? null;
     const remainingBalance = totalRentalCost !== null ? Math.max(totalRentalCost - depositAmount, 0) : null;
     const depositStatus = rentalRequest.rental?.deposit_status ?? 'pending';
+    // The balance falls due once the tank reaches the customer.
+    const tankDelivered = !!rentalRequest.pod_delivered_at || rentalRequest.status === 'delivered' || rentalRequest.status === 'completed';
+    const byDepositPlan = rentalRequest.payment_type === 'deposit';
+    const priceLines = ([
+        [rentalRequest.source_rental_id ? 'Content / Refill' : byDepositPlan ? 'Content Charge (Price)' : 'Rental Charge (Price)', Number(rentalRequest.rental_charge ?? 0)],
+        [byDepositPlan ? 'Tank Deposit (refundable)' : 'Security Deposit (refundable)', Number(rentalRequest.security_deposit ?? 0)],
+        ['Delivery Fee', Number(rentalRequest.delivery_fee ?? 0)],
+        ['VAT (12%)', Number(rentalRequest.vat_amount ?? 0)],
+    ] as [string, number][]).filter(([, amount]) => amount > 0);
 
     // Deposit modal computed payment values
     const depositFormAmountNum = parseFloat(depositForm.amount) || 0;
@@ -679,6 +694,7 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, collec
                                         Deposit Information
                                     </h2>
                                     <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+                                        <RentalReceiptButton receipt={receipt} className="w-full sm:w-auto py-1" />
                                         {rentalRequest.status === 'approved' && (
                                             <button
                                                 onClick={handleOpenDepositModal}
@@ -714,39 +730,43 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, collec
                                                 {rentalRequest.rental.deposit_type || 'Security Deposit'}
                                             </td>
                                         </tr>
+                                        {/* The price itself, line by line: by Deposit the amount paid is the deposit
+                                            plus the delivery fee (and its VAT), so it reads higher than the deposit,
+                                            and the content charge is still owed. */}
+                                        {priceLines.map(([label, amount]) => (
+                                            <tr key={label} className="border-b border-gray-100 dark:border-gray-700">
+                                                <td className="py-2 px-4 font-medium text-gray-500 dark:text-gray-400">{label}</td>
+                                                <td className="py-2 px-4 text-gray-800 dark:text-gray-100">{formatCurrency(amount)}</td>
+                                            </tr>
+                                        ))}
                                         <tr className="border-b border-gray-100 dark:border-gray-700">
-                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Deposit Amount</td>
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100 font-semibold">
-                                                {formatCurrency(rentalRequest.rental.deposit_amount)}
-                                            </td>
-                                        </tr>
-                                        <tr className="border-b border-gray-100 dark:border-gray-700">
-                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Total Rental Cost</td>
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
+                                            <td className="py-2 px-4 font-semibold text-gray-700 dark:text-gray-200">Total Price</td>
+                                            <td className="py-2 px-4 font-semibold text-gray-800 dark:text-gray-100">
                                                 {totalRentalCost !== null ? formatCurrency(totalRentalCost) : 'Not set'}
                                             </td>
                                         </tr>
                                         <tr className="border-b border-gray-100 dark:border-gray-700">
-                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Remaining Balance</td>
-                                            <td className={`py-3 px-4 ${remainingBalance !== null && remainingBalance > 0 ? 'text-amber-600 font-bold dark:text-amber-400' : 'text-emerald-600 font-bold dark:text-emerald-400'}`}>
-                                                {remainingBalance !== null ? formatCurrency(remainingBalance) : 'Awaiting rental total'}
+                                            <td className="py-2 px-4 font-medium text-gray-500 dark:text-gray-400">Amount Paid</td>
+                                            <td className="py-2 px-4 text-gray-800 dark:text-gray-100 font-semibold">
+                                                {formatCurrency(depositAmount)}
+                                                {rentalRequest.rental.deposit_payment_method && (
+                                                    <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                                                        {rentalRequest.rental.deposit_payment_method === 'gcash' ? 'GCash' : 'Cash'}
+                                                        {rentalRequest.rental.deposit_payment_date &&
+                                                            ` · ${new Date(rentalRequest.rental.deposit_payment_date).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' })}`}
+                                                    </span>
+                                                )}
                                             </td>
                                         </tr>
                                         <tr className="border-b border-gray-100 dark:border-gray-700">
-                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400">Payment Method</td>
-                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
-                                                {rentalRequest.rental.deposit_payment_date ?
-                                                    new Date(rentalRequest.rental.deposit_payment_date).toLocaleDateString('en-US', {
-                                                        month: '2-digit',
-                                                        day: '2-digit',
-                                                        year: 'numeric'
-                                                    }) :
-                                                    new Date().toLocaleDateString('en-US', {
-                                                        month: '2-digit',
-                                                        day: '2-digit',
-                                                        year: 'numeric'
-                                                    })
-                                                }
+                                            <td className="py-2 px-4 font-medium text-gray-500 dark:text-gray-400">Balance to Pay</td>
+                                            <td className={`py-2 px-4 ${remainingBalance !== null && remainingBalance > 0 ? 'text-amber-600 font-bold dark:text-amber-400' : 'text-emerald-600 font-bold dark:text-emerald-400'}`}>
+                                                {remainingBalance !== null ? formatCurrency(remainingBalance) : 'Awaiting rental total'}
+                                                {remainingBalance !== null && remainingBalance > 0 && (
+                                                    <span className="block text-xs font-medium">
+                                                        {tankDelivered ? 'Due now — the tank has been delivered' : 'Due when the tank is delivered'}
+                                                    </span>
+                                                )}
                                             </td>
                                         </tr>
                                         <tr>
@@ -785,8 +805,11 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, collec
                                     >
                                         {remainingBalance !== null && remainingBalance > 0 ? (
                                             <div className="space-y-1">
-                                                <p className="font-semibold">Outstanding Balance</p>
-                                                <p>The customer still has {formatCurrency(remainingBalance)} to settle for this rental.</p>
+                                                <p className="font-semibold">Balance to Pay</p>
+                                                <p>
+                                                    The customer still has {formatCurrency(remainingBalance)} to pay to the admin
+                                                    {tankDelivered ? ', due now that the tank has been delivered.' : ', due when the tank is delivered.'}
+                                                </p>
                                             </div>
                                         ) : (
                                             <div className="space-y-1">

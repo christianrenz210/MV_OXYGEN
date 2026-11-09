@@ -245,10 +245,15 @@ it('lists the tank deposit on each rental and what comes back on return', functi
         ->where('rentalRequests', fn ($rows) => collect($rows)->firstWhere('id', $byDeposit->id)['deposit_info'] == [
             'payment_type' => 'deposit', 'tank_deposit' => 3000, 'deducted' => 200, 'refund_due' => 2800,
             'periods' => 2, 'paid' => 3075, 'balance' => 1100, 'returned' => false,
+            // The price beside it; the tank is out, so the balance is due now.
+            'content' => 1100, 'delivery_fee' => 75, 'vat' => 0, 'total' => 4175,
+            'delivered' => true, 'balance_due' => 'due_now',
         ] && collect($rows)->firstWhere('id', $full->id)['deposit_info'] == [
             // Full Payment: nothing is taken; the whole deposit comes back.
             'payment_type' => 'full', 'tank_deposit' => 1000, 'deducted' => 0, 'refund_due' => 1000,
             'periods' => 0, 'paid' => 2175, 'balance' => 0, 'returned' => false,
+            'content' => 1100, 'delivery_fee' => 75, 'vat' => 0, 'total' => 2175,
+            'delivered' => true, 'balance_due' => 'settled',
         ])
     );
 });
@@ -365,4 +370,56 @@ it('by Deposit takes the VAT on the delivery fee now and the content VAT with th
     $this->actingAs($this->admin)->post("/rentals/{$r->id}/approve")->assertSessionHas('success');
     expect((float) Rental::sole()->total_amount)->toBe(11204.0)
         ->and($r->fresh()->getBillingSummary()['outstanding_balance'])->toBe(1120.0);
+});
+
+it('shows the price, what was paid and the balance due once the tank is delivered', function () {
+    // Like RNT-0057: ₱900 content, ₱7,000 deposit, ₱90 delivery, 12% VAT on content and delivery.
+    $request = RentalRequest::create([
+        'customer_id' => $this->customer->id, 'tank_type' => 'Medical Oxygen Medium', 'quantity' => 1,
+        'contact_number' => '+639171234567', 'address' => 'a', 'purpose' => 'p', 'status' => 'approved',
+        'start_date' => now(), 'end_date' => now()->addDays(30), 'payment_type' => 'deposit', 'payment_method' => 'cash',
+        'rental_charge' => 900, 'security_deposit' => 7000, 'delivery_fee' => 90,
+        'estimated_total' => 8108.80, 'amount_paid' => 7100.80,
+    ]);
+    Rental::create([
+        'rental_request_id' => $request->id, 'customer_id' => $this->customer->id,
+        'start_date' => now(), 'end_date' => now()->addDays(30), 'status' => 'active',
+        'total_amount' => 8108.80, 'deposit_amount' => 7100.80, 'payment_type' => 'deposit',
+    ]);
+    $request = $request->fresh();
+
+    $info = $request->depositInfo();
+    expect($info['content'])->toBe(900.0)
+        ->and($info['tank_deposit'])->toBe(7000.0)
+        ->and($info['vat'])->toBe(118.8)
+        ->and($info['total'])->toBe(8108.8)
+        ->and($info['paid'])->toBe(7100.8)
+        ->and($info['balance'])->toBe(1008.0)
+        ->and($info['balance_due'])->toBe('on_delivery');
+
+    $receipt = $request->receipt();
+    expect($receipt['number'])->toBe('RNT-' . str_pad((string) $request->id, 4, '0', STR_PAD_LEFT))
+        ->and($receipt['lines'])->toBe([['Content charge', 900.0], ['Deposit (refundable)', 7000.0], ['Delivery fee', 90.0], ['VAT (12%)', 118.8]])
+        ->and($receipt['balance'])->toBe(1008.0)
+        ->and($receipt['source'])->toBe('Online order');
+
+    $request->update(['status' => 'delivered', 'pod_delivered_at' => now()]);
+    expect($request->fresh()->depositInfo()['balance_due'])->toBe('due_now');
+
+    // The customer and the admin both get the receipt.
+    $this->actingAs($this->user)->get("/user/rentals/{$request->id}")
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('receipt.balance', 1008));
+    $this->actingAs($this->admin)->get("/rentals/{$request->id}")
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('receipt.total', 8108.8));
+});
+
+it('issues no receipt while a request is still pending', function () {
+    $request = RentalRequest::create([
+        'customer_id' => $this->customer->id, 'tank_type' => 'Medical Oxygen Medium', 'quantity' => 1,
+        'contact_number' => '+639171234567', 'address' => 'a', 'purpose' => 'p', 'status' => 'pending',
+        'start_date' => now(), 'end_date' => now()->addDays(30), 'payment_type' => 'full',
+        'rental_charge' => 900, 'security_deposit' => 7000, 'delivery_fee' => 90, 'estimated_total' => 8108.80,
+    ]);
+
+    expect($request->receipt())->toBeNull();
 });

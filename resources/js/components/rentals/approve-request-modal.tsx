@@ -129,7 +129,7 @@ export function ApproveRequestModal({
                                 <span>Balance after this payment</span>
                                 <span>{peso(collection.balance_later)}</span>
                             </div>
-                            {collection.balance_later > 0 && request.payment_type === 'deposit' && <p className="mt-1 text-xs">The content charge, paid later.</p>}
+                            {collection.balance_later > 0 && request.payment_type === 'deposit' && <p className="mt-1 text-xs">The content charge, paid once the tank is delivered.</p>}
                             {collection.balance_later > 0 && request.payment_type === 'partial' && <p className="mt-1 text-xs">The rest of the total, paid later.</p>}
                         </div>
                     )}
