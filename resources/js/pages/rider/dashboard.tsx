@@ -36,6 +36,8 @@ const greeting = () => {
     return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 };
 
+const STOPS_PER_PAGE = 5;
+
 const SAFETY = [
     'Secure every cylinder upright during transport.',
     'Handle cylinders with care; never drop or roll them.',
@@ -85,6 +87,13 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
     const shown = tab === 'all' ? tasks : tasks.filter((t) => t.type === tab);
     const selected = tasks.find((t) => t.id === selectedId) ?? null;
     const unpinned = tasks.filter((t) => t.lat === null || t.lng === null).length;
+
+    // Delivery Sequence by page; the map keeps every stop. Clamped because
+    // finished stops drop off the list on the live refresh.
+    const [stopPage, setStopPage] = useState(1);
+    const stopPages = Math.max(1, Math.ceil(tasks.length / STOPS_PER_PAGE));
+    const currentStopPage = Math.min(stopPage, stopPages);
+    const pagedStops = tasks.slice((currentStopPage - 1) * STOPS_PER_PAGE, currentStopPage * STOPS_PER_PAGE);
 
     // View always answers: the details come into view and flash, even for
     // the task already open (with one task, nothing seemed to happen).
@@ -191,7 +200,7 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
                                 <div>
                                     <p className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-200">Delivery Sequence</p>
                                     <ol className="space-y-2">
-                                        {tasks.map((t) => (
+                                        {pagedStops.map((t) => (
                                             <li key={t.id}>
                                                 <button
                                                     type="button"
@@ -215,6 +224,29 @@ export default function RiderDashboard({ rider, today, kpis, tasks, history, fai
                                             </li>
                                         ))}
                                     </ol>
+                                    {stopPages > 1 && (
+                                        <div className="mt-3 flex items-center justify-between gap-2 text-sm">
+                                            <button
+                                                type="button"
+                                                disabled={currentStopPage <= 1}
+                                                onClick={() => setStopPage(currentStopPage - 1)}
+                                                className="rounded-lg border border-gray-300 px-3 py-1 text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                                            >
+                                                Prev
+                                            </button>
+                                            <span className="text-gray-600 dark:text-gray-300">
+                                                Page {currentStopPage} of {stopPages}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                disabled={currentStopPage >= stopPages}
+                                                onClick={() => setStopPage(currentStopPage + 1)}
+                                                className="rounded-lg border border-gray-300 px-3 py-1 text-gray-700 hover:bg-gray-50 disabled:opacity-40 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                                            >
+                                                Next
+                                            </button>
+                                        </div>
+                                    )}
                                     {unpinned > 0 && (
                                         <p className="mt-3 flex items-start gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                                             <MapPinOff className="mt-0.5 h-3.5 w-3.5 shrink-0" />
