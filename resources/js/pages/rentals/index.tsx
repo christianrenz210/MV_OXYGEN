@@ -968,9 +968,8 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                     </div>
 
                     {/* Status filters: each card is a tab with its count. */}
-                    <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6" role="group" aria-label="Filter by status">
+                    <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-5" role="group" aria-label="Filter by status">
                         {([
-                            ['all', 'All', rentalRequests.length],
                             ['pending', 'Pending', pendingRows.length],
                             ['approved', 'Confirmed', rentalRequests.filter((r) => r.status === 'approved').length],
                             ['completed', 'Completed', rentalRequests.filter((r) => r.status === 'completed').length],
@@ -982,7 +981,7 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                                 type="button"
                                 onClick={() => handleFilterChange(value)}
                                 aria-pressed={activeFilter === value}
-                                className={`rounded-lg border bg-white px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:bg-gray-800 ${
+                                className={`rounded-lg border bg-white px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 last:col-span-2 sm:last:col-span-1 dark:bg-gray-800 ${
                                     activeFilter === value
                                         ? 'border-blue-600 ring-1 ring-inset ring-blue-600 dark:border-blue-400 dark:ring-blue-400'
                                         : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'
