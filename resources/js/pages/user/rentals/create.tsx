@@ -70,15 +70,15 @@ export default function RentalRequestCreate({
     return (
         <AppLayout>
             <Head title="Request a Rental" />
-            <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 w-full">
-                <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-6">
+            <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-3 sm:p-4 w-full">
+                <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-3">
                     <Breadcrumbs breadcrumbs={breadcrumbs} />
                 </div>
 
-                <div className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                     <div>
-                        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100 mb-2">Request a Rental</h1>
-                        <p className="text-gray-600 dark:text-gray-400">Fill in the details below to request an oxygen tank rental.</p>
+                        <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-gray-100 mb-1">Request a Rental</h1>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">Fill in the details below to request an oxygen tank rental.</p>
                     </div>
                     <Link href="/user/dashboard" className="flex items-center text-gray-600 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">
                         <ArrowLeft className="w-4 h-4 mr-2" />

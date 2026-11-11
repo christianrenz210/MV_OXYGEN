@@ -125,7 +125,7 @@ const autoPurpose = (tankType: string) => {
 };
 
 const input = (error?: string) =>
-    `w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
+    `w-full px-3 py-2.5 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-900 dark:text-gray-100 ${
         error ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'
     }`;
 
@@ -141,13 +141,13 @@ function TankPicture({ src }: { src?: string | null }) {
 
 function Section({ n, title, hint, children }: { n: number; title: string; hint?: string; children: ReactNode }) {
     return (
-        <section className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 sm:p-5">
+        <section className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 sm:p-4">
             <h2 className="flex items-center gap-2 text-base font-semibold text-gray-800 dark:text-gray-100">
                 <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-blue-600 text-xs text-white">{n}</span>
                 {title}
             </h2>
             {hint && <p className="mt-1 ml-8 text-xs text-gray-500 dark:text-gray-400">{hint}</p>}
-            <div className="mt-4 space-y-4">{children}</div>
+            <div className="mt-3 space-y-3">{children}</div>
         </section>
     );
 }
@@ -167,8 +167,8 @@ function FieldError({ message }: { message?: string }) {
 function PhoneInput({ id, value, onChange, error, required }: { id: string; value: string; onChange: (v: string) => void; error?: string; required?: boolean }) {
     return (
         <div className="relative">
-            <div className="absolute left-3 top-3 text-gray-600 dark:text-gray-400 font-medium">+63</div>
-            <Phone className="absolute left-14 top-3.5 w-4 h-4 text-gray-400 dark:text-gray-500" />
+            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 dark:text-gray-400 font-medium">+63</div>
+            <Phone className="absolute left-14 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
             <input
                 id={id}
                 type="tel"
@@ -312,7 +312,6 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
     // Paying by Deposit (a request being edited keeps how it was paid).
     const plan = pricing.deposit_plan;
     const byDeposit = editing ? request?.payment_type === 'deposit' : form.payment_type === 'deposit';
-    const showDepositBreakdown = byDeposit && !editing;
     const fixedDeposit = tank?.deposit != null;
     const depositAmount = fixedDeposit
         ? tank.deposit! * Math.max(quantity, 1)
@@ -346,8 +345,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
         const vat = Math.round((contentVat + upfrontVat) * 100) / 100;
         const total = Math.round((rental + deposit + deliveryFee + vat) * 100) / 100;
         const due = byDeposit ? Math.round((deposit + deliveryFee + upfrontVat) * 100) / 100 : total;
-        const balance = Math.max(Math.round((total - due) * 100) / 100, 0);
-        return { days, blocks, rental, deliveryFee, deposit, vat, contentVat, upfrontVat, total, due, balance };
+        return { days, blocks, rental, deliveryFee, deposit, vat, contentVat, upfrontVat, total, due };
     }, [form.start_date, form.end_date, tank, quantity, delivery, pricing, feeBarangay, byDeposit, depositAmount, fixedDeposit]);
 
     // Display and submit the same calculated amount immediately when the quote changes.
@@ -519,7 +517,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
 
     return (
         <>
-                <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 space-y-5">
+                <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm p-3 sm:p-4 space-y-3">
                     {/* 1. Select Tank: the "Select Tank" design (claude.ai artifact). A phone lists each
                         tank as a row (picture, name, deposit and refill); wider screens show a grid of
                         cards with the stock and the tick over the picture. */}
@@ -537,7 +535,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                 />
                             </label>
                         )}
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] sm:gap-4" role="radiogroup" aria-label="Tank type">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))]" role="radiogroup" aria-label="Tank type">
                             {visibleGroups.map((g) => {
                                 // Argon Small and Argon Big: one card, its sizes listed with their prices.
                                 const t = g.variants[0];
@@ -571,15 +569,15 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                         role="radio"
                                         aria-checked={selected}
                                         onClick={() => chooseTank(g.name)}
-                                        className={`flex gap-3.5 rounded-2xl border-2 bg-white p-3 text-left transition-all sm:flex-col sm:p-3.5 dark:bg-gray-800 ${
+                                        className={`flex gap-3 rounded-xl border-2 bg-white p-3 text-left transition-all sm:flex-col dark:bg-gray-800 ${
                                             selected
                                                 ? 'border-blue-600 shadow-[0_0_0_4px_rgba(29,91,240,0.15)] dark:border-blue-500 dark:shadow-[0_0_0_4px_rgba(59,91,255,0.18)]'
                                                 : 'border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600'
                                         }`}
                                     >
-                                        {/* Picture: a tile on a phone, a tall panel with stock and tick on wider screens. */}
-                                        <span className="relative flex w-[88px] flex-none items-end justify-center overflow-hidden rounded-xl bg-gray-100 pt-2.5 sm:h-[170px] sm:w-full sm:pt-0 dark:bg-[#1C2D72]">
-                                            <span className="flex h-28 w-full items-end justify-center sm:h-[150px]">
+                                        {/* Compact picture tiles keep the tank choices easy to scan. */}
+                                        <span className="relative flex w-[72px] flex-none items-end justify-center overflow-hidden rounded-xl bg-gray-100 pt-2 sm:h-[120px] sm:w-full sm:pt-0 dark:bg-[#1C2D72]">
+                                            <span className="flex h-24 w-full items-end justify-center sm:h-[110px]">
                                                 <TankPicture src={g.image} />
                                             </span>
                                             <span className="absolute top-2.5 left-2.5 hidden rounded-full bg-white/90 px-2.5 py-1 sm:inline-flex dark:bg-[#0B1440]">{stock}</span>
@@ -660,7 +658,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                         <FieldError message={errors.tank_type} />
 
                         {group && (
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 {hasSizes && (
                                     <div>
                                         <Label htmlFor="tank_size">Tank Size *</Label>
@@ -717,7 +715,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
 
                     {/* 2. Rental Period */}
                     <Section n={2} title="Rental Period" hint={`The rate covers ${pricing.rate_basis_days} days; each started ${pricing.rate_basis_days} days is charged as one period.`}>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
                                 <Label htmlFor="start_date">Start Date *</Label>
                                 <input id="start_date" type="date" min={today} value={form.start_date} onChange={(e) => changeStart(e.target.value)} className={input(errors.start_date)} required />
@@ -738,7 +736,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                             </div>
                             <div>
                                 <Label>Duration</Label>
-                                <div className="p-3 rounded-lg bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 font-medium">
+                                <div className="px-3 py-2.5 rounded-lg bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 font-medium">
                                     {datesOk ? `${quote.days} ${quote.days === 1 ? 'day' : 'days'}` : '—'}
                                     {!fixedDeposit && datesOk && quote.blocks > 1 && <span className="ml-1 text-xs font-normal text-gray-500">({quote.blocks} rate periods)</span>}
                                 </div>
@@ -778,11 +776,11 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                             Recipient is different from account holder
                         </label>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <Label htmlFor="recipient_name">Recipient Name *</Label>
                                 <div className="relative">
-                                    <User className="absolute left-3 top-3.5 w-4 h-4 text-gray-400 dark:text-gray-500" />
+                                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                     <input
                                         id="recipient_name"
                                         type="text"
@@ -800,7 +798,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                 <Label htmlFor="contact_number">Contact Number *</Label>
                                 {!form.recipient_different && profilePhoneOk ? (
                                     <div className="relative">
-                                        <Phone className="absolute left-3 top-3.5 w-4 h-4 text-gray-400 dark:text-gray-500" />
+                                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
                                         <input id="contact_number" type="text" value={form.contact_number} readOnly className={`${input(errors.contact_number)} pl-10 bg-gray-100 dark:bg-gray-800`} />
                                     </div>
                                 ) : (
@@ -862,7 +860,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                             </div>
 
                             {form.address_source === 'other' && (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <div>
                                         <Label htmlFor="barangay">Barangay *</Label>
                                         <select id="barangay" value={form.barangay} onChange={(e) => set('barangay', e.target.value)} className={input(errors.address)} required>
@@ -898,7 +896,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                 </div>
                             )}
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <Label htmlFor="landmark">Landmark (optional)</Label>
                                     <input id="landmark" type="text" value={form.landmark} onChange={(e) => set('landmark', e.target.value)} className={input(errors.landmark)} placeholder="e.g., beside the church" />
@@ -967,124 +965,10 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                         )}
                     </Section>
 
-                    {/* 7. Estimated Charges */}
-                    <Section n={7} title="Estimated Charges">
-                        {showDepositBreakdown && (
-                            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
-                                <dl className="space-y-2 text-sm">
-                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3 dark:border-amber-800">
-                                        <dt className="font-semibold text-gray-800 dark:text-gray-100">
-                                            Balance to Pay on {delivery ? 'Delivery' : 'Pickup'}
-                                        </dt>
-                                        <dd className="text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{peso(quote.balance)}</dd>
-                                    </div>
-                                    <div className="flex justify-between gap-3">
-                                        <dt className="text-gray-700 dark:text-gray-300">
-                                            {fixedDeposit ? 'Content Charge' : 'Rental Charge'}
-                                            {tank && datesOk && (
-                                                <span className="block text-xs text-gray-500 dark:text-gray-400">
-                                                    {peso(tank.price)} × {Math.max(quantity, 1)} {quantity === 1 ? 'tank' : 'tanks'}
-                                                    {!fixedDeposit && <> × {quote.blocks} {quote.blocks === 1 ? 'period' : 'periods'} of {pricing.rate_basis_days} days</>}
-                                                </span>
-                                            )}
-                                        </dt>
-                                        <dd className="shrink-0 font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
-                                    </div>
-                                    {quote.contentVat > 0 && (
-                                        <div className="flex justify-between gap-3">
-                                            <dt className="text-gray-700 dark:text-gray-300">VAT on {fixedDeposit ? 'content' : 'rental'} ({Math.round((pricing.vat?.rate ?? 0) * 100)}%)</dt>
-                                            <dd className="shrink-0 font-semibold text-gray-800 dark:text-gray-100">{peso(quote.contentVat)}</dd>
-                                        </div>
-                                    )}
-                                </dl>
-                                <p className="mt-3 text-xs text-amber-800 dark:text-amber-300">
-                                    Balance after this payment, paid {delivery ? 'once the tank is delivered' : 'when you pick up the tank'}.
-                                </p>
-                            </div>
-                        )}
-                        <dl className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-800 dark:bg-blue-900/20 space-y-2">
-                            {!showDepositBreakdown && <div className="flex justify-between gap-3">
-                                <dt className="text-gray-700 dark:text-gray-300">
-                                    {fixedDeposit ? 'Content Charge' : 'Rental Charge'}
-                                    {tank && datesOk && (
-                                        <span className="block text-xs text-gray-500 dark:text-gray-400">
-                                            {peso(tank.price)} × {Math.max(quantity, 1)} {quantity === 1 ? 'tank' : 'tanks'}
-                                            {!fixedDeposit && <> × {quote.blocks} {quote.blocks === 1 ? 'period' : 'periods'} of {pricing.rate_basis_days} days</>}
-                                        </span>
-                                    )}
-                                    {byDeposit && <span className="block text-xs text-gray-500 dark:text-gray-400">Your balance: paid once the tank is delivered.</span>}
-                                </dt>
-                                <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
-                            </div>}
-                            {quote.deposit > 0 && <div className="flex justify-between gap-3">
-                                <dt className="text-gray-700 dark:text-gray-300">
-                                    {fixedDeposit ? 'Tank Deposit' : byDeposit ? 'Deposit' : 'Security Deposit'} <span className="text-xs text-gray-500">(refundable)</span>
-                                    <span className="block text-xs text-gray-500 dark:text-gray-400">
-                                        {byDeposit && plan
-                                            ? `For the cylinder: ${peso(plan.deduction)} is taken from it every ${plan.every_days} days the tank is out, and the rest is refunded when you return it.`
-                                            : fixedDeposit
-                                              ? 'For the cylinder; returned when the tank comes back in good condition.'
-                                              : 'Returned when the tank comes back in good condition.'}
-                                    </span>
-                                </dt>
-                                <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deposit)}</dd>
-                            </div>}
-                            <div className="flex justify-between gap-3">
-                                <dt className="text-gray-700 dark:text-gray-300">
-                                    Delivery Fee
-                                    <span className="block text-xs text-gray-500 dark:text-gray-400">
-                                        {!delivery
-                                            ? 'None for Store Pickup'
-                                            : feeBarangay && pricing.delivery_fees?.[feeBarangay] !== undefined
-                                              ? `Delivery to ${feeBarangay}`
-                                              : `${Math.round(pricing.delivery_fee_rate * 100)}% of the rental rate for the period`}
-                                        {delivery && ` · Minimum ${peso(pricing.delivery_fee_minimum)}, maximum ${peso(pricing.delivery_fee_maximum)}`}
-                                    </span>
-                                </dt>
-                                <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deliveryFee)}</dd>
-                            </div>
-                            {pricing.vat && pricing.vat.rate > 0 && (!showDepositBreakdown || quote.upfrontVat > 0) && (
-                                <div className="flex justify-between gap-3">
-                                    <dt className="text-gray-700 dark:text-gray-300">
-                                        VAT ({Math.round(pricing.vat.rate * 100)}%)
-                                        <span className="block text-xs text-gray-500 dark:text-gray-400">
-                                            {showDepositBreakdown
-                                                ? pricing.vat.on_deposit
-                                                    ? `On the deposit${quote.deliveryFee > 0 ? ' and delivery fee' : ''}`
-                                                    : 'On the delivery fee'
-                                                : pricing.vat.on_deposit ? 'On the content, deposit and delivery fee' : 'On the content and delivery fee'}
-                                            {byDeposit && !showDepositBreakdown && quote.contentVat > 0 && ` · ${peso(quote.contentVat)} of it is paid with the content once the tank is delivered`}
-                                        </span>
-                                    </dt>
-                                    <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(showDepositBreakdown ? quote.upfrontVat : quote.vat)}</dd>
-                                </div>
-                            )}
-                            {showDepositBreakdown && (
-                                <div className="flex flex-wrap justify-between gap-2 border-t border-blue-300 pt-2 dark:border-blue-800">
-                                    <dt className="font-semibold text-gray-800 dark:text-gray-100">Amount to Pay</dt>
-                                    <dd className="font-bold text-blue-600 dark:text-blue-400">{peso(amountPaid)}</dd>
-                                </div>
-                            )}
-                            <div className="flex justify-between gap-3 border-t border-blue-300 pt-2 dark:border-blue-800">
-                                <dt className="text-base font-bold text-gray-800 dark:text-gray-100">
-                                    Estimated Total
-                                    {showDepositBreakdown && <span className="block text-xs font-normal text-gray-500 dark:text-gray-400">Amount to Pay + Balance</span>}
-                                </dt>
-                                <dd className="text-xl font-bold text-blue-600 dark:text-blue-400">{peso(quote.total)}</dd>
-                            </div>
-                            {editing && alreadyPaid > 0 && (
-                                <div className="flex justify-between gap-3 text-sm">
-                                    <dt className="text-gray-700 dark:text-gray-300">Already paid</dt>
-                                    <dd className="font-semibold text-green-700 dark:text-green-400">{peso(alreadyPaid)}</dd>
-                                </div>
-                            )}
-                        </dl>
-                    </Section>
-
-                    {/* 8. Payment */}
+                    {/* 7. Payment */}
                     {tank && !editing && (
-                        <Section n={8} title="Payment">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <Section n={7} title="Payment">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <Label>Payment Type *</Label>
                                     <div className="space-y-2 text-sm">
@@ -1117,7 +1001,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 {byDeposit && plan && (
                                     <div>
                                         <Label htmlFor="deposit_amount">Deposit Amount (₱) *</Label>
@@ -1147,24 +1031,24 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                     <output
                                         id="amount_paid"
                                         aria-describedby="amount_paid_help"
-                                        className={`block rounded-lg border bg-blue-50 p-4 text-2xl font-bold tabular-nums text-blue-700 dark:bg-blue-900/20 dark:text-blue-300 ${errors.amount_paid ? 'border-red-500' : 'border-blue-200 dark:border-blue-800'}`}
+                                        className={`block rounded-lg border bg-blue-50 px-3 py-2.5 text-2xl font-bold tabular-nums text-blue-700 dark:bg-blue-900/20 dark:text-blue-300 ${errors.amount_paid ? 'border-red-500' : 'border-blue-200 dark:border-blue-800'}`}
                                     >
                                         {peso(amountPaid)}
                                     </output>
                                     <FieldError message={errors.amount_paid} />
                                     <p id="amount_paid_help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                         {byDeposit
-                                            ? `${quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee' : 'Your deposit'}${quote.upfrontVat > 0 ? ' and its VAT' : ''}. Your remaining balance is shown above in Estimated Charges.`
+                                            ? `${quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee' : 'Your deposit'}${quote.upfrontVat > 0 ? ' and its VAT' : ''}.`
                                             : `Content, deposit${quote.deliveryFee > 0 ? ', delivery fee' : ''}${quote.vat > 0 ? ' and VAT' : ''}: the estimated total, paid in full.`}
                                     </p>
+                                    {form.payment_method === 'cash' && (
+                                        <p className="mt-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-gray-900/40 dark:text-gray-300">
+                                            {delivery
+                                                ? `Pay ${peso(amountPaid)} in cash to the rider when the tank is delivered.`
+                                                : `Pay ${peso(amountPaid)} in cash at the counter when you pick up the tank.`}
+                                        </p>
+                                    )}
                                 </div>
-                                {form.payment_method === 'cash' && (
-                                    <p className="self-end rounded-lg bg-gray-50 p-3 text-xs text-gray-600 sm:col-span-1 dark:bg-gray-900/40 dark:text-gray-300">
-                                        {delivery
-                                            ? `Pay ${peso(amountPaid)} in cash to the rider when the tank is delivered.`
-                                            : `Pay ${peso(amountPaid)} in cash at the counter when you pick up the tank.`}
-                                    </p>
-                                )}
                             </div>
 
                             {form.payment_method === 'gcash' && (
@@ -1174,9 +1058,84 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                         </Section>
                     )}
 
+                    {/* 8. Estimated Charges: the final amount after choosing payment. */}
+                    <Section n={editing ? 7 : 8} title="Estimated Charges">
+                        {byDeposit && !editing ? (
+                            <dl className="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <dt className="font-semibold text-gray-800 dark:text-gray-100">Deposit to Pay</dt>
+                                    <dd className="text-2xl font-bold tabular-nums text-blue-700 dark:text-blue-300" aria-live="polite">{peso(amountPaid)}</dd>
+                                </div>
+                            </dl>
+                        ) : (
+                            <dl className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm dark:border-blue-800 dark:bg-blue-900/20 space-y-2">
+                                <div className="flex justify-between gap-3">
+                                    <dt className="text-gray-700 dark:text-gray-300">
+                                        {fixedDeposit ? 'Content Charge' : 'Rental Charge'}
+                                        {tank && datesOk && (
+                                            <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                                {peso(tank.price)} × {Math.max(quantity, 1)} {quantity === 1 ? 'tank' : 'tanks'}
+                                                {!fixedDeposit && <> × {quote.blocks} {quote.blocks === 1 ? 'period' : 'periods'} of {pricing.rate_basis_days} days</>}
+                                            </span>
+                                        )}
+                                    </dt>
+                                    <dd className="shrink-0 font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
+                                </div>
+                                {quote.deposit > 0 && <div className="flex justify-between gap-3">
+                                    <dt className="text-gray-700 dark:text-gray-300">
+                                        {fixedDeposit ? 'Tank Deposit' : byDeposit ? 'Deposit' : 'Security Deposit'} <span className="text-xs text-gray-500">(refundable)</span>
+                                        <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                            {byDeposit && plan
+                                                ? `For the cylinder: ${peso(plan.deduction)} is taken from it every ${plan.every_days} days the tank is out, and the rest is refunded when you return it.`
+                                                : fixedDeposit
+                                                  ? 'For the cylinder; returned when the tank comes back in good condition.'
+                                                  : 'Returned when the tank comes back in good condition.'}
+                                        </span>
+                                    </dt>
+                                    <dd className="shrink-0 font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deposit)}</dd>
+                                </div>}
+                                <div className="flex justify-between gap-3">
+                                    <dt className="text-gray-700 dark:text-gray-300">
+                                        Delivery Fee
+                                        <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                            {!delivery
+                                                ? 'None for Store Pickup'
+                                                : feeBarangay && pricing.delivery_fees?.[feeBarangay] !== undefined
+                                                  ? `Delivery to ${feeBarangay}`
+                                                  : `${Math.round(pricing.delivery_fee_rate * 100)}% of the rental rate for the period`}
+                                            {delivery && ` · Minimum ${peso(pricing.delivery_fee_minimum)}, maximum ${peso(pricing.delivery_fee_maximum)}`}
+                                        </span>
+                                    </dt>
+                                    <dd className="shrink-0 font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deliveryFee)}</dd>
+                                </div>
+                                {pricing.vat && pricing.vat.rate > 0 && (
+                                    <div className="flex justify-between gap-3">
+                                        <dt className="text-gray-700 dark:text-gray-300">
+                                            VAT ({Math.round(pricing.vat.rate * 100)}%)
+                                            <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                                {pricing.vat.on_deposit ? 'On the content, deposit and delivery fee' : 'On the content and delivery fee'}
+                                            </span>
+                                        </dt>
+                                        <dd className="shrink-0 font-semibold text-gray-800 dark:text-gray-100">{peso(quote.vat)}</dd>
+                                    </div>
+                                )}
+                                <div className="flex flex-wrap justify-between gap-2 border-t border-blue-300 pt-2 dark:border-blue-800">
+                                    <dt className="text-base font-bold text-gray-800 dark:text-gray-100">Estimated Total</dt>
+                                    <dd className="text-xl font-bold text-blue-600 dark:text-blue-400">{peso(quote.total)}</dd>
+                                </div>
+                                {editing && alreadyPaid > 0 && (
+                                    <div className="flex justify-between gap-3 text-sm">
+                                        <dt className="text-gray-700 dark:text-gray-300">Already paid</dt>
+                                        <dd className="font-semibold text-green-700 dark:text-green-400">{peso(alreadyPaid)}</dd>
+                                    </div>
+                                )}
+                            </dl>
+                        )}
+                    </Section>
+
                     {/* 9. Acknowledgment */}
                     {!editing && (
-                    <div className={`rounded-xl border p-4 ${errors.terms_accepted ? 'border-red-400 bg-red-50 dark:bg-red-900/20' : 'border-gray-200 dark:border-gray-700'}`}>
+                    <div className={`rounded-xl border p-3 ${errors.terms_accepted ? 'border-red-400 bg-red-50 dark:bg-red-900/20' : 'border-gray-200 dark:border-gray-700'}`}>
                         <label className="flex items-start gap-3 text-sm text-gray-700 dark:text-gray-300">
                             <input type="checkbox" checked={form.terms_accepted} onChange={(e) => set('terms_accepted', e.target.checked)} className="mt-0.5" />
                             <span>
