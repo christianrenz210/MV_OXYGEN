@@ -26,7 +26,8 @@ it('keeps admin pages, backups and diagnostics to the admin', function () {
         foreach (['/admin/settings', '/admin/backup', '/activity-logs', '/users', '/admin/settings/security', '/debug-mail'] as $url) {
             $this->actingAs($u)->get($url)->assertForbidden();
         }
-        $this->actingAs($u)->post('/admin/restore')->assertForbidden();
+        $this->actingAs($u)->post('/admin/restore/start')->assertForbidden();
+        $this->actingAs($u)->post('/admin/restore/commit')->assertForbidden();
         $this->actingAs($u)->post('/admin/backup')->assertForbidden();
     }
 

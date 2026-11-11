@@ -123,106 +123,112 @@ class AdminController extends Controller
     }
 
     /**
-     * Restore database from backup file
+     * Start a restore: back up the current database first (the safety copy,
+     * kept in the cache and downloadable), and hand out the token the chunks
+     * belong to. The file itself comes afterwards, in pieces — see restoreChunk.
      */
-    public function restore(Request $request)
+    public function restoreStart(Request $request, \App\Services\DatabaseRestore $restore)
     {
-        try {
-            $request->validate([
-                'backup_file' => 'required|file|mimes:sql',
-            ]);
+        $started = $restore->start();
 
-            $file = $request->file('backup_file');
-            $sqlContent = file_get_contents($file->getPathname());
+        \App\Models\Activity::create([
+            'user_id' => $request->user()->id,
+            'action' => 'database_restore_started',
+            'description' => "{$request->user()->name} began restoring a database backup. A safety backup was taken first ({$started['tables']} tables, {$started['rows']} rows).",
+            'type' => 'warning',
+        ]);
 
-            \Log::info("Starting database restore from backup file");
-
-            // Split SQL into individual statements
-            $statements = $this->splitSqlStatements($sqlContent);
-
-            DB::beginTransaction();
-
-            foreach ($statements as $statement) {
-                $statement = trim($statement);
-                if (empty($statement) || strpos($statement, '--') === 0) {
-                    continue;
-                }
-
-                try {
-                    DB::statement($statement);
-                } catch (\Exception $e) {
-                    \Log::warning("Statement failed: " . $statement . " - Error: " . $e->getMessage());
-                }
-            }
-
-            DB::commit();
-
-            \Log::info("Database restored successfully");
-
-            return back()->with('success', 'Database restored successfully!');
-
-        } catch (\Exception $e) {
-            DB::rollBack();
-            \Log::error("Restore exception: " . $e->getMessage());
-            return back()->with('error', 'Failed to restore database: ' . $e->getMessage());
-        }
+        return response()->json([
+            'token' => $started['token'],
+            'safety' => ['tables' => $started['tables'], 'rows' => $started['rows']],
+            'chunk_size' => \App\Services\DatabaseRestore::CHUNK,
+        ]);
     }
 
     /**
-     * Split SQL content into individual statements
+     * One piece of the .sql file (base64 of its raw bytes), in order. Vercel
+     * caps a request body at 4.5 MB, so the file arrives in chunks of
+     * DatabaseRestore::CHUNK instead of one POST.
      */
-    private function splitSqlStatements($sql)
+    public function restoreChunk(Request $request, \App\Services\DatabaseRestore $restore)
     {
-        $statements = [];
-        $currentStatement = '';
-        $delimiter = ';';
-        $inString = false;
-        $stringChar = '';
-        $escaped = false;
+        $data = $request->validate([
+            'token' => 'required|string|max:64',
+            'index' => 'required|integer|min:0',
+            'total' => 'required|integer|min:1',
+            'data' => 'required|string',
+        ]);
 
-        for ($i = 0; $i < strlen($sql); $i++) {
-            $char = $sql[$i];
-
-            if ($escaped) {
-                $currentStatement .= $char;
-                $escaped = false;
-                continue;
-            }
-
-            if ($char === '\\') {
-                $currentStatement .= $char;
-                $escaped = true;
-                continue;
-            }
-
-            if ($inString) {
-                $currentStatement .= $char;
-                if ($char === $stringChar) {
-                    $inString = false;
-                }
-                continue;
-            }
-
-            if ($char === '"' || $char === "'") {
-                $inString = true;
-                $stringChar = $char;
-                $currentStatement .= $char;
-                continue;
-            }
-
-            if ($char === $delimiter) {
-                $statements[] = $currentStatement;
-                $currentStatement = '';
-                continue;
-            }
-
-            $currentStatement .= $char;
+        try {
+            $received = $restore->addChunk($data['token'], (int) $data['index'], (int) $data['total'], $data['data']);
+        } catch (\InvalidArgumentException|\RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        if (!empty($currentStatement)) {
-            $statements[] = $currentStatement;
+        return response()->json(['received' => $received]);
+    }
+
+    /**
+     * Run the restore: assemble the uploaded file, check it is a backup this
+     * system wrote for this database engine, and execute it whole in one
+     * transaction. The safety backup stays downloadable whatever happens.
+     */
+    public function restoreCommit(Request $request, \App\Services\DatabaseRestore $restore)
+    {
+        $data = $request->validate(['token' => 'required|string|max:64']);
+
+        try {
+            $result = $restore->commit($data['token']);
+        } catch (\Throwable $e) {
+            \Log::error('Restore failed: ' . $e->getMessage());
+            \App\Models\Activity::create([
+                'user_id' => $request->user()->id,
+                'action' => 'database_restore_failed',
+                'description' => "{$request->user()->name}'s database restore failed: {$e->getMessage()}",
+                'type' => 'error',
+            ]);
+
+            return response()->json(['message' => $e->getMessage()], 422);
         }
 
-        return $statements;
+        \App\Models\Activity::create([
+            'user_id' => $request->user()->id,
+            'action' => 'database_restore',
+            'description' => "{$request->user()->name} restored the database from a backup ({$result['tables']} tables, {$result['rows']} rows, {$result['statements']} statements).",
+            'type' => 'warning',
+        ]);
+
+        return response()->json([
+            'message' => 'Database restored successfully!',
+            'tables' => $result['tables'],
+            'rows' => $result['rows'],
+            'statements' => $result['statements'],
+            'safety_url' => route('admin.restore.safety', ['token' => $data['token']]),
+        ]);
+    }
+
+    /**
+     * The safety backup taken when the restore began, so a restore that went
+     * wrong can be put back. gzipped (gzcompress), restored by any gzip tool.
+     */
+    public function restoreSafety(Request $request, string $token, \App\Services\DatabaseRestore $restore)
+    {
+        $gz = $restore->safety($token);
+        if ($gz === null) {
+            return back()->with('error', 'That safety backup has expired or does not exist.');
+        }
+
+        \App\Models\Activity::create([
+            'user_id' => $request->user()->id,
+            'action' => 'database_safety_backup_download',
+            'description' => "{$request->user()->name} downloaded the safety backup taken before a restore.",
+            'type' => 'info',
+        ]);
+
+        return response($gz, 200, [
+            'Content-Type' => 'application/gzip',
+            'Content-Disposition' => 'attachment; filename="' . $restore->safetyFilename($token) . '"',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 }

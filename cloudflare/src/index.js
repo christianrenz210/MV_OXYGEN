@@ -132,8 +132,10 @@ function isPageVisit(request, url) {
 const SCRIPT_AGENTS = /python|aiohttp|httpx|go-http-client|curl\/|wget\/|apachebench|wrk\/|hey\/|k6\/|locust|jmeter|siege|autocannon|artillery|node-fetch|axios\/|undici|libwww-perl|scrapy|okhttp|bombardier|vegeta|oha\/|dart\/|java\/|powershell|termux/i;
 
 // Payment webhooks must always get through; build assets and uploads are
-// fetched many at a time by every page load, so they do not count.
-const UNLIMITED = /^\/(webhooks|build|storage)\//;
+// fetched many at a time by every page load, so they do not count. A database
+// restore is uploaded in many small chunks one after another, so it is exempt
+// from the flood limit too.
+const UNLIMITED = /^\/(webhooks|build|storage|admin\/restore)\//;
 
 function paused(request) {
 	const html = (request.headers.get('accept') || '').includes('text/html');

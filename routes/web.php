@@ -638,7 +638,13 @@ Route::middleware(['auth'])->group(function () {
         Route::post('admin/settings/profile-image', [AdminController::class, 'updateProfileImage'])->name('admin.settings.profile.image');
         // The whole database as a .sql download (GET, so the browser saves it).
         Route::match(['get', 'post'], 'admin/backup', [AdminController::class, 'backup'])->name('admin.backup');
-        Route::post('admin/restore', [AdminController::class, 'restore'])->name('admin.restore');
+        // Restoring in chunks: Vercel caps a request body at 4.5 MB, so the file
+        // arrives in pieces — start (takes a safety backup first), the chunks
+        // themselves, then commit runs the file whole in one transaction.
+        Route::post('admin/restore/start', [AdminController::class, 'restoreStart'])->name('admin.restore.start');
+        Route::post('admin/restore/chunk', [AdminController::class, 'restoreChunk'])->name('admin.restore.chunk');
+        Route::post('admin/restore/commit', [AdminController::class, 'restoreCommit'])->name('admin.restore.commit');
+        Route::get('admin/restore/safety/{token}', [AdminController::class, 'restoreSafety'])->name('admin.restore.safety');
         Route::get('users', [UserRentalController::class, 'usersIndex'])->name('users.index');
         Route::post('users/{id}/archive', [UserRentalController::class, 'archiveUser'])->name('users.archive');
         Route::post('users/{id}/restore', [UserRentalController::class, 'restoreUser'])->name('users.restore');

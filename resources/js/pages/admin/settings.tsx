@@ -123,27 +123,88 @@ export default function AdminSettings() {
         });
     };
 
-    const handleRestore = (e: React.FormEvent) => {
+    // Restore, in pieces. Vercel refuses a request body over 4.5 MB (413
+    // FUNCTION_PAYLOAD_TOO_LARGE), so the file is sent chunk by chunk to
+    // /admin/restore/chunk, then run whole by /admin/restore/commit. The
+    // server takes a safety backup of the current database before anything
+    // is touched, downloadable after (handleSafetyDownload).
+    const [uploadProgress, setUploadProgress] = React.useState(0);
+    const [restorePhase, setRestorePhase] = React.useState<'idle' | 'uploading' | 'restoring'>('idle');
+    const [restoreError, setRestoreError] = React.useState('');
+    const [safetyUrl, setSafetyUrl] = React.useState('');
+
+    const postJson = async (url: string, body: unknown) => {
+        const response = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content ?? '',
+            },
+            body: JSON.stringify(body),
+        });
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(json.message ?? `The server answered ${response.status}.`);
+        }
+        return json;
+    };
+
+    const handleRestore = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!restoreFile) {
+        const file = restoreFile;
+        if (!file) {
             return;
         }
 
         setIsRestoring(true);
-        const formData = new FormData();
-        formData.append('backup_file', restoreFile);
+        setRestoreError('');
+        setSafetyUrl('');
+        setUploadProgress(0);
+        setRestorePhase('uploading');
+        try {
+            const { token, chunk_size, safety } = await postJson('/admin/restore/start', {});
+            const size = typeof chunk_size === 'number' && chunk_size > 0 ? chunk_size : 2_000_000;
+            const total = Math.max(1, Math.ceil(file.size / size));
 
-        router.post('/admin/restore', formData, {
-            onSuccess: () => {
-                setSuccessMessage('Database restored successfully!');
-                setTimeout(() => setSuccessMessage(''), 3000);
-                setRestoreFile(null);
-            },
-            onError: (errors) => {
-                console.error('Restore errors:', errors);
-            },
-            onFinish: () => setIsRestoring(false),
-        });
+            for (let index = 0; index < total; index++) {
+                const text = await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result).slice(String(reader.result).indexOf(',') + 1));
+                    reader.onerror = () => reject(new Error('The file could not be read.'));
+                    reader.readAsDataURL(file.slice(index * size, Math.min((index + 1) * size, file.size)));
+                });
+                await postJson('/admin/restore/chunk', { token, index, total, data: text });
+                setUploadProgress(Math.round(((index + 1) / total) * 100));
+            }
+
+            setRestorePhase('restoring');
+            const result = await postJson('/admin/restore/commit', { token });
+            setSafetyUrl(result.safety_url ?? '');
+            setSuccessMessage(
+                `Database restored successfully! (${result.tables ?? safety?.tables ?? '?'} tables, ${result.rows ?? safety?.rows ?? '?'} rows) The data from before the restore is available below, in case something looks wrong.`,
+            );
+            setTimeout(() => setSuccessMessage(''), 10000);
+            setRestoreFile(null);
+            setTimeout(() => router.reload(), 1500);
+        } catch (error) {
+            setRestoreError(`Restore failed. ${error instanceof Error ? error.message : ''} Nothing was changed if the file had not run yet. Please try again.`);
+        } finally {
+            setIsRestoring(false);
+            setRestorePhase('idle');
+        }
+    };
+
+    const handleSafetyDownload = () => {
+        if (!safetyUrl) {
+            return;
+        }
+        const link = document.createElement('a');
+        link.href = safetyUrl;
+        link.download = 'safety-backup-before-restore.sql.gz';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
     };
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -397,9 +458,46 @@ export default function AdminSettings() {
                                     className="flex items-center gap-2"
                                 >
                                     <Upload className="w-4 h-4" />
-                                    {isRestoring ? 'Restoring...' : 'Restore Backup'}
+                                    {isRestoring
+                                        ? restorePhase === 'restoring'
+                                            ? 'Restoring database...'
+                                            : `Uploading ${uploadProgress}%...`
+                                        : 'Restore Backup'}
                                 </Button>
                             </div>
+
+                            {isRestoring && (
+                                <div className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                                    <div
+                                        className="h-full bg-blue-600 transition-all"
+                                        style={{ width: restorePhase === 'restoring' ? '100%' : `${uploadProgress}%` }}
+                                    />
+                                </div>
+                            )}
+                            {isRestoring && restorePhase === 'uploading' && (
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                    Uploading the backup in pieces ({uploadProgress}%) — the server refuses files sent all at once.
+                                </p>
+                            )}
+
+                            {restoreError && <p className="text-sm text-red-600 dark:text-red-400">{restoreError}</p>}
+
+                            {safetyUrl && (
+                                <div className="flex items-start gap-3 p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+                                    <Download className="w-5 h-5 text-green-600 dark:text-green-400 mt-0.5" />
+                                    <div className="text-sm text-green-800 dark:text-green-300">
+                                        <p className="font-semibold">Safety backup available</p>
+                                        <p className="mt-1">
+                                            The database as it was just before the restore, kept for 6 hours. Download it if anything looks wrong and
+                                            restore it back.
+                                        </p>
+                                        <Button type="button" size="sm" variant="outline" onClick={handleSafetyDownload} className="mt-2">
+                                            <Download className="w-3 h-3 mr-1" />
+                                            Download safety backup (.sql.gz)
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
                         </form>
                     </CardContent>
                 </Card>
