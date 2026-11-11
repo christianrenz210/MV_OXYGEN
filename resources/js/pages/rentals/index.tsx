@@ -9,7 +9,7 @@ import { paymentTypeLabel } from '@/lib/payment-type';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import ConfirmModal from '@/components/confirm-modal';
 import PromptModal from '@/components/prompt-modal';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DeliveryTaskCell, type AdminTask } from '@/components/rentals/delivery-task-cell';
 import { useLiveRefresh } from '@/hooks/use-live-refresh';
 
@@ -151,61 +151,6 @@ function WaitingOrDue({ request }: { request: { status: string; created_at: stri
     }
     if (left === 0) return <span className={`${pill} bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300`}>Due today</span>;
     return <span className={`${pill} bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300`}>{left} {left === 1 ? 'day' : 'days'} left</span>;
-}
-
-const SECTION_TONES = {
-    amber: { bar: 'border-l-amber-500', count: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' },
-    red: { bar: 'border-l-red-500', count: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300' },
-    blue: { bar: 'border-l-blue-500', count: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300' },
-} as const;
-
-/** One of the separate rental tables (Pending, Overdue, Active), with its own pages. */
-function RentalSection<T extends { id: number }>({
-    id,
-    title,
-    subtitle,
-    rows,
-    empty,
-    tone,
-    head,
-    renderRow,
-}: {
-    id: string;
-    title: string;
-    subtitle: string;
-    rows: T[];
-    empty: string;
-    tone: keyof typeof SECTION_TONES;
-    head: ReactNode;
-    renderRow: (row: T) => ReactNode;
-}) {
-    const perPage = 10;
-    const [page, setPage] = useState(1);
-    const lastPage = Math.max(Math.ceil(rows.length / perPage), 1);
-    const current = Math.min(page, lastPage);
-
-    return (
-        <section id={id} className={`mb-4 rounded-xl border-l-4 bg-white p-4 shadow dark:bg-gray-800 ${SECTION_TONES[tone].bar}`} aria-labelledby={`${id}-heading`}>
-            <div className="mb-2 flex items-center gap-2">
-                <h2 id={`${id}-heading`} className="text-base font-bold text-gray-800 dark:text-gray-100">
-                    {title}
-                </h2>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${SECTION_TONES[tone].count}`}>{rows.length}</span>
-            </div>
-            <p className="mb-2 text-[13px] text-gray-500 dark:text-gray-400">{subtitle}</p>
-            {rows.length === 0 ? (
-                <p className="rounded-lg bg-gray-50 py-3 text-center text-sm text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">{empty}</p>
-            ) : (
-                <div className="overflow-x-auto">
-                    <table className="min-w-max w-full text-sm">
-                        {head}
-                        <tbody>{rows.slice((current - 1) * perPage, current * perPage).map(renderRow)}</tbody>
-                    </table>
-                    <Pager page={current} total={rows.length} perPage={perPage} onPage={setPage} />
-                </div>
-            )}
-        </section>
-    );
 }
 
 const formatCurrency = (value?: number) =>
@@ -437,11 +382,9 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
     const balanceOnDelivery = balanceTotal - balanceDueNow;
     const depositsHeld = sumOf(depositRows.filter((r) => !r.deposit_info!.returned), (i) => i.refund_due);
 
-    // Pending first, then overdue, then the rest still out: each its own table.
+    // Pending requests feed the Pending status card; the consolidated table below lists every rental.
     const isOverdue = (r: RentalRequest) => ACTIVE_STATUSES.includes(r.status) && (daysUntil(r.end_date) ?? 0) < 0;
     const pendingRows = rentalRequests.filter((r) => r.status === 'pending');
-    const overdueRows = rentalRequests.filter(isOverdue).sort((a, b) => (daysUntil(a.end_date) ?? 0) - (daysUntil(b.end_date) ?? 0));
-    const activeRows = rentalRequests.filter((r) => ACTIVE_STATUSES.includes(r.status) && !isOverdue(r));
 
     const startIndex = (currentPage - 1) * itemsPerPage;
     const paginatedRequests = filteredRequests.slice(startIndex, startIndex + itemsPerPage);
@@ -895,44 +838,6 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                         </p>
                     )}
                 </section>
-
-                {/* Pending requests on their own, so the admin sees them first. */}
-                <RentalSection
-                    id="pending"
-                    title="Pending Review"
-                    subtitle="New requests waiting for approval."
-                    rows={pendingRows}
-                    empty="Nothing is awaiting review."
-                    tone="amber"
-                    head={rentalTableHead(false)}
-                    renderRow={(r) => renderRow(r, false)}
-                />
-
-                {/* Overdue: past the return date and still out, in a table of its own. */}
-                {overdueRows.length > 0 && (
-                    <RentalSection
-                        id="overdue"
-                        title="Overdue Rentals"
-                        subtitle="Past the return date and the tank is still out. Contact the customer or schedule a pickup."
-                        rows={overdueRows}
-                        empty=""
-                        tone="red"
-                        head={rentalTableHead(true)}
-                        renderRow={(r) => renderRow(r, true)}
-                    />
-                )}
-
-                {/* Active rentals, apart from the pending ones. */}
-                <RentalSection
-                    id="active"
-                    title="Active Rentals"
-                    subtitle="Approved and not yet returned: preparing, out for delivery, or with the customer."
-                    rows={activeRows}
-                    empty="No active rentals."
-                    tone="blue"
-                    head={rentalTableHead(true)}
-                    renderRow={(r) => renderRow(r, true)}
-                />
 
                 {/* Every rental, to search and filter: the status cards pick what it shows. */}
                 <section ref={allRentalsRef} className="rounded-xl bg-white p-4 shadow dark:bg-gray-800" aria-labelledby="all-rentals-heading">
