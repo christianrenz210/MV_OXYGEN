@@ -692,153 +692,6 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
                     <p className="text-sm text-gray-600 dark:text-gray-400">Balances, pending requests, overdue and active rentals, returns and history.</p>
                 </div>
 
-                {/* Balances: every balance in one place, on top. The price itself is shown
-                    beside what was paid, so a Deposit rental's balance (the content charge)
-                    is plain. The balance is due once the tank is delivered. */}
-                <section className="mb-4 rounded-xl bg-white p-4 shadow dark:bg-gray-800" aria-labelledby="balances-heading">
-                    <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                            <h2 id="balances-heading" className="text-base font-bold text-gray-800 dark:text-gray-100">Balances to Collect</h2>
-                            <p className="text-[13px] text-gray-500 dark:text-gray-400">
-                                Price, payment and balance of every rental. The balance is paid once the tank is delivered.
-                            </p>
-                        </div>
-                        <label className="flex items-center gap-2 text-[13px] text-gray-600 dark:text-gray-300">
-                            <input
-                                type="checkbox"
-                                checked={showSettled}
-                                onChange={(e) => {
-                                    setShowSettled(e.target.checked);
-                                    setDepositPage(1);
-                                }}
-                                className="h-4 w-4 rounded border-gray-300"
-                            />
-                            Show settled rentals and deposits
-                        </label>
-                    </div>
-
-                    <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
-                        {([
-                            ['Total balance', balanceTotal, `${balanceRows.length} ${balanceRows.length === 1 ? 'rental' : 'rentals'}`, 'text-amber-600 dark:text-amber-400'],
-                            ['Due now (delivered)', balanceDueNow, 'Collect from the customer', 'text-red-600 dark:text-red-400'],
-                            ['Due on delivery', balanceOnDelivery, 'Not yet delivered', 'text-gray-900 dark:text-gray-100'],
-                            ['Deposits held', depositsHeld, 'Refundable on return', 'text-blue-600 dark:text-blue-400'],
-                        ] as const).map(([label, amount, note, tone]) => (
-                            <div key={label} className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-                                <p className="text-[12px] text-gray-500 dark:text-gray-400">{label}</p>
-                                <p className={`text-lg font-bold tabular-nums leading-tight ${tone}`}>{formatCurrency(amount)}</p>
-                                <p className="text-[11.5px] text-gray-400 dark:text-gray-500">{note}</p>
-                            </div>
-                        ))}
-                    </div>
-
-                    {balanceTableRows.length > 0 ? (
-                        <div className="overflow-x-auto">
-                            <table className="min-w-max w-full text-sm">
-                                <thead>
-                                    <tr className="border-b border-gray-200 dark:border-gray-700">
-                                        <th className={`${CELL} text-left font-semibold text-gray-700 dark:text-gray-300`}>Rental</th>
-                                        <th className={`${CELL} text-left font-semibold text-gray-700 dark:text-gray-300`}>Customer</th>
-                                        <th className={`${CELL} text-left font-semibold text-gray-700 dark:text-gray-300`}>Payment</th>
-                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Price (Content)</th>
-                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Tank Deposit</th>
-                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Total Price</th>
-                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Paid</th>
-                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Balance to Pay</th>
-                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Refund on Return</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {balanceTableRows.slice((depositPage - 1) * itemsPerPage, depositPage * itemsPerPage).map((request) => {
-                                        const info = request.deposit_info!;
-                                        const short = info.paid < request.minimum_release_payment;
-                                        const extras = [
-                                            info.delivery_fee > 0 ? `Delivery ${formatCurrency(info.delivery_fee)}` : null,
-                                            info.vat > 0 ? `VAT ${formatCurrency(info.vat)}` : null,
-                                        ].filter(Boolean);
-
-                                        return (
-                                            <tr key={request.id} className="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700">
-                                                <td className={`${CELL} font-mono text-xs`}>
-                                                    <a href={`/rentals/${request.id}`} className="text-blue-600 hover:underline dark:text-blue-400">
-                                                        {rentalRef(request.id)}
-                                                    </a>
-                                                    <span className="block font-sans text-[11.5px] text-gray-500 dark:text-gray-400">{request.tank_type} × {request.quantity}</span>
-                                                </td>
-                                                <td className={`${CELL} text-gray-800 dark:text-gray-100`}>{request.customer.name}</td>
-                                                <td className={`${CELL} text-gray-800 dark:text-gray-100`}>{paymentTypeLabel(info.payment_type ?? 'full', info.balance)}</td>
-                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
-                                                    {info.content > 0 ? formatCurrency(info.content) : <span className="text-gray-400">—</span>}
-                                                </td>
-                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
-                                                    {info.tank_deposit > 0 ? formatCurrency(info.tank_deposit) : <span className="text-gray-400">—</span>}
-                                                </td>
-                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
-                                                    <span className="font-semibold">{formatCurrency(info.total)}</span>
-                                                    {extras.map((x) => (
-                                                        <div key={x} className="text-[11px] leading-tight text-gray-500 dark:text-gray-400">incl. {x}</div>
-                                                    ))}
-                                                </td>
-                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
-                                                    <span className={short ? 'font-semibold text-red-600 dark:text-red-400' : ''}>{formatCurrency(info.paid)}</span>
-                                                    {short && <div className="text-[11.5px] text-red-500 dark:text-red-400">Below required {formatCurrency(request.minimum_release_payment)}</div>}
-                                                </td>
-                                                <td className={`${CELL} text-right`}>
-                                                    <span className={`block font-bold ${info.balance > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
-                                                        {info.balance > 0 ? formatCurrency(info.balance) : 'Settled'}
-                                                    </span>
-                                                    <span
-                                                        className={`mt-0.5 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                                            info.balance_due === 'due_now'
-                                                                ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300'
-                                                                : info.balance_due === 'on_delivery'
-                                                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
-                                                                  : 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
-                                                        }`}
-                                                    >
-                                                        {info.balance_due === 'due_now' ? 'Due now — delivered' : info.balance_due === 'on_delivery' ? 'Due on delivery' : 'Paid'}
-                                                    </span>
-                                                </td>
-                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
-                                                    {info.tank_deposit > 0 ? (
-                                                        <>
-                                                            <span className="font-semibold">{formatCurrency(info.refund_due)}</span>
-                                                            {info.deducted > 0 && (
-                                                                <div className="text-[11.5px] text-amber-600 dark:text-amber-400">
-                                                                    −{formatCurrency(info.deducted)} ({info.periods} × 30 days)
-                                                                </div>
-                                                            )}
-                                                            <div className="text-[11.5px] text-gray-500 dark:text-gray-400">{info.returned ? 'Returned' : 'Held'}</div>
-                                                        </>
-                                                    ) : (
-                                                        <span className="text-gray-400">—</span>
-                                                    )}
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                                {balanceRows.length > 0 && !showSettled && (
-                                    <tfoot>
-                                        <tr className="font-semibold">
-                                            <td className={CELL} colSpan={7}>
-                                                Total balance to collect
-                                            </td>
-                                            <td className={`${CELL} text-right text-amber-600 dark:text-amber-400`}>{formatCurrency(balanceTotal)}</td>
-                                            <td className={CELL} />
-                                        </tr>
-                                    </tfoot>
-                                )}
-                            </table>
-                            <Pager page={depositPage} total={balanceTableRows.length} perPage={itemsPerPage} onPage={setDepositPage} />
-                        </div>
-                    ) : (
-                        <p className="rounded-lg bg-gray-50 py-4 text-center text-sm text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
-                            No balances to collect. Every rental is paid in full.
-                        </p>
-                    )}
-                </section>
-
                 {/* Every rental, to search and filter: the status cards pick what it shows. */}
                 <section ref={allRentalsRef} className="rounded-xl bg-white p-4 shadow dark:bg-gray-800" aria-labelledby="all-rentals-heading">
                     <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -990,6 +843,153 @@ export default function RentalIndex({ rentalRequests, riders, today, cancellatio
 
                         <Pager page={currentPage} total={filteredRequests.length} perPage={itemsPerPage} onPage={setCurrentPage} />
                     </div>
+                </section>
+
+                {/* Balances: every balance in one place, below the rentals table. The price itself is shown
+                    beside what was paid, so a Deposit rental's balance (the content charge)
+                    is plain. The balance is due once the tank is delivered. */}
+                <section className="mb-4 rounded-xl bg-white p-4 shadow dark:bg-gray-800" aria-labelledby="balances-heading">
+                    <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                        <div>
+                            <h2 id="balances-heading" className="text-base font-bold text-gray-800 dark:text-gray-100">Balances to Collect</h2>
+                            <p className="text-[13px] text-gray-500 dark:text-gray-400">
+                                Price, payment and balance of every rental. The balance is paid once the tank is delivered.
+                            </p>
+                        </div>
+                        <label className="flex items-center gap-2 text-[13px] text-gray-600 dark:text-gray-300">
+                            <input
+                                type="checkbox"
+                                checked={showSettled}
+                                onChange={(e) => {
+                                    setShowSettled(e.target.checked);
+                                    setDepositPage(1);
+                                }}
+                                className="h-4 w-4 rounded border-gray-300"
+                            />
+                            Show settled rentals and deposits
+                        </label>
+                    </div>
+
+                    <div className="mb-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
+                        {([
+                            ['Total balance', balanceTotal, `${balanceRows.length} ${balanceRows.length === 1 ? 'rental' : 'rentals'}`, 'text-amber-600 dark:text-amber-400'],
+                            ['Due now (delivered)', balanceDueNow, 'Collect from the customer', 'text-red-600 dark:text-red-400'],
+                            ['Due on delivery', balanceOnDelivery, 'Not yet delivered', 'text-gray-900 dark:text-gray-100'],
+                            ['Deposits held', depositsHeld, 'Refundable on return', 'text-blue-600 dark:text-blue-400'],
+                        ] as const).map(([label, amount, note, tone]) => (
+                            <div key={label} className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+                                <p className="text-[12px] text-gray-500 dark:text-gray-400">{label}</p>
+                                <p className={`text-lg font-bold tabular-nums leading-tight ${tone}`}>{formatCurrency(amount)}</p>
+                                <p className="text-[11.5px] text-gray-400 dark:text-gray-500">{note}</p>
+                            </div>
+                        ))}
+                    </div>
+
+                    {balanceTableRows.length > 0 ? (
+                        <div className="overflow-x-auto">
+                            <table className="min-w-max w-full text-sm">
+                                <thead>
+                                    <tr className="border-b border-gray-200 dark:border-gray-700">
+                                        <th className={`${CELL} text-left font-semibold text-gray-700 dark:text-gray-300`}>Rental</th>
+                                        <th className={`${CELL} text-left font-semibold text-gray-700 dark:text-gray-300`}>Customer</th>
+                                        <th className={`${CELL} text-left font-semibold text-gray-700 dark:text-gray-300`}>Payment</th>
+                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Price (Content)</th>
+                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Tank Deposit</th>
+                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Total Price</th>
+                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Paid</th>
+                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Balance to Pay</th>
+                                        <th className={`${CELL} text-right font-semibold text-gray-700 dark:text-gray-300`}>Refund on Return</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {balanceTableRows.slice((depositPage - 1) * itemsPerPage, depositPage * itemsPerPage).map((request) => {
+                                        const info = request.deposit_info!;
+                                        const short = info.paid < request.minimum_release_payment;
+                                        const extras = [
+                                            info.delivery_fee > 0 ? `Delivery ${formatCurrency(info.delivery_fee)}` : null,
+                                            info.vat > 0 ? `VAT ${formatCurrency(info.vat)}` : null,
+                                        ].filter(Boolean);
+
+                                        return (
+                                            <tr key={request.id} className="border-b border-gray-100 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-700">
+                                                <td className={`${CELL} font-mono text-xs`}>
+                                                    <a href={`/rentals/${request.id}`} className="text-blue-600 hover:underline dark:text-blue-400">
+                                                        {rentalRef(request.id)}
+                                                    </a>
+                                                    <span className="block font-sans text-[11.5px] text-gray-500 dark:text-gray-400">{request.tank_type} × {request.quantity}</span>
+                                                </td>
+                                                <td className={`${CELL} text-gray-800 dark:text-gray-100`}>{request.customer.name}</td>
+                                                <td className={`${CELL} text-gray-800 dark:text-gray-100`}>{paymentTypeLabel(info.payment_type ?? 'full', info.balance)}</td>
+                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
+                                                    {info.content > 0 ? formatCurrency(info.content) : <span className="text-gray-400">—</span>}
+                                                </td>
+                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
+                                                    {info.tank_deposit > 0 ? formatCurrency(info.tank_deposit) : <span className="text-gray-400">—</span>}
+                                                </td>
+                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
+                                                    <span className="font-semibold">{formatCurrency(info.total)}</span>
+                                                    {extras.map((x) => (
+                                                        <div key={x} className="text-[11px] leading-tight text-gray-500 dark:text-gray-400">incl. {x}</div>
+                                                    ))}
+                                                </td>
+                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
+                                                    <span className={short ? 'font-semibold text-red-600 dark:text-red-400' : ''}>{formatCurrency(info.paid)}</span>
+                                                    {short && <div className="text-[11.5px] text-red-500 dark:text-red-400">Below required {formatCurrency(request.minimum_release_payment)}</div>}
+                                                </td>
+                                                <td className={`${CELL} text-right`}>
+                                                    <span className={`block font-bold ${info.balance > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                                        {info.balance > 0 ? formatCurrency(info.balance) : 'Settled'}
+                                                    </span>
+                                                    <span
+                                                        className={`mt-0.5 inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                                            info.balance_due === 'due_now'
+                                                                ? 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300'
+                                                                : info.balance_due === 'on_delivery'
+                                                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                                                  : 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
+                                                        }`}
+                                                    >
+                                                        {info.balance_due === 'due_now' ? 'Due now — delivered' : info.balance_due === 'on_delivery' ? 'Due on delivery' : 'Paid'}
+                                                    </span>
+                                                </td>
+                                                <td className={`${CELL} text-right text-gray-800 dark:text-gray-100`}>
+                                                    {info.tank_deposit > 0 ? (
+                                                        <>
+                                                            <span className="font-semibold">{formatCurrency(info.refund_due)}</span>
+                                                            {info.deducted > 0 && (
+                                                                <div className="text-[11.5px] text-amber-600 dark:text-amber-400">
+                                                                    −{formatCurrency(info.deducted)} ({info.periods} × 30 days)
+                                                                </div>
+                                                            )}
+                                                            <div className="text-[11.5px] text-gray-500 dark:text-gray-400">{info.returned ? 'Returned' : 'Held'}</div>
+                                                        </>
+                                                    ) : (
+                                                        <span className="text-gray-400">—</span>
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                                {balanceRows.length > 0 && !showSettled && (
+                                    <tfoot>
+                                        <tr className="font-semibold">
+                                            <td className={CELL} colSpan={7}>
+                                                Total balance to collect
+                                            </td>
+                                            <td className={`${CELL} text-right text-amber-600 dark:text-amber-400`}>{formatCurrency(balanceTotal)}</td>
+                                            <td className={CELL} />
+                                        </tr>
+                                    </tfoot>
+                                )}
+                            </table>
+                            <Pager page={depositPage} total={balanceTableRows.length} perPage={itemsPerPage} onPage={setDepositPage} />
+                        </div>
+                    ) : (
+                        <p className="rounded-lg bg-gray-50 py-4 text-center text-sm text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
+                            No balances to collect. Every rental is paid in full.
+                        </p>
+                    )}
                 </section>
 
                 {/* Approve: the payment as the customer chose it, to check before approving */}
