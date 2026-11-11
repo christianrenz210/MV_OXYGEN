@@ -471,8 +471,9 @@ export default function RentalShow() {
 
                         {/* Estimated Charges, quoted when the request was submitted.
                             Deposit and Full are shown differently: Deposit pays the tank
-                            deposit and the delivery fee now, and the content charge with
-                            its VAT stays as the balance until the tank is delivered. */}
+                            deposit and the delivery fee now, and that is the whole
+                            payment — the deposit covers the rental, so nothing is owed.
+                            Same rule the Admin approval uses (RentalRequest backend). */}
                         {rentalRequest.estimated_total != null && (() => {
                             const charge = Number(rentalRequest.rental_charge ?? 0);
                             const deposit = Number(rentalRequest.security_deposit ?? 0);
@@ -480,13 +481,17 @@ export default function RentalShow() {
                             const vat = Number(rentalRequest.vat_amount ?? 0);
                             const total = Number(rentalRequest.estimated_total ?? 0);
                             const paid = Number(rentalRequest.amount_paid ?? 0);
-                            // Legacy 'partial' rows were the old Deposit plan.
-                            const byDeposit = rentalRequest.payment_type === 'deposit' || (rentalRequest.payment_type === 'partial' && total - paid > 0);
-                            // The content's own VAT is what stays unpaid under Deposit
-                            // (RentalRequest::contentVat); the rest is paid with the order.
+                            const byDeposit = rentalRequest.payment_type === 'deposit';
+                            // The content's own VAT is covered by the deposit; only the
+                            // VAT on the delivery fee (and deposit, when enabled) is paid now.
                             const contentVat = Math.min(charge * 0.12, vat);
                             const upfrontVat = Math.max(vat - contentVat, 0);
-                            const remaining = Math.max(total - paid, 0);
+                            // What the order still needs: everything by Full, deposit +
+                            // delivery fee + their VAT by Deposit. Nothing after that —
+                            // never the content charge again.
+                            const due = byDeposit ? Math.round((deposit + deliveryFee + upfrontVat) * 100) / 100 : total;
+                            const remaining = Math.max(due - paid, 0);
+                            const paymentStatus = remaining <= 0 ? 'Paid' : paid > 0 ? 'Partially paid' : 'Unpaid';
                             const rows: [string, number, string?][] = rentalRequest.source_rental_id
                                 ? [
                                       ['Content Price', charge],
@@ -498,7 +503,7 @@ export default function RentalShow() {
                                 ? [
                                       ['Refundable Tank Deposit', deposit],
                                       ...(deliveryFee > 0 ? [['Delivery Fee', deliveryFee] as [string, number]] : []),
-                                      ...(upfrontVat > 0 ? [['VAT (12%) — on the charges paid now', upfrontVat] as [string, number]] : []),
+                                      ...(upfrontVat > 0 ? [['VAT (12%)', upfrontVat] as [string, number]] : []),
                                   ]
                                 : [
                                       ...(charge > 0 ? [['Content Charge', charge] as [string, number]] : []),
@@ -530,39 +535,52 @@ export default function RentalShow() {
                                                     <dd className="font-medium">{peso(value)}</dd>
                                                 </div>
                                             ))}
-                                            <div className="flex justify-between gap-3 border-t pt-2 dark:border-gray-700">
-                                                <dt className="font-semibold">Full Rental Total</dt>
-                                                <dd className="font-bold">{peso(total)}</dd>
-                                            </div>
+                                            {!byDeposit && (
+                                                <div className="flex justify-between gap-3 border-t pt-2 dark:border-gray-700">
+                                                    <dt className="font-semibold">Full Rental Total</dt>
+                                                    <dd className="font-bold">{peso(total)}</dd>
+                                                </div>
+                                            )}
                                             <div
                                                 className={`rounded-lg border p-3 ${
-                                                    byDeposit
+                                                    remaining > 0
                                                         ? 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800'
-                                                        : 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800'
+                                                        : 'bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800'
                                                 }`}
                                             >
                                                 <div className="flex justify-between gap-3">
                                                     <dt
                                                         className={`font-semibold ${
-                                                            byDeposit ? 'text-amber-800 dark:text-amber-300' : 'text-blue-800 dark:text-blue-300'
+                                                            remaining > 0 ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300'
                                                         }`}
                                                     >
                                                         Amount to Pay Now
                                                     </dt>
                                                     <dd
                                                         className={`font-bold ${
-                                                            byDeposit ? 'text-amber-900 dark:text-amber-200' : 'text-blue-900 dark:text-blue-200'
+                                                            remaining > 0 ? 'text-amber-900 dark:text-amber-200' : 'text-emerald-900 dark:text-emerald-200'
                                                         }`}
                                                     >
-                                                        {peso(paid)}
+                                                        {peso(byDeposit ? due : paid)}
                                                     </dd>
                                                 </div>
                                                 <div className="flex justify-between gap-3 mt-1.5">
                                                     <dt className="text-gray-600 dark:text-gray-400">Remaining Balance</dt>
                                                     <dd className="font-medium">{peso(remaining)}</dd>
                                                 </div>
+                                                <div className="flex justify-between gap-3 mt-1.5">
+                                                    <dt className="text-gray-600 dark:text-gray-400">Payment Status</dt>
+                                                    <dd
+                                                        className={`font-semibold ${
+                                                            remaining > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+                                                        }`}
+                                                    >
+                                                        {paymentStatus}
+                                                        {remaining > 0 && paid > 0 && ` — ${peso(remaining)} still due`}
+                                                    </dd>
+                                                </div>
                                                 {byDeposit && (
-                                                    <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">
+                                                    <p className="mt-1.5 text-xs text-emerald-700 dark:text-emerald-300">
                                                         Paid in full — the deposit covers this rental. ₱100 is taken from it every 30 days the tank is out, and the rest is refunded when you return it.
                                                     </p>
                                                 )}
