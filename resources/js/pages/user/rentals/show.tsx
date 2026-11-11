@@ -44,6 +44,8 @@ interface RentalRequest {
     // Staff's check of the GCash receipt sent with the order.
     payment_review?: 'awaiting' | 'confirmed' | 'rejected' | null;
     payment_rejected_reason?: string | null;
+    /** Deposit pays the tank + delivery now, the content on delivery; Full pays everything. */
+    payment_type?: 'partial' | 'full' | 'deposit' | null;
     amount_paid?: string | number | null;
     reference_number?: string | null;
     payment_receipt?: string | null;
@@ -467,47 +469,109 @@ export default function RentalShow() {
                             </Card>
                         )}
 
-                        {/* Estimated Charges, quoted when the request was submitted */}
-                        {rentalRequest.estimated_total != null && (
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle>Estimated Charges</CardTitle>
-                                </CardHeader>
-                                <CardContent>
-                                    <dl className="space-y-2 text-sm">
-                                        {(rentalRequest.source_rental_id
-                                            ? [
-                                                  ['Content Price', rentalRequest.rental_charge],
-                                                  ...(rentalRequest.request_type === 'rental' ? [['Deposit', rentalRequest.security_deposit]] : []),
-                                              ]
-                                            : depositPlan
-                                            ? [
-                                                  // Requests from before content was charged on Deposit have none.
-                                                  ...(Number(rentalRequest.rental_charge) > 0 ? [['Content Charge (paid when delivered)', rentalRequest.rental_charge]] : []),
-                                                  ['Deposit (refundable)', rentalRequest.security_deposit],
-                                                  ['Delivery Fee', rentalRequest.delivery_fee],
-                                              ]
-                                            : [
-                                                  ['Rental Charge', rentalRequest.rental_charge],
-                                                  ['Security Deposit (refundable)', rentalRequest.security_deposit],
-                                                  ['Delivery Fee', rentalRequest.delivery_fee],
-                                              ]
-                                        )
-                                            .concat(Number(rentalRequest.vat_amount ?? 0) > 0 ? [['VAT (12%)', rentalRequest.vat_amount ?? 0]] : [])
-                                            .map(([label, value]) => (
-                                            <div key={label} className="flex justify-between gap-3">
-                                                <dt className="text-gray-600 dark:text-gray-400">{label}</dt>
-                                                <dd className="font-medium">{peso(value)}</dd>
-                                            </div>
-                                        ))}
-                                        <div className="flex justify-between gap-3 border-t pt-2 dark:border-gray-700">
-                                            <dt className="font-semibold">Estimated Total</dt>
-                                            <dd className="font-bold text-blue-600 dark:text-blue-400">{peso(rentalRequest.estimated_total)}</dd>
+                        {/* Estimated Charges, quoted when the request was submitted.
+                            Deposit and Full are shown differently: Deposit pays the tank
+                            deposit and the delivery fee now, and the content charge with
+                            its VAT stays as the balance until the tank is delivered. */}
+                        {rentalRequest.estimated_total != null && (() => {
+                            const charge = Number(rentalRequest.rental_charge ?? 0);
+                            const deposit = Number(rentalRequest.security_deposit ?? 0);
+                            const deliveryFee = Number(rentalRequest.delivery_fee ?? 0);
+                            const vat = Number(rentalRequest.vat_amount ?? 0);
+                            const total = Number(rentalRequest.estimated_total ?? 0);
+                            const paid = Number(rentalRequest.amount_paid ?? 0);
+                            // Legacy 'partial' rows were the old Deposit plan.
+                            const byDeposit = rentalRequest.payment_type === 'deposit' || (rentalRequest.payment_type === 'partial' && total - paid > 0);
+                            // The content's own VAT is what stays unpaid under Deposit
+                            // (RentalRequest::contentVat); the rest is paid with the order.
+                            const contentVat = Math.min(charge * 0.12, vat);
+                            const upfrontVat = Math.max(vat - contentVat, 0);
+                            const remaining = Math.max(total - paid, 0);
+                            const rows: [string, number, string?][] = rentalRequest.source_rental_id
+                                ? [
+                                      ['Content Price', charge],
+                                      ...(rentalRequest.request_type === 'rental' ? [['Deposit (refundable)', deposit] as [string, number]] : []),
+                                      ...(deliveryFee > 0 ? [['Delivery Fee', deliveryFee] as [string, number]] : []),
+                                      ...(vat > 0 ? [['VAT (12%)', vat] as [string, number]] : []),
+                                  ]
+                                : byDeposit
+                                ? [
+                                      ['Refundable Tank Deposit', deposit],
+                                      ...(deliveryFee > 0 ? [['Delivery Fee', deliveryFee] as [string, number]] : []),
+                                      ...(upfrontVat > 0 ? [['VAT (12%) — on the charges paid now', upfrontVat] as [string, number]] : []),
+                                  ]
+                                : [
+                                      ...(charge > 0 ? [['Content Charge', charge] as [string, number]] : []),
+                                      ...(deposit > 0 ? [['Refundable Tank Deposit', deposit] as [string, number]] : []),
+                                      ...(deliveryFee > 0 ? [['Delivery Fee', deliveryFee] as [string, number]] : []),
+                                      ...(vat > 0 ? [['VAT (12%)', vat] as [string, number]] : []),
+                                  ];
+                            return (
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle>Estimated Charges</CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="mb-3 flex">
+                                            <span
+                                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                                    byDeposit
+                                                        ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                                        : 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                                                }`}
+                                            >
+                                                Payment Option: {byDeposit ? 'Deposit Payment' : 'Full Payment'}
+                                            </span>
                                         </div>
-                                    </dl>
-                                </CardContent>
-                            </Card>
-                        )}
+                                        <dl className="space-y-2 text-sm">
+                                            {rows.map(([label, value]) => (
+                                                <div key={label} className="flex justify-between gap-3">
+                                                    <dt className="text-gray-600 dark:text-gray-400">{label}</dt>
+                                                    <dd className="font-medium">{peso(value)}</dd>
+                                                </div>
+                                            ))}
+                                            <div className="flex justify-between gap-3 border-t pt-2 dark:border-gray-700">
+                                                <dt className="font-semibold">Full Rental Total</dt>
+                                                <dd className="font-bold">{peso(total)}</dd>
+                                            </div>
+                                            <div
+                                                className={`rounded-lg border p-3 ${
+                                                    byDeposit
+                                                        ? 'bg-amber-50 border-amber-200 dark:bg-amber-900/20 dark:border-amber-800'
+                                                        : 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800'
+                                                }`}
+                                            >
+                                                <div className="flex justify-between gap-3">
+                                                    <dt
+                                                        className={`font-semibold ${
+                                                            byDeposit ? 'text-amber-800 dark:text-amber-300' : 'text-blue-800 dark:text-blue-300'
+                                                        }`}
+                                                    >
+                                                        Amount to Pay Now
+                                                    </dt>
+                                                    <dd
+                                                        className={`font-bold ${
+                                                            byDeposit ? 'text-amber-900 dark:text-amber-200' : 'text-blue-900 dark:text-blue-200'
+                                                        }`}
+                                                    >
+                                                        {peso(paid)}
+                                                    </dd>
+                                                </div>
+                                                <div className="flex justify-between gap-3 mt-1.5">
+                                                    <dt className="text-gray-600 dark:text-gray-400">Remaining Balance</dt>
+                                                    <dd className="font-medium">{peso(remaining)}</dd>
+                                                </div>
+                                                {byDeposit && (
+                                                    <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">
+                                                        Paid in full — the deposit covers this rental. ₱100 is taken from it every 30 days the tank is out, and the rest is refunded when you return it.
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </dl>
+                                    </CardContent>
+                                </Card>
+                            );
+                        })()}
 
                         {/* Contact Information */}
                         <Card>

@@ -53,7 +53,7 @@ class UserRentalController extends Controller
                     $rental = $request->rental;
                     $totalAmount = $rental->total_amount ?? 0;
                     $depositAmount = $rental->deposit_amount ?? 0;
-                    $remainingBalance = max($totalAmount - $depositAmount, 0);
+                    $remainingBalance = $rental->payment_type === 'deposit' ? 0.0 : max($totalAmount - $depositAmount, 0);
                     
                     if ($remainingBalance > 0) {
                         $billingInfo[] = [
@@ -113,7 +113,7 @@ class UserRentalController extends Controller
                     $rental = $request->rental;
                     $totalAmount = $rental->total_amount ?? 0;
                     $depositAmount = $rental->deposit_amount ?? 0;
-                    $remainingBalance = max($totalAmount - $depositAmount, 0);
+                    $remainingBalance = $rental->payment_type === 'deposit' ? 0.0 : max($totalAmount - $depositAmount, 0);
                     
                     if ($remainingBalance > 0) {
                         $billingInfo[] = [
@@ -391,7 +391,7 @@ class UserRentalController extends Controller
                     $rental = $request->rental;
                     $totalAmount = $rental->total_amount ?? 0;
                     $depositAmount = $rental->deposit_amount ?? 0;
-                    $remainingBalance = max($totalAmount - $depositAmount, 0);
+                    $remainingBalance = $rental->payment_type === 'deposit' ? 0.0 : max($totalAmount - $depositAmount, 0);
                     
                     if ($remainingBalance > 0) {
                         $billingInfo[] = [
@@ -446,7 +446,7 @@ class UserRentalController extends Controller
                     $rental = $request->rental;
                     $totalAmount = $rental->total_amount ?? 0;
                     $depositAmount = $rental->deposit_amount ?? 0;
-                    $remainingBalance = max($totalAmount - $depositAmount, 0);
+                    $remainingBalance = $rental->payment_type === 'deposit' ? 0.0 : max($totalAmount - $depositAmount, 0);
                     
                     if ($remainingBalance > 0) {
                         $billingInfo[] = [
@@ -773,7 +773,7 @@ class UserRentalController extends Controller
                     $rental = $request->rental;
                     $totalAmount = $rental->total_amount ?? 0;
                     $depositAmount = $rental->deposit_amount ?? 0;
-                    $remainingBalance = max($totalAmount - $depositAmount, 0);
+                    $remainingBalance = $rental->payment_type === 'deposit' ? 0.0 : max($totalAmount - $depositAmount, 0);
                     
                     if ($remainingBalance > 0) {
                         $billingInfo[] = [
@@ -995,7 +995,7 @@ class UserRentalController extends Controller
                     $rental = $request->rental;
                     $totalAmount = $rental->total_amount ?? 0;
                     $depositAmount = $rental->deposit_amount ?? 0;
-                    $remainingBalance = max($totalAmount - $depositAmount, 0);
+                    $remainingBalance = $rental->payment_type === 'deposit' ? 0.0 : max($totalAmount - $depositAmount, 0);
                     
                     if ($remainingBalance > 0) {
                         $sidebarBillingInfo[] = [
@@ -1190,7 +1190,8 @@ class UserRentalController extends Controller
             // Cash is handed over when the tank arrives (or at the counter for
             // pickup); a GCash order was paid when it was placed.
             'pay_on_arrival' => $released || $request->status === 'canceled' || $request->status === 'rejected' ? 0.0 : $collection['collect'],
-            // Left after that payment: the content charge on a Deposit order.
+            // Left after that payment: zero by Deposit (the deposit covers it)
+            // and by Full; a legacy partial keeps its balance.
             'balance' => $released ? round($billing['outstanding_balance'], 2) : $collection['balance_later'],
         ];
     }

@@ -49,6 +49,10 @@ export function ApproveRequestModal({
     onClose: () => void;
 }) {
     const hasDeposit = Number(request.security_deposit) > 0;
+    // Paid by Deposit the deposit covers the rental: show only what is paid now.
+    const byDeposit = request.payment_type === 'deposit';
+    const contentVat = byDeposit ? Math.min(Number(request.rental_charge ?? 0) * 0.12, Number(request.vat_amount ?? 0)) : 0;
+    const upfrontVat = byDeposit ? Math.max(Number(request.vat_amount ?? 0) - contentVat, 0) : Number(request.vat_amount ?? 0);
 
     return (
         <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50 p-4" onClick={() => !approving && onClose()}>
@@ -76,7 +80,7 @@ export function ApproveRequestModal({
 
                     {request.estimated_total != null && (
                         <dl className="space-y-1.5 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-                            {Number(request.rental_charge) > 0 && (
+                            {!byDeposit && Number(request.rental_charge) > 0 && (
                                 <div className="flex justify-between gap-3">
                                     <dt className="text-gray-600 dark:text-gray-400">{hasDeposit ? 'Content' : 'Rental Charge'}</dt>
                                     <dd className="font-medium">{peso(request.rental_charge)}</dd>
@@ -92,16 +96,17 @@ export function ApproveRequestModal({
                                 <dt className="text-gray-600 dark:text-gray-400">Delivery Fee</dt>
                                 <dd className="font-medium">{peso(request.delivery_fee)}</dd>
                             </div>
-                            {Number(request.vat_amount ?? 0) > 0 && (
+                            {(byDeposit ? upfrontVat : Number(request.vat_amount ?? 0)) > 0 && (
                                 <div className="flex justify-between gap-3">
                                     <dt className="text-gray-600 dark:text-gray-400">VAT (12%)</dt>
-                                    <dd className="font-medium">{peso(request.vat_amount)}</dd>
+                                    <dd className="font-medium">{peso(byDeposit ? upfrontVat : request.vat_amount)}</dd>
                                 </div>
                             )}
                             <div className="flex justify-between gap-3 border-t border-gray-200 pt-1.5 font-semibold dark:border-gray-700">
-                                <dt>Total</dt>
-                                <dd>{peso(request.estimated_total)}</dd>
+                                <dt>{byDeposit ? 'Amount to Pay Now' : 'Total'}</dt>
+                                <dd>{peso(byDeposit ? request.amount_paid : request.estimated_total)}</dd>
                             </div>
+                            {byDeposit && <p className="text-xs text-gray-500 dark:text-gray-400">The deposit covers this rental — nothing more to collect.</p>}
                         </dl>
                     )}
 

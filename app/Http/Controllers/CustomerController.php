@@ -293,7 +293,7 @@ class CustomerController extends Controller
                     $rental = $request->rental;
                     $totalAmount = $rental->total_amount ?? 0;
                     $depositAmount = $rental->deposit_amount ?? 0;
-                    $remainingBalance = max($totalAmount - $depositAmount, 0);
+                    $remainingBalance = $rental->payment_type === 'deposit' ? 0.0 : max($totalAmount - $depositAmount, 0);
                     
                     // Show all approved rentals, regardless of remaining balance
                     $billingInfo[] = [

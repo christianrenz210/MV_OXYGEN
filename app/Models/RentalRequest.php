@@ -128,10 +128,16 @@ class RentalRequest extends Model
             - (float) $this->security_deposit - (float) $this->delivery_fee, 0), 2);
     }
 
-    /** The VAT on the content charge, which by Deposit is paid later with it. */
+    /** The VAT on the content charge; covered by the deposit when paid by Deposit. */
     public function contentVat(): float
     {
         return $this->vat_amount > 0 ? min(\App\Services\Vat::of((float) $this->rental_charge), $this->vat_amount) : 0.0;
+    }
+
+    /** The VAT paid with the order: everything except the content's own VAT. */
+    public function upfrontVat(): float
+    {
+        return round(max($this->vat_amount - $this->contentVat(), 0), 2);
     }
 
     public function customer(): BelongsTo
@@ -302,7 +308,11 @@ class RentalRequest extends Model
             $amountPaid = (float) ($this->amount_paid ?? 0);
         }
 
-        $outstandingBalance = max($totalAmount - $amountPaid, 0);
+        // Paid by Deposit: the deposit (plus the delivery fee) is the whole
+        // payment — the content charge comes out of the deposit itself
+        // (DepositPlan), so nothing is left as a balance.
+        $byDeposit = \App\Services\DepositPlan::applies($this);
+        $outstandingBalance = $byDeposit ? 0.0 : max($totalAmount - $amountPaid, 0);
         $paymentStatus = $amountPaid <= 0
             ? 'unpaid'
             : ($outstandingBalance <= 0 ? 'fully_paid' : 'partially_paid');
@@ -383,10 +393,12 @@ class RentalRequest extends Model
         $refill = (bool) $this->source_rental_id;
 
         $lines = array_values(array_filter([
-            [$refill ? 'Content / Refill' : ($byDeposit ? 'Content charge' : 'Rental charge'), round((float) $this->rental_charge, 2)],
+            // Paid by Deposit the deposit covers the rental, so the receipt
+            // shows only what was paid now: deposit, delivery fee, its VAT.
+            [$refill ? 'Content / Refill' : ($byDeposit ? 'Content charge (covered by the deposit)' : 'Rental charge'), round((float) $this->rental_charge, 2)],
             [$byDeposit ? 'Deposit (refundable)' : 'Security deposit (refundable)', round((float) $this->security_deposit, 2)],
             ['Delivery fee', round((float) $this->delivery_fee, 2)],
-            ['VAT (12%)', $this->vat_amount],
+            ['VAT (12%)', $byDeposit ? $this->upfrontVat() : $this->vat_amount],
         ], fn ($line) => $line[1] > 0));
 
         $tanks = $this->tanks->map(fn (Tank $t) => ['tank_id' => $t->tank_id, 'tank_type' => $t->tank_type])->all();
@@ -473,7 +485,9 @@ class RentalRequest extends Model
             'cash_amount' => $cash,
             'change' => $cash !== null ? round(max($cash - $amount, 0), 2) : 0.0,
             'collect' => $this->payment_method === 'gcash' ? 0.0 : $amount,
-            'balance_later' => $this->estimated_total !== null ? round(max((float) $this->estimated_total - $amount, 0), 2) : 0.0,
+            'balance_later' => \App\Services\DepositPlan::applies($this) || $this->estimated_total === null
+                ? 0.0
+                : round(max((float) $this->estimated_total - $amount, 0), 2),
         ];
     }
 

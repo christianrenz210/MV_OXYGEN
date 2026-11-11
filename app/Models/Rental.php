@@ -55,6 +55,12 @@ class Rental extends Model
 
     public function getOutstandingBalanceAttribute(): float
     {
+        // Paid by Deposit: the deposit covers the rental (the gas is deducted
+        // from it, ₱100 every 30 days out), so nothing more is owed.
+        if ($this->payment_type === 'deposit') {
+            return 0.0;
+        }
+
         return max((float) ($this->total_amount ?? 0) - $this->amount_paid, 0);
     }
 

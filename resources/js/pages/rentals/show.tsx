@@ -193,19 +193,23 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, collec
         }).format(Number(value ?? 0));
 
     const depositAmount = rentalRequest.rental?.deposit_amount ?? 0;
+    const byDepositPlan = rentalRequest.payment_type === 'deposit';
     const minimumReleasePayment = rentalRequest.minimum_release_payment;
     const totalRentalCost = rentalRequest.rental?.total_amount ?? null;
-    const remainingBalance = totalRentalCost !== null ? Math.max(totalRentalCost - depositAmount, 0) : null;
+    const remainingBalance = totalRentalCost !== null ? (byDepositPlan ? 0 : Math.max(totalRentalCost - depositAmount, 0)) : null;
     const depositStatus = rentalRequest.rental?.deposit_status ?? 'pending';
     // The balance falls due once the tank reaches the customer.
     const tankDelivered = !!rentalRequest.pod_delivered_at || rentalRequest.status === 'delivered' || rentalRequest.status === 'completed';
-    const byDepositPlan = rentalRequest.payment_type === 'deposit';
+    // Paid by Deposit the deposit covers the rental (the gas is deducted from
+    // it, ₱100 every 30 days out), so there is no balance to collect and the
+    // content charge is not billed again.
+    const contentVat = Math.min(Number(rentalRequest.rental_charge ?? 0) * 0.12, Number(rentalRequest.vat_amount ?? 0));
     const priceLines = ([
-        [rentalRequest.source_rental_id ? 'Content / Refill' : byDepositPlan ? 'Content Charge (Price)' : 'Rental Charge (Price)', Number(rentalRequest.rental_charge ?? 0)],
+        [rentalRequest.source_rental_id ? 'Content / Refill' : byDepositPlan ? null : 'Rental Charge (Price)', Number(rentalRequest.rental_charge ?? 0)],
         [byDepositPlan ? 'Tank Deposit (refundable)' : 'Security Deposit (refundable)', Number(rentalRequest.security_deposit ?? 0)],
         ['Delivery Fee', Number(rentalRequest.delivery_fee ?? 0)],
-        ['VAT (12%)', Number(rentalRequest.vat_amount ?? 0)],
-    ] as [string, number][]).filter(([, amount]) => amount > 0);
+        ['VAT (12%)', byDepositPlan ? Math.max(Number(rentalRequest.vat_amount ?? 0) - contentVat, 0) : Number(rentalRequest.vat_amount ?? 0)],
+    ] as [string | null, number][]).filter(([label, amount]) => label !== null && amount > 0) as [string, number][];
 
     // Deposit modal computed payment values
     const depositFormAmountNum = parseFloat(depositForm.amount) || 0;
@@ -716,6 +720,20 @@ export default function RentalShow({ rentalRequest, billing, depositPlan, collec
                                 <div className="overflow-x-auto">
                                     <table className="min-w-max w-full text-sm">
                                     <tbody>
+                                        <tr className="border-b border-gray-100 dark:border-gray-700">
+                                            <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400 w-1/3">Payment Option</td>
+                                            <td className="py-3 px-4 text-gray-800 dark:text-gray-100">
+                                                <span
+                                                    className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
+                                                        byDepositPlan
+                                                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300'
+                                                            : 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300'
+                                                    }`}
+                                                >
+                                                    {byDepositPlan ? 'Deposit Payment' : 'Full Payment'}
+                                                </span>
+                                            </td>
+                                        </tr>
                                         <tr className="border-b border-gray-100 dark:border-gray-700">
                                             <td className="py-3 px-4 font-medium text-gray-500 dark:text-gray-400 w-1/3">Deposit Status</td>
                                             <td className="py-3 px-4 text-gray-800 dark:text-gray-100">

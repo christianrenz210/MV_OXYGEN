@@ -356,7 +356,7 @@ it('takes a deposit by GCash', function () {
         'cash_amount' => null, 'reference_number' => '1012345678909',
     ])->assertSessionHasNoErrors();
 
-    // Deposit ₱5,000 and delivery ₱50 now; the ₱500 content is the balance.
+    // Deposit ₱5,000 and delivery ₱50 now; the deposit covers the content.
     $r = RentalRequest::sole();
     expect($r->payment_method)->toBe('gcash')
         ->and($r->payment_type)->toBe('deposit')
@@ -364,8 +364,8 @@ it('takes a deposit by GCash', function () {
         ->and((float) $r->rental_charge)->toBe(500.0)
         ->and((float) $r->estimated_total)->toBe(5550.0)
         ->and((float) $r->amount_paid)->toBe(5050.0)
-        ->and($r->getBillingSummary()['outstanding_balance'])->toBe(500.0)
-        ->and($r->getBillingSummary()['payment_status'])->toBe('partially_paid');
+        ->and($r->getBillingSummary()['outstanding_balance'])->toBe(0.0)
+        ->and($r->getBillingSummary()['payment_status'])->toBe('fully_paid');
 });
 
 it('charges the barangay\'s delivery fee where one is set, else 10%', function () {
@@ -424,7 +424,7 @@ it('charges the owner content price once per cylinder for every tank type', func
         // Deliberately different from the owner's prices: inventory cannot override the quote.
         cylinders($type, 2, 'available', 123);
     }
-    // Both types are charged content, deposit and delivery; Deposit leaves the content as the balance.
+    // Both types are charged content, deposit and delivery; the deposit covers the content.
     $rental = $content * 2;
     $security = $deposit * 2;
     $delivery = min(200.0, max(50.0, round($content * 2 * 0.1, 2)));
@@ -444,7 +444,7 @@ it('charges the owner content price once per cylinder for every tank type', func
         ->and((float) $r->delivery_fee)->toBe($delivery)
         ->and((float) $r->estimated_total)->toBe($total)
         ->and((float) $r->amount_paid)->toBe($due)
-        ->and($r->getBillingSummary()['outstanding_balance'])->toBe($total - $due);
+        ->and($r->getBillingSummary()['outstanding_balance'])->toBe(0.0);
 })->with([
     ['Medical Oxygen Big', 7000.0, 600.0],
     ['Flask Type Standard', 3500.0, 400.0],

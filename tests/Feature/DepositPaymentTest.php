@@ -12,9 +12,10 @@ use Inertia\Testing\AssertableInertia;
 
 /**
  * Paying by Deposit: the customer pays the listed deposit per cylinder and the
- * delivery fee up front, and owes the content charge as a balance. Every
- * full 30 days the tank is out, ₱100 is taken from the deposit; the rest is
- * refunded on return. It replaces Partial Payment on the customer's form.
+ * delivery fee up front, and that is the whole payment — the deposit covers
+ * the rental, so nothing is owed later. Every full 30 days the tank is out,
+ * ₱100 is taken from the deposit; the rest is refunded on return. It replaces
+ * Partial Payment on the customer's form.
  */
 
 beforeEach(function () {
@@ -89,7 +90,7 @@ it('offers Full Payment and Deposit, with the deposit limits, on the form', func
         ->not->toContain('Partial Payment');
 });
 
-it('takes the deposit with the delivery fee and leaves the content charge as the balance', function () {
+it('takes the deposit with the delivery fee and leaves nothing owed', function () {
     depositRequest()->assertSessionHasNoErrors();
 
     $r = RentalRequest::sole();
@@ -100,9 +101,10 @@ it('takes the deposit with the delivery fee and leaves the content charge as the
         ->and((float) $r->estimated_total)->toBe(11075.0)
         // The deposit and delivery fee, whatever the page sent.
         ->and((float) $r->amount_paid)->toBe(10075.0)
-        ->and($r->getBillingSummary()['outstanding_balance'])->toBe(1000.0)
-        ->and($r->getBillingSummary()['payment_status'])->toBe('partially_paid')
-        // The tank can go out on what was paid now; the content is collected later.
+        // The deposit covers the rental: no balance is left to collect.
+        ->and($r->getBillingSummary()['outstanding_balance'])->toBe(0.0)
+        ->and($r->getBillingSummary()['payment_status'])->toBe('fully_paid')
+        // The tank can go out on what was paid now.
         ->and($r->minimum_release_payment)->toBe(10075.0);
 });
 
@@ -186,19 +188,14 @@ it('counts only what was taken from a deposit as rental sales', function () {
         ->and($rows->sole()['charge'])->toBe(275.0);
 });
 
-it('counts the content charge as a sale, unpaid until the balance is paid', function () {
+it('books the content charge as paid from the deposit', function () {
     $request = depositOut(65, 3000, 75, 500);
     $report = fn () => app(RentalReport::class)->rows(CarbonImmutable::parse('2026-07-01'), CarbonImmutable::parse('2026-10-31'), ['status' => '', 'tank_type' => '', 'customer' => ''])->sole();
 
+    // The deposit covers the content charge, so it is paid in the books.
     expect($report()['charge'])->toBe(775.0)
-        ->and($report()['paid'])->toBe(275.0);
-
-    $this->actingAs($this->admin)->post("/rentals/{$request->id}/pay-remaining-balance", [
-        'amount' => 500, 'payment_method' => 'cash', 'cash_amount' => 500,
-    ])->assertSessionHasNoErrors();
-
-    expect($request->fresh()->getBillingSummary()['outstanding_balance'])->toBe(0.0)
-        ->and($report()['paid'])->toBe(775.0);
+        ->and($report()['paid'])->toBe(775.0)
+        ->and($request->fresh()->getBillingSummary()['outstanding_balance'])->toBe(0.0);
 
     $this->actingAs($this->admin)->post("/rentals/{$request->id}/return")
         ->assertSessionHas('success', 'Tank marked as returned. Refund ₱2,800.00 of the ₱3,000.00 deposit (₱200.00 deducted).');
@@ -207,14 +204,14 @@ it('counts the content charge as a sale, unpaid until the balance is paid', func
         ->and(Sale::sole()->payment_status)->toBe('fully_paid');
 });
 
-it('leaves content still owed unpaid on the sale booked at return', function () {
+it('covers the content charge from the deposit on the sale booked at return', function () {
     $request = depositOut(65, 3000, 75, 500);
 
     $this->actingAs($this->admin)->post("/rentals/{$request->id}/return")->assertSessionHas('success');
 
     expect((float) Sale::sole()->total_amount)->toBe(775.0)
-        ->and((float) Sale::sole()->amount_paid)->toBe(275.0)
-        ->and(Sale::sole()->payment_status)->toBe('partially_paid');
+        ->and((float) Sale::sole()->amount_paid)->toBe(775.0)
+        ->and(Sale::sole()->payment_status)->toBe('fully_paid');
 });
 
 it('shows the customer and staff where the deposit stands', function () {
@@ -244,10 +241,10 @@ it('lists the tank deposit on each rental and what comes back on return', functi
         ->component('rentals/index')
         ->where('rentalRequests', fn ($rows) => collect($rows)->firstWhere('id', $byDeposit->id)['deposit_info'] == [
             'payment_type' => 'deposit', 'tank_deposit' => 3000, 'deducted' => 200, 'refund_due' => 2800,
-            'periods' => 2, 'paid' => 3075, 'balance' => 1100, 'returned' => false,
-            // The price beside it; the tank is out, so the balance is due now.
+            'periods' => 2, 'paid' => 3075, 'balance' => 0, 'returned' => false,
+            // The price beside it; the deposit covers the rental, so it is settled.
             'content' => 1100, 'delivery_fee' => 75, 'vat' => 0, 'total' => 4175,
-            'delivered' => true, 'balance_due' => 'due_now',
+            'delivered' => true, 'balance_due' => 'settled',
         ] && collect($rows)->firstWhere('id', $full->id)['deposit_info'] == [
             // Full Payment: nothing is taken; the whole deposit comes back.
             'payment_type' => 'full', 'tank_deposit' => 1000, 'deducted' => 0, 'refund_due' => 1000,
@@ -284,7 +281,7 @@ it('approves with the payment the customer chose, nothing typed again', function
         ->where('collection.method', 'cash')
         ->where('collection.collect', 10075)
         ->where('collection.change', 425)
-        ->where('collection.balance_later', 1000)
+        ->where('collection.balance_later', 0)
     );
 
     $this->actingAs($this->admin)->post("/rentals/{$r->id}/approve")->assertSessionHas('success');
@@ -326,7 +323,7 @@ it('gives the rentals list what each request collects, for its Approve summary',
         ->where('rentalRequests.0.payment_type', 'deposit')
         ->where('rentalRequests.0.collection.collect', 10075)
         ->where('rentalRequests.0.collection.change', 425)
-        ->where('rentalRequests.0.collection.balance_later', 1000)
+        ->where('rentalRequests.0.collection.balance_later', 0)
     );
 });
 
@@ -345,7 +342,7 @@ it('shows on Track Delivery what was ordered and the cash to pay on delivery', f
         ->where('rental.order.unit_price', 550)
         ->where('rental.order.total', 4175)
         ->where('rental.order.pay_on_arrival', 3075)
-        ->where('rental.order.balance', 1100)
+        ->where('rental.order.balance', 0)
     );
 
     // Paid by GCash when ordered: nothing to hand over.
@@ -355,25 +352,28 @@ it('shows on Track Delivery what was ordered and the cash to pay on delivery', f
     );
 });
 
-it('by Deposit takes the VAT on the delivery fee now and the content VAT with the balance', function () {
+it('by Deposit takes the VAT on the delivery fee now, the content VAT covered by the deposit', function () {
     config(['tanks.vat.rate' => 0.12]);
     depositRequest(['cash_amount' => 10500])->assertSessionHasNoErrors();
 
-    // Content 1,000 (VAT 120, paid later) · deposit 10,000 · delivery 75 (VAT 9, paid now).
+    // Content 1,000 (VAT 120, covered by the deposit) · deposit 10,000 · delivery 75 (VAT 9, paid now).
     $r = RentalRequest::sole();
     expect($r->vat_amount)->toBe(129.0)
         ->and((float) $r->estimated_total)->toBe(11204.0)
         ->and((float) $r->amount_paid)->toBe(10084.0)
         ->and($r->minimum_release_payment)->toBe(10084.0)
-        ->and($r->collection()['balance_later'])->toBe(1120.0);
+        ->and($r->collection()['balance_later'])->toBe(0.0);
 
     $this->actingAs($this->admin)->post("/rentals/{$r->id}/approve")->assertSessionHas('success');
     expect((float) Rental::sole()->total_amount)->toBe(11204.0)
-        ->and($r->fresh()->getBillingSummary()['outstanding_balance'])->toBe(1120.0);
+        ->and((float) Rental::sole()->deposit_amount)->toBe(10084.0)
+        ->and(Rental::sole()->deposit_status)->toBe('paid')
+        ->and($r->fresh()->getBillingSummary()['outstanding_balance'])->toBe(0.0);
 });
 
-it('shows the price, what was paid and the balance due once the tank is delivered', function () {
+it('shows the price, what was paid and nothing owed on a deposit rental', function () {
     // Like RNT-0057: ₱900 content, ₱7,000 deposit, ₱90 delivery, 12% VAT on content and delivery.
+    config(['tanks.vat.rate' => 0.12]);
     $request = RentalRequest::create([
         'customer_id' => $this->customer->id, 'tank_type' => 'Medical Oxygen Medium', 'quantity' => 1,
         'contact_number' => '+639171234567', 'address' => 'a', 'purpose' => 'p', 'status' => 'approved',
@@ -394,21 +394,22 @@ it('shows the price, what was paid and the balance due once the tank is delivere
         ->and($info['vat'])->toBe(118.8)
         ->and($info['total'])->toBe(8108.8)
         ->and($info['paid'])->toBe(7100.8)
-        ->and($info['balance'])->toBe(1008.0)
-        ->and($info['balance_due'])->toBe('on_delivery');
+        // The deposit covers the rental, so nothing is owed.
+        ->and($info['balance'])->toBe(0.0)
+        ->and($info['balance_due'])->toBe('settled');
 
     $receipt = $request->receipt();
     expect($receipt['number'])->toBe('RNT-' . str_pad((string) $request->id, 4, '0', STR_PAD_LEFT))
-        ->and($receipt['lines'])->toBe([['Content charge', 900.0], ['Deposit (refundable)', 7000.0], ['Delivery fee', 90.0], ['VAT (12%)', 118.8]])
-        ->and($receipt['balance'])->toBe(1008.0)
+        ->and($receipt['lines'])->toBe([
+            ['Content charge (covered by the deposit)', 900.0], ['Deposit (refundable)', 7000.0],
+            ['Delivery fee', 90.0], ['VAT (12%)', 10.8],
+        ])
+        ->and($receipt['balance'])->toBe(0.0)
         ->and($receipt['source'])->toBe('Online order');
-
-    $request->update(['status' => 'delivered', 'pod_delivered_at' => now()]);
-    expect($request->fresh()->depositInfo()['balance_due'])->toBe('due_now');
 
     // The customer and the admin both get the receipt.
     $this->actingAs($this->user)->get("/user/rentals/{$request->id}")
-        ->assertInertia(fn (AssertableInertia $page) => $page->where('receipt.balance', 1008));
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('receipt.balance', 0));
     $this->actingAs($this->admin)->get("/rentals/{$request->id}")
         ->assertInertia(fn (AssertableInertia $page) => $page->where('receipt.total', 8108.8));
 });

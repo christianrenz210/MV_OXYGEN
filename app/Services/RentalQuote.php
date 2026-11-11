@@ -21,11 +21,11 @@ use Carbon\CarbonImmutable;
  *
  * Both payment types are charged all of them. Full Payment pays the whole total
  * up front. Paid by Deposit (DepositPlan), only the deposit and the delivery
- * fee (with their VAT) are paid up front; the content charge and its VAT stay
- * as the balance, and ₱100 is taken from the deposit every 30 days the tank is out.
- * Types outside the price list keep their existing inventory pricing: the
- * rental rate per 7-day block, with the minimum deposit (Full Payment) or
- * the deposit the customer enters (Deposit).
+ * fee (with their VAT) are paid up front, and that is the whole payment: the
+ * deposit covers the rental (the gas is deducted from it, ₱100 every 30 days
+ * out), so no balance is left. Types outside the price list keep their
+ * existing inventory pricing: the rental rate per 7-day block, with the
+ * minimum deposit (Full Payment) or the deposit the customer enters (Deposit).
  */
 class RentalQuote
 {

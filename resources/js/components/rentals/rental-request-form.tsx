@@ -1286,7 +1286,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
 
                 {/* 8. Estimated Charges: the final amount after choosing payment. */}
                 <Section n={editing ? 7 : 8} title="Estimated Charges">
-                    {byDeposit && !editing ? (
+                    {byDeposit ? (
                         <dl className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm dark:border-blue-800 dark:bg-blue-900/20">
                             <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
@@ -1328,11 +1328,19 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                 </div>
                             )}
                             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-blue-300 pt-2 dark:border-blue-800">
-                                <dt className="font-semibold text-gray-800 dark:text-gray-100">Deposit to Pay</dt>
+                                <dt className="font-semibold text-gray-800 dark:text-gray-100">Amount to Pay Now</dt>
                                 <dd className="text-2xl font-bold text-blue-700 tabular-nums dark:text-blue-300" aria-live="polite">
                                     {peso(amountPaid)}
                                 </dd>
                             </div>
+                            <div className="flex justify-between gap-2 text-sm">
+                                <dt className="text-gray-700 dark:text-gray-300">Remaining Balance</dt>
+                                <dd className="shrink-0 font-semibold text-emerald-700 dark:text-emerald-400">₱0.00</dd>
+                            </div>
+                            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-300">
+                                Paid in full — the deposit covers this rental.
+                                {plan && ` ${peso(plan.deduction)} is taken from it every ${plan.every_days} days the tank is out, and the rest is refunded when you return it.`}
+                            </p>
                         </dl>
                     ) : (
                         <dl className="space-y-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm dark:border-blue-800 dark:bg-blue-900/20">

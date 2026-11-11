@@ -175,7 +175,7 @@ it('prices a type with no price list per 7 days, with the minimum deposit, as Re
     expect((float) RentalRequest::sole()->rental->total_amount)->toBe(2000.0);
 });
 
-it('takes a Deposit like Request a Rental: the tank deposit now, the content as the balance', function () {
+it('takes a Deposit like Request a Rental: the tank deposit now, nothing owed after', function () {
     openShift();
 
     checkout(['payment_type' => 'deposit'])->assertSessionHasErrors('amount_paid');
@@ -189,7 +189,8 @@ it('takes a Deposit like Request a Rental: the tank deposit now, the content as 
         ->and((float) $request->rental->total_amount)->toBe(16570.0)
         ->and((float) $request->rental->deposit_amount)->toBe(14000.0)
         ->and($request->rental->deposit_type)->toBe('Deposit')
-        ->and($request->getBillingSummary()['outstanding_balance'])->toBe(2570.0);
+        // The deposit covers the rental, so there is no balance.
+        ->and($request->getBillingSummary()['outstanding_balance'])->toBe(0.0);
 
     // ₱100 comes off the deposit every 30 days out, as online.
     $this->travel(31)->days();

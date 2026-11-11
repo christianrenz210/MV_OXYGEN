@@ -348,12 +348,12 @@ it('releases at the store only a Store Pickup order', function () {
 });
 
 it('tells the rider how much cash to collect on a delivery, and nothing on a return pickup', function () {
-    // Deposit, cash: deposit and delivery fee now; the content is paid later.
+    // Deposit, cash: deposit and delivery fee now; the deposit covers the content.
     $this->request->update([
         'payment_type' => 'deposit', 'payment_method' => 'cash', 'rental_charge' => 500, 'security_deposit' => 5000,
         'delivery_fee' => 50, 'estimated_total' => 5550, 'amount_paid' => 5050, 'cash_amount' => 6000,
     ]);
-    $this->request->rental->update(['total_amount' => 5550, 'deposit_amount' => 5050, 'deposit_status' => 'partial_paid']);
+    $this->request->rental->update(['total_amount' => 5550, 'deposit_amount' => 5050, 'deposit_status' => 'paid']);
     assignRider()->assertSessionHas('success');
     $delivery = DeliveryTask::sole();
 
@@ -362,7 +362,7 @@ it('tells the rider how much cash to collect on a delivery, and nothing on a ret
         ->where('tasks.0.collection.collect', 5050)
         ->where('tasks.0.collection.cash_amount', 6000)
         ->where('tasks.0.collection.change', 950)
-        ->where('tasks.0.collection.balance_later', 500)
+        ->where('tasks.0.collection.balance_later', 0)
     );
 
     $this->actingAs($this->rider)->post("/rider/tasks/{$delivery->id}/start");

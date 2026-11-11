@@ -216,7 +216,10 @@ class RentalController extends Controller
             $rentalData['deposit_amount'] = $depositAmount;
             $rentalData['deposit_payment_method'] = $paymentMethod ?? 'cash';
             $rentalData['deposit_payment_date'] = now();
-            $rentalData['deposit_status'] = $depositAmount >= $totalAmount && $totalAmount > 0 ? 'paid' : 'partial_paid';
+            // Paid by Deposit the deposit covers the rental, so the payment is
+            // complete as soon as the deposit is in.
+            $rentalData['deposit_status'] = $paymentType === \App\Services\DepositPlan::TYPE
+                || ($depositAmount >= $totalAmount && $totalAmount > 0) ? 'paid' : 'partial_paid';
             $rentalData['deposit_reference_number'] = $referenceNumber;
             $rentalData['payment_type'] = $paymentType ?? ($depositAmount >= $totalAmount && $totalAmount > 0 ? 'full' : 'partial');
             $rentalData['cash_amount'] = $paymentMethod === 'cash' ? $cashAmount : null;
