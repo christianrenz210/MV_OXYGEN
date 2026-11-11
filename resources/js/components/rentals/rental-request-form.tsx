@@ -2,7 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { AlertTriangle, MapPin, Package, Phone, Search, User } from 'lucide-react';
 import TermsModal from '@/components/terms-modal';
 import { GcashPaymentField } from '@/components/gcash-payment-field';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { formatPhoneNumber, isValidPhilippinePhone, sanitizePhoneDigits, stripCountryCode } from '@/utils/phone';
 import { nameOnly } from '@/lib/utils';
 import { addressPartError } from '@/lib/address';
@@ -276,7 +276,6 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
         // Nothing chosen until the customer picks Cash or GCash, so no cash or
         // reference field shows before then.
         payment_method: '' as '' | 'cash' | 'gcash',
-        amount_paid: '',
         cash_amount: '',
         reference_number: '',
         terms_accepted: false,
@@ -313,6 +312,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
     // Paying by Deposit (a request being edited keeps how it was paid).
     const plan = pricing.deposit_plan;
     const byDeposit = editing ? request?.payment_type === 'deposit' : form.payment_type === 'deposit';
+    const showDepositBreakdown = byDeposit && !editing;
     const fixedDeposit = tank?.deposit != null;
     const depositAmount = fixedDeposit
         ? tank.deposit! * Math.max(quantity, 1)
@@ -346,23 +346,18 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
         const vat = Math.round((contentVat + upfrontVat) * 100) / 100;
         const total = Math.round((rental + deposit + deliveryFee + vat) * 100) / 100;
         const due = byDeposit ? Math.round((deposit + deliveryFee + upfrontVat) * 100) / 100 : total;
-        return { days, blocks, rental, deliveryFee, deposit, vat, contentVat, total, due };
+        const balance = Math.max(Math.round((total - due) * 100) / 100, 0);
+        return { days, blocks, rental, deliveryFee, deposit, vat, contentVat, upfrontVat, total, due, balance };
     }, [form.start_date, form.end_date, tank, quantity, delivery, pricing, feeBarangay, byDeposit, depositAmount, fixedDeposit]);
 
-    // What is paid now, cash or GCash: the whole total, or by Deposit the deposit
-    // and delivery fee. It follows the tank, dates, quantity, payment type and
-    // fulfillment method as they change.
-    useEffect(() => {
-        if (editing || !tank) return;
-        setForm((prev) => ({ ...prev, amount_paid: quote.due.toFixed(2) }));
-    }, [editing, quote.due, tank]);
+    // Display and submit the same calculated amount immediately when the quote changes.
+    const amountPaid = quote.due;
 
     const changePaymentType = (type: 'full' | 'deposit') => {
         setForm((prev) => ({ ...prev, payment_type: type }));
         setErrors((prev) => ({ ...prev, payment_type: '', amount_paid: '', deposit_amount: '' }));
     };
 
-    const amountPaid = parseFloat(form.amount_paid) || 0;
     const datesOk = quote.days > 0;
 
     // A size starts filled to its own capacity; the smaller amounts stay in the list.
@@ -974,8 +969,41 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
 
                     {/* 7. Estimated Charges */}
                     <Section n={7} title="Estimated Charges">
+                        {showDepositBreakdown && (
+                            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-900/20">
+                                <dl className="space-y-2 text-sm">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-3 dark:border-amber-800">
+                                        <dt className="font-semibold text-gray-800 dark:text-gray-100">
+                                            Balance to Pay on {delivery ? 'Delivery' : 'Pickup'}
+                                        </dt>
+                                        <dd className="text-2xl font-bold tabular-nums text-amber-700 dark:text-amber-400">{peso(quote.balance)}</dd>
+                                    </div>
+                                    <div className="flex justify-between gap-3">
+                                        <dt className="text-gray-700 dark:text-gray-300">
+                                            {fixedDeposit ? 'Content Charge' : 'Rental Charge'}
+                                            {tank && datesOk && (
+                                                <span className="block text-xs text-gray-500 dark:text-gray-400">
+                                                    {peso(tank.price)} × {Math.max(quantity, 1)} {quantity === 1 ? 'tank' : 'tanks'}
+                                                    {!fixedDeposit && <> × {quote.blocks} {quote.blocks === 1 ? 'period' : 'periods'} of {pricing.rate_basis_days} days</>}
+                                                </span>
+                                            )}
+                                        </dt>
+                                        <dd className="shrink-0 font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
+                                    </div>
+                                    {quote.contentVat > 0 && (
+                                        <div className="flex justify-between gap-3">
+                                            <dt className="text-gray-700 dark:text-gray-300">VAT on {fixedDeposit ? 'content' : 'rental'} ({Math.round((pricing.vat?.rate ?? 0) * 100)}%)</dt>
+                                            <dd className="shrink-0 font-semibold text-gray-800 dark:text-gray-100">{peso(quote.contentVat)}</dd>
+                                        </div>
+                                    )}
+                                </dl>
+                                <p className="mt-3 text-xs text-amber-800 dark:text-amber-300">
+                                    Balance after this payment, paid {delivery ? 'once the tank is delivered' : 'when you pick up the tank'}.
+                                </p>
+                            </div>
+                        )}
                         <dl className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-800 dark:bg-blue-900/20 space-y-2">
-                            <div className="flex justify-between gap-3">
+                            {!showDepositBreakdown && <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
                                     {fixedDeposit ? 'Content Charge' : 'Rental Charge'}
                                     {tank && datesOk && (
@@ -987,7 +1015,7 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                     {byDeposit && <span className="block text-xs text-gray-500 dark:text-gray-400">Your balance: paid once the tank is delivered.</span>}
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.rental)}</dd>
-                            </div>
+                            </div>}
                             {quote.deposit > 0 && <div className="flex justify-between gap-3">
                                 <dt className="text-gray-700 dark:text-gray-300">
                                     {fixedDeposit ? 'Tank Deposit' : byDeposit ? 'Deposit' : 'Security Deposit'} <span className="text-xs text-gray-500">(refundable)</span>
@@ -1015,20 +1043,33 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                 </dt>
                                 <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.deliveryFee)}</dd>
                             </div>
-                            {pricing.vat && pricing.vat.rate > 0 && (
+                            {pricing.vat && pricing.vat.rate > 0 && (!showDepositBreakdown || quote.upfrontVat > 0) && (
                                 <div className="flex justify-between gap-3">
                                     <dt className="text-gray-700 dark:text-gray-300">
                                         VAT ({Math.round(pricing.vat.rate * 100)}%)
                                         <span className="block text-xs text-gray-500 dark:text-gray-400">
-                                            {pricing.vat.on_deposit ? 'On the content, deposit and delivery fee' : 'On the content and delivery fee'}
-                                            {byDeposit && quote.contentVat > 0 && ` · ${peso(quote.contentVat)} of it is paid with the content once the tank is delivered`}
+                                            {showDepositBreakdown
+                                                ? pricing.vat.on_deposit
+                                                    ? `On the deposit${quote.deliveryFee > 0 ? ' and delivery fee' : ''}`
+                                                    : 'On the delivery fee'
+                                                : pricing.vat.on_deposit ? 'On the content, deposit and delivery fee' : 'On the content and delivery fee'}
+                                            {byDeposit && !showDepositBreakdown && quote.contentVat > 0 && ` · ${peso(quote.contentVat)} of it is paid with the content once the tank is delivered`}
                                         </span>
                                     </dt>
-                                    <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(quote.vat)}</dd>
+                                    <dd className="font-semibold text-gray-800 dark:text-gray-100">{peso(showDepositBreakdown ? quote.upfrontVat : quote.vat)}</dd>
+                                </div>
+                            )}
+                            {showDepositBreakdown && (
+                                <div className="flex flex-wrap justify-between gap-2 border-t border-blue-300 pt-2 dark:border-blue-800">
+                                    <dt className="font-semibold text-gray-800 dark:text-gray-100">Amount to Pay</dt>
+                                    <dd className="font-bold text-blue-600 dark:text-blue-400">{peso(amountPaid)}</dd>
                                 </div>
                             )}
                             <div className="flex justify-between gap-3 border-t border-blue-300 pt-2 dark:border-blue-800">
-                                <dt className="text-base font-bold text-gray-800 dark:text-gray-100">Estimated Total</dt>
+                                <dt className="text-base font-bold text-gray-800 dark:text-gray-100">
+                                    Estimated Total
+                                    {showDepositBreakdown && <span className="block text-xs font-normal text-gray-500 dark:text-gray-400">Amount to Pay + Balance</span>}
+                                </dt>
                                 <dd className="text-xl font-bold text-blue-600 dark:text-blue-400">{peso(quote.total)}</dd>
                             </div>
                             {editing && alreadyPaid > 0 && (
@@ -1102,21 +1143,18 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                     </div>
                                 )}
                                 <div>
-                                    <Label htmlFor="amount_paid">Amount to Pay (₱) *</Label>
-                                    <input
+                                    <Label htmlFor="amount_paid">Amount to Pay (₱)</Label>
+                                    <output
                                         id="amount_paid"
-                                        type="number"
-                                        step="0.01"
-                                        value={form.amount_paid}
-                                        disabled
-                                        className={`${input(errors.amount_paid)} bg-gray-100 dark:bg-gray-800`}
-                                        placeholder="0.00"
-                                        required
-                                    />
+                                        aria-describedby="amount_paid_help"
+                                        className={`block rounded-lg border bg-blue-50 p-4 text-2xl font-bold tabular-nums text-blue-700 dark:bg-blue-900/20 dark:text-blue-300 ${errors.amount_paid ? 'border-red-500' : 'border-blue-200 dark:border-blue-800'}`}
+                                    >
+                                        {peso(amountPaid)}
+                                    </output>
                                     <FieldError message={errors.amount_paid} />
-                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    <p id="amount_paid_help" className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                                         {byDeposit
-                                            ? `${quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee' : 'Your deposit'}${quote.vat - quote.contentVat > 0 ? ' and its VAT' : ''}. The content charge of ${peso(quote.rental + quote.contentVat)}${quote.contentVat > 0 ? ' (with VAT)' : ''} is your balance, paid once the tank is delivered.`
+                                            ? `${quote.deliveryFee > 0 ? 'Your deposit plus the delivery fee' : 'Your deposit'}${quote.upfrontVat > 0 ? ' and its VAT' : ''}. Your remaining balance is shown above in Estimated Charges.`
                                             : `Content, deposit${quote.deliveryFee > 0 ? ', delivery fee' : ''}${quote.vat > 0 ? ' and VAT' : ''}: the estimated total, paid in full.`}
                                     </p>
                                 </div>
@@ -1133,10 +1171,6 @@ export function RentalRequestForm({ tankTypes, profile, pricing, today, request,
                                 <GcashPaymentField amount={amountPaid} value={form.reference_number} onChange={(ref) => set('reference_number', ref)} onReceiptFile={setReceiptFile} error={errors.reference_number || errors.payment_receipt} />
                             )}
 
-                            <div className="flex justify-between border-t border-gray-200 pt-3 text-sm dark:border-gray-700">
-                                <span className="font-medium text-gray-700 dark:text-gray-300">Balance after this payment</span>
-                                <span className="font-bold text-amber-600 dark:text-amber-400">{peso(Math.max(quote.total - amountPaid, 0))}</span>
-                            </div>
                         </Section>
                     )}
 
