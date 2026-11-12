@@ -1,12 +1,9 @@
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem } from '@/types';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, MapPin } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
-import { alertDefaults } from '@/lib/toast';
 import { RentalRequestForm, type RentalFormPricing, type RentalFormProfile, type TankOption } from '@/components/rentals/rental-request-form';
-import { useEffect, useState } from 'react';
-import Swal from 'sweetalert2';
 
 interface Props {
     breadcrumbs?: BreadcrumbItem[];
@@ -16,7 +13,6 @@ interface Props {
     profile: RentalFormProfile;
     pricing: RentalFormPricing;
     today: string;
-    flash?: { success?: string; error?: string; new_request_id?: number; new_tracking_number?: string };
 }
 
 export default function RentalRequestCreate({
@@ -26,47 +22,7 @@ export default function RentalRequestCreate({
     profile,
     pricing,
     today,
-    flash,
 }: Props) {
-    const [showSuccess, setShowSuccess] = useState(false);
-
-    useEffect(() => {
-        if (flash?.success) setShowSuccess(true);
-    }, [flash]);
-
-    useEffect(() => {
-        if (!showSuccess) return;
-        const requestId = flash?.new_request_id;
-
-        // Built as elements so the tracking number stays plain text.
-        const body = document.createElement('div');
-        const lead = body.appendChild(document.createElement('p'));
-        lead.textContent = flash?.new_tracking_number
-            ? `Your rental request #${flash.new_tracking_number} has been submitted.`
-            : 'Your rental request has been submitted successfully.';
-        const next = body.appendChild(document.createElement('div'));
-        next.className = 'app-alert-note';
-        next.appendChild(document.createElement('strong')).textContent = 'What happens next';
-        next.appendChild(document.createElement('p')).textContent =
-            "Our team will review and confirm your rental request shortly. You'll be notified as it moves through Confirmed → Preparing → Out for Delivery.";
-
-        Swal.fire({
-            ...alertDefaults,
-            icon: 'success',
-            title: 'Rental Request Placed!',
-            html: body,
-            showDenyButton: true,
-            reverseButtons: true,
-            denyButtonText: 'View My Rentals',
-            confirmButtonText: requestId ? 'Track Rental' : 'Close',
-        }).then((result) => {
-            setShowSuccess(false);
-            if (result.isDenied) router.visit('/user/rentals');
-            else if (result.isConfirmed && requestId) router.visit(`/user/rentals/${requestId}`);
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showSuccess]);
-
     return (
         <AppLayout>
             <Head title="Request a Rental" />
@@ -94,7 +50,6 @@ export default function RentalRequestCreate({
                         profile={profile}
                         pricing={pricing}
                         today={today}
-                        onSubmitted={() => setShowSuccess(true)}
                     />
                 ) : (
                     <div role="alert" className="mx-auto max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-6 text-center dark:border-amber-800 dark:bg-amber-900/20">

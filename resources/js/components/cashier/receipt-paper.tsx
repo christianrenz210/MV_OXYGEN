@@ -37,7 +37,7 @@ export function ReceiptPaper({ title, number, issuedAt, cashier, onClose, childr
 
                     <ReceiptRule />
                     <ReceiptRow label="Date" value={issuedAt} />
-                    <ReceiptRow label="Cashier" value={cashier} />
+                    {cashier && <ReceiptRow label="Cashier" value={cashier} />}
                     <p className="mt-4 text-center text-sm font-semibold">Thank you!</p>
                     <p className="text-center text-[11px] text-gray-600">Please keep this receipt.</p>
                 </div>

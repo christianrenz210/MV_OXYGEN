@@ -374,31 +374,45 @@ class RentalRequest extends Model
     }
 
     /**
-     * The receipt for a rental ordered online, laid out like the counter's
-     * (CashierController::receipt) but with the full price breakdown. Issued
-     * once the request is approved; null before that and for a declined or
-     * cancelled request.
+     * A request receipt is available as soon as the order is saved, including
+     * before approval. Amounts promised at checkout are not proof of payment:
+     * cash is collected on arrival and GCash may still need verification.
      *
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    public function receipt(): ?array
+    public function receipt(): array
     {
-        if (! $this->rental || in_array($this->status, ['pending', 'rejected', 'canceled'], true)) {
-            return null;
-        }
-
         $this->loadMissing(['customer', 'tanks']);
         $billing = $this->getBillingSummary();
         $byDeposit = \App\Services\DepositPlan::applies($this);
         $refill = (bool) $this->source_rental_id;
+        $closed = in_array($this->status, ['rejected', 'canceled'], true);
+        $cashDue = $this->source !== 'counter' && $this->payment_method !== 'gcash'
+            && ! $this->isDelivered() && ! $this->paid_at;
+        $paymentReview = $this->payment_review;
+        $awaitingVerification = $paymentReview === 'awaiting';
+        $unverifiedGcash = $this->payment_method === 'gcash' && ($this->status === 'pending' || $closed)
+            && $paymentReview !== 'confirmed' && ! $this->paid_at;
+        $paid = $cashDue || $unverifiedGcash || $paymentReview === 'rejected'
+            ? 0.0 : round($billing['amount_paid'], 2);
+        $paymentDue = $cashDue && ! $closed ? round($billing['amount_paid'], 2) : 0.0;
+        $paymentPending = $awaitingVerification && ! $closed ? round($billing['amount_paid'], 2) : 0.0;
+        $paymentStatus = match (true) {
+            $paymentReview === 'rejected' => 'Payment rejected',
+            $closed && $paid <= 0 => 'No payment confirmed',
+            $awaitingVerification => 'GCash awaiting verification',
+            $cashDue => $this->fulfillment_method === 'pickup' ? 'Cash due on pickup' : 'Cash due on delivery',
+            $paid > 0 => 'Payment confirmed',
+            default => 'Unpaid',
+        };
 
         $lines = array_values(array_filter([
-            // Paid by Deposit the deposit covers the rental, so the receipt
-            // shows only what was paid now: deposit, delivery fee, its VAT.
+            // The quote includes content and VAT; Deposit covers the content
+            // and its VAT, so the payment required can be below this total.
             [$refill ? 'Content / Refill' : ($byDeposit ? 'Content charge (covered by the deposit)' : 'Rental charge'), round((float) $this->rental_charge, 2)],
             [$byDeposit ? 'Deposit (refundable)' : 'Security deposit (refundable)', round((float) $this->security_deposit, 2)],
             ['Delivery fee', round((float) $this->delivery_fee, 2)],
-            ['VAT (12%)', $byDeposit ? $this->upfrontVat() : $this->vat_amount],
+            ['VAT (12%)', $this->vat_amount],
         ], fn ($line) => $line[1] > 0));
 
         $tanks = $this->tanks->map(fn (Tank $t) => ['tank_id' => $t->tank_id, 'tank_type' => $t->tank_type])->all();
@@ -406,9 +420,19 @@ class RentalRequest extends Model
             $tanks = [['tank_id' => $this->assigned_tank_id, 'tank_type' => $this->primary_tank_type]];
         }
 
-        $paidAt = $this->paid_at ?? $this->payment_verified_at ?? $this->rental->created_at;
-
         return [
+            'title' => $this->status === 'pending' || $closed ? 'Request Receipt' : ($refill ? 'Refill Receipt' : 'Rental Receipt'),
+            'request_status' => match ($this->status) {
+                'pending' => 'Pending review',
+                'approved' => 'Approved',
+                'preparing' => 'Preparing',
+                'in_transit' => 'Out for delivery',
+                'delivered' => $this->fulfillment_method === 'pickup' ? 'Picked up' : 'Delivered',
+                'completed' => 'Completed',
+                'rejected' => 'Declined',
+                'canceled' => 'Cancelled',
+                default => ucfirst((string) $this->status),
+            },
             'number' => 'RNT-' . str_pad((string) $this->id, 4, '0', STR_PAD_LEFT),
             'tracking' => $this->tracking_number,
             'customer' => $this->customer?->name,
@@ -421,16 +445,19 @@ class RentalRequest extends Model
             'due' => $this->end_date ? \Illuminate\Support\Carbon::parse($this->end_date)->format('M j, Y') : null,
             'lines' => $lines,
             'total' => round($billing['total_amount'], 2),
-            'paid' => round($billing['amount_paid'], 2),
-            'balance' => round($billing['outstanding_balance'], 2),
-            'balance_note' => $billing['outstanding_balance'] > 0
+            'paid' => $paid,
+            'payment_due' => $paymentDue,
+            'payment_pending' => $paymentPending,
+            'payment_status' => $paymentStatus,
+            'balance' => $closed ? 0.0 : round($billing['outstanding_balance'], 2),
+            'balance_note' => ! $closed && $billing['outstanding_balance'] > 0
                 ? ($this->isDelivered() ? 'Balance is due now: the tank has been delivered.' : 'Balance is due when the tank is delivered.')
-                : null,
+                : ($byDeposit ? 'The content charge and its VAT are covered by the deposit.' : null),
             'payment_type' => $byDeposit ? 'Deposit' : ($this->payment_type === 'full' ? 'Full Payment' : ucfirst((string) ($this->payment_type ?? '—'))),
             'method' => $this->payment_method === 'gcash' ? 'GCash' : 'Cash',
             'reference' => $this->reference_number,
             'source' => $this->source === 'counter' ? 'Counter' : 'Online order',
-            'issued_at' => \Illuminate\Support\Carbon::parse($paidAt)->timezone('Asia/Manila')->format('M j, Y g:i A'),
+            'issued_at' => $this->created_at->copy()->timezone('Asia/Manila')->format('M j, Y g:i A'),
         ];
     }
 

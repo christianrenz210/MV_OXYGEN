@@ -402,7 +402,7 @@ it('shows the price, what was paid and nothing owed on a deposit rental', functi
     expect($receipt['number'])->toBe('RNT-' . str_pad((string) $request->id, 4, '0', STR_PAD_LEFT))
         ->and($receipt['lines'])->toBe([
             ['Content charge (covered by the deposit)', 900.0], ['Deposit (refundable)', 7000.0],
-            ['Delivery fee', 90.0], ['VAT (12%)', 10.8],
+            ['Delivery fee', 90.0], ['VAT (12%)', 118.8],
         ])
         ->and($receipt['balance'])->toBe(0.0)
         ->and($receipt['source'])->toBe('Online order');
@@ -414,7 +414,7 @@ it('shows the price, what was paid and nothing owed on a deposit rental', functi
         ->assertInertia(fn (AssertableInertia $page) => $page->where('receipt.total', 8108.8));
 });
 
-it('issues no receipt while a request is still pending', function () {
+it('issues a request receipt while a request is still pending', function () {
     $request = RentalRequest::create([
         'customer_id' => $this->customer->id, 'tank_type' => 'Medical Oxygen Medium', 'quantity' => 1,
         'contact_number' => '+639171234567', 'address' => 'a', 'purpose' => 'p', 'status' => 'pending',
@@ -422,5 +422,6 @@ it('issues no receipt while a request is still pending', function () {
         'rental_charge' => 900, 'security_deposit' => 7000, 'delivery_fee' => 90, 'estimated_total' => 8108.80,
     ]);
 
-    expect($request->receipt())->toBeNull();
+    expect($request->receipt())
+        ->toMatchArray(['title' => 'Request Receipt', 'request_status' => 'Pending review', 'paid' => 0.0, 'total' => 8108.8]);
 });

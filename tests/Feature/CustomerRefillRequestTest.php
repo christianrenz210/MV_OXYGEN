@@ -66,6 +66,21 @@ it('only takes refills: a new rental is requested from Request a Rental', functi
     expect(RentalRequest::count())->toBe(1);
 });
 
+it('opens a receipt on tracking immediately after a refill is submitted', function () {
+    $response = $this->actingAs($this->user)->post('/user/refills', refillPayload())->assertSessionHasNoErrors();
+    $order = RentalRequest::latest('id')->first();
+    $response->assertRedirect("/user/rentals/{$order->id}/track")->assertSessionHas('new_request_id', $order->id);
+    $this->get("/user/rentals/{$order->id}/track")->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('flash.new_request_id', $order->id)
+        ->where('rental.receipt.title', 'Request Receipt')
+        ->where('rental.receipt.total', 625.5)
+        ->where('rental.receipt.payment_due', 625.5)
+        ->where('rental.receipt.paid', 0)
+        ->where('rental.receipt.tanks.0.tank_id', $this->tanks->last()->tank_id)
+        ->where('rental.receipt.due', null));
+    expect($order->rental)->toBeNull();
+});
+
 it('refuses someone else rental or a cylinder outside the selected rental', function () {
     $other = User::factory()->create(['role' => 'user', 'customer_id' => Customer::create([
         'name' => 'Other Customer', 'contact_number' => '+639181234567', 'address' => 'Other address', 'status' => 'active', 'join_date' => now(),

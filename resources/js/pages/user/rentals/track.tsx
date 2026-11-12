@@ -4,6 +4,7 @@ import { Head } from '@inertiajs/react';
 import { Package, MapPin, CheckCircle, Truck, ArrowLeft, ClipboardList, Clock, XCircle, Hash } from 'lucide-react';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { type TravelEta } from '@/components/rider/types';
+import { RentalReceiptButton, type RentalReceiptData } from '@/components/rentals/rental-receipt';
 
 interface Activity {
   action: string;
@@ -33,6 +34,7 @@ const peso = (n: number | null | undefined) =>
 
 interface Props {
   breadcrumbs?: BreadcrumbItem[];
+  flash?: { new_request_id?: number | null };
   rental?: {
     id: number;
     tracking_number?: string;
@@ -42,6 +44,7 @@ interface Props {
     created_at: string;
     activities?: Activity[];
     order?: TrackOrder;
+    receipt?: RentalReceiptData;
     /** The delivery's date and the drive from the store, while it is still to come. */
     delivery_schedule?: { date: string; eta: TravelEta | null };
     delivery_location?: {
@@ -59,7 +62,8 @@ interface Props {
 
 export default function RentalTracking({ 
   breadcrumbs = [{ title: 'Dashboard', href: '/user/dashboard' }],
-  rental 
+  rental,
+  flash,
 }: Props) {
   const breadcrumbsWithTrack: BreadcrumbItem[] = [
     ...breadcrumbs,
@@ -109,6 +113,16 @@ export default function RentalTracking({
             </a>
           </div>
         </div>
+
+        {rental.receipt && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-100 bg-white p-4 shadow-sm dark:border-gray-700 dark:bg-gray-800">
+            <div>
+              <p className="font-semibold text-gray-900 dark:text-gray-100">Receipt {rental.receipt.number}</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">{rental.receipt.payment_status} · View or print your request receipt anytime.</p>
+            </div>
+            <RentalReceiptButton receipt={rental.receipt} autoOpen={flash?.new_request_id === rental.id} />
+          </div>
+        )}
 
         {/* Tracking Timeline */}
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-6 mb-6">

@@ -106,6 +106,12 @@ export default function TrackResult({ order, not_found, tracking_number }: Props
             </div>
           ) : order && order.order_type === 'rental' ? (
             <>
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-sm">
+                <p className="text-sm text-gray-600">Your request receipt is available in your account.</p>
+                <Link href={`/user/rentals/${order.id}/track`} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+                  View request and receipt
+                </Link>
+              </div>
               {/* Rental Progress Steps */}
               <div className="bg-white rounded-xl shadow-lg p-6 mb-6">
                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">

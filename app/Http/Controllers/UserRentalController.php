@@ -327,7 +327,7 @@ class UserRentalController extends Controller
             ]);
         }
 
-        return redirect()->back()
+        return redirect()->route('user.rentals.track', $rentalRequest)
             ->with('success', 'Rental request submitted successfully!')
             ->with('new_request_id', $rentalRequest->id)
             ->with('new_tracking_number', $rentalRequest->tracking_number);
@@ -648,7 +648,7 @@ class UserRentalController extends Controller
     {
         $user = Auth::user();
 
-        $customer = Customer::where('name', $user->name)->first();
+        $customer = app(\App\Services\ActiveRentalRequests::class)->customer($user);
 
         if (!$customer || $rentalRequest->customer_id !== $customer->id) {
             abort(403);
@@ -673,6 +673,7 @@ class UserRentalController extends Controller
             'created_at' => $rentalRequest->created_at,
             'activities' => $activities,
             'order' => $this->trackOrder($rentalRequest),
+            'receipt' => $rentalRequest->receipt(),
         ];
 
         // The delivery's date and the drive from the store, while it is still to come.
@@ -1024,7 +1025,7 @@ class UserRentalController extends Controller
             'depositPlan' => DepositPlan::applies($rentalRequest) ? DepositPlan::status($rentalRequest) + DepositPlan::terms() : null,
             // Every refill asked for on this rental's tanks.
             'refills' => $rentalRequest->refillHistory(),
-            // The receipt for this order, once it is approved.
+            // Available immediately, including requests still pending review.
             'receipt' => $rentalRequest->receipt(),
             'billingInfo' => $billingInfo,
             'totalOutstandingBalance' => $totalOutstandingBalance,

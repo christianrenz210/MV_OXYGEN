@@ -67,7 +67,7 @@ interface PageProps {
     depositPlan?: DepositPlanStatus | null;
     /** Refills asked for on this rental's tanks, newest first. */
     refills?: RefillHistoryItem[];
-    /** The receipt for this order, once it is approved. */
+    /** The receipt for this order, available from submission. */
     receipt?: RentalReceiptData | null;
     auth: {
         user: {
@@ -452,16 +452,14 @@ export default function RentalShow() {
                             />
                         )}
 
-                        {/* Receipt: online orders get one too, once approved */}
+                        {/* Receipt: available as soon as the request is submitted. */}
                         {receipt && (
                             <Card>
                                 <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
                                     <div>
                                         <p className="font-semibold text-gray-900 dark:text-gray-100">Receipt {receipt.number}</p>
                                         <p className="text-sm text-gray-500 dark:text-gray-400">
-                                            Paid {new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(receipt.paid)}
-                                            {receipt.balance > 0 &&
-                                                ` · Balance ${new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(receipt.balance)}`}
+                                            {receipt.payment_status}
                                         </p>
                                     </div>
                                     <RentalReceiptButton receipt={receipt} />

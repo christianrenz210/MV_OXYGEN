@@ -92,7 +92,7 @@ class UserRefillController extends Controller
             'terms_accepted' => ['accepted'],
         ]);
 
-        DB::transaction(function () use ($request, $customer, $data, $delivery) {
+        $order = DB::transaction(function () use ($request, $customer, $data, $delivery) {
             [$source, $tank] = $this->rentals->selection($customer, $data['rental_id'], $data['tank_id']);
             if (RentalRequest::where('source_rental_id', $source->id)->where('assigned_tank_id', $tank->tank_id)
                 ->whereIn('status', ['pending', 'approved', 'preparing', 'in_transit'])->exists()) {
@@ -157,8 +157,13 @@ class UserRefillController extends Controller
                 'description' => "{$customer->name} requested {$data['request_type']} for {$tank->tank_id} on active rental {$source->id}.",
                 'type' => 'info',
             ]);
+
+            return $order;
         });
 
-        return redirect()->route('user.refills.index')->with('success', 'Your request was submitted successfully.');
+        return redirect()->route('user.rentals.track', $order)
+            ->with('success', 'Your request was submitted successfully.')
+            ->with('new_request_id', $order->id)
+            ->with('new_tracking_number', $order->tracking_number);
     }
 }
